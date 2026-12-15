@@ -55,17 +55,20 @@ The CA lasts ten years, and the backend logs a warning six months before it ends
 
 ## Back up and restore
 
-The garden lives in two Docker volumes on this laptop: the database and the photos. `bin/backup` copies both into one file and `bin/restore` puts one back. `bin/backup` needs the game's database running and `bin/restore` the whole game; both need `jq` and `perl` on the laptop. Nothing is uploaded anywhere. Only one of them runs at a time on a project: a second one refuses with "another bin/backup or bin/restore is running", and the lock goes away with the first however it ends. The lock is named after the Compose project, always in `~/.local/state/skyline-patch/` whatever `XDG_STATE_HOME` says, so runs from two checkouts of the game, from a shell or from cron, or that write to different folders, still take turns.
+The garden lives in two Docker volumes on this laptop: the database and the photos. `bin/backup` copies both into one file and `bin/restore` puts one back. `bin/backup` needs the game's database running and `bin/restore` the whole game; both need `jq` and `perl` on the laptop. Nothing is uploaded anywhere. Only one of them runs at a time on a project: a second one refuses with "another bin/backup or bin/restore is running", and the lock goes away with the first however it ends. The lock is named after the Compose project, always in `~/.local/state/skyline-patch/` whatever `XDG_STATE_HOME` says, so runs from two checkouts of the game, from a shell or from launchd, or that write to different folders, still take turns.
 
 Both act on the game's own Compose project, the one `docker compose up` starts from this folder, and say so first: `Target: Compose project ..., database garden, volumes ...`. They stop before doing anything if that project's containers do not hold the volumes of that name.
 
-`bin/backup` writes `backups/<project>-<UTC time>.tar` and prints its path and size. The archive holds a `pg_dump` of the database, the photos, and a manifest with the schema revision, the counts of plants, care log rows and photos, and a checksum of each part. `backups/` is ignored by git. `bin/backup` makes it readable only by you, and every archive is readable only by you whatever the folder's mode. Set `GARDEN_BACKUP_DIR` to write somewhere else; give it a folder of its own, since `--keep` deletes from it, and note that the mode of a folder you made yourself is left as it is. The archives sit on the same disk as the garden unless you move them, so copy them somewhere else now and then.
+`bin/backup` writes `backups/<project>-<UTC time>.tar` and prints its path and size. The archive holds a `pg_dump` of the database, the photos, and a manifest with the schema revision, the counts of plants, care log rows and photos, and a checksum of each part. `backups/` is ignored by git. `bin/backup` makes it readable only by you, and every archive is readable only by you whatever the folder's mode. Set `GARDEN_BACKUP_DIR` to write somewhere else; give it a folder of its own, since `--keep` deletes from it, and note that the mode of a folder you made yourself is left as it is.
 
-`bin/backup --keep 14` also deletes this project's own archives beyond the newest 14. Without `--keep` nothing is deleted. For a nightly run, first run `bin/backup` once by hand, which makes `backups/` for the log below. Then add one line with `crontab -e`, at an hour the laptop is awake and with `docker` on the `PATH`:
+`bin/backup --keep 14` also deletes this project's own archives beyond the newest 14. Without `--keep` nothing is deleted.
 
-```
-0 21 * * * cd /path/to/this/folder && PATH=/usr/local/bin:/opt/homebrew/bin:$PATH bin/backup --keep 14 >>backups/backup.log 2>&1
-```
+For a daily backup, first run `bin/backup` once by hand and check that it succeeds, then run `bin/schedule-backup --install` from this folder. It installs a launchd agent for your user, `~/Library/LaunchAgents/com.skyline-patch.backup.<project>.plist` (readable only by you), that runs `bin/backup --keep 14` from this folder at 21:00 every day. Running it again replaces the job rather than adding a second. If the laptop sleeps through 21:00, launchd runs the backup when it wakes, once however many days were missed; a backup missed while the laptop was off is not made up. The plist pins the Compose project and sets a `PATH` with the folders `docker`, `jq` and `perl` are in when you install it, plus `GARDEN_BACKUP_DIR` if it is set, so install again after moving any of them. Each run appends to `backups/backup.log`, readable only by you. A scheduled run takes the same lock as any other, so it waits its turn with a backup or restore you started yourself.
+
+- `bin/schedule-backup --status` says whether the job is loaded and how old the newest archive is, and exits non-zero when there is none or it is older than 36 hours (`--max-age HOURS` to change that). It changes nothing.
+- `bin/schedule-backup --remove` unloads the job and deletes its plist. Archives and the log stay.
+
+The archives sit on the same disk as the garden, so a failed disk loses both: copy the newest one somewhere else now and then.
 
 `bin/restore backups/<archive>.tar` puts an archive back:
 
@@ -78,7 +81,7 @@ Both act on the game's own Compose project, the one `docker compose up` starts f
 
 To rehearse, add `--dev` to either command: it then acts on the development stack below (always the project `garden-dev`, whatever `COMPOSE_PROJECT_NAME` says) instead of the game. `bin/restore --dev backups/<archive>.tar` restores an archive into the development garden, under the same rules, without touching the real one.
 
-`tests/backup/run.sh` rehearses all of this on a throwaway Compose project of its own (`skyline-backup-test`): a full round trip compared row by row and byte by byte, each refusal, a restore that fails halfway, and real signals sent to a running restore and roll-back.
+`tests/backup/schedule.sh` checks `bin/schedule-backup` with `launchctl` stubbed, so it loads no job. `tests/backup/run.sh` runs it first, then rehearses all of this on a throwaway Compose project of its own (`skyline-backup-test`): a full round trip compared row by row and byte by byte, each refusal, a restore that fails halfway, and real signals sent to a running restore and roll-back.
 
 ### If a restore fails
 

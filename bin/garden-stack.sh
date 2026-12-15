@@ -19,14 +19,18 @@ target_stack() {
     project=$dev_project
     compose=(docker compose -p "$project" -f "$root/docker-compose.yml" -f "$root/docker-compose.dev.yml")
   else
-    project=$(cd "$root" && docker compose config --format json | jq -r .name)
-    [[ $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "Refused: the game's Compose project could not be resolved. Nothing was changed."
-    [[ $project != "$dev_project" ]] || die "Refused: this shell resolves the game's project to $dev_project. Use --dev for the development stack. Nothing was changed."
+    game_project
     compose=(docker compose -p "$project")
   fi
   expect_volume postgres /var/lib/postgresql/data postgres_data
   expect_volume backend /data/media media
   echo "Target: Compose project $project, database garden, volumes ${project}_postgres_data and ${project}_media"
+}
+
+game_project() {
+  project=$(cd "$root" && docker compose config --format json | jq -r .name)
+  [[ $project =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "Refused: the game's Compose project could not be resolved. Nothing was changed."
+  [[ $project != "$dev_project" ]] || die "Refused: this shell resolves the game's project to $dev_project. Use --dev for the development stack. Nothing was changed."
 }
 
 expect_volume() {

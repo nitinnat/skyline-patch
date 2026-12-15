@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Schedules bin/backup --keep 14 once a day as a per-user launchd agent for the game's Compose project. launchd runs a
+# run the laptop slept through when it wakes (several missed runs become one), which cron does not; a run missed while
+# the laptop was off is not made up, which --status shows. Host: macOS, bash 3.2, Docker Compose, jq and perl.
+set -euo pipefail
+umask 077
+
+usage() {
+  cat <<'USAGE' >&2
+Usage: bin/schedule-backup --install | --remove | --status [--max-age HOURS]
+  --install         install the daily backup (21:00) for the game's Compose project, replacing an earlier one
+  --remove          unload it and delete its plist; archives and the log are left as they are
+  --status          print whether it is loaded and the newest archive's age; exit 1 if that is older than
+                    --max-age hours (default 36) or there is none
+USAGE
+  exit 1
+}
+
+# shellcheck source=bin/garden-stack.sh
+source "$(dirname "${BASH_SOURCE[0]}")/garden-stack.sh"
+
+action="" max_age=36
+while (($#)); do
+  case $1 in
+    --install | --remove | --status) [[ -z $action ]] || usage; action=${1#--} ;;
+    --max-age)
+      max_age=${2:-}
+      [[ $max_age =~ ^[1-9][0-9]{0,5}$ ]] || usage
+      shift
+      ;;
+    *) usage ;;
+  esac
+  shift
+done
+[[ -n $action ]] || usage
+
+game_project
+label=com.skyline-patch.backup.$project
+plist=$HOME/Library/LaunchAgents/$label.plist
+domain=gui/$(id -u)
+
+# launchd gives a job a bare PATH, so the plist names the folders this shell finds docker, jq and perl in.
+job_path() {
+  local path="" tool dir dirs=()
+  for tool in docker jq perl; do
+    dir=$(command -v "$tool") || die "Refused: $tool is not on the PATH. No job was installed."
+    dirs+=("$(dirname "$dir")")
+  done
+  for dir in "${dirs[@]}" /usr/bin /bin /usr/sbin /sbin; do
+    [[ :$path: == *:$dir:* ]] || path=$path:$dir
+  done
+  echo "${path#:}"
+}
+
+env_entry() {
+  printf "\n    <key>%s</key><string>%s</string>" "$1" "$2"
+}
+
+write_plist() {
+  local path env value
+  path=$(job_path)
+  for value in "$root" "$backup_dir" "$path"; do
+    [[ $value != *[\&\<\>]* ]] || die "Refused: $value holds &, < or >, which the plist would need escaped. No job was installed."
+  done
+  env=$(env_entry COMPOSE_PROJECT_NAME "$project")$(env_entry PATH "$path")
+  [[ -z ${GARDEN_BACKUP_DIR:-} ]] || env+=$(env_entry GARDEN_BACKUP_DIR "$backup_dir")
+  mkdir -p "$(dirname "$plist")"
+  cat >"$plist.partial" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$label</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$root/bin/backup</string>
+    <string>--keep</string>
+    <string>14</string>
+  </array>
+  <key>WorkingDirectory</key><string>$root</string>
+  <key>EnvironmentVariables</key>
+  <dict>$env
+  </dict>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>21</integer>
+    <key>Minute</key><integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key><string>$log</string>
+  <key>StandardErrorPath</key><string>$log</string>
+</dict>
+</plist>
+PLIST
+  chmod 600 "$plist.partial"
+  mv "$plist.partial" "$plist"
+}
+
+unload() {
+  launchctl bootout "$domain/$label" 2>/dev/null || true
+}
+
+case $action in
+  install)
+    # launchd would create the log readable by everyone; made here first, it stays the owner's.
+    mkdir -p "$backup_dir"
+    backup_dir=$(cd "$backup_dir" && pwd)
+    log=$backup_dir/backup.log
+    touch "$log"
+    chmod 600 "$log"
+    write_plist
+    unload
+    launchctl bootstrap "$domain" "$plist"
+    echo "Installed $label: $root/bin/backup --keep 14 daily at 21:00, logging to $log"
+    ;;
+  remove)
+    unload
+    rm -f -- "$plist"
+    echo "Removed $label"
+    ;;
+  status)
+    if launchctl print "$domain/$label" >/dev/null 2>&1; then
+      echo "$label is loaded"
+    else
+      echo "$label is not loaded"
+    fi
+    newest=$(find "$backup_dir" -maxdepth 1 -name "$project-[0-9]*Z.tar" 2>/dev/null | sort | tail -n 1)
+    [[ -n $newest ]] || die "No archive of $project in $backup_dir."
+    hours=$(perl -e 'print int((time - (stat shift)[9]) / 3600)' "$newest")
+    echo "Newest archive: $newest ($(du -h "$newest" | cut -f1 | tr -d ' ')), $hours hours old"
+    ((hours < max_age)) || die "It is older than $max_age hours."
+    ;;
+esac
