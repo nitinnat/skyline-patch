@@ -105,7 +105,7 @@ log=$GARDEN_BACKUP_DIR/backup.log
 seq 2500 >"$log"
 (cd "$runner" && "$runner/bin/schedule-backup" --run) || true
 [[ $(wc -l <"$log") -lt 1100 ]] || fail "the job did not trim its log"
-grep -q "^1501$" "$log" && grep -q "scheduled backup$" "$log" || fail "the job's log lacks its last lines or its own"
+{ grep -q "^1501$" "$log" && grep -q "scheduled backup$" "$log"; } || fail "the job's log lacks its last lines or its own"
 [[ $(mode "$log") == 600 ]] || fail "the trimmed log is not mode 600"
 
 run --remove >/dev/null
