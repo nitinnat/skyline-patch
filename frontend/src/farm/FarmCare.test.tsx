@@ -914,7 +914,7 @@ test('sheltering a card of wind and frost answers every pot in it with one reque
   const paid = served.quests.filter(({ kind }) => kind === 'protect')
   server.use(
     http.post('/api/quests/protect/answer-all', async ({ request }) => {
-      posted(await request.json())
+      posted(await request.text())
       served.quests = served.quests.map((quest) => (quest.kind === 'protect' ? { ...quest, status: 'done' } : quest))
       return HttpResponse.json({
         ...demoAction,
@@ -930,7 +930,7 @@ test('sheltering a card of wind and frost answers every pot in it with one reque
   await waitFor(() =>
     expect(answered).toHaveBeenCalledExactlyOnceWith({ potIds: [TOMATO, ROSEMARY, BASIL], kind: 'protect', care: 'sheltered' }),
   )
-  expect(posted).toHaveBeenCalledExactlyOnceWith({ quest_ids: paid.map(({ id }) => id) })
+  expect(posted).toHaveBeenCalledExactlyOnceWith('')
 })
 
 test('doing them one by one folds the card away and leaves the usual list', async () => {

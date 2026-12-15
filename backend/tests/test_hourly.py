@@ -4,7 +4,7 @@ import httpx
 import pytest
 from sqlalchemy import func, select
 
-from app.models import PotSize, QuestKind, Stage, Sun, WeatherHour
+from app.models import Limit, PotSize, QuestKind, Stage, Sun, WeatherHour
 from app.quests.router import headline
 from app.quests.rules import PlantFacts, PotFacts, generate_quests
 from app.weather.client import DayWeather, HourWeather, fetch_forecast
@@ -88,6 +88,18 @@ def test_gusts_are_named_for_when_they_peak_and_dropped_once_past():
     assert headline(MILD, D, morning) == "Windy today"
     assert shelter(evening) == []
     assert headline(MILD, D, evening) is None
+
+
+def test_the_cause_keeps_the_night_and_the_time_of_day():
+    night = coming(hours(d1h5=(38.0, 5.0)), at(0, 15))
+    gusts = coming(GUSTY_AFTERNOON, at(0, 9))
+
+    assert [
+        (q.cause, q.forecast)
+        for found in (night, gusts)
+        for q in generate_quests([basil()], MILD, D, found)
+        if q.kind is QuestKind.protect
+    ] == [(Limit.cold, "Down to 38°F tonight"), (Limit.wind, "Gusts to 40 mph this afternoon")]
 
 
 @pytest.mark.parametrize(
