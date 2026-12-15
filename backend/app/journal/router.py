@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.clock import garden_today
 from app.deps import current_garden, get_now, get_session
 from app.catalogue.harvest import Harvest, ends_with_harvest, harvest_now, harvest_of
-from app.garden.deps import get_plant, get_pot
+from app.garden.deps import get_plant
 from app.garden.service import lock_pot, remove_plant
 from app.ids import RowId
 from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
@@ -138,15 +138,15 @@ async def pick(
 
 
 # How many a pick took can be said or corrected later from the pot's History, and cleared again. It pays nothing.
-@router.patch("/pots/{pot_id}/picked/{log_id}", status_code=204)
+@router.patch("/picked/{log_id}", status_code=204)
 async def set_amount(
     log_id: RowId,
     body: AmountIn,
-    pot: Pot = Depends(get_pot),
+    garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
 ) -> None:
     log = await session.scalar(
-        select(CareLog).where(CareLog.id == log_id, CareLog.pot_id == pot.id, CareLog.action == LogAction.picked)
+        select(CareLog).where(CareLog.id == log_id, CareLog.garden_id == garden.id, CareLog.action == LogAction.picked)
     )
     if log is None:
         raise HTTPException(404, "Harvest not found.")
@@ -155,7 +155,7 @@ async def set_amount(
         raise HTTPException(409, "Only fruit picked is counted.")
     log.amount = body.count
     await session.commit()
-    logger.info("[picked] pot=%s log=%s count=%s", pot.id, log_id, body.count)
+    logger.info("[picked] log=%s count=%s", log_id, body.count)
 
 
 @router.post("/plants/{plant_id}/journal/seen", status_code=204)

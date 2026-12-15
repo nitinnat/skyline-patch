@@ -77,7 +77,7 @@ test('a pick of fruit says how many from the History, and the amount can be chan
   const sent = vi.fn()
   server.use(
     http.get('/api/pots/1/history', () => HttpResponse.json([{ ...picked, count: served.count }, leafy])),
-    http.patch<{ logId: string }, { count: number | null }>('/api/pots/1/picked/:logId', async ({ params, request }) => {
+    http.patch<{ logId: string }, { count: number | null }>('/api/picked/:logId', async ({ params, request }) => {
       const { count } = await request.json()
       sent(params.logId, count)
       served.count = count

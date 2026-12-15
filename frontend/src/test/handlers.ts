@@ -1147,7 +1147,7 @@ export const handlers = [
   http.post('/api/plants/:id/journal/seen', noContent),
   http.post('/api/plants/:id/symptoms', () => HttpResponse.json(demoThread)),
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),
-  http.patch('/api/pots/:id/picked/:logId', noContent),
+  http.patch('/api/picked/:id', noContent),
   http.get('/api/farm', () => HttpResponse.json(demoFarm)),
   http.get('/api/wrap-up', () => HttpResponse.json(demoWrapUp)),
   http.post('/api/wrap-up/seen', noContent),

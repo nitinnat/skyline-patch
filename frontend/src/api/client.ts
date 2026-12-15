@@ -152,8 +152,8 @@ export const api = {
   lookCloser: (plantId: number, symptom: Symptom) =>
     send<SymptomOut>('POST', `/plants/${plantId}/symptoms`, { symptom }),
   pickPlant: (plantId: number, body: PickIn) => send<PickedOut>('POST', `/plants/${plantId}/picked`, body),
-  setPickedCount: async (potId: number, logId: number, count: number | null) => {
-    await request(`/pots/${potId}/picked/${logId}`, jsonBody('PATCH', { count }))
+  setPickedCount: async (logId: number, count: number | null) => {
+    await request(`/picked/${logId}`, jsonBody('PATCH', { count }))
   },
   markJournalSeen: (plantId: number) => request(`/plants/${plantId}/journal/seen`, { method: 'POST' }),
   getHistory: (potId: number, limit?: number) =>

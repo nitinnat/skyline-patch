@@ -99,7 +99,7 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
     { lot: false, count: 6 },
     { log_id: 30, picked: 4, milestone: null, finished: false, message: 'Tomato: 4 picked.' },
   ],
-  ['setPickedCount', 'PATCH', '/api/pots/1/picked/30', () => api.setPickedCount(1, 30, null), { count: null }, undefined],
+  ['setPickedCount', 'PATCH', '/api/picked/30', () => api.setPickedCount(30, null), { count: null }, undefined],
   ['removePlant', 'DELETE', '/api/plants/3?reason=died', () => api.removePlant(3, 'died'), undefined, undefined],
   [
     'updateProfile',

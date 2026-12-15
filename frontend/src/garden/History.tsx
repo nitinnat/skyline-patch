@@ -43,7 +43,7 @@ function PickedCount({ potId, entry }: { potId: number; entry: HistoryEntry }) {
   const client = useQueryClient()
   const [editing, setEditing] = useState(false)
   const save = useMutation({
-    mutationFn: (count: number | null) => api.setPickedCount(potId, entry.id, count),
+    mutationFn: (count: number | null) => api.setPickedCount(entry.id, count),
     onSuccess: () => {
       setEditing(false)
       return Promise.all([

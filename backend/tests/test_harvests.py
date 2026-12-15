@@ -92,14 +92,14 @@ async def history(client, pot) -> list[tuple]:
 
 
 async def test_how_many_a_pick_took_is_said_corrected_and_cleared_from_the_pots_history(
-    client, session, pot, other_pot, pepper, set_now
+    client, session, pot, pepper, set_now
 ):
     log_id = (await pick(client, pepper))["log_id"]
     set_now(DEFAULT_NOW + timedelta(seconds=1))
     lettuce = (await harvest(client, await grow(client, pot, "lettuce"))).json()["log_id"]
     await log(session, pot, LogAction.watered, DEFAULT_NOW, pepper)
     watered = await session.scalar(select(CareLog.id).where(CareLog.action == LogAction.watered))
-    amount = f"/api/pots/{pot.id}/picked/{log_id}"
+    amount = f"/api/picked/{log_id}"
 
     assert (await client.patch(amount, json={"count": 7})).status_code == 204
     assert ("picked", 7, True) in await history(client, pot)
@@ -109,9 +109,9 @@ async def test_how_many_a_pick_took_is_said_corrected_and_cleared_from_the_pots_
     for count in (0, 1000, 2.5, "4"):
         assert (await client.patch(amount, json={"count": count})).status_code == 422
     assert (await client.patch(amount, json={})).status_code == 422
-    assert (await client.patch(f"/api/pots/{other_pot.id}/picked/{log_id}", json={"count": 2})).status_code == 404
-    assert (await client.patch(f"/api/pots/{pot.id}/picked/{watered}", json={"count": 2})).status_code == 404
-    assert (await client.patch(f"/api/pots/{pot.id}/picked/{lettuce}", json={"count": 2})).status_code == 409
+    assert (await client.patch(f"/api/picked/{watered}", json={"count": 2})).status_code == 404
+    assert (await client.patch("/api/picked/99", json={"count": 2})).status_code == 404
+    assert (await client.patch(f"/api/picked/{lettuce}", json={"count": 2})).status_code == 409
     assert [amount for (amount,) in await session.execute(select(CareLog.amount))] == [None] * 3
     assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (0, 0)
 
