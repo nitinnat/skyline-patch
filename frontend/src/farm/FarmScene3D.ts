@@ -83,6 +83,7 @@ import {
   trapped,
   visitRoute,
 } from './grid'
+import { tendAt } from './tendAt'
 import { FACING, fadesIn, farmGround, HeroWalker, legStep, STEP_S } from './heroWalker'
 import { farmTargets, Reach, type Target } from './interact'
 import { changes, edgesBetween, layerOf, priceOf, type Spot, type Stroke, swatchOf, tilesBetween, tilesOnly, type Tool } from './landscape'
@@ -243,7 +244,7 @@ export class FarmScene3D implements Surface {
   private readonly bedFlash = new BedFlash()
   private readonly sightline = new Sightline()
   private readonly greenhouse = new GreenhouseOnFarm(this.glow)
-  private readonly inReach = new Reach(() => farmTargets(this.farm), (target) => this.hintAt(target))
+  private readonly inReach = new Reach(() => this.reachable(), (target) => this.hintAt(target))
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
   private cat: ReturnType<typeof addCat> | null = null
@@ -291,6 +292,8 @@ export class FarmScene3D implements Surface {
   private visits: Visit[] = []
   private visiting: VisitState | null = null
   private rounding = false
+  // The pot a round's stop is asking about.
+  private stop: number | null = null
   private pending = false
   private grown: { potId: number; plantId: number }[] = []
   // The label floating over a growing plant or a cottage being built, while it shows.
@@ -1098,15 +1101,18 @@ export class FarmScene3D implements Surface {
   }
 
   visitAll(potIds: number[], kind: QuestKind, care: CareAction) {
-    const order = nearestFirst(potIds, this.walker.tile, (from, potId) => this.routeTo(potId, from))
+    const order = nearestFirst(potIds, this.walker.tile, (from, potId) => this.routeTo({ potId, kind, care }, from))
     for (const potId of order) this.visit(potId, kind, care)
   }
 
   // A morning round's next stop is the nearest pot of those left; the view holds on the round between its stops.
   stopAt(potIds: number[]) {
+    if (this.visiting?.visit.kind === 'stop' || this.visits.some(({ kind }) => kind === 'stop')) return
     this.rounding = true
-    this.asking.set(null)
-    const [potId] = nearestFirst(potIds, this.walker.tile, (from, id) => this.routeTo(id, from))
+    this.ask(null)
+    const [potId] = nearestFirst(potIds, this.walker.tile, (from, id) =>
+      this.routeTo({ potId: id, kind: 'stop' }, from),
+    )
     if (potId === undefined) return
     bridge.emit('round-next', potId)
     this.visits.push({ potId, kind: 'stop' })
@@ -1116,7 +1122,7 @@ export class FarmScene3D implements Surface {
   // Ending a round stops him where he is; answers still on their way play out.
   endRound() {
     this.rounding = false
-    this.asking.set(null)
+    this.ask(null)
     this.visits = this.visits.filter(({ kind }) => kind !== 'stop')
     if (this.visiting?.visit.kind === 'stop') {
       this.walker.stop()
@@ -1126,28 +1132,42 @@ export class FarmScene3D implements Surface {
   }
 
   private arrive(potId: number) {
-    const pot = this.farm.pots.find(({ id }) => id === potId)
-    this.asking.set(pot ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null)
+    this.ask(potId)
     bridge.emit('round-at', potId)
+  }
+
+  // The ring goes round the pot being asked about, or the door of the building it is kept in, and the hint names it.
+  private ask(potId: number | null) {
+    const spot = potId === null ? null : tendAt(this.farm, potId)?.spot
+    this.stop = potId
+    this.asking.set(spot ? { x: spot.tile_x, y: spot.tile_y, w: spot.w, h: spot.h } : null)
+    this.inReach.stale()
+  }
+
+  // During a round the hint offers only the pot being asked about, never whatever he happens to stand beside.
+  private reachable() {
+    const targets = farmTargets(this.farm)
+    if (!this.rounding) return targets
+    const pot = this.farm.pots.find(({ id }) => id === this.stop)
+    return pot ? targets.filter(({ act }) => pot.tiles.some(([x, y]) => x === act.x && y === act.y)) : []
   }
 
   private nextVisit() {
     const visit = this.visits.shift()
     this.visiting = visit ? { visit, phase: 'walking' } : null
     if (visit) {
-      this.frameVisit(visit.potId)
+      this.frameVisit(visit)
       const walks = !this.editing && !this.walker.steering && !reducedMotion()
-      this.head(visit, walks ? this.routeTo(visit.potId) : null)
+      this.head(visit, walks ? this.routeTo(visit) : null)
     } else if (!this.rounding) this.camera.endVisits(reducedMotion())
     this.announce()
   }
 
   // The yard switch stays on the yard in view, and moves to the visited pot's yard once he gets there.
-  private frameVisit(potId: number) {
+  private frameVisit(visit: Visit) {
     this.takeOver()
-    const pot = this.farm.pots.find(({ id }) => id === potId)
-    const box = pot && !this.editing ? { x: pot.tile_x, y: pot.tile_y, w: pot.w, h: pot.h } : null
-    const model = this.models.get(potId)
+    const box = this.editing ? null : (this.tending(visit)?.frame ?? null)
+    const model = this.models.get(visit.potId)
     const tall = Math.max(HERO_TALL, model ? new THREE.Box3().setFromObject(model).max.y : 0)
     this.camera.visit(box, tall, this.walker.body.position, reducedMotion())
   }
@@ -1171,7 +1191,7 @@ export class FarmScene3D implements Surface {
 
   // A refresh that leaves the pot unreachable drops the route the visit gave him; a step under way still ends.
   private reroute(visit: Visit) {
-    const route = this.routeTo(visit.potId)
+    const route = this.routeTo(visit)
     if (!route) {
       this.walker.walkTo([], null)
       this.overlay.walkTo(undefined)
@@ -1179,15 +1199,21 @@ export class FarmScene3D implements Surface {
     this.head(visit, route)
   }
 
-  private routeTo(potId: number, from = this.walker.tile) {
-    const pot = this.farm.pots.find(({ id }) => id === potId)
-    return pot ? visitRoute(this.farm, this.blocked, from, pot) : null
+  // A round's stop for a pot kept inside walks him to its building's door; other visits go only to pots on the farm.
+  private tending({ potId, kind }: Visit) {
+    const at = tendAt(this.farm, potId)
+    return at && (kind === 'stop' || !at.inside) ? at : null
+  }
+
+  private routeTo(visit: Visit, from = this.walker.tile) {
+    const spot = this.tending(visit)?.spot
+    return spot ? visitRoute(this.farm, this.blocked, from, spot) : null
   }
 
   private reach() {
     if (this.visiting?.phase !== 'walking') return
     const { visit } = this.visiting
-    const pot = this.farm.pots.find(({ id }) => id === visit.potId)
+    const pot = this.tending(visit)?.spot
     const toward = pot && touching(this.walker.tile, pot)
     if (!toward) {
       this.finish(visit)

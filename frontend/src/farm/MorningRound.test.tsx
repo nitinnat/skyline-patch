@@ -23,8 +23,7 @@ afterEach(() => {
 })
 
 // Today as the server keeps it: each answer marks its quest done, and is counted once.
-function serveGarden(paid = demoAction) {
-  const today = structuredClone(demoToday)
+function serveGarden(paid = demoAction, today = structuredClone(demoToday)) {
   const answers = vi.fn()
   const answer = (id: number) => {
     answers(id)
@@ -40,6 +39,18 @@ function serveGarden(paid = demoAction) {
   return answers
 }
 
+// The demo day with a seed tray in the greenhouse wanting water, as the established garden has one.
+function trayToday() {
+  const today = structuredClone(demoToday)
+  const [area] = today.areas
+  const [pot] = area.pots
+  const plants = [{ ...pot.plants[0], id: 70, name: 'Tomato' }]
+  const tray = { ...pot, id: 7, plants }
+  today.areas.push({ ...area, id: 90, name: 'Greenhouse', kind: 'nursery', room: null, pots: [tray] })
+  today.quests.push({ ...today.quests[0], id: 6, pot_id: 7, plant_id: 70, title: 'Water the Tomato' })
+  return today
+}
+
 function listen() {
   const walks: number[][] = []
   const ends = vi.fn()
@@ -47,7 +58,7 @@ function listen() {
   return { walks, ends }
 }
 
-async function startRound() {
+async function startRound(pots = '3 pots') {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/']}>
@@ -60,7 +71,7 @@ async function startRound() {
   await user.click(await screen.findByRole('button', { name: /^Today/ }))
   const today = within(await screen.findByRole('dialog', { name: 'Today' }))
   const button = await today.findByRole('button', { name: /Start my round/ })
-  expect(button).toHaveTextContent('3 pots')
+  expect(button).toHaveTextContent(pots)
   await user.click(button)
   return { user, round: within(await screen.findByRole('region', { name: 'Morning round' })) }
 }
@@ -108,7 +119,7 @@ test('every answer of the round pays once, then a finish counts them and the vie
   arrive(4)
   await user.click(await round.findByRole('button', { name: 'Brought it out' }))
 
-  expect(await settled(() => screen.getByText('All 3 looked after'))).toBeInTheDocument()
+  expect(await settled(() => screen.getByText('All 5 done'))).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
   expect(ends).toHaveBeenCalledOnce()
   expect(answers.mock.calls).toEqual([[1], [3], [5], [4]])
@@ -127,12 +138,55 @@ test('a pot can be passed by, and ending the round is free: the finish says the 
   await round.findByText('On to the next plant')
   await user.click(round.getByRole('button', { name: 'End round' }))
 
-  expect(await settled(() => screen.getByText('1 of 3 looked after'))).toBeInTheDocument()
+  expect(await settled(() => screen.getByText('2 of 5 done'))).toBeInTheDocument()
   expect(screen.getByText('The rest wait in Today.')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /^Today/ })).toBeInTheDocument()
   expect(ends).toHaveBeenCalledOnce()
   expect(answers.mock.calls).toEqual([[1]])
+  await user.click(screen.getByRole('button', { name: /^Today/ }))
+  expect(within(await screen.findByRole('dialog', { name: 'Today' })).getByText('2 of 5 done')).toBeInTheDocument()
+})
+
+test('a stop at a seed tray in the greenhouse says where it is, and its answer goes to that tray', async () => {
+  const answers = serveGarden(demoAction, trayToday())
+  const { walks } = listen()
+  const { user, round } = await startRound('4 pots')
+
+  expect(walks).toEqual([[1, 2, 4, 7]])
+  head(7)
+  expect(round.getByText('Next, in the greenhouse')).toBeInTheDocument()
+  arrive(7)
+  expect(round.getByText('In the greenhouse')).toBeInTheDocument()
+  expect(round.getByRole('group', { name: 'Water the Tomato' })).toBeInTheDocument()
+  await user.click(await round.findByRole('button', { name: 'Watered' }))
+
+  expect(await round.findByText('On to the next plant')).toBeInTheDocument()
+  expect(answers.mock.calls).toEqual([[6]])
+  arrive(1)
+  expect(round.queryByText('In the greenhouse')).not.toBeInTheDocument()
+})
+
+test('at every stop the quests asked are those of the pot it stopped at, and every answer is saved to that pot', async () => {
+  const today = trayToday()
+  const answers = serveGarden({ ...demoAction, coins_earned: 0, message: 'Thanks.' }, today)
+  const potOf = (questId: number) => today.quests.find(({ id }) => id === questId)?.pot_id
+  const { user, round } = await startRound('4 pots')
+
+  for (const potId of [7, 2, 1, 4]) {
+    answers.mockClear()
+    arrive(potId)
+    const asked = round
+      .getAllByRole('group')
+      .map((group) => group.getAttribute('aria-label'))
+      .map((name) => today.quests.find(({ title, status }) => status === 'open' && title === name))
+    expect(asked.map((quest) => quest?.pot_id)).toEqual(asked.map(() => potId))
+    for (const quest of asked) {
+      const card = within(await round.findByRole('group', { name: quest?.title }))
+      await user.click(card.getAllByRole('button')[0])
+    }
+    await settled(() => expect(answers).toHaveBeenCalledTimes(asked.length))
+    expect(answers.mock.calls.map(([id]) => potOf(id))).toEqual(asked.map(() => potId))
+  }
 })
 
 test('a round with nothing answered, passed by or ended at once, still ends on a kind word', async () => {

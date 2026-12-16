@@ -7,16 +7,23 @@ import { CoinIcon, LeafIcon, MARK_TINTS, MarkIcon, SunIcon } from '../components
 import { useLiveBeat } from '../components/liveRegion'
 import { buzz, play } from '../components/sound'
 import { Button } from '../components/ui'
-import { type CareEvents, QuestCard, questAnswers, useCare } from '../garden/care'
+import { type CareEvents, type Grouped, QuestCard, questAnswers, useCare } from '../garden/care'
 import { LookInPhoto } from '../garden/LookInPhoto'
 import { count, plantNames } from '../labels'
 import { bridge } from './bridge'
+import { isDone, todayJobs } from './jobs'
 import type { Moment } from './rewards'
 import { ahead, asked, progress, type Round, roundReducer } from './round'
 
 // Runs the round against the scene: each walk asks it for the nearest pot left, which it names back, its arrival asks
-// that pot's quests, and the view it held comes back once the round ends, finished or left.
-export function useRound(quests: Quest[] | undefined, blocked: boolean, add: (moment: Moment) => void) {
+// that pot's quests, and the view it held comes back once the round ends, finished or left. Its finish counts the
+// day's jobs as Today does.
+export function useRound(
+  quests: Quest[] | undefined,
+  folded: Grouped[],
+  blocked: boolean,
+  add: (moment: Moment) => void,
+) {
   const [round, dispatch] = useReducer(roundReducer, { phase: 'off' })
   const active = round.phase === 'walking' || round.phase === 'asking'
   const toward = round.phase === 'walking' ? round.toward : null
@@ -36,9 +43,10 @@ export function useRound(quests: Quest[] | undefined, blocked: boolean, add: (mo
   }, [blocked])
   useEffect(() => {
     if (round.phase !== 'finished') return
-    add({ kind: 'round', looked: round.looked, of: round.of, coins: round.coins })
+    const jobs = todayJobs(quests ?? [], folded)
+    add({ kind: 'round', looked: round.looked, done: jobs.filter(isDone).length, of: jobs.length, coins: round.coins })
     dispatch({ type: 'closed' })
-  }, [round, add])
+  }, [round, add, quests, folded])
   const start = useCallback(() => {
     play('open')
     buzz(10)
@@ -59,11 +67,18 @@ export function useRound(quests: Quest[] | undefined, blocked: boolean, add: (mo
   }
 }
 
+// A pot kept inside, which the round can only walk him to the door of, says where it is.
+function useKept(potId: number | null) {
+  const kind = useToday().data?.areas.find(({ pots }) => pots.some(({ id }) => id === potId))?.kind
+  return kind === 'nursery' ? 'In the greenhouse' : kind === 'indoor' ? 'Indoors' : null
+}
+
 // Between stops: the plants he is walking to and what they will be asked, on one line.
 function Heading({ round }: { round: Round & { phase: 'walking' } }) {
   const pot = useToday()
     .data?.areas.flatMap(({ pots }) => pots)
     .find(({ id }) => id === round.next)
+  const kept = useKept(round.next)
   const there = ahead(round).filter(({ pot_id }) => pot_id === round.next)
   return (
     <div className="flex min-h-11 items-center gap-3 px-1">
@@ -71,7 +86,7 @@ function Heading({ round }: { round: Round & { phase: 'walking' } }) {
       {pot ? (
         <>
           <p className="grid min-w-0 flex-1 leading-tight">
-            <span className="text-sm font-semibold text-ink-soft">Next</span>
+            <span className="text-sm font-semibold text-ink-soft">{kept ? `Next, ${kept.toLowerCase()}` : 'Next'}</span>
             <span className="truncate font-extrabold">{plantNames(pot.plants)}</span>
           </p>
           <span className="flex shrink-0 items-center gap-1">
@@ -121,6 +136,7 @@ export function RoundCard({
   onLeave: () => void
 }) {
   const { at, of } = progress(round)
+  const kept = useKept(round.phase === 'asking' ? round.potId : null)
   return (
     <section
       aria-label="Morning round"
@@ -150,6 +166,12 @@ export function RoundCard({
         >
           {round.phase === 'asking' ? (
             <>
+              {kept && (
+                <p className="flex items-center gap-1.5 px-1 text-sm font-bold text-ink-soft">
+                  <LeafIcon size={16} className="shrink-0" />
+                  {kept}
+                </p>
+              )}
               {asked(round).map((quest) => (
                 <RoundQuest key={quest.id} quest={quest} events={events} />
               ))}
@@ -173,11 +195,13 @@ const LEAVE_MS = 200
 // both let go. A round that answered nothing ends on a quiet word instead.
 export function RoundFinish({
   looked,
+  done,
   of,
   coins,
   onDone,
 }: {
   looked: number
+  done: number
   of: number
   coins: number
   onDone: () => void
@@ -245,9 +269,9 @@ export function RoundFinish({
             </span>
             <span className="grid gap-0.5">
               <span className="font-display text-[1.375rem] leading-tight font-semibold">
-                {none ? 'Round ended' : looked === of ? `All ${of} looked after` : `${looked} of ${of} looked after`}
+                {none ? 'Round ended' : done === of ? `All ${of} done` : `${done} of ${of} done`}
               </span>
-              {looked < of && (
+              {done < of && (
                 <span className="text-sm font-semibold text-ink-soft">
                   {none ? 'Everything waits in Today. No rush.' : 'The rest wait in Today.'}
                 </span>

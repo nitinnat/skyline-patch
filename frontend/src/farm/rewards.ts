@@ -19,7 +19,7 @@ export type Moment =
   | { kind: 'visitor'; slot: number; name: string }
   | { kind: 'level'; level: number; unlocked: string[] }
   | { kind: 'land'; land: Land }
-  | { kind: 'round'; looked: number; of: number; coins: number }
+  | { kind: 'round'; looked: number; done: number; of: number; coins: number }
   | { kind: 'wrap'; wrap: WrapUp }
 
 export type RewardAction = { type: 'add'; moment: Moment } | { type: 'next' } | { type: 'visited' }

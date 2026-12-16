@@ -188,8 +188,10 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const year = Number(gardenDay(timezone, new Date()).slice(0, 4))
   const snapPostcard = (shot: HTMLCanvasElement, kind: 'season' | 'manual') =>
     savePostcard.mutate({ shot, season: season.season, year, kind })
+  const { folded, fold } = useFolded(today.data?.day)
   const round = useRound(
     today.data?.quests,
+    folded,
     inside || mode.kind !== 'idle' || furnish.busy || scene.game !== 'ready',
     add,
   )
@@ -353,7 +355,6 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const pot =
     overlay.kind === 'pot' ? today.data?.areas.flatMap((area) => area.pots).find(({ id }) => id === overlay.id) : undefined
   const bed = pot && bedOfPot(farm, pot.id)
-  const { folded, fold } = useFolded(today.data?.day)
   const open = today.data && todayJobs(today.data.quests, folded).filter(isOpen).length
   const events = {
     onToast: show,
@@ -804,7 +805,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {current?.kind === 'home' && <BuiltLabel key={current.level} name={current.name} onDone={next} />}
       {current?.kind === 'land' && <LandCard key={current.land.key} land={current.land} onDone={next} />}
       {current?.kind === 'round' && (
-        <RoundFinish looked={current.looked} of={current.of} coins={current.coins} onDone={next} />
+        <RoundFinish looked={current.looked} done={current.done} of={current.of} coins={current.coins} onDone={next} />
       )}
       {current?.kind === 'wrap' && <WrapUpCard wrap={current.wrap} onDone={next} />}
       {current?.kind === 'season' && (

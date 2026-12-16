@@ -38,7 +38,7 @@ test('the toast shows while the visit plays, and the level waits for both', () =
 })
 
 test("a round's finish comes after the last answer's toast and visit, and waits for its coins to land", () => {
-  const round: Moment = { kind: 'round', looked: 9, of: 9, coins: 100 }
+  const round: Moment = { kind: 'round', looked: 9, done: 9, of: 9, coins: 100 }
   const queue = run([add(visit), add(toast(1)), add(round), add(wrap)])
   expect(showing(queue)).toEqual(toast(1))
   expect(showing(run([next, visited], queue), true)).toBeUndefined()
@@ -47,7 +47,7 @@ test("a round's finish comes after the last answer's toast and visit, and waits 
 })
 
 test("the last answer's toast gives way to the round's finish once the coins have landed", () => {
-  const round: Moment = { kind: 'round', looked: 9, of: 9, coins: 100 }
+  const round: Moment = { kind: 'round', looked: 9, done: 9, of: 9, coins: 100 }
   const landed = run([add(toast(1)), add(round)])
   expect(cutShort(landed, true)).toBe(false)
   expect(cutShort(landed, false)).toBe(true)

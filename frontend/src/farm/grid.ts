@@ -109,7 +109,12 @@ export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: P
 const SIDE_STEPS = 4
 const BEHIND_STEPS = 8
 
-export function visitRoute(farm: FarmOut, blocked: Set<string>, from: Point, pot: FarmPot): Point[] | null {
+export function visitRoute(
+  farm: FarmOut,
+  blocked: Set<string>,
+  from: Point,
+  pot: Pick<FarmPot, 'tiles' | 'tile_y' | 'h'>,
+): Point[] | null {
   const scored = pot.tiles.flatMap((tile) =>
     neighbours(pointOf(tile)).flatMap((beside) => {
       const path = findPath(farm, blocked, from, beside)
