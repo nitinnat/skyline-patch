@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api/client'
+import { privateUrl } from '../api/laptop'
 import { keys } from '../api/queries'
 import type { MadeBatch } from '../api/types'
 import { CameraIcon, CheckIcon } from '../components/icons'
@@ -27,7 +28,7 @@ function Batch({ batch }: { batch: MadeBatch }) {
     <li className="grid gap-1.5 py-1.5">
       <div className="flex min-h-11 items-center gap-2.5">
         {batch.photo_url ? (
-          <img src={`${batch.photo_url}?thumb=1`} alt="" className="size-10 shrink-0 rounded-md object-cover ring-2 ring-coin" />
+          <img src={privateUrl(`${batch.photo_url}?thumb=1`)} alt="" className="size-10 shrink-0 rounded-md object-cover ring-2 ring-coin" />
         ) : (
           batch.made_real_on && (
             <span className="grid size-10 shrink-0 place-items-center rounded-md bg-coin-soft text-coin-deep ring-2 ring-coin">
