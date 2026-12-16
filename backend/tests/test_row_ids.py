@@ -2,8 +2,8 @@ import pytest
 
 from app.main import app
 
-# A pairing challenge lives in memory, and an iNaturalist taxon id is only logged.
-NOT_ROW_IDS = {"challenge", "inat_id"}
+# A pairing challenge lives in memory, an iNaturalist taxon id is only logged, and a garden year is a calendar year.
+NOT_ROW_IDS = {"challenge", "inat_id", "year"}
 LARGEST = 2**31 - 1
 OUT_OF_RANGE = [0, -1, LARGEST + 1]
 
