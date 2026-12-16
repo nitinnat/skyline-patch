@@ -8,6 +8,7 @@ import { play } from '../components/sound'
 import { useWide } from '../components/ui'
 import { keysOf } from '../labels'
 import type { Season } from '../world/season'
+import { CalendarPage } from '../calendar/CalendarPage'
 import { AlmanacPage } from './Almanac'
 import { Collection } from './Collection'
 import { FieldGuidePage } from './FieldGuide'
@@ -25,10 +26,11 @@ export const ALBUM_TABS = {
   collection: 'Collection',
   harvests: 'Harvests',
   almanac: 'Almanac',
+  calendar: 'Calendar',
   photos: 'Photos',
 }
 export type AlbumTab = keyof typeof ALBUM_TABS
-// Seven tabs are wider than the sheet, so the row scrolls sideways and keeps the shown tab in view; on a phone the
+// Eight tabs are wider than the sheet, so the row scrolls sideways and keeps the shown tab in view; on a phone the
 // longest names are cut as well.
 const SHORT_TABS: Partial<Record<AlbumTab, string>> = { guide: 'Guide', postcards: 'Cards' }
 
@@ -85,6 +87,8 @@ export function AlbumSheet({
   open,
   farm,
   sightings,
+  latitude,
+  longitude,
   timezone,
   season,
   postcards,
@@ -95,6 +99,8 @@ export function AlbumSheet({
   open: AlbumTab
   farm: FarmOut
   sightings: Sighting[]
+  latitude: number
+  longitude: number
   timezone: string
   season: Season
   postcards: { canSnap: boolean; snapping: boolean; onSnap: () => void }
@@ -169,6 +175,9 @@ export function AlbumSheet({
         </Tabs.Panel>
         <Tabs.Panel value="almanac" className="grid gap-4">
           <AlmanacPage />
+        </Tabs.Panel>
+        <Tabs.Panel value="calendar" className="grid gap-4">
+          <CalendarPage latitude={latitude} longitude={longitude} timezone={timezone} sightings={sightings} />
         </Tabs.Panel>
         <Tabs.Panel value="photos" className="grid gap-4">
           <PhotosPage />

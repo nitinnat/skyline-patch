@@ -253,17 +253,19 @@ def expected_footing(found: Outlook, stage: Stage, today: date) -> Footing | Non
     return footing_on(found, named[1])
 
 
-def expected_line(found: Outlook, stage: Stage, fruiting: bool, today: date) -> str | None:
-    def around(day: date) -> str:
-        footing = footing_on(found, day)
-        if found.seasonal or footing is Footing.seasons:
-            named, year = f"{day:%B}", f" {day.year}"
-        elif footing is Footing.records:
-            named, year = f"{PARTS[min((day.day - 1) // 10, 2)]} {day:%B}", f" {day.year}"
-        else:
-            named, year = f"{day:%B} {day.day}", f", {day.year}"
-        return named if day.year == today.year else named + year
+def around(found: Outlook, day: date, today: date) -> str:
+    """`day` named only as closely as what it rests on allows."""
+    footing = footing_on(found, day)
+    if found.seasonal or footing is Footing.seasons:
+        named, year = f"{day:%B}", f" {day.year}"
+    elif footing is Footing.records:
+        named, year = f"{PARTS[min((day.day - 1) // 10, 2)]} {day:%B}", f" {day.year}"
+    else:
+        named, year = f"{day:%B} {day.day}", f", {day.year}"
+    return named if day.year == today.year else named + year
 
+
+def expected_line(found: Outlook, stage: Stage, fruiting: bool, today: date) -> str | None:
     first, crop = "" if found.seasonal else "first ", "fruit" if fruiting else "harvest"
     if found.all_year:
         return f"{crop} through the year"
@@ -272,7 +274,7 @@ def expected_line(found: Outlook, stage: Stage, fruiting: bool, today: date) -> 
         return None
     what, day = named
     if what == "harvest":
-        return f"{first}{crop} around {around(day)}"
+        return f"{first}{crop} around {around(found, day, today)}"
     if what == "flowers":
-        return f"{first}flowers around {around(day)}"
-    return f"{'picking' if fruiting else 'harvest'} time, until around {around(day)}"
+        return f"{first}flowers around {around(found, day, today)}"
+    return f"{'picking' if fruiting else 'harvest'} time, until around {around(found, day, today)}"

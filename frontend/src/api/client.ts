@@ -18,6 +18,7 @@ import type {
   Decoration,
   FarmOut,
   FedOut,
+  Firsts,
   Furniture,
   Garden,
   GardenCreate,
@@ -174,6 +175,7 @@ export const api = {
   markSeasonSeen: (season: string) => request('/season/seen', jsonBody('POST', { season })),
   getHarvests: () => json<Harvests>('/harvests'),
   getAlmanac: () => json<Almanac>('/almanac'),
+  getFirsts: () => json<Firsts>('/firsts'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
   getPostcards: () => json<Postcard[]>('/postcards'),

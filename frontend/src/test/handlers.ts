@@ -3,6 +3,7 @@ import { setupServer } from 'msw/node'
 import type {
   AccessOut,
   Almanac,
+  Firsts,
   Asking,
   Area,
   CodeLeft,
@@ -1076,6 +1077,16 @@ export const demoPhotos: PhotosPage = {
   areas: [{ id: 1, name: 'Front yard' }],
 }
 
+export const demoFirsts: Firsts = {
+  year: 2026,
+  first_frost: '2026-11-02',
+  first_snow: null,
+  last_first_frost: '2025-10-27',
+  first_flower: { name: 'basil', on: '2026-05-20' },
+  first_harvest: { name: 'tomato', on: '2026-07-04' },
+  bloom: { name: 'rosemary', on: '2027-06-01', around: 'June 2027' },
+}
+
 // A year and a half of measured days: a settled 2025 frost year and a 2026 still running.
 export const demoAlmanac: Almanac = {
   measured_days: 420,
@@ -1224,6 +1235,7 @@ export const handlers = [
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
+  http.get('/api/firsts', () => HttpResponse.json(demoFirsts)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),

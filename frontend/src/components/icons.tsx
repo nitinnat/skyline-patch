@@ -229,6 +229,21 @@ export const SkyIcon = (p: IconProps) => (
   </Line>
 )
 
+export const MeteorIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M4 4l9 9M9 3.5l6 6M3.5 9l6 6" />
+    <circle cx="17" cy="17" r="2.8" />
+  </Line>
+)
+
+export const CalendarIcon = (p: IconProps) => (
+  <Line {...p}>
+    <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+    <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+    <path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
+  </Line>
+)
+
 export const GuideIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M12 6.6c-1.9-1.3-4.4-1.9-8-1.9v12.7c3.6 0 6.1.6 8 1.9 1.9-1.3 4.4-1.9 8-1.9V4.7c-3.6 0-6.1.6-8 1.9z" />
