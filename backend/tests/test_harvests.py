@@ -373,7 +373,7 @@ async def test_the_journal_counts_picks_and_dates_the_first_fruit(client, sessio
     body = await journal(client, pepper)
 
     assert body["milestones"] == [{"kind": "first_fruit", "day": "2026-01-03", "stage": None}]
-    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 0, "harvests": 3, "picked": None}
+    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 0, "harvests": 3, "picked": None, "fed": 0}
 
 
 async def test_the_journal_totals_the_fruit_counted_apart_from_the_harvests(client, session, pot, pepper):
@@ -381,7 +381,7 @@ async def test_the_journal_totals_the_fruit_counted_apart_from_the_harvests(clie
         await log(session, pot, LogAction.picked, at(date(2026, 1, day)), pepper, amount=amount)
 
     assert (await journal(client, pepper))["totals"] == {
-        "watered": 0, "sheltered": 0, "photos": 0, "harvests": 3, "picked": 16,
+        "watered": 0, "sheltered": 0, "photos": 0, "harvests": 3, "picked": 16, "fed": 0,
     }
 
 

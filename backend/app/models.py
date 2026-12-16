@@ -100,6 +100,7 @@ class LogAction(StrEnum):
     potted_up = "potted_up"
     planted_out = "planted_out"
     noted = "noted"
+    fed = "fed"
 
 
 def str_enum(enum: type[StrEnum]) -> Enum:

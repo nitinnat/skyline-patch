@@ -557,7 +557,7 @@ test('Journal in the pot sheet opens that plant’s journal, which clears its mi
         plant: { id: Number(params.id), pot_id: BASIL, name: 'Basil', variety: null, species: 'Basil', stage: 'growing', yard: 'Balcony', since: null },
         photos: [],
         milestones: [],
-        totals: { watered: 0, sheltered: 0, photos: 0, harvests: 0, picked: null },
+        totals: { watered: 0, sheltered: 0, photos: 0, harvests: 0, picked: null, fed: 0 },
         threads: [],
       }),
     ),

@@ -18,8 +18,8 @@ from app.quests.economy import EARLY_WATER_NUDGE, MAX_FACTOR, MIN_FACTOR, SOIL_W
 from app.quests.photos import MEDIA_URL, photo_url
 from app.quests.rules import DAY, rest_reason
 from app.quests.schemas import (
-    ActionOut, AnsweredOut, AnswerAllOut, CompleteIn, HistoryEntry, NotedOut, PotPhotoOut, UndoOut, WaterAllIn,
-    WaterIn,
+    ActionOut, AnsweredOut, AnswerAllOut, CompleteIn, FedOut, HistoryEntry, NotedOut, PotPhotoOut, UndoOut,
+    WaterAllIn, WaterIn,
 )
 from app.quests.sync import MOVES, WETTINGS, Synced
 
@@ -49,6 +49,7 @@ ALREADY_UNDONE = "That was already undone."
 MOIST = "Logged. The soil was probably still moist, so no coins this time."
 UNASKED = "Logged. No quest asked for this, so no coins this time."
 WATERED_ON = "Logged as watered {}."
+FED = "Logged as fed {}."
 ANSWERS = {
     QuestKind.water: {"watered": LogAction.watered},
     QuestKind.protect: {"done": LogAction.sheltered},
@@ -108,18 +109,28 @@ async def add_answer(session: AsyncSession, garden: Garden, now: datetime, at: d
     return log_id
 
 
-def watered_at(garden: Garden, today: date, on: date, now: datetime) -> tuple[datetime, ColumnElement[bool]]:
-    """Use the end of an earlier garden day so plants added that day share the pot's watering in their journals."""
+def care_at(garden: Garden, today: date, on: date, now: datetime, care: str) -> datetime:
+    """Use the end of an earlier garden day so plants added that day share the pot's care in their journals."""
     if not today - EARLIER_DAYS * DAY <= on <= today:
-        raise HTTPException(422, f"A watering can be logged for today or up to {EARLIER_DAYS} days back.")
-    if on == today:
-        return now, and_(CareLog.action.in_(WETTINGS), CareLog.created_at >= now - DUPLICATE_WINDOW)
+        raise HTTPException(422, f"A {care} can be logged for today or up to {EARLIER_DAYS} days back.")
+    return now if on == today else datetime.combine(on, time.max, ZoneInfo(garden.timezone))
+
+
+def on_day(garden: Garden, on: date) -> ColumnElement[bool]:
     zone = ZoneInfo(garden.timezone)
-    start = datetime.combine(on, time(), zone)
-    end = datetime.combine(on + DAY, time(), zone)
-    return datetime.combine(on, time.max, zone), and_(
-        CareLog.action == LogAction.watered, CareLog.created_at >= start, CareLog.created_at < end
-    )
+    start, end = (datetime.combine(day, time(), zone) for day in (on, on + DAY))
+    return and_(CareLog.created_at >= start, CareLog.created_at < end)
+
+
+def earlier(on: date, today: date) -> str:
+    return "today" if on == today else "yesterday" if on == today - DAY else f"on {on:%A}"
+
+
+def watered_at(garden: Garden, today: date, on: date, now: datetime) -> tuple[datetime, ColumnElement[bool]]:
+    at = care_at(garden, today, on, now, "watering")
+    if on == today:
+        return at, and_(CareLog.action.in_(WETTINGS), CareLog.created_at >= now - DUPLICATE_WINDOW)
+    return at, and_(CareLog.action == LogAction.watered, on_day(garden, on))
 
 
 async def planted_since(session: AsyncSession, pot_ids: Select | list[int]) -> datetime | None:
@@ -194,7 +205,7 @@ async def water_pot(
     else:
         coins, xp = (await session.execute(balance)).one()
         if on < synced.today:
-            message = WATERED_ON.format("yesterday" if on == synced.today - DAY else f"on {on:%A}")
+            message = WATERED_ON.format(earlier(on, synced.today))
         elif body.answer == "watered" and rest_reason(facts, synced.weather, synced.today) is not None:
             message = MOIST
         elif body.answer == "watered":
@@ -493,6 +504,28 @@ async def add_pot_note(session: AsyncSession, garden: Garden, pot: Pot, note: st
     log_id = await add_log(session, garden, now, pot_id=pot.id, plant_id=plant_id, action=LogAction.noted, note=note)
     logger.info("[note] pot=%s plant=%s log=%s chars=%s", pot.id, plant_id, log_id, len(note))
     return NotedOut(log_id=log_id)
+
+
+# One feed a garden day: a second tap that day finds the first. A feed pays nothing and opens or closes no quest.
+async def feed_pot(session: AsyncSession, garden: Garden, pot: Pot, on: date | None, now: datetime) -> FedOut:
+    today = garden_today(garden.timezone, now)
+    on = on or today
+    at = care_at(garden, today, on, now, "feed")
+    await lock_pots(session, [pot.id])
+    planted = await planted_since(session, [pot.id])
+    if planted is None:
+        raise HTTPException(409, "This pot has no plant.")
+    check_planted_by(garden, planted, on)
+    log_id = await session.scalar(
+        select(CareLog.id).where(CareLog.pot_id == pot.id, CareLog.action == LogAction.fed, on_day(garden, on)).limit(1)
+    )
+    if log_id is None:
+        plant_id = pot.plants[0].id if len(pot.plants) == 1 else None
+        log_id = await add_answer(session, garden, now, at, {}, pot_id=pot.id, plant_id=plant_id, action=LogAction.fed)
+    logger.info("[feed] pot=%s on=%s log=%s", pot.id, on, log_id)
+    return FedOut(
+        log_id=log_id, can_undo=await can_undo(session, garden, log_id, now), message=FED.format(earlier(on, today))
+    )
 
 
 # A pick of fruit can say how many it took, unless it was the lot: that pick ended the plant in its own transaction.

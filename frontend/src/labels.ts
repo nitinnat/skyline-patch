@@ -70,6 +70,7 @@ export const ACTION_LABELS: Record<LogAction, string> = {
   potted_up: 'Potted up',
   planted_out: 'Planted out in a bed',
   noted: 'Note',
+  fed: 'Fed',
 }
 
 export const SYMPTOM_LABELS: Record<Symptom, string> = {
@@ -125,6 +126,20 @@ export function careWords({ action, note }: Pick<HistoryEntry, 'action' | 'note'
 }
 
 const DAY_MS = 86_400_000
+
+export const ago = (days: number) =>
+  days === 0
+    ? 'today'
+    : days === 1
+      ? 'yesterday'
+      : days < 14
+        ? `${days} days ago`
+        : days < 60
+          ? `${Math.floor(days / 7)} weeks ago`
+          : `${Math.floor(days / 30)} months ago`
+
+export const lastFed = (on: string | null, today: string) =>
+  on ? `Last fed ${ago((Date.parse(today) - Date.parse(on)) / DAY_MS)}` : 'No feed logged yet'
 
 export function dayLabel(at: string, today: string, timeZone: string) {
   const days =

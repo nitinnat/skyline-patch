@@ -16,6 +16,7 @@ import type {
   FarmBed,
   Decoration,
   FarmOut,
+  FedOut,
   Furniture,
   Garden,
   GardenCreate,
@@ -153,6 +154,7 @@ export const api = {
   waterAll: (questIds: number[], on?: string) =>
     send<AnswerAllOut>('POST', '/quests/water/answer-all', { quest_ids: questIds, on }),
   undoAnswers: (logIds: number[]) => send<UndoOut>('POST', '/answers/undo', { log_ids: logIds }),
+  feedPot: (potId: number, on?: string) => send<FedOut>('POST', `/pots/${potId}/fed`, { on }),
   addPotNote: (potId: number, note: string) => send<{ log_id: number }>('POST', `/pots/${potId}/note`, { note }),
   addPotPhoto: (potId: number, file: File) => upload(`/pots/${potId}/photo`, file),
   addPlantPhoto: (plantId: number, file: File) => upload(`/plants/${plantId}/photo`, file),

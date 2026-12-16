@@ -65,11 +65,11 @@ def frost_night(shelter: list[tuple[date, bool]], frosts: Iterable[date]) -> dat
     return None
 
 
-def noticed(plant: Plant, symptom: str, day: date) -> CareThread:
+def noticed(plant: Plant, symptom: str, day: date, fed: date | None) -> CareThread:
     return CareThread(
         noticed_on=day,
         symptom=symptom,
-        tip=care_tip(symptom, plant.name, plant.care_profile),
+        tip=care_tip(symptom, plant.name, plant.care_profile, fed and (day - fed).days),
         check_back_on=day + timedelta(days=CHECK_BACK_DAYS),
     )
 
@@ -82,6 +82,7 @@ def tell(
     reached = {stage}
     photos, milestones, shelter, threads, waterings = [], [], [], [], []
     watered, harvests, picked = earlier.watered, earlier.harvests, None
+    fed, feeds = None, 0
     for log in logs:
         day = log.created_at.astimezone(zone).date()
         match log.action:
@@ -107,10 +108,12 @@ def tell(
                 if harvests == 1:
                     kind = "first_fruit" if plant.care_profile.category is Category.fruiting else "first_harvest"
                     milestones.append(Milestone(kind=kind, day=day, log_id=log.id))
+            case LogAction.fed:
+                fed, feeds = day, feeds + 1
             case LogAction.photo:
                 photos.append(JournalPhoto(id=log.id, url=photo_url(log.photo_path), day=day, stage=stage))
             case LogAction.noticed:
-                threads.append(noticed(plant, log.note, day))
+                threads.append(noticed(plant, log.note, day, fed))
             case LogAction.looked_better | LogAction.looked_same | LogAction.looked_worse if (
                 threads and threads[-1].outcome is None
             ):
@@ -125,7 +128,7 @@ def tell(
         milestones.append(Milestone(kind="year", day=a_year_on(since)))
     milestones.sort(key=lambda milestone: milestone.day)
     totals = CareTotals(watered=watered, sheltered=sum(inside for _, inside in shelter), photos=len(photos),
-                        harvests=harvests, picked=picked)
+                        harvests=harvests, picked=picked, fed=feeds)
     return Story(since, photos, milestones, totals, threads, list(reversed(waterings[-RECENT_WATERINGS:])))
 
 
@@ -177,6 +180,12 @@ async def logged_before(
         for owns in OWNS
     )
     return dict((await session.execute(select(Plant.id, named + on_its_pot).where(Plant.id.in_(plants)))).all())
+
+
+async def last_fed(session: AsyncSession, garden: Garden, plant: Plant) -> date | None:
+    feeds = owned_logs(garden, [plant], CareLog.action == LogAction.fed).subquery()
+    at = await session.scalar(select(func.max(feeds.c.created_at)))
+    return at and garden_today(garden.timezone, at)
 
 
 async def frost_days(session: AsyncSession, garden: Garden) -> set[date]:
