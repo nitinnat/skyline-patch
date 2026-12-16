@@ -10,7 +10,7 @@ import { createFinishes } from './shell'
 
 const finishes = createFinishes()
 const glows = { shade: new THREE.MeshStandardMaterial(), ember: new THREE.MeshStandardMaterial(), flame: new THREE.MeshBasicMaterial() }
-const stored = (count: number) => Array.from({ length: count }, (_, k) => ({ id: k + 1, item_key: 'bistro_set', x: null, y: null, turns: 0 }))
+const stored = (count: number) => Array.from({ length: count }, (_, k) => ({ id: k + 1, item_key: 'bistro_set', x: null, y: null, turns: 0, lit: true }))
 
 beforeEach(async () => {
   serveModels('models/workshop/', 'models/interiors/')
