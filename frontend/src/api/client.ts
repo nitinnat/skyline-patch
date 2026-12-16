@@ -8,6 +8,7 @@ import type {
   AreaPatch,
   Asking,
   Batch,
+  Brood,
   CodeLeft,
   BuyOut,
   BuyPieceOut,
@@ -33,6 +34,7 @@ import type {
   Landscaped,
   LandscapeTile,
   Larder,
+  Memory,
   OnlinePlant,
   PantryJar,
   Opened,
@@ -197,6 +199,7 @@ export const api = {
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
   getAlmanac: () => json<Almanac>('/almanac'),
   getFirsts: () => json<Firsts>('/firsts'),
+  getOnThisDay: () => json<{ memories: Memory[] }>('/on-this-day'),
   getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
@@ -238,6 +241,8 @@ export const api = {
     send<{ plant_id: number; planted: number; left: number }>('POST', `/greenhouse/sowings/${plantId}/plant-out`, body),
   getSightings: () => json<Sighting[]>('/farm/sightings'),
   recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
+  getBroods: () => json<Brood[]>('/farm/broods'),
+  layBrood: (kind: string, plantId: number) => send<Brood[]>('POST', '/farm/broods', { kind, plant_id: plantId }),
   getAccess: async () => {
     const asking = await json<Asking>('/pairing')
     keepReadPass(asking.read_pass)
