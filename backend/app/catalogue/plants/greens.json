@@ -974,13 +974,15 @@
       "germinate_days": [7, 15],
       "transplant_days": [21, 42],
       "harvest_days": [70, 85],
+      "whole_plant": "cut",
       "sources": [
         "https://www.purdue.edu/hla/sites/yardandgarden/lettuce-cool-crop-for-indiana-gardens/",
         "https://www.aces.edu/blog/topics/lawn-garden/growing-lettuce-in-spring-or-fall/",
         "https://www.westcoastseeds.com/blogs/how-to-grow/grow-lettuce",
         "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
         "https://extension.rutgers.edu/fs787/",
-        "https://fedcoseeds.com/seeds/veggie-chart"
+        "https://fedcoseeds.com/seeds/veggie-chart",
+        "https://www.ctahr.hawaii.edu/oc/freepubs/pdf/res-164.pdf"
       ]
     }
   },
