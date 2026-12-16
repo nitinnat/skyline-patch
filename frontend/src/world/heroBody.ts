@@ -142,13 +142,9 @@ export function sculptedFigure(model: Model, outfit: Outfit, beard: boolean): Fi
   mesh.receiveShadow = true
   mesh.frustumCulled = false
   mesh.renderOrder = 2
-  const ghost = new THREE.SkinnedMesh(mesh.geometry, behind)
-  ghost.bind(mesh.skeleton, mesh.bindMatrix)
-  ghost.frustumCulled = false
-  ghost.renderOrder = 1
-  ghost.visible = false
   const root = new THREE.Group()
-  root.add(mesh, ghost)
+  root.add(mesh)
+  let ghost: THREE.SkinnedMesh | null = null
   // The skeleton's bone texture is his alone, and goes when he is taken out of his scene.
   root.addEventListener('removed', () => mesh.skeleton.dispose())
 
@@ -197,7 +193,14 @@ export function sculptedFigure(model: Model, outfit: Outfit, beard: boolean): Fi
       eyes.scale.y = shut ? 0.1 : 1
     },
     seeThrough(on) {
-      ghost.visible = on
+      if (on && !ghost) {
+        ghost = new THREE.SkinnedMesh(mesh.geometry, behind)
+        ghost.bind(mesh.skeleton, mesh.bindMatrix)
+        ghost.frustumCulled = false
+        ghost.renderOrder = 1
+        root.add(ghost)
+      }
+      if (ghost) ghost.visible = on
     },
     spout: (into) => can.localToWorld(into.copy(SPOUT)),
   }

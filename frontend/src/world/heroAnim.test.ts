@@ -115,7 +115,7 @@ describe('poses', () => {
     const poses = Array.from({ length: 100 }, (_, k) => poseAt('walk', 0, { cycle: k / 100, speed: STROLL, since: 0 }))
     expect(poses[0].kneeL).toBeLessThan(0.35)
     for (const pose of poses) {
-      expect(Math.max(pose.kneeL, pose.kneeR)).toBeLessThan(1.35)
+      expect(Math.max(pose.kneeL, pose.kneeR)).toBeLessThan(1.45)
       expect(Math.min(pose.legL, pose.legR)).toBeGreaterThan(-0.7)
       expect(pose.elbowR - pose.armRX).toBeLessThan(1.2)
       expect(pose.elbowL - pose.armLX).toBeLessThan(1.2)

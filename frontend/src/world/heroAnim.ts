@@ -176,9 +176,9 @@ function leg(stride: Gait, speed: number, cycle: number, hips: number) {
     const to = front - TOE
     const pull = (-speed * (2 - planted)) / cadence
     const [a, b] = [u * u * (3 - 2 * u), u * u * (u - 1)]
-    z = from + (to - from) * a + 0.15 * pull * (u * (1 - u) ** 2) + 0.25 * pull * b
+    z = from + (to - from) * a + 0.25 * pull * (u * (1 - u) ** 2) + 0.35 * pull * b
     pitch = PUSH * (1 - smooth(0, 0.55, u)) - 0.2 * Math.sin(Math.PI * smooth(0.55, 1, u))
-    const lift = 0.03 * Math.sin(Math.PI * u) + (0.05 + 0.015 * speed) * Math.sin(Math.PI * u ** 0.8) ** 2
+    const lift = 0.05 * Math.sin(Math.PI * u) + (0.05 + 0.015 * speed) * Math.sin(Math.PI * u ** 0.8) ** 2
     y = ANKLE + (ANKLE * (Math.cos(PUSH) - 1) + TOE * Math.sin(PUSH)) * (1 - smooth(0, 0.35, u)) + lift
   }
   const below = hips - y

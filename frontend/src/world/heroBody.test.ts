@@ -41,7 +41,7 @@ function changed(name: string, change: (node: Node) => void) {
 
 const drawn = (hero: Hero) => {
   const meshes: THREE.Mesh[] = []
-  hero.object.traverseVisible((part) => part instanceof THREE.Mesh && meshes.push(part))
+  hero.object.traverse((part) => part instanceof THREE.Mesh && meshes.push(part))
   return meshes
 }
 const sculpted = (hero: Hero) => {
@@ -182,21 +182,25 @@ test('while something stands in front of him he shows through it: a stippled twi
   const hero = await buildHero({ outfit: 'everyday', beard: true })
   const scene = new THREE.Scene().add(hero.object)
   const mesh = sculpted(hero)
-  const skinned: THREE.SkinnedMesh[] = []
-  hero.object.traverse((part) => part instanceof THREE.SkinnedMesh && skinned.push(part))
-  const twin = skinned.find((part) => part !== mesh) ?? mesh
-  const render = () => mesh.onBeforeRender(Object.create(THREE.WebGLRenderer.prototype), scene, new THREE.PerspectiveCamera(), mesh.geometry, mesh.material, null)
+  const skinned = () => {
+    const found: THREE.SkinnedMesh[] = []
+    hero.object.traverse((part) => part instanceof THREE.SkinnedMesh && found.push(part))
+    return found
+  }
+  const render = () => mesh.onBeforeRender(Object.create(THREE.WebGLRenderer.prototype), scene, new THREE.PerspectiveCamera(), mesh.geometry, mesh.material, new THREE.Group())
 
+  render()
+  expect(skinned(), 'none until something stands in front of him').toEqual([mesh])
+
+  scene.userData.behind = true
+  render()
+  const twin = skinned().find((part) => part !== mesh) ?? mesh
   expect(twin).not.toBe(mesh)
-  expect(twin.visible).toBe(false)
+  expect(twin.visible).toBe(true)
   expect([twin.geometry, twin.skeleton]).toEqual([mesh.geometry, mesh.skeleton])
   expect(twin.material).toMatchObject({ depthFunc: THREE.GreaterDepth, depthWrite: false, alphaHash: true })
   expect(twin.renderOrder).toBeLessThan(mesh.renderOrder)
   expect(twin.castShadow).toBe(false)
-
-  scene.userData.behind = true
-  render()
-  expect(twin.visible).toBe(true)
 
   scene.userData.behind = false
   render()
