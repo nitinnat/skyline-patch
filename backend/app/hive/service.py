@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.clock import garden_today
 from app.hive.models import Hive
 from app.models import Area, AreaKind, Garden, OwnedDecoration, Plant, Pot, Stage
-from app.weather.client import DayWeather
+from app.weather.client import PAST_DAYS, DayWeather
 from app.weather.service import measured_here, stored_days
 
 logger = logging.getLogger(__name__)
@@ -58,18 +58,23 @@ async def has_hive(session: AsyncSession, garden: Garden) -> bool:
 
 async def tended(session: AsyncSession, garden: Garden, today: date) -> tuple[Hive, int, DayWeather | None]:
     """The hive with the honey of every measured flying day since it was last read added, each day's at the bloom
-    count now. A day not yet measured is added once a later forecast brings it."""
+    count now. A day not yet measured is added once a later forecast brings it: the count stops short of it while a
+    forecast can still bring it, PAST_DAYS back, and passes over one older than that."""
     if not await has_hive(session, garden):
         raise HTTPException(404, "No hive placed.")
     await session.execute(insert(Hive).values(garden_id=garden.id, since=today).on_conflict_do_nothing())
     hive = await session.scalar(select(Hive).where(Hive.garden_id == garden.id).with_for_update())
     blooms = await blooms_outdoors(session, garden)
     days = await stored_days(session, garden, hive.since, today, measured_here(garden))
-    past = [day for on, day in days.items() if on < today]
+    lost = today - timedelta(days=PAST_DAYS)
+    past: list[DayWeather] = []
+    on = hive.since
+    while on < today and (on in days or on < lost):
+        past += [days[on]] if on in days else []
+        on += timedelta(days=1)
     flown = [day for day in past if flying(day)]
-    if past:
-        hive.honey = min(HOLDS, hive.honey + made(blooms) * len(flown))
-        hive.since = past[-1].day + timedelta(days=1)
+    hive.honey = min(HOLDS, hive.honey + made(blooms) * len(flown))
+    hive.since = on
     logger.info(
         "[tended] garden=%s blooms=%s days=%s flown=%s honey=%.2f since=%s",
         garden.id, blooms, len(past), len(flown), hive.honey, hive.since,

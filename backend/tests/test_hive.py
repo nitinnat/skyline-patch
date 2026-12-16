@@ -91,6 +91,24 @@ async def test_a_day_not_yet_measured_is_added_when_it_arrives(client, session, 
     assert (await client.get("/api/farm/hive")).json()["honey"] == pytest.approx(0.3)
 
 
+async def test_a_day_stored_after_a_later_one_was_read_still_counts_once(client, session, garden, hive, blooming):
+    await started(session, garden, 3)
+    await weather(session, garden, {3: (70, 0), 1: (70, 0)})
+    assert (await client.get("/api/farm/hive")).json()["honey"] == pytest.approx(0.1)
+    await weather(session, garden, {2: (70, 0)})
+
+    assert (await client.get("/api/farm/hive")).json()["honey"] == pytest.approx(0.3)
+    assert (await client.get("/api/farm/hive")).json()["honey"] == pytest.approx(0.3)
+
+
+async def test_a_gap_no_forecast_can_fill_any_more_is_passed_over(client, session, garden, hive, blooming):
+    await started(session, garden, 40)
+    await weather(session, garden, {40: (70, 0), 2: (70, 0), 1: (70, 0)})
+
+    assert (await client.get("/api/farm/hive")).json()["honey"] == pytest.approx(0.1)
+    assert await session.scalar(select(Hive.since)) == TODAY - timedelta(days=30)
+
+
 async def test_blooms_indoors_are_out_of_the_bees_reach(client, session, garden, hive, area, blooming):
     area.kind = AreaKind.indoor
     await session.commit()
