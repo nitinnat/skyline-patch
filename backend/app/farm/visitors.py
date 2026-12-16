@@ -28,4 +28,9 @@ VISITORS = (
     "bumblebee",
     "flower_fly",
     "green_darner",
+    "eastern_cottontail",
+    "eastern_chipmunk",
+    "gray_squirrel",
+    "american_toad",
+    "green_frog",
 )
