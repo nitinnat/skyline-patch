@@ -6,6 +6,7 @@ import { server } from '../test/handlers'
 import { heroFiles } from '../test/hero'
 import { serveModels } from '../test/models'
 import type { Hero } from './hero'
+import { SEEN_THROUGH } from './heroBody'
 
 beforeEach(() => serveModels('models/hero/'))
 
@@ -195,16 +196,18 @@ test('while something stands in front of him he shows through it: a stippled twi
   scene.userData.behind = true
   render()
   const twin = skinned().find((part) => part !== mesh) ?? mesh
+  const drawnAs = twin.parent ?? twin
   expect(twin).not.toBe(mesh)
-  expect(twin.visible).toBe(true)
+  expect(drawnAs.visible).toBe(true)
   expect([twin.geometry, twin.skeleton]).toEqual([mesh.geometry, mesh.skeleton])
   expect(twin.material).toMatchObject({ depthFunc: THREE.GreaterDepth, depthWrite: false, alphaHash: true })
-  expect(twin.renderOrder).toBeLessThan(mesh.renderOrder)
+  expect(drawnAs).toBeInstanceOf(THREE.Group)
+  expect(drawnAs.renderOrder, 'after the pots in front of him, before the rest of the scene').toBe(SEEN_THROUGH + 1)
   expect(twin.castShadow).toBe(false)
 
   scene.userData.behind = false
   render()
-  expect(twin.visible).toBe(false)
+  expect(drawnAs.visible).toBe(false)
 })
 
 test('a gardener taken out of his scene frees his skeleton but leaves the mesh the next one draws from', async () => {

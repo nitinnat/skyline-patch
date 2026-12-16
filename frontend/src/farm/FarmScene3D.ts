@@ -595,6 +595,7 @@ export class FarmScene3D implements Surface {
 
   private setGlow(level: number) {
     this.glow.set(level)
+    this.landscape.glow(level)
     for (const board of this.boards) board.emissiveIntensity = 0.12 + 0.6 * level
   }
 

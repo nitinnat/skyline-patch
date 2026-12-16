@@ -196,10 +196,10 @@ function drawable([file, part, build]: (typeof PARTS)[string]) {
   return geometry
 }
 
-// Leaves let a little light through, so foliage glows faintly in its own colour wherever light falls on it: by day it
-// barely shows, but by night it keeps a hedge's or a shrub's sides from going black.
+// By night foliage glows faintly in its own colour, so a hedge's or a shrub's sides do not go black. By day it does not
+// glow at all: `glow` follows the scene's night glow.
 function foliage() {
-  const material = new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true, emissive: LEAF_LIGHT })
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true, emissive: LEAF_LIGHT, emissiveIntensity: 0 })
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
@@ -258,6 +258,10 @@ export class Landscape {
       this.surfaces.set(kind, material)
     }
     return material
+  }
+
+  glow(level: number) {
+    this.leaves.emissiveIntensity = level
   }
 
   set(farm: FarmOut) {

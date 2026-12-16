@@ -1,8 +1,9 @@
 import * as THREE from 'three'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { demoFarm } from '../test/handlers'
 import type { FarmPot } from '../api/types'
 import { FarmCamera, spanning } from './farmCamera'
+import { SEEN_THROUGH } from '../world/heroBody'
 import { heightOf, inFront, Sightline, sinkMarkers } from './sightline'
 
 // The owner's west yard: brinjal, chilli, okra and banana pepper in one north-south column under bells and fleece, the
@@ -120,10 +121,30 @@ test('the quest marker of a pot the gardener stands behind sinks out of sight, a
 
   expect(marker('okra')?.visible).toBe(false)
   for (const name of ['brinjal', 'capsicum']) expect(marker(name)?.scale.x).toBe(1)
+  expect([models.get(ROW.indexOf(pot('okra')))?.renderOrder, marker('okra')?.renderOrder], 'drawn before his see-through twin').toEqual([
+    SEEN_THROUGH,
+    SEEN_THROUGH,
+  ])
+  expect(models.get(ROW.indexOf(pot('capsicum')))?.renderOrder).toBe(0)
 
   expect(sinkMarkers(new THREE.Vector3(10, 0, 20), pots, models, cam, 0)).toBe(false)
   settle(new THREE.Vector3(10, 0, 20))
 
   expect(marker('okra')?.visible).toBe(true)
   expect(marker('okra')?.scale.x).toBeCloseTo(1)
+  expect([models.get(ROW.indexOf(pot('okra')))?.renderOrder, marker('okra')?.renderOrder]).toEqual([0, 0])
+})
+
+test('each frame only the pots near the gardener are measured, however big the garden', () => {
+  const pots = ROW.map((one, id) => farmPot(id, one))
+  const models = new Map(ROW.map((one, id) => [id, model(one, new THREE.MeshStandardMaterial())]))
+  const cam = sheetOpen('okra')
+  const measured = vi.spyOn(THREE.Box3.prototype, 'setFromObject')
+
+  sinkMarkers(new THREE.Vector3(10, 0, 20), pots, models, cam, 1 / 60)
+  expect(measured).not.toHaveBeenCalled()
+
+  sinkMarkers(new THREE.Vector3(24.5, 0, 11.8), pots, models, cam, 1 / 60)
+  expect(measured.mock.calls.length).toBeGreaterThan(0)
+  measured.mockRestore()
 })
