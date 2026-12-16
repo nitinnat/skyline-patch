@@ -132,7 +132,7 @@ WOODEN = (
     Made("bean_tepee", "Bean tepee", 0, 0, False, bundles=3),
     Made("rustic_bench", "Rustic bench", 0, 0, False, 2, 1, bundles=4),
 )
-MADE = (CANDLES, *WOODEN)
+MADE = (*WOODEN, CANDLES)
 MADE_BY_KEY = {piece.key: piece for piece in MADE}
 SHOP = {item.key: item for item in CATALOGUE}
 ITEMS = SHOP | {landmark.key: landmark for landmark in LANDMARKS} | MADE_BY_KEY

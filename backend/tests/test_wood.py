@@ -61,7 +61,7 @@ async def test_making_a_piece_takes_its_bundles_and_puts_it_in_the_shed_once_per
 
     assert first.status_code == 201, first.text
     assert again.json()["decoration"] == first.json()["decoration"]
-    assert first.json()["decoration"] | {"id": 0} == {"id": 0, "item_key": "willow_obelisk", "x": None, "y": None, "turns": 0}
+    assert first.json()["decoration"] | {"id": 0} == {"id": 0, "item_key": "willow_obelisk", "x": None, "y": None, "turns": 0, "lit": True}
     assert again.json()["wood"]["bundles"] == 1
     assert await session.scalar(select(func.count(OwnedDecoration.id))) == 1
     assert "[make_piece]" in caplog.text
