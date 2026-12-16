@@ -26,6 +26,11 @@ const FURNISHED: FurnitureKey[] = [
   'bird_table',
   'string_lights',
   'sundial_planter',
+  'heron_statue',
+  'armillary',
+  'pergola',
+  'fountain',
+  'gazebo',
 ]
 // The authored pieces drawn in the living decorations' shared layers, beside the code-built model each replaces.
 const LIVING = [

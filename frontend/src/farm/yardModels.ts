@@ -13,7 +13,8 @@ import { loadLettering } from './lettering'
 // The balcony's pieces authored in Blender by `assets/yards/rebuild.sh`, each under a node of its own in one file, kept
 // for the life of the page: planks one to four tiles long, the deck's fascia and its corner, three walkway pavers, the
 // kerb and its corner, the railing's post and span, the gate, the name board, its stand and the plate its name is
-// painted on, and the farm path's pieces, two of each, with the gap the path leaves in the walkway's kerb.
+// painted on, the farm path's pieces, two of each, with the gap the path leaves in the walkway's kerb, and the garden
+// fence's post and its span of two rails, one tile long, round a bed yard.
 export interface YardKit {
   planks: THREE.BufferGeometry[]
   fascia: THREE.BufferGeometry
@@ -29,6 +30,8 @@ export interface YardKit {
   plate: THREE.Box3
   path: Record<PathPiece, THREE.BufferGeometry[]>
   kerbGap: THREE.BufferGeometry
+  fencePost: THREE.BufferGeometry
+  fenceRail: THREE.BufferGeometry
 }
 
 const FILE = 'models/yards/balcony.glb'
@@ -60,6 +63,8 @@ async function fetchKit(): Promise<YardKit | undefined> {
     plate: new THREE.Box3().setFromObject(new THREE.Mesh(piece('Board_Sign'))),
     path: { end: paving('End'), straight: paving('Straight'), corner: paving('Corner'), tee: paving('Tee'), cross: paving('Cross') },
     kerbGap: body('KerbGap'),
+    fencePost: body('FencePost'),
+    fenceRail: body('FenceRail'),
   }
 }
 
