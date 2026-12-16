@@ -67,7 +67,17 @@ export const DECOR = [
   'sundial',
   'fire_pit',
 ] as const
-export const LANDMARKS = ['harvest_cairn', 'herb_drying_frame', 'skep_plinth', 'perch_post', 'keepers_lamp', 'milestone'] as const
+export const LANDMARKS = [
+  'harvest_cairn',
+  'herb_drying_frame',
+  'skep_plinth',
+  'perch_post',
+  'keepers_lamp',
+  'milestone',
+  'meadow_stile',
+  'seed_chest',
+  'trial_board',
+] as const
 export const PAVILION = ['pavilion_1', 'pavilion_2', 'pavilion_3', 'pavilion_4'] as const
 // The farm's working pieces, authored with no code-built piece of their own, as the landmarks are.
 export const WORKING = ['beehive'] as const

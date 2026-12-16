@@ -103,6 +103,9 @@ LANDMARKS = (
     Landmark("perch_post", "Perch post", 0, 0, False, project="bird_table"),
     Landmark("keepers_lamp", "Keeper's lamp stone", 0, 0, False, project="winter_keeper"),
     Landmark("milestone", "Settler's milestone", 0, 0, False, project="settled_in"),
+    Landmark("meadow_stile", "Meadow stile", 0, 0, False, project="wild_acre"),
+    Landmark("seed_chest", "Seed chest", 0, 0, False, project="seed_keeper"),
+    Landmark("trial_board", "Trial board", 0, 0, False, project="tested_first"),
 )
 LANDMARK_FOR = {landmark.project: landmark for landmark in LANDMARKS}
 # The Garden Year's pavilion: one piece, built up a stage for each season with a seasonal project claimed.
