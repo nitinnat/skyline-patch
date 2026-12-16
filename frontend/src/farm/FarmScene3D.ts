@@ -27,7 +27,7 @@ import { createBroodLayer } from '../world/broodLayer'
 import { hatching, placeBroods } from '../world/broods'
 import { hostsOf } from '../world/hosts'
 import { playMilestone } from '../world/milestone'
-import { reducedMotion } from '../world/motion'
+import { reducedMotion, sightOf } from '../world/motion'
 import { onPlantModel } from '../world/plantModels'
 import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
@@ -994,7 +994,7 @@ export class FarmScene3D implements Surface {
       this.grip = null
       return this.steer(clientX, clientY)
     }
-    if (this.meetAt(clientX, clientY)) return
+    if (this.meetAt(clientX, clientY) || this.rubAt(clientX, clientY)) return
     const picked = this.stage.pick(clientX, clientY, this.targets)
     const tile: Point | null = picked ? picked.userData.tile : this.tileUnder(clientX, clientY)
     if (tile) this.tapTile(tile)
@@ -1002,6 +1002,7 @@ export class FarmScene3D implements Surface {
 
   // The interact key acts on what he faces as a tap on it would.
   act() {
+    if (this.rubCat()) return
     const target = this.inReach.current
     if (target && !this.editing && this.placing === null) this.tapTile(target.act)
   }
@@ -1074,6 +1075,22 @@ export class FarmScene3D implements Surface {
       if (Math.hypot(x - clientX, y - clientY) < TAP_REACH && life.meet(c)) return true
     }
     return false
+  }
+
+  // He rubs the cat's belly if it is rolled over beside him, kneeling at its side.
+  private rubCat() {
+    const cat = this.cat
+    if (!cat || this.placing !== null || !cat.rub()) return false
+    const { x, z } = this.walker.body.position
+    const face = Math.atan2(cat.cat.x - x, cat.cat.z - z)
+    this.walker.act('pet', { at: { x: cat.cat.x - Math.sin(face) * 0.55, z: cat.cat.z - Math.cos(face) * 0.55 }, face })
+    return true
+  }
+
+  private rubAt(clientX: number, clientY: number) {
+    if (!this.cat) return false
+    const { x, y } = this.toClient(creatureAt.set(this.cat.cat.x, 0.2, this.cat.cat.z))
+    return Math.hypot(x - clientX, y - clientY) < TAP_REACH && this.rubCat()
   }
 
   setSightings(keys: string[]) {
@@ -2090,6 +2107,7 @@ export class FarmScene3D implements Surface {
       meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),
       about: (keys) => bridge.emit('visitors-about', keys),
       laid: ({ key }, { plant, plantId }) => bridge.emit('visitor-laid', { key, plant, plantId }),
+      sight: sightOf(this.stage.camera),
     })
     this.life.feel(this.weatherNow?.temperature_f ?? null)
     if (this.known) this.life.know(this.known)
@@ -2099,7 +2117,12 @@ export class FarmScene3D implements Surface {
     scene.add(this.homestead.group)
     this.settleHome()
     this.cat?.dispose()
-    this.cat = addCat(scene, this.catPlace, { hero: this.walker.body.position, sound: () => sfx.play('mew') })
+    this.cat = addCat(scene, this.catPlace, {
+      hero: this.walker.body.position,
+      sound: () => sfx.play('mew'),
+      wild: this.life,
+      sight: sightOf(this.stage.camera),
+    })
     this.weather?.dispose()
     this.weather = createWeather(this.stage, boundsOf(this.farm, 0, 14), { scale: 1 })
     if (this.weatherNow) this.weather.set(this.weatherNow)
