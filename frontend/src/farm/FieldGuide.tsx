@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useBroods, useSketches } from '../api/queries'
 import type { FarmOut, Sighting, Sketch } from '../api/types'
 import { Button } from '../components/ui'
@@ -7,14 +7,12 @@ import { DIETS, genusOf } from '../world/hosts'
 import { sketchesOf } from '../world/sketches'
 import { type Body, drewIt, hint, type Visitor, VISITORS } from '../world/visitors'
 import { yardAt } from './edit'
+import { QuietCountCard } from './QuietCount'
 import { SeenForRealForm, SeenForRealMark } from './SeenForReal'
 import { SketchStrip } from './Sketches'
+import { usePlates } from './usePlates'
 import { WhenToLook } from './WhenToLook'
 import { useVisitorsAbout } from './VisitorHint'
-
-// After the sheet has slid up, so drawing the plates never stutters its opening. They load with three.js, which the
-// page itself does not need.
-const PLATES_AFTER_MS = 480
 
 const SHELVES: { label: string; bodies: Body[]; noun: [string, string] }[] = [
   { label: 'Birds', bodies: ['bird'], noun: ['bird', 'birds'] },
@@ -165,22 +163,7 @@ export function FieldGuidePage({
   timezone: string
   farm: Pick<FarmOut, 'pots' | 'layout'>
 }) {
-  const [plates, setPlates] = useState<Map<string, string>>()
-  useEffect(() => {
-    let gone = false
-    const timer = setTimeout(
-      () => import('../world/portraits').then(async ({ portraits }) => {
-        if (gone) return
-        const images = await portraits()
-        if (!gone) setPlates(images)
-      }),
-      PLATES_AFTER_MS,
-    )
-    return () => {
-      gone = true
-      clearTimeout(timer)
-    }
-  }, [])
+  const plates = usePlates()
   const [logging, setLogging] = useState(false)
   const [logged, setLogged] = useState<string>()
   const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: timezone })
@@ -236,6 +219,7 @@ export function FieldGuidePage({
             )}
           </div>
         )}
+        <QuietCountCard onReal={() => setLogging(true)} />
       </div>
       {SHELVES.map(({ label, bodies, noun }) => {
         const shelf = VISITORS.filter(({ body }) => bodies.includes(body))

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.deps import current_garden, get_http, get_now, get_session
 from app.farm.broods import Seen, lay_brood, list_broods
+from app.farm.counts import VisitorCount, counts_by_season, keep_count, start_count
 from app.farm.ground import plant_at
 from app.farm.sketches import Sketch, keep_sketch, list_sketches
 from app.farm.schemas import (
@@ -16,9 +17,13 @@ from app.farm.schemas import (
     BuyIn,
     BuyOut,
     BuyPieceOut,
+    CountIn,
+    CountOut,
+    CountsOut,
     DecorationOut,
     FarmOut,
     FurnitureOut,
+    LampIn,
     LandBought,
     Landscaped,
     LandscapeIn,
@@ -43,6 +48,7 @@ from app.farm.service import (
     record_sighting,
     require_visitor,
     store_decoration,
+    switch_lamp,
     upgrade_home,
 )
 from app.garden.schemas import PotOut
@@ -128,6 +134,18 @@ async def place(
     session: AsyncSession = Depends(get_session),
 ) -> OwnedDecoration:
     decoration = await place_decoration(session, garden, decoration_id, body.x, body.y, body.turns)
+    await session.commit()
+    return decoration
+
+
+@router.patch("/decorations/{decoration_id}", response_model=DecorationOut)
+async def switch(
+    decoration_id: RowId,
+    body: LampIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+) -> OwnedDecoration:
+    decoration = await switch_lamp(session, garden, decoration_id, body.lit)
     await session.commit()
     return decoration
 
@@ -252,3 +270,36 @@ async def laid(
     seen = await list_broods(session, garden, now)
     await session.commit()
     return seen
+
+
+@router.get("/counts", response_model=CountsOut)
+async def counts(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> dict[str, Any]:
+    return await counts_by_season(session, garden, now)
+
+
+@router.post("/counts", response_model=CountOut)
+async def count_started(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> VisitorCount:
+    count = await start_count(session, garden, now)
+    await session.commit()
+    return count
+
+
+@router.put("/counts/{count_id}", response_model=CountOut)
+async def count_kept(
+    count_id: RowId,
+    body: CountIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> VisitorCount:
+    count = await keep_count(session, garden, count_id, body.tally, now)
+    await session.commit()
+    return count

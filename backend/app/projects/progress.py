@@ -25,7 +25,8 @@ class Facts:
     frost_nights: frozenset[date] = frozenset()
     # Every care log a project counts, each season afresh; `grew` only into bloom.
     logs: tuple[tuple[int, Category, LogAction, date], ...] = ()
-    # The days each plot of land was sown as meadow, and each trial reached the age its plant is harvested at.
+    # The days each plot of land was sown as meadow, and each trial, in the bed or ended, reached the age its plant is
+    # harvested at.
     meadows: tuple[date, ...] = ()
     trials: tuple[date, ...] = ()
     # Each act sketched: the act, the day it was kept and that day's rain in inches, None where not measured.

@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.models import Garden, WeatherDay, WeatherHour
+from app.moths.models import NightHour
+from app.moths.service import keep_night_hours
 from app.outside import OPEN_METEO
 from app.weather.client import (
     FORECAST_DAYS, PAST_DAYS, Current, DayWeather, HourWeather, fetch_current, fetch_forecast,
@@ -20,7 +22,9 @@ logger = logging.getLogger(__name__)
 
 STALE_AFTER = timedelta(hours=3)
 RETRY_AFTER = timedelta(minutes=10)
-REFRESHED = ("temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "weather_code", "fetched_at")
+REFRESHED = (
+    "temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "weather_code", "wind_dir_deg", "fetched_at",
+)
 # The quests and the growth model read this far ahead; only the days ahead read the whole forecast.
 QUEST_DAYS_AHEAD = 3
 OUTLOOK_DAYS = FORECAST_DAYS - 1
@@ -74,7 +78,7 @@ async def stored_days(
     rows = await session.execute(
         select(
             WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph,
-            WeatherDay.weather_code,
+            WeatherDay.weather_code, WeatherDay.wind_dir_deg,
         )
         .where(WeatherDay.garden_id == garden.id, WeatherDay.day.between(since, until), *where)
         .order_by(WeatherDay.day)
@@ -111,6 +115,7 @@ async def refresh(session: AsyncSession, garden: Garden, now: datetime, http: ht
     await session.execute(delete(WeatherHour).where(WeatherHour.garden_id == garden.id))
     if kept:
         await session.execute(insert(WeatherHour).values([{"garden_id": garden.id, **hour} for hour in kept]))
+    await keep_night_hours(session, garden, [hour for hour in hours if hour.at < start + HOURLY_FOR], start)
 
 
 async def get_weather(
@@ -159,6 +164,7 @@ async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime, 
     garden.moved_on, garden.moved_at = since, now
     await session.execute(delete(WeatherDay).where(WeatherDay.garden_id == garden.id, WeatherDay.day >= since))
     await session.execute(delete(WeatherHour).where(WeatherHour.garden_id == garden.id))
+    await session.execute(delete(NightHour).where(NightHour.garden_id == garden.id))
     retry_at.pop(garden.id, None)
     current_cache.pop(garden.id, None)
     logger.info("[forget_forecast] garden=%s from=%s", garden.id, since)

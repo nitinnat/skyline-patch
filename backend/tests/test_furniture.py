@@ -4,7 +4,7 @@ from itertools import pairwise
 import pytest
 from sqlalchemy import select, update
 
-from app.interior.catalogue import FURNITURE, PIECES
+from app.interior.catalogue import FURNITURE, MADE, PIECES
 from app.interior.grids import GRIDS
 from app.interior.models import OwnedFurniture
 from app.models import Garden
@@ -44,9 +44,9 @@ async def where(session) -> list[tuple]:
 
 
 def test_the_catalogue_furnishes_a_home_with_every_kind_of_piece():
-    keys = set(PIECES)
+    keys = {piece.key for piece in FURNITURE}
 
-    assert len(FURNITURE) >= 25 and len(keys) == len(FURNITURE)
+    assert len(FURNITURE) >= 25 and keys == set(PIECES) - {piece.key for piece in MADE}
     assert {"sofa", "armchair", "braided_rug", "coffee_table", "dining_table", "dining_chair", "bookshelf", "floor_lamp",
             "kitchen_dresser", "landscape", "wood_stove", "linen_curtains", "quilted_bed", "plant_stand"} <= keys
     assert {piece.spot for piece in FURNITURE} == {"floor", "rug", "wall", "window"}
@@ -92,9 +92,10 @@ async def test_the_farm_lists_the_furniture_catalogue_and_what_is_owned(client, 
     payload = (await client.get("/api/farm")).json()
 
     assert payload["pieces"][0] == {
-        "key": "plant_stand", "name": "Plant stand", "price": 35, "level": 1, "spot": "floor", "w": 1, "h": 1
+        "key": "plant_stand", "name": "Plant stand", "price": 35, "level": 1, "spot": "floor", "w": 1, "h": 1,
+        "made": False,
     }
-    assert len(payload["pieces"]) == len(FURNITURE)
+    assert len(payload["pieces"]) == len(FURNITURE) + len(MADE)
     assert payload["furniture"] == [{"id": chair, "item_key": "armchair", "interior": None, "x": None, "y": None, "turns": 0}]
 
 

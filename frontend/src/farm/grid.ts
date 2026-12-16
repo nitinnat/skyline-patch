@@ -11,11 +11,14 @@ export type Interaction =
   | { kind: 'land'; key: string }
   | { kind: 'greenhouse'; tray?: number }
   | { kind: 'larder' }
+  | { kind: 'press' }
   | { kind: 'bench'; key: string }
   | { kind: 'hive' }
   | { kind: 'henhouse' }
+  | { kind: 'mothSheet' }
   | { kind: 'almanac' }
   | { kind: 'seedTin' }
+  | { kind: 'sketchbook' }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
 
 const WALKABLE = 'gpyk'
@@ -60,10 +63,10 @@ const neighbours = (at: Point) => DIRECTIONS.map((direction) => moved(at, direct
 export const pointOf = ([x, y]: [number, number]): Point => ({ x, y })
 const potAt = (farm: FarmOut, at: Point) => farm.pots.find(({ tiles }) => tiles.some((tile) => same(at, pointOf(tile))))
 
-// Each decoration with its catalogue item or landmark, a vegetable bed's at the size it is set to.
+// Each decoration with its catalogue item, landmark or made piece, a vegetable bed's at the size it is set to.
 export const owned = (farm: FarmOut): Owned[] =>
   farm.decorations.flatMap((decoration) => {
-    const item = [...farm.catalogue, ...farm.landmarks].find(({ key }) => key === decoration.item_key)
+    const item = [...farm.catalogue, ...farm.landmarks, ...farm.made].find(({ key }) => key === decoration.item_key)
     const bed = farm.beds.find(({ decoration_id }) => decoration_id === decoration.id)
     return item ? [{ decoration, item: bed ? { ...item, w: bed.w, h: bed.h } : item }] : []
   })
@@ -186,14 +189,15 @@ export const houses = ({ layout }: FarmOut) => [
   ...(layout.greenhouse ? [{ ...layout.greenhouse, kind: 'greenhouse' as const }] : []),
 ]
 
-// The building, hive, henhouse or land a tap lands on, by the building's whole footprint or door, any tile of the placed
-// hive or henhouse, or any tile of the land: the panel it opens straight away.
+// The building, hive, henhouse, moth sheet or land a tap lands on, by the building's whole footprint or door, any tile of the placed
+// hive, henhouse or moth sheet, or any tile of the land: the panel it opens straight away.
 export function panelAt(farm: FarmOut, tap: Point): Interaction | null {
   const house = houses(farm).find(({ door, ...body }) => within(body, tap) || same(tap, pointOf(door)))
   if (house) return { kind: house.kind }
   const piece = placed(farm).find(({ tiles }) => tiles.some((tile) => same(tile, tap)))?.item.key
   if (piece === 'beehive') return { kind: 'hive' }
   if (piece === 'henhouse') return { kind: 'henhouse' }
+  if (piece === 'moth_sheet') return { kind: 'mothSheet' }
   const land = forSale(farm, tap, true)
   return land ? { kind: 'land', key: land.key } : null
 }

@@ -12,7 +12,7 @@ export function conditions({ seen_at, temp_f, precip_in }: Sketch, timezone: str
   return [time, ...temp, ...rain].join(', ')
 }
 
-function usePlates(key: string, acts: SketchAct[]) {
+export function usePlates(key: string, acts: SketchAct[]) {
   const [plates, setPlates] = useState<Partial<Record<SketchAct, string>>>({})
   const wanted = acts.join()
   useEffect(() => {
