@@ -7,8 +7,15 @@ from app.models import Garden, Sighting
 from tests.conftest import DEFAULT_NOW
 
 
-def test_the_guide_has_thirty_six_distinct_visitors():
-    assert len(VISITORS) == len(set(VISITORS)) == 36
+def test_the_guide_has_thirty_eight_distinct_visitors():
+    assert len(VISITORS) == len(set(VISITORS)) == 38
+
+
+async def test_meeting_a_hunting_bat_saves_it(client, garden):
+    response = await client.post("/api/farm/sightings/eastern_red_bat")
+
+    assert response.status_code == 200
+    assert response.json()["kind"] == "eastern_red_bat"
 
 
 async def test_the_guide_starts_empty(client, garden):

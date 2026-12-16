@@ -36,6 +36,8 @@ import { monthOf, type SeasonNow } from '../world/season'
 import { letGo } from '../world/shared'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { CLEAR, windEast } from '../world/weatherModel'
+import { BAT_KEYS, type BatKey } from '../world/bats'
+import { BAT_VISITORS } from '../world/visitors'
 import { type Answered, bridge, type CellRect, type PlaceMode, type SkyGap, type ViewInset } from './bridge'
 import { FARM_BUDGET } from './budget'
 import {
@@ -98,6 +100,7 @@ import { Landscape } from './landscapeModels'
 import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeStep, lanternLit, playDust, playRaise } from './home'
 import { buildHomestead, doorOf } from './homestead'
 import { isAnimated, LivingDecorations, RIM, yawFor } from './living'
+import { createBatField } from './batField'
 import { buildMeadow, type Detail, overgrowthPlan, wetMeadow } from './meadow'
 import { buildFarmMeadow, type Meadows, NO_MEADOWS } from './meadowPlot'
 import { clientOf, screenOutline } from './outline'
@@ -201,6 +204,8 @@ const doorAt = new THREE.Vector3()
 const creatureAt = new THREE.Vector3()
 // How near a tap must land to a creature on screen to meet it, in CSS pixels.
 const TAP_REACH = 32
+// The meeting slots of the bats, which are no creatures of the flock.
+const BAT_SLOTS: Record<BatKey, number> = { big_brown_bat: -2, eastern_red_bat: -3 }
 const RIM_TURNS = [0.4, 2.5, 4.6]
 const POND_SPOTS = [
   [-0.35, -0.3],
@@ -280,6 +285,7 @@ export class FarmScene3D implements Surface {
   private readonly inReach = new Reach(() => this.reachable(), (target) => this.hintAt(target))
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
+  private readonly bats: ReturnType<typeof createBatField>
   private bees: ReturnType<typeof addHiveBees> | null = null
   private cat: ReturnType<typeof addCat> | null = null
   // The cat keeps this object and reads its porch afresh each time, so building the porch moves it there.
@@ -353,7 +359,9 @@ export class FarmScene3D implements Surface {
     private readonly canvas: HTMLCanvasElement,
     farm: FarmOut,
     private readonly season: SeasonNow,
+    where: Where | null = null,
   ) {
+    this.bats = createBatField(stage.scene, where, 1.6)
     this.look = worldLook(season.mix)
     this.sky = createSky(lightTone(season.mix))
     this.meadow = buildMeadow([], this.look)
@@ -628,6 +636,7 @@ export class FarmScene3D implements Surface {
     this.weatherNow = now
     this.weather?.set(now)
     this.life?.feel(now.temperature_f)
+    this.bats.feel(now.temperature_f)
   }
 
   setGround(ground: Ground) {
@@ -1099,6 +1108,12 @@ export class FarmScene3D implements Surface {
   setMeadows(meadows: Meadows) {
     this.meadows = meadows
     this.regrow()
+    this.settleBats()
+  }
+
+  private settleBats({ ponds } = this.habitat()) {
+    const { x, z, d, door } = this.plan.buildings[COTTAGE]
+    this.bats.inhabit(ponds, { x: x + door, y: 0, z: z + d / 2 + 3 }, this.meadows.region)
   }
 
   // He rubs the cat's belly if it is rolled over beside him, kneeling at its side.
@@ -1120,6 +1135,7 @@ export class FarmScene3D implements Surface {
   setSightings(keys: string[]) {
     this.known = keys
     this.life?.know(keys)
+    this.bats.know(keys)
   }
 
   setBroods(broods: Brood[]) {
@@ -1151,12 +1167,14 @@ export class FarmScene3D implements Surface {
   private placeVisitor() {
     const meeting = this.meeting
     if (!meeting) return
-    const c = this.life?.creatures[meeting.slot]
-    if (!c || this.time > meeting.until) {
+    const creature = this.life?.creatures[meeting.slot]
+    const bat = BAT_KEYS.find((key) => BAT_SLOTS[key] === meeting.slot)
+    const at = bat ? this.bats.at(bat) : creature
+    if (!at || this.time > meeting.until) {
       this.meeting = null
       return
     }
-    if (c.shown > 0) bridge.emit('visitor-at', this.toClient(creatureAt.set(c.x, c.y + 0.3, c.z)))
+    if (!creature || creature.shown > 0) bridge.emit('visitor-at', this.toClient(creatureAt.set(at.x, at.y + 0.3, at.z)))
   }
 
   // Where each plot's tag sits on screen, above the stake of one for sale or over the middle of one he owns, told to
@@ -1744,6 +1762,8 @@ export class FarmScene3D implements Surface {
     this.drift?.tick(this.time)
     this.walker.tick(dt)
     this.asking.tick(dt, reducedMotion())
+    const bat = this.bats.tick(this.time, dt, { wet: Number(this.stage.scene.userData.precip ?? 0), hero: this.walker.body.position })
+    if (bat) bridge.emit('visitor-met', { key: bat, name: BAT_VISITORS[bat].name, slot: BAT_SLOTS[bat] })
     this.living.tick(dt, {
       hero: this.walker.body.position,
       look: this.weather?.look ?? CLEAR,
@@ -1925,6 +1945,7 @@ export class FarmScene3D implements Surface {
     this.retint()
     const habitat = this.habitat()
     this.life?.inhabit(habitat)
+    this.settleBats(habitat)
     this.bees?.inhabit(hiveEntrances(this.plan.decorations), habitat.blooms)
     this.placeBroods()
   }
@@ -2272,6 +2293,7 @@ export class FarmScene3D implements Surface {
     this.sightline.dispose()
     this.greenhouse.dispose()
     this.life?.dispose()
+    this.bats.dispose()
     this.bees?.dispose()
     this.broodLayer?.dispose()
     this.cat?.dispose()
@@ -2340,7 +2362,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
   const { canvas } = theatre
   canvas.style.cursor = 'grab'
   const stage = theatre.stage(where, { tone: lightTone(season.mix) })
-  const scene = new FarmScene3D(stage, canvas, farm, season)
+  const scene = new FarmScene3D(stage, canvas, farm, season, where)
   const input = createInput(scene, editing)
   scene.onLost = input.lost
   if (editing) scene.setEditMode(true)

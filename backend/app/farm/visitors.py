@@ -8,6 +8,7 @@ class Body(StrEnum):
     bee = "bee"
     mammal = "mammal"
     amphibian = "amphibian"
+    bat = "bat"
 
 
 # The field guide's visitors, in the guide's order, with the body each is drawn with. `frontend/src/world/visitors.ts`
@@ -49,4 +50,6 @@ VISITORS = {
     "gray_squirrel": Body.mammal,
     "american_toad": Body.amphibian,
     "green_frog": Body.amphibian,
+    "big_brown_bat": Body.bat,
+    "eastern_red_bat": Body.bat,
 }
