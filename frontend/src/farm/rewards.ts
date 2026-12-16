@@ -7,10 +7,13 @@ import { bridge } from './bridge'
 import type { Undoable } from '../garden/care'
 import type { DueMilestone } from './milestones'
 
+// What a toast's Undo takes back: answered care, or anything else the page knows how to undo.
+export type TakeBack = Undoable | (() => void)
+
 // The farm's reward moments, one at a time. The head of the queue is on screen, except a quest visit, which plays in
 // the world and so runs alongside a toast; everything ranked after a visit waits for the hero to finish.
 export type Moment =
-  | { kind: 'toast'; id: number; message: string; coins: number; failed?: boolean; undo?: Undoable }
+  | { kind: 'toast'; id: number; message: string; coins: number; failed?: boolean; undo?: TakeBack }
   | { kind: 'visit' }
   | { kind: 'home'; level: number; name: string }
   | { kind: 'season'; season: Season }

@@ -32,17 +32,20 @@ test('the level page shows the level, experience to go, what the next level brin
   expect(sheet).toHaveTextContent('102 experience to level 3')
   expect(sheet).toHaveTextContent('34 / 136')
   expect(sheet).toHaveTextContent('Level 3 brings')
-  expect(chips('New in the shop at level 3')).toEqual(['Lantern', 'Bench', 'Garden table', 'Picnic blanket', 'Floor lamp'])
+  expect(chips('New in the shop at level 3')).toEqual(['Lantern', 'Bench', 'Garden table', 'Picnic blanket', 'Log pile', 'Floor lamp'])
   expect(chips('Further along')).toEqual([
     'Well',
     'Raised bed',
     'Watering-can stand',
+    'Nest box',
     'Dining chair',
     'Linen curtains',
     'Adirondack chair',
+    'Bee hotel',
     'Bookshelf',
     'Wind chime',
     'Large planter',
+    'Winter feeder',
     'Coffee table',
   ])
   expect(sheet).not.toHaveTextContent(/streak|lose|more coming/i)
@@ -75,7 +78,7 @@ test('the level-up card names what is new in the shop and opens the shop on it',
   const card = screen.getByRole('dialog', { name: 'Level 3' })
 
   expect(card).toHaveTextContent('Level upLevel 3New in the shopLanternBench')
-  expect(within(card).getByRole('list')).toHaveTextContent(/Picnic blanketFloor lamp$/)
+  expect(within(card).getByRole('list')).toHaveTextContent(/Picnic blanketLog pileFloor lamp$/)
   await userEvent.click(within(card).getByRole('button', { name: 'See it in the shop' }))
 
   expect(onShop).toHaveBeenCalledOnce()

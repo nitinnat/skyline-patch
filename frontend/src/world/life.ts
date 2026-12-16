@@ -339,6 +339,8 @@ export interface LifeOptions {
   scale?: number
   winter?: boolean
   season?: Season
+  // The month of the year, from 1 for January, as the northern year counts it.
+  month?: number
   habitat?: Habitat
   hero?: Spot
   sound?: (name: 'flutter' | 'hum') => void
@@ -360,6 +362,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     scale = 1,
     winter = false,
     season = 'summer',
+    month = 7,
     hero = { x: Infinity, y: 0, z: Infinity },
     sound = () => {},
     meet = () => {},
@@ -379,6 +382,10 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     ponds: [],
     arches: [],
     hosts: new Map(),
+    nests: [],
+    hotels: [],
+    logs: [],
+    feeders: [],
     banks: [],
   }
   const flock = createFlock(habitat, rng(hash(`${bounds.min.x},${bounds.min.z}`)))
@@ -407,7 +414,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     flies.instanceMatrix.needsUpdate = true
   }
 
-  const sky: Sky = { dark: 0, wet: 0, gust: 1, cold: winter, season }
+  const sky: Sky = { dark: 0, wet: 0, gust: 1, cold: winter, season, month }
   const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
   let last = 0
   let hummed = -Infinity

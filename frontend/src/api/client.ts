@@ -33,6 +33,7 @@ import type {
   LandscapeTile,
   Larder,
   OnlinePlant,
+  PantryJar,
   Opened,
   PairedDevice,
   PairingCode,
@@ -53,14 +54,17 @@ import type {
   Pot,
   PotCreate,
   PotPatch,
+  PotSize,
   Postcard,
   PotPhotoOut,
   ProfilePatch,
   Project,
+  PropagationMethod,
   PushOut,
   RecipeBook,
   Sighting,
   SowIn,
+  SowingCalendar,
   Symptom,
   SymptomOut,
   TodayOut,
@@ -147,6 +151,8 @@ export const api = {
   createPot: (areaId: number, body: PotCreate) => send<Pot>('POST', `/areas/${areaId}/pots`, body),
   updatePot: (id: number, body: PotPatch) => send<Pot>('PATCH', `/pots/${id}`, body),
   deletePot: (id: number) => remove(`/pots/${id}`),
+  plantAt: (body: { x: number; y: number; size: PotSize; plant: PlantCreate }) => send<Pot>('POST', '/farm/plant', body),
+  movePotTo: (id: number, areaId: number) => send<Pot>('POST', `/pots/${id}/area`, { area_id: areaId }),
   addPlant: (potId: number, body: PlantCreate) => send<Plant>('POST', `/pots/${potId}/plants`, body),
   plantMany: (areaId: number, items: PlantingItem[]) => send<Pot[]>('POST', `/areas/${areaId}/plantings`, { items }),
   searchCatalogue: (q: string, sowing?: { limit: number }) =>
@@ -163,6 +169,8 @@ export const api = {
     send<AnswerAllOut>('POST', '/quests/water/answer-all', { quest_ids: questIds, on }),
   undoAnswers: (logIds: number[]) => send<UndoOut>('POST', '/answers/undo', { log_ids: logIds }),
   feedPot: (potId: number, on?: string) => send<FedOut>('POST', `/pots/${potId}/fed`, { on }),
+  propagate: (plantId: number, method: PropagationMethod, on?: string) =>
+    send<FedOut>('POST', `/plants/${plantId}/propagated`, { method, on }),
   addPotNote: (potId: number, note: string) => send<{ log_id: number }>('POST', `/pots/${potId}/note`, { note }),
   addPotPhoto: (potId: number, file: File) => upload(`/pots/${potId}/photo`, file),
   addPlantPhoto: (plantId: number, file: File) => upload(`/plants/${plantId}/photo`, file),
@@ -186,6 +194,7 @@ export const api = {
   getProjects: () => json<Project[]>('/projects'),
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
   getAlmanac: () => json<Almanac>('/almanac'),
+  getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
@@ -217,6 +226,8 @@ export const api = {
   addTray: () => json<{ id: number; slot: number }>('/greenhouse/trays', { method: 'POST' }),
   sow: (trayId: number, body: SowIn) =>
     send<{ plant_id: number; first_cell: number }>('POST', `/greenhouse/trays/${trayId}/sowings`, body),
+  getSowingCalendar: (plan: string | null) =>
+    json<SowingCalendar>(`/almanac/sowing${plan ? `?${new URLSearchParams({ plan })}` : ''}`),
   markSprouted: (plantId: number) => request(`/greenhouse/sowings/${plantId}/sprouted`, { method: 'POST' }),
   potUp: (plantId: number, potId: number) =>
     send<{ plant_id: number; pot_id: number }>('POST', `/greenhouse/sowings/${plantId}/pot-up`, { pot_id: potId }),

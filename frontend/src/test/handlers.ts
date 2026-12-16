@@ -22,6 +22,7 @@ import type {
   PlantChanged,
   PlantCards,
   Pot,
+  Propagation,
   Sighting,
   UndoOut,
   UpgradeHomeOut,
@@ -46,6 +47,8 @@ import type {
   Place,
   PotPhotoOut,
   Sowing,
+  SowingCalendar,
+  SowingRow,
   Stage,
   SymptomOut,
   ProfileSummary,
@@ -345,6 +348,16 @@ export const demoProfile: CareProfile = {
 const restReasons: Partial<Record<number, string>> = { 3: 'You found the soil still wet.' }
 const expectations: Partial<Record<number, string>> = { 2: 'first fruit around July 20' }
 const harvests: Partial<Record<string, 'pick' | 'cut'>> = { tomato: 'pick', basil: 'cut', rosemary: 'cut' }
+export const basilPropagation: Propagation = {
+  species: 'Ocimum basilicum',
+  cutting: 'Roots easily from shoot-tip cuttings.',
+  division: null,
+  seed: 'Sown from seed indoors on a sunny windowsill.',
+  sources: [
+    'https://www.purdue.edu/hla/sites/yardandgarden/propagate-herbs-now-for-yearlong-enjoyment/',
+    'https://www.rhs.org.uk/propagation/propagating-herbs',
+  ],
+}
 
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
@@ -376,6 +389,7 @@ export const demoToday: TodayOut = {
           harvest_now: plant.stage === 'seedling' || (harvest === 'pick' && plant.stage !== 'blooming') ? null : harvest,
           harvest_ends: false,
           harvest_months: null,
+          propagation: looks.catalogue_key === 'basil' ? basilPropagation : null,
           deciduous: false,
         }
       }),
@@ -773,6 +787,10 @@ export const demoFarm: FarmOut = {
     { key: 'adirondack_chair', name: 'Adirondack chair', price: 320, level: 5, walkable: false, w: 1, h: 1, season: null },
     { key: 'large_planter', name: 'Large planter', price: 240, level: 6, walkable: false, w: 1, h: 1, season: null },
     { key: 'bird_feeder', name: 'Bird feeder', price: 210, level: 7, walkable: false, w: 1, h: 1, season: null },
+    { key: 'log_pile', name: 'Log pile', price: 120, level: 3, walkable: false, w: 1, h: 1, season: null },
+    { key: 'nest_box', name: 'Nest box', price: 160, level: 4, walkable: false, w: 1, h: 1, season: null },
+    { key: 'bee_hotel', name: 'Bee hotel', price: 180, level: 5, walkable: false, w: 1, h: 1, season: null },
+    { key: 'winter_feeder', name: 'Winter feeder', price: 220, level: 6, walkable: false, w: 1, h: 1, season: null },
     { key: 'garden_barrow', name: 'Garden wheelbarrow', price: 300, level: 8, walkable: false, w: 1, h: 1, season: null },
     { key: 'bistro_set', name: 'Bistro set', price: 420, level: 9, walkable: false, w: 2, h: 1, season: null },
     { key: 'trough_planter', name: 'Trough planter', price: 340, level: 11, walkable: false, w: 2, h: 1, season: null },
@@ -860,6 +878,7 @@ export const demoFarm: FarmOut = {
     { key: 'blanket_chest', name: 'Blanket chest', price: 140, level: 14, spot: 'floor', w: 1, h: 1 },
     { key: 'butcher_block', name: 'Butcher block', price: 160, level: 15, spot: 'floor', w: 1, h: 1 },
     { key: 'kitchen_stool', name: 'Kitchen stool', price: 75, level: 15, spot: 'floor', w: 1, h: 1 },
+    { key: 'pantry_shelf', name: 'Pantry shelves', price: 150, level: 15, spot: 'floor', w: 2, h: 1 },
     { key: 'wall_shelf', name: 'Wall shelf', price: 120, level: 17, spot: 'wall', w: 1, h: 1 },
     { key: 'writing_desk', name: 'Writing desk', price: 200, level: 18, spot: 'floor', w: 2, h: 1 },
     { key: 'velvet_curtains', name: 'Velvet curtains', price: 180, level: 20, spot: 'window', w: 1, h: 1 },
@@ -919,6 +938,42 @@ export const demoGreenhouseFarm = withGreenhouse(demoFarm, [
     sowings: [sowing(404, 'Lettuce', 'leafy_herb', 0, 12, { phase: 'ready', growth: 1, sprouted_on: '2025-12-20', ready_on: '2026-01-14' })],
   },
 ])
+
+const sowingRow = (row: Pick<SowingRow, 'key' | 'name' | 'scientific_name' | 'germinate_days' | 'sources'> & Partial<SowingRow>): SowingRow => ({
+  growing: true,
+  sow_indoors: null,
+  transplant: null,
+  direct_from: '2026-04-19',
+  direct_until: null,
+  short: false,
+  transplant_days: null,
+  crop_days: null,
+  crop: null,
+  ...row,
+})
+
+// The 2026 season from a settled 2025 with frosts on Apr 18 and Oct 27, as the backend counts it from the catalogue.
+export const demoSowingCalendar: SowingCalendar = {
+  season: 2026,
+  spring: { state: 'dated', measured: '2025-04-18', on: '2026-04-18' },
+  autumn: { state: 'dated', measured: '2025-10-27', on: '2026-10-27' },
+  rows: [
+    sowingRow({
+      key: 'basil', name: 'Basil', scientific_name: 'Ocimum basilicum', germinate_days: [5, 10], transplant_days: [42, 42],
+      crop_days: [60, 80], crop: 'harvest', sow_indoors: '2026-03-08', transplant: '2026-04-19', direct_until: '2026-08-18',
+      sources: ['https://www.johnnyseeds.com/herbs/basil/genovese-basil/genovese-basil-seed-911.html'],
+    }),
+    sowingRow({
+      key: 'okra', name: 'Okra', scientific_name: 'Abelmoschus esculentus', germinate_days: [4, 14], crop_days: [50, 75],
+      crop: 'harvest', direct_until: '2026-08-25', sources: ['https://hgic.clemson.edu/factsheet/okra/'],
+    }),
+    sowingRow({
+      key: 'tomato', name: 'Tomato', scientific_name: 'Solanum lycopersicum', germinate_days: [5, 12], transplant_days: [30, 56],
+      crop_days: [82, 146], crop: 'harvest', sow_indoors: '2026-03-07', transplant: '2026-04-19', direct_until: '2026-07-05',
+      sources: ['https://hgic.clemson.edu/factsheet/tomato/', 'https://extension.umd.edu/resource/growing-tomatoes-home-garden'],
+    }),
+  ],
+}
 
 // The demo garden with all its land bought, as build_layout draws it.
 export const demoLandFarm: FarmOut = {
@@ -1322,6 +1377,8 @@ export const handlers = [
   http.post('/api/areas/:id/pots', () => HttpResponse.json(demoPot, { status: 201 })),
   http.patch('/api/pots/:id', ({ params }) => HttpResponse.json({ ...demoPot, id: idOf(params) } satisfies Pot)),
   http.delete('/api/pots/:id', noContent),
+  http.post('/api/pots/:id/area', ({ params }) => HttpResponse.json({ ...demoPot, id: idOf(params) } satisfies Pot)),
+  http.post('/api/farm/plant', () => HttpResponse.json(demoPot, { status: 201 })),
   http.post('/api/pots/:id/plants', () => HttpResponse.json(demoPlant, { status: 201 })),
   http.post('/api/areas/:id/plantings', () => HttpResponse.json([demoPot], { status: 201 })),
   http.get('/api/catalogue', () => HttpResponse.json(demoCatalogue)),
@@ -1346,6 +1403,7 @@ export const handlers = [
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),
   http.patch('/api/picked/:id', noContent),
   http.get('/api/farm', () => HttpResponse.json(demoFarm)),
+  http.get('/api/almanac/sowing', () => HttpResponse.json(demoSowingCalendar)),
   http.get('/api/wrap-up', () => HttpResponse.json(demoWrapUp)),
   http.post('/api/wrap-up/seen', noContent),
   http.post('/api/season/seen', noContent),
@@ -1359,6 +1417,7 @@ export const handlers = [
   http.get('/api/projects', () => HttpResponse.json(demoProjects.filter(({ complete, claimed }) => !complete || claimed))),
   http.post('/api/projects/:key/claim', () => HttpResponse.json(demoClaim)),
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
+  http.get('/api/kitchen/pantry', () => HttpResponse.json([])),
   http.get('/api/almanac/plants', () => HttpResponse.json(demoPlantCards)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),

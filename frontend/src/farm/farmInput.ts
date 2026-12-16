@@ -23,6 +23,7 @@ export type Drop =
 export interface Surface {
   thingUnder(x: number, y: number): Thing | null
   tileUnder(x: number, y: number): Point | null
+  plantable(tile: Point): boolean
   buildingUnder(x: number, y: number): boolean
   hover(potId: number | null): void
   aim(x: number, y: number): void
@@ -54,7 +55,7 @@ export interface Surface {
 export type Gesture =
   | { kind: 'idle' }
   | { kind: 'press'; id: number; x: number; y: number; at: number; thing: Thing | null; tile: Point | null; timer: number }
-  | { kind: 'pan'; id: number }
+  | { kind: 'pan'; id: number; menu?: { x: number; y: number; at: number } }
   | { kind: 'pinch'; spread: number; owed: number }
   | { kind: 'lift'; id: number; thing: Thing }
   | { kind: 'select'; id: number }
@@ -190,6 +191,17 @@ export function createInput(surface: Surface, editing = false) {
       bridge.emit('move-pot-refused', { potId: thing.id, reason: drop.reason })
     if (drop.kind === 'refused' && thing.kind === 'decoration') bridge.emit('move-decoration-refused', thing.id)
   }
+  // A right-click, or a finger held still on open ground outside Arrange, offers a plant for that spot.
+  const quickAdd = (x: number, y: number) => {
+    const tile = surface.tileUnder(x, y)
+    if (tile) bridge.emit('quick-add', { tile, x, y, fits: surface.plantable(tile) })
+  }
+  const holdToAdd = (id: number, x: number, y: number) => {
+    if (gesture.kind !== 'press' || gesture.id !== id) return
+    gesture = IDLE
+    quickAdd(x, y)
+  }
+
   const select = (commit: boolean) => {
     const picked = surface.endSelect(commit)
     if (picked) bridge.emit('select-cells', picked)
@@ -211,7 +223,7 @@ export function createInput(surface: Surface, editing = false) {
     surface.capture(id)
     if (event.button === 2) {
       surface.panStart(x, y)
-      gesture = { kind: 'pan', id }
+      gesture = { kind: 'pan', id, menu: { x, y, at: event.timeStamp } }
       return
     }
     if (event.button !== 0 || (editing && gesture.kind !== 'idle')) return
@@ -228,9 +240,11 @@ export function createInput(surface: Surface, editing = false) {
     if (editing) surface.clearMark()
     const hold = !editing ? LONG_PRESS_MS : event.pointerType === 'touch' ? HOLD_MS : null
     const timer =
-      thing === null || hold === null
-        ? 0
-        : window.setTimeout(() => (editing ? startLift(id, thing, x, y) : longPress(id, thing, x, y)), hold)
+      thing !== null && hold !== null
+        ? window.setTimeout(() => (editing ? startLift(id, thing, x, y) : longPress(id, thing, x, y)), hold)
+        : thing === null && !editing && event.pointerType === 'touch'
+          ? window.setTimeout(() => holdToAdd(id, x, y), LONG_PRESS_MS)
+          : 0
     gesture = { kind: 'press', id, x, y, at: event.timeStamp, thing, tile: editing ? surface.tileUnder(x, y) : null, timer }
   }
 
@@ -302,6 +316,11 @@ export function createInput(surface: Surface, editing = false) {
     gesture = IDLE
     if (current.kind === 'pan') {
       surface.setCursor('grab')
+      const { menu } = current
+      if (commit && menu && isTap(x - menu.x, y - menu.y, event.timeStamp - menu.at)) {
+        surface.panEnd(false)
+        return quickAdd(x, y)
+      }
       return surface.panEnd(commit)
     }
     if (current.kind === 'lift') return report(surface.drop(commit))

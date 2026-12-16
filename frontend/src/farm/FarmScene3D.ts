@@ -32,7 +32,7 @@ import { onPlantModel } from '../world/plantModels'
 import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
-import type { SeasonNow } from '../world/season'
+import { monthOf, type SeasonNow } from '../world/season'
 import { letGo } from '../world/shared'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { CLEAR, windEast } from '../world/weatherModel'
@@ -41,7 +41,9 @@ import { FARM_BUDGET } from './budget'
 import {
   cellIn,
   fitsYard,
+  groundYard,
   homeOf,
+  plantable,
   potRect,
   type Rect,
   rectFrom,
@@ -199,6 +201,17 @@ const POND_SPOTS = [
   [0.3, 0.35],
   [-0.3, 0.3],
 ]
+// Where wildlife comes to each piece, across, up and out to the front of it as it stands unturned: over and through the
+// trellis arch, at the nest box's hole and on its roof, before the bee hotel's tubes, along the log pile's top and on
+// the feeder's platform.
+const PIECE_SPOTS: Record<string, [number, number, number][]> = {
+  trellis_arch: [[-0.44, 1.25, 0], [0, 2.2, 0], [0.44, 1.25, 0]],
+  nest_box: [[0, 1.19, 0.15], [0, 1.37, 0]],
+  bee_hotel: [[-0.1, 0.9, 0.2], [0.1, 0.9, 0.2]],
+  log_pile: [[-0.2, 0.37, 0.02], [0.2, 0.36, -0.02], [0, 0.34, 0.19]],
+  winter_feeder: [[-0.14, 1.22, 0], [0.14, 1.22, 0], [0, 1.22, 0.14]],
+}
+
 // Where frogs sit on a pond's bank, clear of its reeds.
 const BANK_TURNS = [0.2, 1.3, 3.9, 5]
 const SIDES = [
@@ -920,6 +933,10 @@ export class FarmScene3D implements Surface {
     return hit && { x: Math.floor(hit.x), y: Math.floor(hit.z) }
   }
 
+  plantable(tile: Point) {
+    return plantable(this.farm, this.walker.tile, tile, this.footing)
+  }
+
   buildingUnder(clientX: number, clientY: number) {
     return this.stage.pick(clientX, clientY, this.buildings) !== null
   }
@@ -1536,7 +1553,7 @@ export class FarmScene3D implements Surface {
   private liftPot(potId: number, clientX: number, clientY: number) {
     const pot = this.farm.pots.find(({ id }) => id === potId)
     const model = this.models.get(potId)
-    const yard = pot && yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y })
+    const yard = pot && (yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y }) ?? groundYard(this.farm))
     const point = this.floorPoint(clientX, clientY)
     if (!pot || !model || !yard || !point) return false
     this.settling.delete(potId)
@@ -1904,7 +1921,7 @@ export class FarmScene3D implements Surface {
   // Where the wildlife goes, kept to the yards and a few tiles around them so it lives where the gardener walks:
   // blooming pots, flower beds and meadow flowers, open grass and paths, ground beside the trees, fence posts, just in
   // front of every lamp, the rims of bird baths, the air over ponds and their banks, the banks of the brook on his own
-  // land, and up and over trellis arches.
+  // land, up and over trellis arches, and on the habitat pieces.
   private habitat(): Habitat {
     const { yards } = this.farm.layout
     const land = this.farm.land.filter(({ owned }) => owned)
@@ -1923,6 +1940,12 @@ export class FarmScene3D implements Surface {
       })
     const placed = (item: string) => this.plan.decorations.filter(({ key }) => key === item)
     const tops = this.potTops()
+    const around = (item: string) =>
+      placed(item).flatMap((piece) => {
+        const turn = yawFor(this.farm, piece)
+        const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
+        return PIECE_SPOTS[item].map(([across, y, out]) => ({ x: piece.x + across * cos + out * sin, y, z: piece.z - across * sin + out * cos }))
+      })
     const brook = this.plan.scenery.b
     const water = new Set(brook.map(({ x, y }) => `${x},${y}`))
     const blooms = [
@@ -1949,11 +1972,11 @@ export class FarmScene3D implements Surface {
             SIDES.filter(([dx, dy]) => !water.has(`${x + dx},${y + dy}`)).map(([dx, dy]) => ({ x: x + 0.5 + dx * 0.45, y: 0, z: y + 0.5 + dy * 0.45 })),
           ),
       ],
-      arches: placed('trellis_arch').flatMap((arch) => {
-        const { x, z } = arch
-        const turn = yawFor(this.farm, arch)
-        return [-1, 0, 1].map((side) => ({ x: x + side * 0.44 * Math.cos(turn), y: side ? 1.25 : 2.2, z: z - side * 0.44 * Math.sin(turn) }))
-      }),
+      arches: around('trellis_arch'),
+      nests: around('nest_box'),
+      hotels: around('bee_hotel'),
+      logs: around('log_pile'),
+      feeders: around('winter_feeder'),
       ground: open.filter(({ x, y }) => near(x + 0.5, y + 0.5, 2)).map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 })),
       shelter: open.filter(besideTree).map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 })),
       perches: this.plan.posts.map(({ x, y }) => ({ x: x + 0.5, y: 0.8, z: y + 0.5 })),
@@ -1991,7 +2014,7 @@ export class FarmScene3D implements Surface {
     if (lifted) {
       const pot = this.farm.pots.find(({ id }) => id === lifted.potId)
       const model = this.models.get(lifted.potId)
-      const yard = pot && yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y })
+      const yard = pot && (yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y }) ?? groundYard(this.farm))
       const before = lifted.yard
       const same =
         pot && yard && sameBox(yard, before) && yard.area_id === before.area_id && sameBox(potRect(yard, pot), lifted.start)
@@ -2061,6 +2084,7 @@ export class FarmScene3D implements Surface {
       scale: 1.6,
       winter: this.season.mix.winter > 0.5,
       season: this.season.season,
+      month: monthOf(this.season),
       hero: this.walker.body.position,
       sound: (name) => sfx.play(name),
       meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),

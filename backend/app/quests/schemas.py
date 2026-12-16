@@ -6,6 +6,7 @@ from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, compu
 
 from app.catalogue import get as catalogue_entry
 from app.catalogue.harvest import Harvest, ends_with_harvest, growth_of, harvest_of
+from app.catalogue.propagation import Propagation, propagation_of
 from app.farm.catalogue import unlocked_between
 from app.garden.growth_model import Footing
 from app.garden.schemas import Note, Out, PlantLook, Progress, on_profile
@@ -94,6 +95,10 @@ class PlantToday(PlantLook):
     def harvest_months(self) -> list[int] | None:
         growth = growth_of(self.catalogue_key)
         return growth.harvest_months if growth else None
+
+    @computed_field
+    def propagation(self) -> Propagation | None:
+        return propagation_of(self.catalogue_key)
 
 
 class PotToday(Out):

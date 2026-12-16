@@ -26,11 +26,15 @@ const habitat: Habitat = {
   ponds: [],
   arches: [],
   hosts: new Map(),
+  nests: [],
+  hotels: [],
+  logs: [],
+  feeders: [],
   banks: [],
 }
 const bath = [0, 2.1, 4.2].map((a) => ({ x: 6 + Math.cos(a) * 0.34, y: 0.78, z: 6 + Math.sin(a) * 0.34 }))
 
-const DAY: Sky = { dark: 0, wet: 0, gust: 1, cold: false, season: 'summer' }
+const DAY: Sky = { dark: 0, wet: 0, gust: 1, cold: false, season: 'summer', month: 7 }
 const NIGHT: Sky = { ...DAY, dark: 1 }
 const RAIN: Sky = { ...DAY, dark: 0.1, wet: 0.6 }
 const FAR: Spot = { x: 100, y: 0, z: 100 }
@@ -221,6 +225,25 @@ test('a bird bath brings birds that bathe on its rim', () => {
       }
   }
   expect(bathing).toBeGreaterThan(10)
+})
+
+test('in their nesting months cavity nesters and their fledglings come to perch on the nest box, and no other bird does', () => {
+  const nest = [
+    { x: 6, y: 1.19, z: 6.15 },
+    { x: 6, y: 1.37, z: 6 },
+  ]
+  const { flock, run } = world(9, { ...habitat, nests: nest })
+  const at = new Map<string, number>()
+  for (let t = 0; t < 600; t++) {
+    run(1, DAY)
+    for (const c of flock.all)
+      if (c.kind === 'bird' && c.mode === 'perched' && nest.some((spot) => Math.hypot(spot.x - c.x, spot.z - c.z) < 0.05)) {
+        const { key } = VISITORS[c.visitor]
+        at.set(key, (at.get(key) ?? 0) + 1)
+      }
+  }
+  expect([...at.keys()].every((key) => /chickadee|bluebird|wren/.test(key))).toBe(true)
+  expect([...at.values()].reduce((sum, n) => sum + n, 0)).toBeGreaterThan(10)
 })
 
 test('visitors move on after a while and others take their place', () => {
