@@ -7,7 +7,7 @@ import { DECOR, decoration, LANDMARKS, loadDecorModels, MARKS, PAVILION } from '
 import { builtDecoration, disposeOwned, Glow, TINT } from './farmModels'
 import { builtFurniture, type FurnitureKey, furnitureModel } from './furnitureModels'
 import { animatedModel, isAnimated } from './living'
-import { type Baked, CHIME, livingModel, MOVE } from './livingModels'
+import { type Baked, CHIME, FROG, livingModel, MOVE } from './livingModels'
 import { builtSeasonal, SEASONAL, seasonalModel } from './seasonalModels'
 
 beforeEach(serveDecor)
@@ -22,12 +22,16 @@ const FURNISHED: FurnitureKey[] = [
   'bird_feeder',
   'raised_bed',
   'adirondack_chair',
+  'potting_bench',
+  'bird_table',
+  'string_lights',
+  'sundial_planter',
 ]
 // The authored pieces drawn in the living decorations' shared layers, beside the code-built model each replaces.
 const LIVING = [
   ...FURNISHED.map((key) => ({ key, built: () => builtFurniture(key), drawn: () => furnitureModel(key) })),
   ...SEASONAL.filter((key) => DECOR.some((decor) => decor === key)).map((key) => ({ key, built: () => builtSeasonal(key), drawn: () => seasonalModel(key) })),
-  { key: 'wind_chime', built: () => livingModel('wind_chime'), drawn: () => animatedModel('wind_chime') },
+  ...(['wind_chime', 'lamp_post', 'pond'] as const).map((key) => ({ key, built: () => livingModel(key), drawn: () => animatedModel(key) })),
 ]
 
 // How far each face of a piece's box may move from the code-built one's, so a placed piece stays on its tile.
@@ -149,7 +153,8 @@ test.each(LIVING)('the authored $key stands where the code-built one did and cos
   expect(after.view).toBeLessThanOrEqual(before.view + 1500)
   expect(Math.abs(authored.height - built.height), 'the tap target stands as tall').toBeLessThan(REACH)
   expectSameFootprint(bakedBox(built), bakedBox(authored))
-  for (const layer of ['detail', 'glass', 'ember', 'pool'] as const) if (authored[layer]) expect(built[layer], `the built ${key} draws a ${layer} layer`).not.toBeNull()
+  for (const layer of ['detail', 'water', 'glass', 'ember', 'pool'] as const)
+    if (authored[layer]) expect(built[layer], `the built ${key} draws a ${layer} layer`).not.toBeNull()
   for (const layer of [authored.solid, authored.detail, authored.glass, authored.ember])
     if (layer) expect(Object.keys(layer.attributes).sort()).toEqual(Object.keys(built.solid.attributes).sort())
 })
@@ -196,6 +201,51 @@ test('the authored chime swings whole from the tip of its hook, and each feeder 
   expect(chime[0][0]).toBeCloseTo(CHIME.x, 1)
   expect(chime[0][1]).toBeCloseTo(CHIME.y, 1)
   expect(hooks(furnitureModel('bird_feeder')).map(([x]) => Math.sign(x)).sort()).toEqual([-1, 1])
+})
+
+test('the lamp post and the string lights light glass that pools light at dusk, and each bulb swings with its socket', async () => {
+  await loadDecorModels()
+  const lamp = animatedModel('lamp_post')
+  const lights = furnitureModel('string_lights')
+  const pivots = (geometry: THREE.BufferGeometry | null, code: number) => {
+    const moves = geometry?.getAttribute('aMove')
+    const found = new Set<string>()
+    for (let i = 0; i < (moves?.count ?? 0); i++)
+      if (moves?.getW(i) === code) found.add([moves.getX(i), moves.getY(i), moves.getZ(i)].map((n) => n.toFixed(3)).join(' '))
+    return [...found].sort()
+  }
+
+  expect(lamp.pool).not.toBeNull()
+  expect(pivots(lamp.glass, MOVE.still).length).toBeGreaterThan(0)
+  expect(lights.pool).not.toBeNull()
+  expect(pivots(lights.glass, MOVE.still)).toEqual([])
+  expect(pivots(lights.glass, MOVE.hang)).toHaveLength(11)
+  expect(pivots(lights.glass, MOVE.hang)).toEqual(pivots(lights.solid, MOVE.hang))
+  expect(seasonalModel('frosted_evergreen').pool).toBeNull()
+})
+
+test('the authored pond holds water and its frog puffs its throat on the lily pad where the game listens for it', async () => {
+  await loadDecorModels()
+  const { water, detail } = animatedModel('pond')
+  const moves = detail?.getAttribute('aMove')
+  const throat = Array.from({ length: moves?.count ?? 0 }, (_, i) => i).filter((i) => moves?.getW(i) === MOVE.throat)
+
+  expect(water?.getAttribute('aMove').getW(0)).toBe(MOVE.still)
+  expect(throat.length).toBeGreaterThan(0)
+  for (const i of throat) expect(Math.hypot((moves?.getX(i) ?? 0) - FROG.x, (moves?.getZ(i) ?? 0) - FROG.z)).toBeLessThan(0.1)
+})
+
+test("the sundial planter's gnomon shadow turns about the dial's middle", async () => {
+  await loadDecorModels()
+  const moves = furnitureModel('sundial_planter').detail?.getAttribute('aMove')
+  const wedge = Array.from({ length: moves?.count ?? 0 }, (_, i) => i).filter((i) => moves?.getW(i) === MOVE.shadow)
+
+  expect(wedge).toHaveLength(3)
+  for (const i of wedge) {
+    expect(moves?.getX(i)).toBeCloseTo(0, 3)
+    expect(moves?.getY(i)).toBeCloseTo(0.531, 3)
+    expect(moves?.getZ(i)).toBeCloseTo(0, 3)
+  }
 })
 
 test('two fence sections laid end to end meet with no gap and no overlap', async () => {
@@ -246,6 +296,11 @@ test('a piece whose file cannot be had stays built in code, and frees what it bu
 
   expect(meshes(barrel).some((mesh) => mesh.material === models.TINT)).toBe(false)
   expect(furniture.furnitureModel('mailbox').detail).not.toBeNull()
+  const living = await import('./living')
+  const built = await import('./livingModels')
+  for (const key of ['potting_bench', 'bird_table', 'string_lights', 'sundial_planter'] as const)
+    expect(furniture.furnitureModel(key)).toBe(furniture.builtFurniture(key))
+  for (const key of ['lamp_post', 'pond'] as const) expect(living.animatedModel(key)).toBe(built.livingModel(key))
   models.disposeOwned(barrel)
   expect(freed).toHaveBeenCalled()
 })

@@ -1,7 +1,7 @@
 """the farm's trial beds and their plantings
 
 Revision ID: 0039
-Revises: 0034
+Revises: 0035
 Create Date: 2026-12-16 18:00:00
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = '0039'
-down_revision: str | Sequence[str] | None = '0034'
+down_revision: str | Sequence[str] | None = '0035'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
