@@ -22,6 +22,7 @@ export const keys = {
   restoration: ['restoration'],
   firsts: ['firsts'],
   onThisDay: (day: string) => ['on-this-day', day],
+  yearOnYear: (year: number, day: string) => ['year-on-year', year, day],
   pantry: ['pantry'],
   plantCards: ['almanac', 'plants'],
   photos: (filter: PhotoFilter) => ['photos', filter],
@@ -71,6 +72,9 @@ export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.ge
 export const useHive = () => useQuery({ queryKey: keys.hive, queryFn: api.getHive })
 export const useCoop = () => useQuery({ queryKey: keys.coop, queryFn: api.getCoop })
 export const useOnThisDay = (day: string) => useQuery({ queryKey: keys.onThisDay(day), queryFn: api.getOnThisDay })
+// `day` refetches a year under way each new day; a past year's lines never change.
+export const useYearOnYear = (year: number, day: string, enabled = true) =>
+  useQuery({ queryKey: keys.yearOnYear(year, day), queryFn: () => api.getYearOnYear(year), enabled })
 export const usePantry = () => useQuery({ queryKey: keys.pantry, queryFn: api.getPantry })
 export const usePlantCards = () => useQuery({ queryKey: keys.plantCards, queryFn: api.getPlantCards })
 export const usePhotos = (filter: PhotoFilter) =>
