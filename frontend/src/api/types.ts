@@ -968,6 +968,8 @@ export interface Piece {
   spot: PieceSpot
   w: number
   h: number
+  // Made at the workshop bench, never sold.
+  made: boolean
 }
 
 // An indoor piece: stored while `interior` is null, otherwise at a tile inside it, turned `turn` quarters from facing
@@ -1478,10 +1480,19 @@ export interface Pressing {
   ready: boolean
 }
 
+// Pressings mounted in a frame: the wall piece `furniture_id`, in the shed or hung in the cottage.
+export interface PressedFrame {
+  id: number
+  furniture_id: number
+  made_on: string
+  flowers: Bunch[]
+}
+
 export interface Workshop {
   sources: GatherSource[]
   basket: Bunch[]
   pressings: Pressing[]
+  frames: PressedFrame[]
   press_days: number
   source: string
 }

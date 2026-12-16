@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import func, select
@@ -155,3 +156,69 @@ async def test_gathering_and_pressing_write_no_care_log_and_change_no_stage(clie
 
     assert await care_logs(session) == 0
     assert await session.scalar(select(Plant.stage)) == Stage.blooming
+
+
+async def pressed(client, session, set_now, pot, days: int = 3) -> list[int]:
+    """Gathers and presses a bunch from `pot` on each of `days` garden days, and comes back once they are all dry."""
+    ids = []
+    for day in range(days):
+        set_now(DEFAULT_NOW + timedelta(days=day))
+        bunch = (await gather(client, "pot", pot.id)).json()
+        ids.append((await client.post("/api/workshop/press", json={"bunch_id": bunch["id"]})).json()["id"])
+    set_now(DEFAULT_NOW + timedelta(days=days + PRESS_DAYS))
+    return ids
+
+
+async def test_a_frame_holds_finished_pressings_with_their_gathered_dates_and_goes_to_the_shed(
+    client, session, set_now, pot, blooming
+):
+    ids = await pressed(client, session, set_now, pot)
+
+    made = await client.post("/api/workshop/frames", json={"pressing_ids": ids})
+
+    assert made.status_code == 201
+    frame = made.json()
+    assert [(flower["name"], flower["gathered_on"]) for flower in frame["flowers"]] == [
+        ("basil", (TODAY + timedelta(days=day)).isoformat()) for day in range(3)
+    ]
+    farm = (await client.get("/api/farm")).json()
+    assert [f for f in farm["furniture"] if f["id"] == frame["furniture_id"]] == [
+        {"id": frame["furniture_id"], "item_key": "pressed_frame", "interior": None, "x": None, "y": None, "turns": 0}
+    ]
+    assert next(p for p in farm["pieces"] if p["key"] == "pressed_frame") | {"name": None} == {
+        "key": "pressed_frame", "name": None, "price": 0, "level": 0, "spot": "wall", "w": 1, "h": 1, "made": True}
+    view = (await client.get("/api/workshop")).json()
+    assert view["pressings"] == [] and view["frames"] == [frame]
+    assert await care_logs(session) == 0
+
+
+async def test_a_framed_pressing_cannot_be_framed_again_nor_one_still_drying(client, session, set_now, pot, blooming):
+    ids = await pressed(client, session, set_now, pot, days=2)
+    assert (await client.post("/api/workshop/frames", json={"pressing_ids": ids[:1]})).status_code == 201
+
+    assert (await client.post("/api/workshop/frames", json={"pressing_ids": ids})).status_code == 409
+    bunch = (await gather(client, "pot", pot.id)).json()
+    wet = (await client.post("/api/workshop/press", json={"bunch_id": bunch["id"]})).json()["id"]
+    assert (await client.post("/api/workshop/frames", json={"pressing_ids": [ids[1], wet]})).status_code == 409
+    assert (await client.post("/api/workshop/frames", json={"pressing_ids": [ids[1] + 1000]})).status_code == 404
+    assert [p["id"] for p in (await client.get("/api/workshop")).json()["pressings"]] == [ids[1], wet]
+
+
+@pytest.mark.parametrize("ids", [[], [1, 2, 3, 4], [1, 1], [0], ["x"]])
+async def test_bad_frames_are_refused(client, garden, ids):
+    assert (await client.post("/api/workshop/frames", json={"pressing_ids": ids})).status_code == 422
+
+
+async def test_a_frame_cannot_be_bought_and_hangs_on_a_wall(client, session, set_now, pot, blooming):
+    ids = await pressed(client, session, set_now, pot, days=1)
+    frame = (await client.post("/api/workshop/frames", json={"pressing_ids": ids})).json()
+
+    bought = await client.post("/api/farm/furniture/buy", json={"item_key": "pressed_frame", "request_id": str(uuid4())})
+    floor = await client.post(f"/api/farm/furniture/{frame['furniture_id']}/place",
+                              json={"interior": "cottage", "x": 3, "y": 3, "turns": 0})
+    wall = await client.post(f"/api/farm/furniture/{frame['furniture_id']}/place",
+                             json={"interior": "cottage", "x": 0, "y": 4, "turns": 3})
+
+    assert bought.status_code == 404
+    assert floor.status_code == 409
+    assert wall.status_code == 200 and wall.json()["interior"] == "cottage"

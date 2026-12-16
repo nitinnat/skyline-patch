@@ -32,3 +32,15 @@ class Pressing(Base):
     bunch_id: Mapped[int] = mapped_column(ForeignKey("workshop_bunches.id"), unique=True)
     started_on: Mapped[date]
     ready_on: Mapped[date]
+    frame_id: Mapped[int | None] = mapped_column(ForeignKey("workshop_frames.id"))
+
+
+# Up to three finished pressings mounted in a frame on `made_on`: the cottage wall piece `furniture_id`, kept in the
+# shed until he hangs it.
+class Frame(Base):
+    __tablename__ = "workshop_frames"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"), index=True)
+    furniture_id: Mapped[int] = mapped_column(ForeignKey("owned_furniture.id"), unique=True)
+    made_on: Mapped[date]
