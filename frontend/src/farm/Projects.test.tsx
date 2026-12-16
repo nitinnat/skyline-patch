@@ -51,7 +51,7 @@ test('the projects resting until their season come after the rest', async () => 
   )
 
   await screen.findByRole('listitem', { name: 'Winter Keeper' })
-  const names = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+  const names = screen.getAllByRole('listitem').flatMap((item) => item.getAttribute('aria-label') ?? [])
 
   expect(names).toEqual(['Bird Table', 'Herb Shelf', 'Settled In', 'Winter Keeper'])
 })

@@ -221,6 +221,10 @@ class PotCreate(BaseModel):
     plant: PlantCreate | None = None
 
 
+class PotArea(BaseModel):
+    area_id: RowId
+
+
 class Patch(BaseModel):
     """Fields that cannot be null keep their plain type with a None default: an explicit null is a 422,
     and a field left out is absent from `changes()`."""

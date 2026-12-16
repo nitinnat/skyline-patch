@@ -46,21 +46,30 @@ const article = (name: string) => (/^[aeiou]/i.test(name) ? 'An' : 'A')
 export const foundLine = (visitor: Visitor, plant: string) =>
   `${article(visitor.name)} ${visitor.name.toLowerCase()} has found your ${plant.toLowerCase()}`
 
+// "A monarch raised on your milkweed has come out": once, as it opens its wings on the plant it grew up on.
+export const emergedLine = (visitor: Visitor, plant: string) =>
+  `${article(visitor.name)} ${visitor.name.toLowerCase()} raised on your ${plant.toLowerCase()} has come out`
+
 // A quiet line above the dock for a few seconds: when a visitor first finds one of his plants to lay on, or after a
 // visitor not yet in the guide arrives ("Something's at a bird bath"). It does not stay on for as long as the visitor
 // does.
 export function VisitorHint() {
   const [, bump] = useReducer((count: number) => count + 1, 0)
   const [find, setFind] = useState<{ id: string; text: string } | null>(null)
-  useEffect(
-    () =>
+  useEffect(() => {
+    const offs = [
       bridge.on('visitor-laid', ({ key, plant }) => {
         const visitor = VISITORS.find((one) => one.key === key)
         const id = `${key}:${plant.toLowerCase()}`
         if (visitor && firstFind(id)) setFind({ id, text: foundLine(visitor, plant) })
       }),
-    [],
-  )
+      bridge.on('brood-emerged', ({ key, plant }) => {
+        const visitor = VISITORS.find((one) => one.key === key)
+        if (visitor) setFind({ id: `${key}:${plant.toLowerCase()}:out`, text: emergedLine(visitor, plant) })
+      }),
+    ]
+    return () => offs.forEach((off) => off())
+  }, [])
   const told = useCallback((id: string) => setFind((now) => (now?.id === id ? null : now)), [])
   const passed = useCallback((key: string) => {
     hinted.add(key)

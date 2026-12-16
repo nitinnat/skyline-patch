@@ -46,4 +46,7 @@ for side in (-1, 1):
     ]
 parts += anuran_legs(.17, legs, lambda p: shade(blend(olive, cream, .3), p, .03), 1.2)
 assemble("Frog", parts)
+# The vocal sac under the chin, apart so it can swell as the frog calls.
+throat = (0, -.3, .185)
+assemble("Throat", [orb("Throat", throat, (.06, .055, .03), lambda p: shade(blend(lemon, cream, .4), p, .02), 12, 5)], throat)
 export()

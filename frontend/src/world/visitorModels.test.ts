@@ -19,7 +19,8 @@ test.each(VISITORS.map(({ key, body }) => [key, body] as const))('%s loads a sma
   server.use(http.get(`*/models/visitors/${key}.glb`, () => HttpResponse.arrayBuffer(bytes)))
   const asset = await visitorAsset(key)
   if (!asset) throw new Error(`Missing visitor model for ${key}`)
-  const { body, wings } = asset.create()
+  const model = asset.create()
+  const { body, wings, throat } = model
   let triangles = 0
   let calls = 0
   body.traverse((node) => {
@@ -30,12 +31,16 @@ test.each(VISITORS.map(({ key, body }) => [key, body] as const))('%s loads a sma
   expect(triangles).toBeGreaterThanOrEqual(1500)
   expect(triangles).toBeLessThanOrEqual(pilots.includes(key) ? 2000 : 4000)
   if (kind === 'mammal' || kind === 'amphibian') {
-    expect(calls).toBe(1)
+    expect(calls).toBe(kind === 'amphibian' ? 2 : 1)
     expect(wings).toEqual([])
+    expect(throat === null).toBe(kind === 'mammal')
+    poseVisitor(model, kind, { flap: 0, spread: 1, throat: 1 })
+    if (throat) expect(throat.scale.x).toBeCloseTo(2.3)
     return
   }
   expect(calls).toBe(3)
-  poseVisitor(wings, key === 'monarch' ? 'butterfly' : 'bird', 0.7, 1)
+  expect(throat).toBeNull()
+  poseVisitor(model, key === 'monarch' ? 'butterfly' : 'bird', { flap: 0.7, spread: 1, throat: 0 })
   expect(wings).toHaveLength(2)
   expect(wings[0].rotation.z).toBeCloseTo(-wings[1].rotation.z)
   expect(asset.create().wings[0].rotation.z).toBeCloseTo(0)
