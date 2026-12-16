@@ -199,6 +199,32 @@ expect_refusal() {
   [[ $listing == "$(archives)" ]] || fail "restore $* wrote or removed an archive"
 }
 
+# bin/verify-backup must fail with the given words, leaving no record, no throwaway database and the garden as it was.
+expect_not_verified() {
+  local words=$1 before output
+  before=$(snapshot)
+  if output=$("$root/bin/verify-backup" "$2" 2>&1); then
+    fail "verify-backup $2 passed: $output"
+  fi
+  echo "$output"
+  [[ $output == *"NOT VERIFIED"*"$words"* ]] || fail "verify-backup $2 did not say '$words'"
+  [[ ! -e $2.verified ]] || fail "verify-backup $2 left a record of a pass"
+  [[ $(sql "SELECT count(*) FROM pg_database WHERE datname LIKE 'garden\_verify\_%'" postgres) == 0 ]] ||
+    fail "verify-backup $2 left a throwaway database behind"
+  [[ $(snapshot) == "$before" ]] || fail "verify-backup $2 changed the garden"
+}
+
+flip_byte() {
+  perl -e 'open(my $f, "+<", shift) or die; seek($f, 200, 0); read($f, my $c, 1); seek($f, 200, 0); print $f chr(ord($c) ^ 1)' "$1"
+}
+
+# The dump is cut short, as by a disk that filled up, and its checksum made to match.
+truncate_dump() {
+  head -c 2000 garden.dump >garden.cut
+  mv garden.cut garden.dump
+  set_manifest ".sha256[\"garden.dump\"] = \"$(sha256 garden.dump)\""
+}
+
 expect_seeded() {
   [[ $(snapshot) == "$seeded" ]] || fail "$1"
 }
@@ -227,6 +253,25 @@ archive=$(archives)
 tar -C "$work" -xf "$archive" manifest.json
 [[ $(jq -c '[.format, .alembic_revision, .counts.plants, .counts.care_logs, .counts.photo_files]' "$work/manifest.json") == "[1,\"$head\",$plants,1,1]" ]] ||
   fail "the manifest does not match the garden: $(cat "$work/manifest.json")"
+
+step "bin/verify-backup restores an archive into a throwaway database, and fails a damaged one"
+before=$(snapshot)
+"$root/bin/verify-backup" "$archive"
+[[ $(snapshot) == "$before" ]] || fail "verify-backup changed the garden or left a throwaway database behind"
+[[ -n $(find "$archive.verified" -perm 600) ]] || fail "$archive.verified is not readable by its owner only"
+[[ $(jq -c '[.alembic_revision, .counts.plants, .counts.care_logs, .counts.photo_files]' "$archive.verified") == "[\"$head\",$plants,1,1]" ]] ||
+  fail "the record of the pass does not give the counts: $(cat "$archive.verified")"
+expect_not_verified "garden.dump does not match its checksum" "$(tampered "$archive" flipped.tar flip_byte garden.dump)"
+expect_not_verified "the restored database holds $plants plants and 1 care log rows at revision $head, and the manifest says $((plants + 1))" \
+  "$(tampered "$archive" plants.tar set_manifest '.counts.plants += 1')"
+expect_not_verified "the restored database holds $plants plants and 1 care log rows at revision $head, and the manifest says $plants and 2" \
+  "$(tampered "$archive" care-logs.tar set_manifest '.counts.care_logs += 1')"
+expect_not_verified "pg_restore could not load garden.dump" "$(tampered "$archive" truncated.tar truncate_dump)"
+expect_not_verified "photos do not match its manifest" "$(tampered "$archive" photo-count.tar set_manifest '.counts.photo_files += 1')"
+cp "$archive" "$work/reverified.tar"
+"$root/bin/verify-backup" "$work/reverified.tar" >/dev/null
+flip_byte "$work/reverified.tar"
+expect_not_verified "" "$work/reverified.tar"
 
 step "bin/backup refuses the options only bin/restore passes, writing nothing"
 for option in --pre-restore --roll-back; do
@@ -614,6 +659,7 @@ kept=$(find "$backup_dir" -name "$nightly" | sort)
 [[ $(wc -l <<<"$kept") -eq 2 && $kept != *"$archive"* && $kept != *"$old_archive"* ]] || fail "--keep 2 left: $kept"
 [[ -f $safety ]] || fail "--keep deleted the backup taken before replacing"
 [[ -f $sibling ]] || fail "--keep deleted another project's archive"
+[[ ! -e $archive.verified ]] || fail "--keep left the record of an archive it deleted"
 
 passed=1
 echo

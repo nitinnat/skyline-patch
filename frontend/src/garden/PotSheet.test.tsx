@@ -131,7 +131,7 @@ test.each([
   const picked = vi.fn()
   server.use(http.post('/api/plants/:id/picked', ({ params }) => {
     picked(params.id)
-    return HttpResponse.json({ log_id: 30, picked: 1, milestone: null, finished: false, message: 'Sweet cherry: 1 picked.' })
+    return HttpResponse.json({ log_id: 30, harvests: 1, picked: 1, milestone: null, finished: false, message: 'Sweet cherry: 1 picked.' })
   }))
   const user = userEvent.setup()
   const harvest = within(sheet(cherry(), season, now.slice(0, 10), latitude).getByRole('region', { name: 'Sweet cherry harvest' }))

@@ -398,7 +398,8 @@ export interface PickIn {
 
 export interface PickedOut {
   log_id: number
-  picked: number
+  harvests: number
+  picked: number | null
   milestone: Celebrated | null
   finished: boolean
   message: string
@@ -453,7 +454,7 @@ export interface Journal {
   }
   photos: JournalPhoto[]
   milestones: Milestone[]
-  totals: { watered: number; sheltered: number; photos: number; picked: number }
+  totals: { watered: number; sheltered: number; photos: number; harvests: number; picked: number | null }
   threads: CareThread[]
   waterings?: string[]
 }

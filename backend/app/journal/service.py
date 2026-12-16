@@ -42,7 +42,7 @@ class Earlier:
 
     since: date | None = None
     watered: int = 0
-    picked: int = 0
+    harvests: int = 0
 
 
 def stage_before(action: LogAction, stage: Stage) -> Stage:
@@ -81,7 +81,7 @@ def tell(
     stage = stage_before(stages[0].action, Stage(stages[0].note)) if stages else plant.stage
     reached = {stage}
     photos, milestones, shelter, threads, waterings = [], [], [], [], []
-    watered, picked = earlier.watered, earlier.picked
+    watered, harvests, picked = earlier.watered, earlier.harvests, None
     for log in logs:
         day = log.created_at.astimezone(zone).date()
         match log.action:
@@ -101,8 +101,10 @@ def tell(
             case LogAction.sheltered | LogAction.unsheltered:
                 shelter.append((day, log.action is LogAction.sheltered))
             case LogAction.picked:
-                picked += 1
-                if picked == 1:
+                harvests += 1
+                if log.amount is not None:
+                    picked = (picked or 0) + log.amount
+                if harvests == 1:
                     kind = "first_fruit" if plant.care_profile.category is Category.fruiting else "first_harvest"
                     milestones.append(Milestone(kind=kind, day=day, log_id=log.id))
             case LogAction.photo:
@@ -123,7 +125,7 @@ def tell(
         milestones.append(Milestone(kind="year", day=a_year_on(since)))
     milestones.sort(key=lambda milestone: milestone.day)
     totals = CareTotals(watered=watered, sheltered=sum(inside for _, inside in shelter), photos=len(photos),
-                        picked=picked)
+                        harvests=harvests, picked=picked)
     return Story(since, photos, milestones, totals, threads, list(reversed(waterings[-RECENT_WATERINGS:])))
 
 
@@ -148,7 +150,7 @@ def owned_logs(garden: Garden, plants: Iterable[Plant], *where: ColumnElement[bo
     return union_all(
         *(
             select(Plant.id.label("owner"), CareLog.id, CareLog.action, CareLog.note, CareLog.photo_path,
-                   CareLog.created_at)
+                   CareLog.amount, CareLog.created_at)
             .join(Plant, owns)
             .where(CareLog.garden_id == garden.id, Plant.id.in_(ids), *where)
             for owns in OWNS
@@ -219,7 +221,7 @@ async def fresh_milestones(session: AsyncSession, garden: Garden, plants: Sequen
     for row in (*older, *recent):
         logs[row.owner].append(row)
     watered = await logged_before(session, did(LogAction.watered), LogAction.watered, start, WATERINGS[-1])
-    picked = await logged_before(session, did(LogAction.picked), LogAction.picked, start, 1)
+    harvests = await logged_before(session, did(LogAction.picked), LogAction.picked, start, 1)
     first_logs = await session.execute(
         select(
             Plant.id,
@@ -234,7 +236,7 @@ async def fresh_milestones(session: AsyncSession, garden: Garden, plants: Sequen
             milestone.day == today
             for milestone in tell(
                 plant, logs[plant.id], frosts, today, zone,
-                Earlier(since[plant.id], watered.get(plant.id, 0), picked.get(plant.id, 0)),
+                Earlier(since[plant.id], watered.get(plant.id, 0), harvests.get(plant.id, 0)),
             ).milestones
         )
     }

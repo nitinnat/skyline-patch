@@ -1,4 +1,4 @@
-# Sourced by bin/backup and bin/restore: the Compose project they act on and how they reach its database and photos.
+# Sourced by bin/backup, bin/restore and bin/verify-backup: the Compose project they act on and how they reach its database and photos.
 # shellcheck shell=bash
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -119,6 +119,41 @@ print(files)' <"$1"
 
 sha256() {
   shasum -a 256 "$1" | cut -d' ' -f1
+}
+
+# Unpacks the archive $1 from bin/backup into the folder $2 and checks its parts, format, checksums, counts and photos.
+# Sets revision, plants, care_logs, photos, from and made, or sets archive_problem and fails. Its callers run it in an
+# || list, where bash ignores set -e, so every step is checked by hand.
+unpack_archive() {
+  local members manifest=$2/manifest.json format part expected actual summary packed
+  [[ -f $1 ]] || { archive_problem="$1 is not a file"; return 1; }
+  members=$(tar -tf "$1" 2>/dev/null | sort | tr '\n' ' ') || { archive_problem="$1 is not a tar archive"; return 1; }
+  [[ $members == "garden.dump manifest.json media.tar " ]] ||
+    { archive_problem="$1 is not a garden backup (it holds: ${members:-nothing})"; return 1; }
+  tar -C "$2" -xf "$1" || { archive_problem="$1 could not be unpacked"; return 1; }
+  jq -e 'type == "object"' "$manifest" >/dev/null 2>&1 || { archive_problem="the archive's manifest cannot be read"; return 1; }
+  format=$(jq -r .format "$manifest")
+  [[ $format == "$archive_format" ]] ||
+    { archive_problem="the archive is format $format and this code reads format $archive_format"; return 1; }
+  for part in garden.dump media.tar; do
+    expected=$(jq -r --arg part "$part" '.sha256[$part]' "$manifest")
+    actual=$(sha256 "$2/$part")
+    [[ $expected =~ ^[0-9a-f]{64}$ && $actual == "$expected" ]] ||
+      { archive_problem="$part does not match its checksum in the manifest, so the archive is damaged"; return 1; }
+  done
+  summary=$(jq -r '"\(.alembic_revision) \(.counts.plants) \(.counts.care_logs) \(.counts.photo_files) \(.project) \(.created_at)"' "$manifest")
+  read -r revision plants care_logs photos from made <<<"$summary"
+  [[ $revision =~ ^[A-Za-z0-9_]+$ && $plants =~ ^[0-9]+$ && $care_logs =~ ^[0-9]+$ && $photos =~ ^[0-9]+$ ]] ||
+    { archive_problem="the archive's manifest does not give a revision and its counts"; return 1; }
+  packed=$(media_tar_files "$2/media.tar") ||
+    { archive_problem="the archive's photos hold something that is not a plain file, or cannot be read"; return 1; }
+  [[ $packed == "$photos" ]] || { archive_problem="the archive's photos do not match its manifest"; return 1; }
+}
+
+# Prints the path of this project's newest nightly archive, or nothing when there is none.
+newest_archive() {
+  find "$backup_dir" -maxdepth 1 -name "$project-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.tar" 2>/dev/null |
+    sort | tail -n 1
 }
 
 # The probe's errors are dropped inside a subshell: a trap that fires during a redirected command runs with the

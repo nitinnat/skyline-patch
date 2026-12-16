@@ -41,11 +41,13 @@ class Milestone(BaseModel):
     log_id: int | None = Field(default=None, exclude=True)
 
 
+# `harvests` is how many harvests were logged, and `picked` the fruit counted in them, or None where none was.
 class CareTotals(BaseModel):
     watered: int
     sheltered: int
     photos: int
-    picked: int
+    harvests: int
+    picked: int | None
 
 
 class CareThread(BaseModel):
@@ -80,7 +82,8 @@ class AmountIn(BaseModel):
 
 class PickedOut(BaseModel):
     log_id: int
-    picked: int
+    harvests: int
+    picked: int | None
     milestone: Celebrated | None
     finished: bool
     message: str

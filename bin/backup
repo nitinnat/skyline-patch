@@ -76,7 +76,7 @@ echo "$archive ($size): $plants plants, $care_logs care log rows, $photos photos
 if [[ -n $keep ]]; then
   archives=("$backup_dir/$project"-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.tar)
   for ((i = 0; i < ${#archives[@]} - keep; i++)); do
-    rm -- "${archives[i]}"
+    rm -f -- "${archives[i]}" "${archives[i]}.verified"
     echo "Removed ${archives[i]}"
   done
 fi
