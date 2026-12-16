@@ -14,7 +14,8 @@ import { only, SEASONS, type Season } from '../world/season'
 import type { SunPhase } from '../world/sun'
 import * as wildlife from '../world/flock'
 import { VISITORS } from '../world/visitors'
-import { plantModelReady, textureDecoder } from '../world/plantModels'
+import { textureDecoder } from '../world/modelFiles'
+import { plantModelReady } from '../world/plantModels'
 import { foliageFor } from '../world/plants'
 import { visitorAsset } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
@@ -34,6 +35,8 @@ import { treeFiles } from '../test/trees'
 import { decorFiles } from '../test/decor'
 import { landscapingFiles } from '../test/landscaping'
 import { yardFiles } from '../test/yards'
+import { groundsFiles } from '../test/grounds'
+import { loadGroundsModels } from './groundsModels'
 import { potFiles } from '../test/pots'
 import { dugPond, meadowFiles } from '../test/meadow'
 import { catFiles } from '../test/cat'
@@ -176,7 +179,7 @@ async function measure(
     const file = `public${new URL(request.url).pathname}`
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
   }))
-  server.use(heroFiles(), treeFiles(), decorFiles(), yardFiles(), catFiles(), potFiles(), meadowFiles(), landscapingFiles())
+  server.use(heroFiles(), treeFiles(), decorFiles(), yardFiles(), groundsFiles(), catFiles(), potFiles(), meadowFiles(), landscapingFiles())
   const plants = farm.pots.flatMap(({ plants }) => plants)
   await Promise.all([
     loadHeroModel(),
@@ -184,6 +187,7 @@ async function measure(
     loadDecorModels(),
     loadLandscapeModels(),
     loadYardModels(),
+    loadGroundsModels(),
     loadPotModels(),
     loadMeadowModels(),
     loadCatModel(),
@@ -458,7 +462,7 @@ test.each([
 ] as const)('the whole landscaped farm with its visitors out in %s (%j) stays inside the draw budget', async (sky, insects: readonly string[]) => {
   const createFlock = wildlife.createFlock
   const night = sky === 'clearNight'
-  const keys = night ? ['great_horned_owl'] : ['northern_cardinal', 'monarch']
+  const keys = night ? ['great_horned_owl', 'eastern_cottontail', 'american_toad'] : ['northern_cardinal', 'monarch', 'gray_squirrel', 'green_frog']
   const byKind = new Map(VISITORS.flatMap(({ key, body }, index) => keys.includes(key) ? [[body, index]] : []))
   const mock = vi.spyOn(wildlife, 'createFlock').mockImplementation((...args) => {
     const flock = createFlock(...args)

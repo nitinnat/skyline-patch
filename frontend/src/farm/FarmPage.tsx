@@ -8,12 +8,12 @@ import type { FarmOut, Garden, Sighting, WrapUp } from '../api/types'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { CheckIcon, HomeIcon, QuestsIcon, StageIcon, WingIcon } from '../components/icons'
 import { type Cover, Sheet } from '../components/Sheet'
-import { play } from '../components/sound'
+import { buzz, play } from '../components/sound'
 import { Splash, Spinner } from '../components/Splash'
 import { Toast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
 import { count, grewLine, withArticle } from '../labels'
-import { type Undoable, useUndo } from '../garden/care'
+import { useUndo } from '../garden/care'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { LookCloser } from '../garden/LookCloser'
 import { PotSheet } from '../garden/PotSheet'
@@ -24,9 +24,11 @@ import { gardenDay, previewSeason, type Season, seasonNow } from '../world/seaso
 import { sunPhase } from '../world/sun'
 import { type AlbumTab, AlbumSheet } from './Album'
 import { useAnswerBeat } from './beat'
+import { useBroodKeeper } from './useBroodKeeper'
 import { type Answered, bridge, type PlaceMode } from './bridge'
-import { FarmDock, FarmHeader, headerGap, MapControls } from './FarmControls'
+import { FarmDock, FarmHeader, headerEnd, headerGap, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
+import { HiveSheet } from './HiveCard'
 import { LandCard, LandSheet } from './LandSheet'
 import { LandTags } from './LandTags'
 import { PlotSheet } from './PlotSheet'
@@ -34,6 +36,7 @@ import { LevelUpCard } from './Level'
 import { gardenPlace, LocationPrompt, placeholderLocation, useLocationAsk } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
 import { MilestoneMoment } from './MilestoneMoment'
+import { useYearFirsts, YearFirstMoment } from './YearFirst'
 import { milestones } from './milestones'
 import { farmReducer, startState } from './farmState'
 import { placingOf } from './placement'
@@ -42,17 +45,20 @@ import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
 import { useSavePostcard } from './Postcards'
 import { readyToClaim } from './Projects'
+import { withSighting } from './SeenForReal'
 import { SeasonTurnMoment, useSeasonTurn } from './SeasonTurn'
 import { ShedPanel } from './ShedPanel'
 import { GreenhouseSheet } from '../greenhouse/GreenhouseSheet'
 import { LarderSheet } from '../kitchen/LarderSheet'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
-import { useRewards } from './rewards'
+import { QuickAdd, type QuickSpot } from './QuickAdd'
+import { type TakeBack, useRewards } from './rewards'
 import { RoundCard, RoundFinish, useRound } from './MorningRound'
 import { useFarmScene } from './useFarmScene'
 import { isOpen, todayJobs, useFolded } from './jobs'
 import { useFurnish } from '../interior/useFurnish'
+import { PantryJars } from '../kitchen/PantryJars'
 import { VisitorHint } from './VisitorHint'
 import { OutsideTag } from '../interior/OutsideTag'
 import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
@@ -118,14 +124,13 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const areas = useGarden().data?.areas ?? garden.areas
   const sightings = useSightings().data
   const ready = useProjects().data?.some(readyToClaim) ?? false
-  const met = useMemo(() => sightings?.map(({ kind }) => kind), [sightings])
+  const met = useMemo(() => sightings?.filter(({ first_seen_at }) => first_seen_at).map(({ kind }) => kind), [sightings])
+  const broods = useBroodKeeper()
   const client = useQueryClient()
   const { mutate: record } = useMutation({
     mutationFn: api.recordSighting,
     onSuccess: (saved) =>
-      client.setQueryData<Sighting[]>(keys.sightings, (list = []) =>
-        list.some(({ kind }) => kind === saved.kind) ? list : [...list, saved],
-      ),
+      client.setQueryData<Sighting[]>(keys.sightings, (list = []) => withSighting(list, saved)),
   })
   const wide = useWide()
   const navigate = useNavigate()
@@ -140,6 +145,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [cover, setCover] = useState<Cover>({ bottom: 0, right: 0 })
   const [visiting, setVisiting] = useState(false)
   const [mowing, setMowing] = useState<string | null>(null)
+  const [spot, setSpot] = useState<QuickSpot | null>(null)
   const locationAsk = useLocationAsk()
   const header = useRef<HTMLElement>(null)
   const aside = useRef<HTMLElement>(null)
@@ -152,7 +158,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const { add, next, visited } = rewards
   const { landed, released, withdraw } = beat
   const show = useCallback(
-    (message: string, coins = 0, undo?: Undoable) => add({ kind: 'toast', id: performance.now(), message, coins, undo }),
+    (message: string, coins = 0, undo?: TakeBack) => add({ kind: 'toast', id: performance.now(), message, coins, undo }),
     [add],
   )
   const fail = useCallback(
@@ -160,6 +166,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     [add],
   )
   const undo = useUndo(show, fail)
+  const closeSpot = useCallback(() => setSpot(null), [])
   const { latitude, longitude, timezone } = garden
   const season = useMemo(() => seasonNow(latitude, timezone), [latitude, timezone])
   const restoration = useRestoration().data
@@ -195,6 +202,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     season,
     sightings: met,
     meadows,
+    broods,
   })
   const inside = scene.place.kind === 'inside'
   const home = scene.place.kind === 'inside' && scene.place.key === 'cottage'
@@ -221,6 +229,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     [saveCard, season.season, year],
   )
   const blocked = round.active || mode.kind !== 'idle' || overlay.kind !== 'none'
+  useYearFirsts(scene.game === 'ready' && !inside, add)
   const turning = useSeasonTurn(
     garden,
     season.season,
@@ -261,6 +270,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         dispatch({ type: 'edit' })
         show('Arranging is on. Drag the pot to a free square.')
       }),
+      bridge.on('quick-add', ({ fits, ...at }) => {
+        if (!fits) {
+          play('deny')
+          return show('Nothing can grow there. Pick free grass or an empty yard square.')
+        }
+        play('pick')
+        buzz(10)
+        setSpot(at)
+      }),
       bridge.on('hero-failed', () => setHeroFailed(true)),
       bridge.on('visit-landed', ({ potId, at }) => landed(potId, at)),
       bridge.on('answers-undone', withdraw),
@@ -295,18 +313,23 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       dispatch({ type: 'open', overlay: { kind: 'pot', id } })
     })
   }, [editing])
-  // Toasts drop in below the header, so they never cover a control in it.
+  // Toasts drop in below the header, so they never cover a control in it, and the map controls stop below the buttons
+  // above them.
   useEffect(() => {
     const node = header.current
     if (!node) return
     const root = document.documentElement.style
-    const place = () => root.setProperty('--hud-bottom', `${node.getBoundingClientRect().bottom}px`)
+    const place = () => {
+      root.setProperty('--hud-bottom', `${node.getBoundingClientRect().bottom}px`)
+      root.setProperty('--hud-end', `${headerEnd(node)}px`)
+    }
     const observer = new ResizeObserver(place)
     observer.observe(node)
     place()
     return () => {
       observer.disconnect()
       root.removeProperty('--hud-bottom')
+      root.removeProperty('--hud-end')
     }
   }, [])
   const arranging = mode.kind !== 'idle' || furnish.busy
@@ -582,50 +605,52 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         </aside>
       )}
 
+      {/* The map controls ride on the bottom stack, but never onto the header: past it they sit beside the card. */}
       <div
-        ref={base}
-        className={`pointer-events-none absolute right-safe-r bottom-0 left-safe-l z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)] transition-opacity duration-500 ${hud}`}
+        className={`pointer-events-none absolute inset-y-0 right-safe-r left-safe-l z-20 grid grid-rows-[minmax(0,1fr)_auto] content-end gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)] transition-opacity duration-500 ${hud}`}
       >
         {scene.game === 'ready' && current?.kind !== 'season' && !inside && (
           <MapControls
-            className="absolute right-3 bottom-full mb-3 transition-transform duration-300 ease-(--ease-out)"
+            className="mt-[calc(var(--hud-end,0px)+0.75rem)] justify-self-end self-end-safe transition-transform duration-300 ease-(--ease-out)"
             style={{ transform: `translateX(${-cover.right}px)` }}
           />
         )}
-        {banner}
-        <div className="grid w-full justify-items-center gap-3">
-          {editing ? (
-            <FarmEditor
-              areas={areas}
-              farm={farm}
-              picked={mode.picked}
-              dispatch={dispatch}
-              scene={scene.generation}
-              mowing={mowing}
-              onDone={() => dispatch({ type: 'play' })}
-              onCover={setCover}
-            />
-          ) : round.round.phase === 'walking' || round.round.phase === 'asking' ? (
-            <RoundCard round={round.round} events={events} onSkip={round.skip} onLeave={round.leave} />
-          ) : (
-            !arranging && (
-              <FarmDock
-                wide={wide}
-                open={open}
-                todayOpen={overlay.kind === 'today'}
-                weatherOpen={overlay.kind === 'weather'}
-                shopOpen={overlay.kind === 'shop'}
-                onToday={openToday}
-                onWeather={openWeather}
-                onShop={() => openShop()}
-                onArrange={() => {
-                  if (inside) return furnish.arrange()
-                  play('tap')
-                  dispatch({ type: 'edit' })
-                }}
+        <div ref={base} className="row-start-2 grid justify-items-center gap-3">
+          {banner}
+          <div className="grid w-full justify-items-center gap-3">
+            {editing ? (
+              <FarmEditor
+                areas={areas}
+                farm={farm}
+                picked={mode.picked}
+                dispatch={dispatch}
+                scene={scene.generation}
+                mowing={mowing}
+                onDone={() => dispatch({ type: 'play' })}
+                onCover={setCover}
               />
-            )
-          )}
+            ) : round.round.phase === 'walking' || round.round.phase === 'asking' ? (
+              <RoundCard round={round.round} events={events} onSkip={round.skip} onLeave={round.leave} />
+            ) : (
+              !arranging && (
+                <FarmDock
+                  wide={wide}
+                  open={open}
+                  todayOpen={overlay.kind === 'today'}
+                  weatherOpen={overlay.kind === 'weather'}
+                  shopOpen={overlay.kind === 'shop'}
+                  onToday={openToday}
+                  onWeather={openWeather}
+                  onShop={() => openShop()}
+                  onArrange={() => {
+                    if (inside) return furnish.arrange()
+                    play('tap')
+                    dispatch({ type: 'edit' })
+                  }}
+                />
+              )
+            )}
+          </div>
         </div>
       </div>
 
@@ -778,12 +803,19 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           <LarderSheet onClose={() => dispatch({ type: 'close', kind: 'larder' })} onCover={setCover} />
         </ErrorBoundary>
       )}
+      {overlay.kind === 'hive' && (
+        <ErrorBoundary label="The beehive" className={sheetFallback}>
+          <HiveSheet onClose={() => dispatch({ type: 'close', kind: 'hive' })} onCover={setCover} />
+        </ErrorBoundary>
+      )}
       {overlay.kind === 'album' && (
         <ErrorBoundary label="Your album" className={sheetFallback}>
           <AlbumSheet
             open={overlay.tab}
             farm={farm}
             sightings={sightings ?? []}
+            latitude={latitude}
+            longitude={longitude}
             timezone={garden.timezone}
             season={season.season}
             postcards={{
@@ -820,6 +852,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         />
       )}
       <LookCloser />
+      {spot && (
+        <QuickAdd
+          key={`${spot.tile.x},${spot.tile.y}`}
+          at={spot}
+          onClose={closeSpot}
+          onPlanted={(message, takeBack) => show(message, 0, takeBack)}
+          onFail={fail}
+        />
+      )}
       {current?.kind === 'toast' && (
         <Toast
           key={current.id}
@@ -827,7 +868,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           coins={current.coins}
           failed={current.failed}
           cover={cover}
-          onUndo={undoable && (() => undo.mutate(undoable))}
+          onUndo={undoable && (() => (typeof undoable === 'function' ? undoable() : undo.mutate(undoable)))}
           onDone={next}
         />
       )}
@@ -850,11 +891,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         />}
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {inside && !arranging && <OutsideTag />}
+      <PantryJars />
       {scene.game === 'ready' && !sheeted && !arranging && <KeyHint />}
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
           {grewLine(current.name, current.stage)}
         </WorldLabel>
+      )}
+      {current?.kind === 'first' && (
+        <YearFirstMoment key={`${current.first.kind}-${current.first.year}`} first={current.first} onSnap={snapMoment} onDone={next} />
       )}
       {current?.kind === 'milestone' && (
         <MilestoneMoment key={current.plantId} moment={current} onSnap={snapMoment} onDone={next} />

@@ -1,7 +1,7 @@
 import { type ComponentProps, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { keysOf } from '../labels'
 import { useGardenMutation } from '../setup/useGardenMutation'
-import { ChevronIcon } from './icons'
+import { ChevronIcon, SearchIcon } from './icons'
 import { play } from './sound'
 
 export const NOT_BLANK = '.*\\S.*'
@@ -70,16 +70,30 @@ export function IconButton({
 }
 
 const labelClass = 'grid gap-1.5 text-[0.8125rem] font-bold text-ink-soft'
+// Fields are quiet fills that draw their edge inside, so no scroll container can clip it.
 export const controlClass =
-  'min-h-12 w-full rounded-[0.875rem] bg-cream px-3.5 text-base font-semibold text-ink ring-1 ring-line ' +
-  'shadow-[inset_0_1px_2px_rgb(47_37_32/0.06)] outline-none transition-[box-shadow] duration-150 ' +
-  'placeholder:font-normal placeholder:text-ink-soft/60 focus:ring-2 focus:ring-leaf/60'
+  'min-h-12 w-full rounded-[0.75rem] bg-ink/[0.045] px-3.5 text-base font-semibold text-ink outline-none ' +
+  'transition-[background-color,box-shadow] duration-150 ease-out placeholder:font-normal placeholder:text-ink-soft/60 ' +
+  'hover:bg-ink/[0.065] focus:bg-cream focus:shadow-[inset_0_0_0_1.5px_var(--color-leaf),0_1px_2px_rgb(47_37_32/0.06)]'
+
+// The chosen option of a segmented track: a cream surface lifted off the fill.
+export const raised = 'bg-cream shadow-[0_1px_2px_rgb(47_37_32/0.12),0_0_0_0.5px_rgb(47_37_32/0.08)]'
 
 export function Field({ label, ...props }: ComponentProps<'input'> & { label: string }) {
   return (
     <label className={labelClass}>
       {label}
       <input {...props} className={controlClass} />
+    </label>
+  )
+}
+
+export function SearchField({ label, ...props }: ComponentProps<'input'> & { label: string }) {
+  return (
+    <label className="relative grid">
+      <span className="sr-only">{label}</span>
+      <SearchIcon size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-soft/70" />
+      <input type="search" autoComplete="off" enterKeyHint="search" {...props} className={`${controlClass} pl-10`} />
     </label>
   )
 }
@@ -166,14 +180,14 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       aria-disabled={disabled || undefined}
-      className="relative grid rounded-[1rem] bg-ink/[0.06] p-1"
+      className="relative grid rounded-[0.875rem] bg-ink/[0.05] p-1"
       style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}
       onKeyDown={arrowKeys('radio')}
     >
       <span
         aria-hidden
         className={
-          'absolute top-1 bottom-1 left-1 rounded-[0.8rem] bg-cream shadow-chip ring-1 ring-line ' +
+          `absolute top-1 bottom-1 left-1 rounded-[0.625rem] ${raised} ` +
           'transition-transform duration-[420ms] ease-(--ease-spring) motion-reduce:transition-none'
         }
         style={{ width: `calc((100% - 0.5rem) / ${values.length})`, transform: `translateX(${index * 100}%)` }}
@@ -188,7 +202,7 @@ export function Segmented<T extends string>({
           aria-label={options[option]}
           disabled={disabled}
           className={
-            'pressable relative grid place-items-center content-center gap-0.5 rounded-[0.8rem] px-1 ' +
+            'pressable relative grid place-items-center content-center gap-0.5 rounded-[0.625rem] px-1 ' +
             (icon ? 'min-h-14 text-[0.6875rem] ' : 'min-h-11 text-[0.8125rem] ') +
             'leading-tight font-bold disabled:opacity-60 ' +
             (option === value ? 'text-leaf-deep' : 'text-ink-soft')
@@ -229,7 +243,7 @@ export function Toggle({
     <div className="grid gap-1">
       <label
         className={
-          'flex min-h-14 cursor-pointer items-center gap-3 rounded-card bg-cream px-3.5 py-2 ring-1 ring-line ' +
+          'flex min-h-14 cursor-pointer items-center gap-3 rounded-card bg-ink/[0.045] px-3.5 py-2 ' +
           'has-disabled:cursor-default has-disabled:opacity-60'
         }
       >

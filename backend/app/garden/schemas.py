@@ -13,6 +13,7 @@ from pydantic import (
 
 from app.catalogue import get as catalogue_entry
 from app.catalogue.service import ShownForm, ShownLight, ShownLook, ShownModel, ShownNotes
+from app.ids import RowId
 from app.journal.schemas import Celebrated
 from app.models import AreaKind, Category, Outfit, PotSize, Room, Stage, Sun
 from app.profiles.data import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
@@ -200,13 +201,14 @@ class PlantCreate(BaseModel):
     scientific_name: Name | None = None
     common_name: Name | None = None
     inat_id: int | None = None
+    from_log: RowId | None = None
     variety: Variety | None = None
     stage: Stage
 
     @model_validator(mode="after")
     def one_plant(self) -> Self:
-        if [self.name, self.catalogue_key, self.scientific_name].count(None) != 2:
-            raise ValueError("Give one of a name, a catalogue key or a scientific name.")
+        if [self.name, self.catalogue_key, self.scientific_name, self.from_log].count(None) != 3:
+            raise ValueError("Give one of a name, a catalogue key, a scientific name or a logged propagation.")
         return self
 
 
@@ -217,6 +219,10 @@ class PotCreate(BaseModel):
     h: Cells = 1
     size: PotSize
     plant: PlantCreate | None = None
+
+
+class PotArea(BaseModel):
+    area_id: RowId
 
 
 class Patch(BaseModel):

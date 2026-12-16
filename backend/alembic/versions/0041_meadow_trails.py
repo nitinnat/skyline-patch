@@ -1,7 +1,7 @@
 """a mown trail through a meadow
 
-Revision ID: 0038
-Revises: 0037
+Revision ID: 0041
+Revises: 0040
 Create Date: 2026-12-16 18:00:00
 
 """
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = '0038'
-down_revision: str | Sequence[str] | None = '0037'
+revision: str = '0041'
+down_revision: str | Sequence[str] | None = '0040'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

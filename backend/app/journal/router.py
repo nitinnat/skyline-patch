@@ -4,19 +4,27 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.deps import current_garden, get_now, get_session
 from app.catalogue.harvest import Harvest, ends_with_harvest, harvest_now, harvest_of
+from app.catalogue.schemas import Key
 from app.garden.deps import get_plant
-from app.garden.service import lock_pot, remove_plant
+from app.garden.service import catalogue_entry, lock_pot, remove_plant
 from app.ids import RowId
 from app.journal.almanac import AlmanacOut, read_almanac
+from app.journal.firsts import FirstsOut, read_firsts
+from app.journal.on_this_day import OnThisDayOut, read_on_this_day
+from app.journal.report_cards import PlantCardsOut, read_report_cards
+from app.journal.propagation import family
 from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
-from app.journal.schemas import AmountIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
+from app.journal.schemas import AmountIn, FirstSeenIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, last_fed, noticed, stories
-from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot
+from app.journal.sowing_calendar import SowingCalendarOut, read_sowing_calendar
+from app.kitchen.larder import refuse_overdrawn
+from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot, YearFirst
 from app.quests.actions import add_answer, add_log, countable
 from app.quests.sync import UNDER_GLASS
 
@@ -33,6 +41,7 @@ async def read_journal(
 ) -> JournalOut:
     yard = await session.scalar(select(Area.name).join(Pot).where(Pot.id == plant.pot_id))
     story = (await stories(session, garden, [plant], now))[plant.id]
+    parent, children = await family(session, garden, plant)
     return JournalOut(
         plant={
             "id": plant.id,
@@ -49,6 +58,8 @@ async def read_journal(
         totals=story.totals,
         threads=story.threads,
         waterings=story.waterings,
+        parent=parent,
+        children=children,
     )
 
 
@@ -59,6 +70,55 @@ async def almanac(
     now: datetime = Depends(get_now),
 ) -> AlmanacOut:
     return await read_almanac(session, garden, now)
+
+
+@router.get("/firsts", response_model=FirstsOut)
+async def firsts(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> FirstsOut:
+    return await read_firsts(session, garden, now)
+
+
+@router.post("/firsts/seen", status_code=204)
+async def mark_first_seen(
+    body: FirstSeenIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> None:
+    due = (await read_firsts(session, garden, now)).due
+    if not any((first.kind, first.year) == (body.kind, body.year) for first in due):
+        raise HTTPException(409, "That first has not happened recently, or the farm has already marked it.")
+    marked = await session.scalar(
+        insert(YearFirst)
+        .values(garden_id=garden.id, kind=body.kind, year=body.year, marked_at=now)
+        .on_conflict_do_nothing()
+        .returning(YearFirst.id)
+    )
+    if marked is None:
+        raise HTTPException(409, "The farm has already marked that first.")
+    await session.commit()
+    logger.info("[first_seen] garden=%s kind=%s year=%s", garden.id, body.kind, body.year)
+
+
+@router.get("/on-this-day", response_model=OnThisDayOut)
+async def on_this_day(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> OnThisDayOut:
+    return await read_on_this_day(session, garden, now)
+
+
+@router.get("/almanac/plants", response_model=PlantCardsOut)
+async def report_cards(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> PlantCardsOut:
+    return await read_report_cards(session, garden, now)
 
 
 @router.get("/harvests", response_model=HarvestsOut)
@@ -138,6 +198,7 @@ async def pick(
     else:
         log_id = await add_answer(session, garden, now, now, {}, **fields)
     story = (await stories(session, garden, [plant], now))[plant.id]
+    parent, children = await family(session, garden, plant)
     harvests = story.totals.harvests
     said = f"{body.count} picked" if body.count else f"{harvests} {'harvest' if harvests == 1 else 'harvests'} so far"
     result = PickedOut(
@@ -179,6 +240,7 @@ async def set_amount(
     if plant is None or not countable(*plant, log.created_at):
         raise HTTPException(409, "Only fruit picked one harvest at a time is counted.")
     log.amount = body.count
+    await refuse_overdrawn(session, garden)
     await session.commit()
     logger.info("[picked] log=%s count=%s", log_id, body.count)
 
@@ -194,3 +256,16 @@ async def mark_journal_seen(
     await session.execute(update(Plant).where(Plant.id == plant.id).values(journal_seen_on=today))
     await session.commit()
     logger.info("[journal] plant=%s day=%s seen", plant.id, today)
+
+
+@router.get("/almanac/sowing", response_model=SowingCalendarOut)
+async def sowing_calendar(
+    plan: Annotated[Key | None, Query(max_length=80)] = None,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> SowingCalendarOut:
+    planned = catalogue_entry(plan) if plan else None
+    if planned and not (planned.growth and planned.growth.germinate_days):
+        raise HTTPException(422, "The catalogue has no sowing timings for that plant.")
+    return await read_sowing_calendar(session, garden, now, planned)

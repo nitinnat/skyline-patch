@@ -1,7 +1,7 @@
 import { Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, Matrix3, Matrix4, Mesh, Sphere, Vector3, type Euler, type Material, type Object3D } from 'three'
 import type { Creature } from './flock'
 import { poseVisitor, type VisitorAsset, type VisitorModel, visitorAsset } from './visitorModels'
-import { VISITORS } from './visitors'
+import { insect, VISITORS } from './visitors'
 
 // All insect membranes share a material. Bake their posed vertices into one transparent draw.
 function insectWings(group: Object3D) {
@@ -118,19 +118,19 @@ export function loadVisitorFlock(group: Object3D) {
             if (part instanceof Mesh && !Array.isArray(part.material) && part.material.name === 'Wing membrane') wingMeshes.push(part)
           })
         }
-        if (visitor.body === 'bird') {
+        if (!insect(visitor.body)) {
           body.traverse((part) => {
             if (part instanceof Mesh && !wings.some((wing) => wing.getObjectById(part.id))) part.castShadow = true
           })
         }
         group.add(body)
       }
-      const { body, wings } = slot.model
+      const { body } = slot.model
       body.visible = true
       body.position.set(creature.x, creature.y + rise, creature.z)
       body.rotation.copy(rotation)
       body.scale.setScalar(scale)
-      poseVisitor(wings, visitor.body, creature.flap, creature.spread)
+      poseVisitor(slot.model, visitor.body, creature)
       for (const wing of slot.membranes) membranes.draw(wing)
     },
     dispose() {

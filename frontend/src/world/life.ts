@@ -1,6 +1,8 @@
 import * as THREE from 'three'
+import { createMeetings } from './behaviour'
 import { chilly, type Creature, createFlock, type Habitat, type Heard, type Kind, type Sky, type Spot } from './flock'
-import { now, play, reducedMotion, spring } from './motion'
+import type { HostSpot } from './hosts'
+import { now, play, reducedMotion, type Sight, spring } from './motion'
 import { hash, rng, windStrength } from './plants/kit'
 import type { Season } from './season'
 import { loadVisitorFlock } from './visitorFlock'
@@ -328,8 +330,8 @@ export function popMarker(marker: THREE.Object3D) {
   })
 }
 
-const SCALE: Record<Kind, number> = { butterfly: 0.21, moth: 0.17, bee: 0.09, bird: 0.25 }
-const RISE: Record<Kind, number> = { butterfly: 0.05, moth: 0, bee: 0, bird: 0.43 }
+const SCALE: Record<Kind, number> = { butterfly: 0.21, moth: 0.17, bee: 0.09, bird: 0.25, mammal: 0.3, amphibian: 0.28 }
+const RISE: Record<Kind, number> = { butterfly: 0.05, moth: 0, bee: 0, bird: 0.43, mammal: 0, amphibian: 0 }
 const turn = new THREE.Euler(0, 0, 0, 'YXZ')
 const FIREFLIES = 36
 const ABOUT_EVERY = 0.5
@@ -338,6 +340,8 @@ export interface LifeOptions {
   scale?: number
   winter?: boolean
   season?: Season
+  // The month of the year, from 1 for January, as the northern year counts it.
+  month?: number
   habitat?: Habitat
   hero?: Spot
   sound?: (name: 'flutter' | 'hum') => void
@@ -346,7 +350,8 @@ export interface LifeOptions {
   // The visitors not yet in the guide that are out now changed; told at most twice a second.
   about?: (keys: string[]) => void
   // A butterfly or moth settled to lay on one of his plants.
-  laid?: (visitor: Visitor, plant: string) => void
+  laid?: (visitor: Visitor, host: HostSpot) => void
+  sight?: Sight
 }
 
 // The flock draws each visitor as its model once that has loaded, and nothing for it until then or if it fails to load;
@@ -354,16 +359,19 @@ export interface LifeOptions {
 // Winter and cold keep only the birds and winter moths. Reduced motion hides all ambient wildlife.
 export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, options: LifeOptions = {}) {
   const object = new THREE.Group()
-  if (reducedMotion()) return { object, creatures: [], inhabit() {}, feel() {}, know() {}, meet: () => false, dispose() {} }
+  const meetings = createMeetings()
+  if (reducedMotion()) return { object, creatures: [], meetings, inhabit() {}, feel() {}, know() {}, emerge() {}, meet: () => false, dispose() {} }
   const {
     scale = 1,
     winter = false,
     season = 'summer',
+    month = 7,
     hero = { x: Infinity, y: 0, z: Infinity },
     sound = () => {},
     meet = () => {},
     about = () => {},
     laid = () => {},
+    sight,
   } = options
   const span = bounds.getSize(new THREE.Vector3())
   const middle = bounds.getCenter(new THREE.Vector3())
@@ -378,8 +386,14 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     ponds: [],
     arches: [],
     hosts: new Map(),
+    nests: [],
+    hotels: [],
+    logs: [],
+    feeders: [],
+    banks: [],
   }
-  const flock = createFlock(habitat, rng(hash(`${bounds.min.x},${bounds.min.z}`)))
+  const flock = createFlock(habitat, rng(hash(`${bounds.min.x},${bounds.min.z}`)), meetings)
+  const sees = (c: Creature) => sight?.sees(c.x, c.y, c.z) ?? true
   const models = loadVisitorFlock(object)
 
   const glowMaterial = new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
@@ -405,7 +419,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     flies.instanceMatrix.needsUpdate = true
   }
 
-  const sky: Sky = { dark: 0, wet: 0, gust: 1, cold: winter, season }
+  const sky: Sky = { dark: 0, wet: 0, gust: 1, cold: winter, season, month }
   const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
   let last = 0
   let hummed = -Infinity
@@ -415,10 +429,11 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     sky.dark = Number(scene.userData.glow ?? 0)
     sky.wet = Number(scene.userData.precip ?? 0)
     sky.gust = windStrength()
-    flock.step(Math.min(0.05, t - last), sky, hero, heard)
+    sight?.look()
+    flock.step(Math.min(0.05, t - last), sky, hero, heard, sees)
     last = t
     if (heard.met) meet(VISITORS[heard.met.visitor], flock.all.indexOf(heard.met))
-    if (heard.laid?.host) laid(VISITORS[heard.laid.visitor], heard.laid.host.plant)
+    if (heard.laid?.host) laid(VISITORS[heard.laid.visitor], heard.laid.host)
     if (heard.flutter) sound('flutter')
     if (heard.hum && t - hummed > 3.5) {
       hummed = t
@@ -436,7 +451,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     for (const c of flock.all) {
       if (c.shown <= 0) continue
       const s = SCALE[c.kind] * VISITORS[c.visitor].size * scale * c.shown
-      models.draw(c, turn.set(c.tilt, c.heading, 0), s, RISE[c.kind] * s)
+      models.draw(c, turn.set(c.tilt, c.heading + c.twist, 0), s, (RISE[c.kind] + c.perk) * s)
     }
     flies.count = sky.dark > 0.05 && !winter ? Math.round(FIREFLIES * (1 - Math.min(1, sky.wet * 2.5))) : 0
     flies.visible = flies.count > 0
@@ -448,11 +463,13 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
   return {
     object,
     creatures: flock.all,
+    meetings,
     inhabit: flock.inhabit,
     feel(temperatureF: number | null) {
       sky.cold = winter || chilly(temperatureF)
     },
     know: flock.know,
+    emerge: flock.emerge,
     // A tap on a visitor not yet in the guide meets it.
     meet(c: Creature) {
       if (!flock.meet(c)) return false

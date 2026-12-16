@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer } from 'react'
-import type { Land, Stage, WrapUp } from '../api/types'
+import type { DueFirst, Land, Stage, WrapUp } from '../api/types'
 import { sfx } from '../audio'
 import { buzz, play } from '../components/sound'
 import type { Season } from '../world/season'
@@ -7,15 +7,19 @@ import { bridge } from './bridge'
 import type { Undoable } from '../garden/care'
 import type { DueMilestone } from './milestones'
 
+// What a toast's Undo takes back: answered care, or anything else the page knows how to undo.
+export type TakeBack = Undoable | (() => void)
+
 // The farm's reward moments, one at a time. The head of the queue is on screen, except a quest visit, which plays in
 // the world and so runs alongside a toast; everything ranked after a visit waits for the hero to finish.
 export type Moment =
-  | { kind: 'toast'; id: number; message: string; coins: number; failed?: boolean; undo?: Undoable }
+  | { kind: 'toast'; id: number; message: string; coins: number; failed?: boolean; undo?: TakeBack }
   | { kind: 'visit' }
   | { kind: 'home'; level: number; name: string }
   | { kind: 'season'; season: Season }
   | { kind: 'grow'; potId: number; plantId: number; name: string; stage: Stage }
   | ({ kind: 'milestone' } & DueMilestone)
+  | { kind: 'first'; first: DueFirst }
   | { kind: 'visitor'; slot: number; name: string }
   | { kind: 'level'; level: number; unlocked: string[] }
   | { kind: 'land'; land: Land }
@@ -31,6 +35,7 @@ const RANK: Record<Moment['kind'], number> = {
   home: 3,
   grow: 4,
   milestone: 4,
+  first: 4,
   visitor: 5,
   level: 6,
   land: 6,
@@ -64,6 +69,9 @@ export function rewardsReducer(queue: Moment[], action: RewardAction): Moment[] 
   return at < 0 ? [...queue, moment] : [...queue.slice(0, at), moment, ...queue.slice(at)]
 }
 
+// A first of the year rings in the phrase of the season it belongs to.
+const FIRST_SEASON: Record<DueFirst['kind'], Season> = { frost: 'winter', snow: 'winter', flower: 'spring', harvest: 'summer' }
+
 // What a moment does as it comes on screen, beyond drawing itself.
 const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
   home: (moment) => {
@@ -81,6 +89,12 @@ const CUES: Partial<Record<Moment['kind'], (moment: Moment) => void>> = {
     play('levelup')
     buzz([12, 50, 18])
     bridge.emit('show-milestone', { potId: moment.potId, plantId: moment.plantId, milestone: moment.milestone })
+  },
+  first: (moment) => {
+    if (moment.kind !== 'first') return
+    sfx.play('season', { season: FIRST_SEASON[moment.first.kind] })
+    buzz([12, 50, 18])
+    bridge.emit('show-first', moment.first.kind)
   },
   visitor: (moment) => {
     if (moment.kind !== 'visitor') return

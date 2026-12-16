@@ -7,8 +7,8 @@ from app.models import Garden, Sighting
 from tests.conftest import DEFAULT_NOW
 
 
-def test_the_guide_has_twenty_four_distinct_visitors():
-    assert len(VISITORS) == len(set(VISITORS)) == 27
+def test_the_guide_has_thirty_six_distinct_visitors():
+    assert len(VISITORS) == len(set(VISITORS)) == 36
 
 
 async def test_the_guide_starts_empty(client, garden):
@@ -22,7 +22,13 @@ async def test_meeting_a_visitor_saves_the_moment_it_was_first_seen(client, gard
     response = await client.post("/api/farm/sightings/american_goldfinch")
 
     assert response.status_code == 200
-    assert response.json() == {"kind": "american_goldfinch", "first_seen_at": "2026-01-15T18:00:00Z"}
+    assert response.json() == {
+        "kind": "american_goldfinch",
+        "first_seen_at": "2026-01-15T18:00:00Z",
+        "real_count": 0,
+        "real_last_seen_on": None,
+        "real_photo_url": None,
+    }
 
 
 async def test_recording_a_sighting_twice_stores_it_once_and_keeps_the_first_time(client, session, garden, set_now):
@@ -43,9 +49,9 @@ async def test_the_guide_lists_sightings_in_the_order_they_were_met(client, gard
 
     listed = (await client.get("/api/farm/sightings")).json()
 
-    assert listed == [
-        {"kind": "monarch", "first_seen_at": "2026-01-15T18:00:00Z"},
-        {"kind": "american_robin", "first_seen_at": "2026-01-15T20:00:00Z"},
+    assert [(sighting["kind"], sighting["first_seen_at"]) for sighting in listed] == [
+        ("monarch", "2026-01-15T18:00:00Z"),
+        ("american_robin", "2026-01-15T20:00:00Z"),
     ]
 
 

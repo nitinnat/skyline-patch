@@ -1,5 +1,5 @@
 import type { FarmOut, FarmPot, Yard } from '../api/types'
-import type { Point } from './grid'
+import { freeForDecoration, placeable, type Point } from './grid'
 
 export interface Rect {
   x: number
@@ -39,7 +39,19 @@ export function rectFrom(a: Point, b: Point): Rect {
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
-// Pots fit in the cells of the yard that no other pot takes and, given the `ground` he can reach, that lie on it.
+// The open ground as one yard over the whole map, so a pot there moves like any other: it stands at its own farm tile.
+export const groundYard = ({ layout }: Pick<FarmOut, 'layout'>): Yard => ({
+  area_id: 0,
+  name: 'Garden',
+  kind: 'ground',
+  x: 0,
+  y: 0,
+  w: layout.width,
+  h: layout.height,
+})
+
+// Pots fit in the cells of the yard that no other pot takes and, given the `ground` he can reach, that lie on it. On
+// the open ground the cells are free grass, as for a decoration.
 export function fitsYard(
   farm: FarmOut,
   yard: Yard,
@@ -48,15 +60,24 @@ export function fitsYard(
   ground: Set<string> | null = null,
 ) {
   const inside = rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= yard.w && rect.y + rect.h <= yard.h
-  const cells = Array.from(
-    { length: rect.w * rect.h },
-    (_, i) => `${yard.x + rect.x + (i % rect.w)},${yard.y + rect.y + Math.floor(i / rect.w)}`,
-  )
+  const cells = Array.from({ length: rect.w * rect.h }, (_, i) => ({
+    x: yard.x + rect.x + (i % rect.w),
+    y: yard.y + rect.y + Math.floor(i / rect.w),
+  }))
+  const others = { ...farm, pots: farm.pots.filter(({ id }) => id !== ignore) }
   return (
     inside &&
-    (!ground || cells.every((cell) => ground.has(cell))) &&
-    yardPots(farm, yard).every((pot) => pot.id === ignore || !overlaps(rect, potRect(yard, pot)))
+    (!ground || cells.every(({ x, y }) => ground.has(`${x},${y}`))) &&
+    (yard.kind === 'ground'
+      ? cells.every((cell) => freeForDecoration(others, cell))
+      : yardPots(others, yard).every((pot) => !overlaps(rect, potRect(yard, pot))))
   )
+}
+
+// Where a plant can go at once: a free square of a yard, or free grass he is not standing on, on ground he can reach.
+export function plantable(farm: FarmOut, hero: Point, at: Point, ground: Set<string> | null) {
+  const yard = yardAt(farm, at)
+  return yard ? fitsYard(farm, yard, { ...cellIn(yard, at), w: 1, h: 1 }, null, ground) : placeable(farm, hero, at, null, 0, ground)
 }
 
 export const snapMove = (start: Rect, dx: number, dz: number): Rect => ({

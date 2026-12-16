@@ -55,20 +55,25 @@ def mesh(name, points, faces, paint, subdivision=0, material=pigment):
     return part
 
 
+# Faces for a tube of rings closed by a point at each end.
+def capped(count, sides):
+    faces = []
+    last = count - 1
+    for s in range(sides):
+        nxt = (s + 1) % sides
+        faces.extend(((0, 1 + nxt, 1 + s), (last, last - sides + s, last - sides + nxt)))
+        for start in range(1, last - sides, sides):
+            faces.append((start + s, start + nxt, start + sides + nxt, start + sides + s))
+    return faces
+
+
 def loft(name, rings, sides, paint, subdivision=0):
     points = [tuple(rings[0][:3])]
     for x, y, z, half_width, depth in rings[1:-1]:
         points.extend((x + half_width * cos(a * tau / sides), y + depth * sin(a * tau / sides), z)
                       for a in range(sides))
     points.append(tuple(rings[-1][:3]))
-    faces = []
-    last = len(points) - 1
-    for s in range(sides):
-        nxt = (s + 1) % sides
-        faces.extend(((0, 1 + nxt, 1 + s), (last, last - sides + s, last - sides + nxt)))
-        for start in range(1, last - sides, sides):
-            faces.append((start + s, start + nxt, start + sides + nxt, start + sides + s))
-    return mesh(name, points, faces, paint, subdivision)
+    return mesh(name, points, capped(len(points), sides), paint, subdivision)
 
 
 def quill(name, start, end, width, depth, paint, sides=6, rings=3, fullness=.9):
@@ -85,14 +90,7 @@ def quill(name, start, end, width, depth, paint, sides=6, rings=3, fullness=.9):
         points.extend(start + axis * t + swelling * (across * (width * cos(a * tau / sides)) +
                       normal * (depth * sin(a * tau / sides))) for a in range(sides))
     points.append(end)
-    faces = []
-    last = len(points) - 1
-    for s in range(sides):
-        nxt = (s + 1) % sides
-        faces.extend(((0, 1 + nxt, 1 + s), (last, last - sides + s, last - sides + nxt)))
-        for start in range(1, last - sides, sides):
-            faces.append((start + s, start + nxt, start + sides + nxt, start + sides + s))
-    return mesh(name, points, faces, paint)
+    return mesh(name, points, capped(len(points), sides), paint)
 
 
 def orb(name, center, radii, paint, sides=10, rings=5):
@@ -103,6 +101,39 @@ def orb(name, center, radii, paint, sides=10, rings=5):
         angle = pi * i / (rings + 1)
         profile.append((x, y, z - c * cos(angle), a * sin(angle), b * sin(angle)))
     return loft(name, [*profile, (x, y, z + c, 0, 0)], sides, paint)
+
+
+# Rings swept along a bending spine of (x, y, z, half width, half height), each end closed to a point: the bodies, heads
+# and tails of animals that stand on the ground. A ring's width lies across the body and its height in the plane of the
+# spine and the body's side.
+def tube(name, spine, sides, paint, subdivision=0):
+    centers = [Vector(ring[:3]) for ring in spine]
+    points = [tuple(centers[0])]
+    for i in range(1, len(spine) - 1):
+        tangent = (centers[i + 1] - centers[i - 1]).normalized()
+        up = Vector((1, 0, 0)).cross(tangent).normalized()
+        across = tangent.cross(up)
+        _, _, _, half_width, half_height = spine[i]
+        points.extend(tuple(centers[i] + across * (half_width * cos(a * tau / sides)) +
+                            up * (half_height * sin(a * tau / sides))) for a in range(sides))
+    points.append(tuple(centers[-1]))
+    return mesh(name, points, capped(len(points), sides), paint, subdivision)
+
+
+# Two eyes set into the sides of a head where a ray from the side meets it, each with a catchlight; `iris` paints the
+# eye from the point on it and the side it is on.
+def eyes(head, y, z, radii, iris, inset=.4):
+    catchlight = rgb("fff6e6")
+    parts = []
+    for side in (-1, 1):
+        _, center, normal, _ = head.ray_cast(Vector((side, y, z)), Vector((-side, 0, 0)))
+        center = center - normal * radii[0] * inset
+        parts.extend([
+            orb("Eye", center, radii, lambda p, side=side: iris(p, side), 12, 6),
+            orb("Catchlight", center + Vector((side * radii[0] * .8, -radii[1] * .35, radii[2] * .4)),
+                tuple(r * .26 for r in radii), lambda _: catchlight, 6, 2),
+        ])
+    return parts
 
 
 def assemble(name, parts, origin=(0, 0, 0)):
@@ -130,7 +161,47 @@ def feet(width, z, forward, feather, horn, thickness=1, height=.21):
     return parts
 
 
+# A fledgling: a bird a few days out of the nest, fluffed up, short in the wing and stub-tailed, with the yellow gape at
+# the corners of its bill and a softer, speckled breast. Its script sets this before it sculpts its parents' bird.
+young = False
+
+
+def fledgling(paint):
+    def soft(p):
+        speckle = max(0, sin(97 * p.x + 13 * p.z) * sin(89 * p.y + 11 * p.x) * sin(83 * p.z)) ** .5
+        breast = min(1, max(0, (-.02 - p.y) * 9)) * min(1, max(0, (.17 - p.z) * 9))
+        return blend(blend(paint(p), (.84, .79, .7), .22), (.25, .2, .16), speckle * breast * .55)
+    return soft
+
+
+# The folded legs of a frog or toad sitting up: arms propping the chest, haunches tucked along the flanks and the long
+# feet on the ground beside them, with splayed toes. `reach` stretches the hind legs.
+def anuran_legs(width, skin, toes, reach=1):
+    parts = []
+    for side in (-1, 1):
+        for i in range(4):
+            spread = (i - 1.5) * .32
+            parts.append(quill("Finger", (side * (width * .6 + .02), -.31, .02),
+                               (side * (width * .6 + .07 * sin(spread + .3)), -.31 - .08 * cos(spread), .006),
+                               .012, .008, toes, 5, 2))
+        for i in range(5):
+            spread = (i - 2) * .26
+            parts.append(quill("Toe", (side * (width + .05), -.02 * reach, .016),
+                               (side * (width + .05 + .11 * reach * sin(spread + .2)), -.02 * reach - .14 * reach * cos(spread), .006),
+                               .013, .008, toes, 5, 2))
+        parts += [
+            quill("Arm", (side * width * .62, -.17, .17), (side * width * .6, -.3, .015), .036, .032, skin, 8, 3),
+            orb("Thigh", (side * width, .1, .1), (.075, .17 * reach, .07), skin, 12, 5),
+            quill("Shank", (side * (width + .04), .24 * reach, .06), (side * (width + .05), -.04 * reach, .04),
+                  .045, .038, skin, 8, 3),
+            orb("Foot", (side * (width + .05), .02 * reach, .02), (.05, .11 * reach, .02), skin, 8, 3),
+        ]
+    return parts
+
+
 def bird_wings(origin, length, base, light, dark, barred=False, motif=None, rounded=False):
+    if young:
+        length *= .8
     for side, name in ((1, "RightWing"), (-1, "LeftWing")):
         x, y, z = origin
         x *= side
@@ -190,6 +261,11 @@ def insect_wings(hinge, outlines, glass, vein):
 
 
 def songbird(name, profile, paint, eye, bill, tail, legs, eye_ring=None):
+    if young:
+        profile = [(x, y, z, width * 1.08, depth * 1.08) for x, y, z, width, depth in profile]
+        paint = fledgling(paint)
+        start, tip, *rest = tail
+        tail = (start, tuple(a + (b - a) * .35 for a, b in zip(start, tip)), *rest)
     body = loft("Plumage", profile, 14, paint, 1)
     parts = [body]
     ink, catchlight = rgb("231e21"), rgb("fff3d9")
@@ -207,6 +283,10 @@ def songbird(name, profile, paint, eye, bill, tail, legs, eye_ring=None):
     parts.append(quill("Bill", (0, *start), (0, *tip), width, depth,
                        lambda p: shade(blend(color, ink, .16 if p.z < start[1] else 0), p, .017),
                        10, 4, .42))
+    if young:
+        gape = rgb("f2cf5a")
+        parts.extend(orb("Gape", (side * width * 1.1, start[0] - .006, start[1] - depth * .4), (.028, .03, .022), lambda _: gape, 8, 4)
+                     for side in (-1, 1))
     start, tip, spread, fork, tail_paint = tail
     for i in range(-2, 3):
         parts.append(quill("Tail feather", (i * spread * .5, *start),

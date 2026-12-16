@@ -3,7 +3,7 @@ import { tinted } from '../farm/farmModels'
 import type { Hung } from './furniture'
 import { type InteriorPlan, type Opening, roomOf, type Station } from './plan'
 import type { Fixtures, Glows } from './registry'
-import { authoredFittings, larderParts, roomParts } from './roomModels'
+import { almanacParts, authoredFittings, larderParts, roomParts } from './roomModels'
 import { block, faceOf, type Finishes, onFace, sizeOn } from './shell'
 
 // The cottage inside: a living room round the hearth and a kitchen through an arch to the east, its front door in the
@@ -238,23 +238,28 @@ function built(group: THREE.Group, level: number, f: Finishes, glows: Glows) {
 // stands to open it.
 export const LARDER: Station = { at: { x: 8, y: 1 }, by: [{ x: 8, y: 0 }], opens: { kind: 'larder' } }
 
-function larder(f: Finishes, glows: Glows) {
+// The almanac open on its reading slope on the window seat, west of the folded throw, and the floor before the seat
+// where he stands to read it.
+export const ALMANAC: Station = { at: { x: 5, y: 1 }, by: [{ x: 5, y: 0 }], opens: { kind: 'almanac' } }
+
+function station(parts: Map<string, THREE.BufferGeometry> | undefined, x: number, z: number, f: Finishes, glows: Glows) {
   const group = new THREE.Group()
-  const parts = larderParts()
   if (parts) group.add(...authoredFittings(parts, [''], f, glows))
-  group.position.set(LARDER.by[0].x + 0.5, 0, LARDER.by[0].y + 0.5)
+  group.position.set(x, 0, z)
   return group
 }
 
 // Everything built into the cottage at its home level: the hearth once the chimney is up (a stove before), the kitchen
-// and its larder, the window seat, sconces, curtains and rugs, and the ladder up to the loft once there is one. They are
-// authored, and all but the larder built here in code only while the authored file cannot be had.
+// and its larder, the window seat and the almanac on it, sconces, curtains and rugs, and the ladder up to the loft once
+// there is one. They are authored, and all but the larder and almanac built here in code only while the authored file
+// cannot be had.
 export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed: Opening[]): Fixtures {
   const group = new THREE.Group()
   const parts = roomParts('cottage')
   if (parts) group.add(...authoredFittings(parts, ['', level >= 3 ? 'Hearth' : 'Stove', ...(level >= 4 ? ['Ladder'] : [])], f, glows))
   else built(group, level, f, glows)
-  group.add(larder(f, glows))
+  group.add(station(larderParts(), LARDER.by[0].x + 0.5, LARDER.by[0].y + 0.5, f, glows))
+  group.add(station(almanacParts(), 5.9, 0.5, f, glows))
   for (const opening of COTTAGE.openings)
     if (opening.kind === 'window' && opening.side !== 'south' && !dressed.includes(opening)) curtains(group, f, opening)
   return {
@@ -267,6 +272,6 @@ export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed
       ...[2, 3, 4, 5, 6].map((x) => ({ x, y: 0 })),
       ...(level >= 4 ? [{ x: 0, y: 0 }, { x: 1, y: 0 }] : []),
     ],
-    stations: [LARDER],
+    stations: [LARDER, ALMANAC],
   }
 }

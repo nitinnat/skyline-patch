@@ -97,6 +97,13 @@ export function headerGap(header: HTMLElement) {
   return { left: west.right, right: east.left, bottom: below?.height ? below.top : window.innerHeight }
 }
 
+// The bottom of the header's buttons in the column of its rightmost one, where the map controls stand under it.
+export function headerEnd(header: HTMLElement) {
+  const boxes = Array.from(header.querySelectorAll('button'), (button) => button.getBoundingClientRect())
+  const column = Math.max(...boxes.map(({ left }) => left))
+  return Math.max(0, ...boxes.filter(({ right }) => right > column).map(({ bottom }) => bottom))
+}
+
 export function FarmDock({
   wide,
   open,

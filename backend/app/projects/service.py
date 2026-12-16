@@ -2,23 +2,34 @@ import logging
 from datetime import date, datetime
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.clock import garden_today
+from app.farm.catalogue import LANDMARK_FOR
+from app.farm.landmarks import grant_landmark, raise_pavilion
 from app.farm.visitors import VISITORS
 from app.journal.service import stories
-from app.models import Area, Garden, Limit, OwnedDecoration, Plant, Pot, Quest, QuestKind, QuestStatus, Sighting
+from app.models import (
+    Area, CareLog, CareProfile, Garden, Limit, LogAction, OwnedDecoration, Plant, Pot, Quest, QuestKind, QuestStatus,
+    Sighting, Stage,
+)
 from app.projects.catalogue import PROJECTS, Project
 from app.projects.models import ProjectClaim
-from app.projects.progress import Facts, Status, status
-from app.projects.schemas import ClaimOut, ProjectOut, StepOut
+from app.projects.progress import Facts, Status, seasons_kept, status
+from app.projects.schemas import ClaimOut, GardenYearOut, ProjectOut, SeasonKept, StepOut
 from app.quests.actions import close_and_pay
+from app.season import Season
 
 logger = logging.getLogger(__name__)
 
 HARVESTED = ("first_fruit", "first_harvest")
+RAISED = (
+    "The pavilion's footings are down.", "The pavilion's frame is up.", "The pavilion has its roof.",
+    "The garden pavilion is finished.",
+)
+LOGGED = (LogAction.picked, LogAction.sown, LogAction.sprouted, LogAction.potted_up, LogAction.planted_out)
 
 
 async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Facts:
@@ -32,13 +43,22 @@ async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Fa
     told = await stories(session, garden, plants, now)
     milestones = [(plant, milestone) for plant in plants for milestone in told[plant.id].milestones]
     sightings = await session.execute(
-        select(Sighting.kind, Sighting.first_seen_at).where(Sighting.garden_id == garden.id)
+        select(Sighting.kind, Sighting.first_seen_at).where(
+            Sighting.garden_id == garden.id, Sighting.first_seen_at.is_not(None)
+        )
     )
     frosts = await session.scalars(
         select(Quest.day).distinct().where(
             Quest.garden_id == garden.id, Quest.kind == QuestKind.protect, Quest.cause == Limit.cold,
             Quest.status == QuestStatus.done, Quest.answer == "done",
         )
+    )
+    logs = await session.execute(
+        select(CareLog.plant_id, CareProfile.category, CareLog.action, CareLog.created_at)
+        .join(Plant, CareLog.plant_id == Plant.id).join(CareProfile)
+        .where(CareLog.garden_id == garden.id, or_(
+            CareLog.action.in_(LOGGED), and_(CareLog.action == LogAction.grew, CareLog.note == Stage.blooming),
+        ))
     )
     return Facts(
         latitude=garden.latitude,
@@ -49,6 +69,7 @@ async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Fa
             select(func.count()).where(OwnedDecoration.garden_id == garden.id, OwnedDecoration.x.is_not(None))
         ),
         frost_nights=frozenset(frosts),
+        logs=tuple((plant, category, action, garden_today(garden.timezone, at)) for plant, category, action, at in logs),
     )
 
 
@@ -57,6 +78,11 @@ async def claimed_on(session: AsyncSession, garden: Garden) -> dict[tuple[str, i
         select(ProjectClaim.key, ProjectClaim.year, ProjectClaim.claimed_on).where(ProjectClaim.garden_id == garden.id)
     )
     return {(key, year): on for key, year, on in claims}
+
+
+async def garden_year(session: AsyncSession, garden: Garden) -> GardenYearOut:
+    kept = seasons_kept(await claimed_on(session, garden))
+    return GardenYearOut(stage=len(kept), seasons=[SeasonKept(season=season, kept_on=kept.get(season)) for season in Season])
 
 
 def project_out(project: Project, state: Status, claimed: date | None) -> ProjectOut:
@@ -100,9 +126,16 @@ async def claim_project(session: AsyncSession, garden: Garden, key: str, now: da
     session.add(quest)
     await session.flush()
     earned, coins, xp = await close_and_pay(session, garden, quest, "claimed", now)
+    if key in LANDMARK_FOR:
+        await grant_landmark(session, garden, key)
+    message = f"{project.name} done. +{earned} coins."
+    if project.season:
+        stage = len(seasons_kept(await claimed_on(session, garden)))
+        if await raise_pavilion(session, garden, stage):
+            message += f" {RAISED[stage - 1]}"
     logger.info("[claim_project] garden=%s key=%s purse=%s year=%s quest=%s", garden.id, key, earned, state.year,
                 quest.id)
     return ClaimOut(
-        coins_earned=earned, coins=coins, xp_earned=earned, xp=xp, message=f"{project.name} done. +{earned} coins.",
+        coins_earned=earned, coins=coins, xp_earned=earned, xp=xp, message=message,
         project=project_out(project, state, today),
     )

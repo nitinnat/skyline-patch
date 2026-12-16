@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FarmOut, WeatherNow } from '../api/types'
+import type { Brood, FarmOut, WeatherNow } from '../api/types'
 import type { InteriorKey } from '../interior/plan'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
@@ -25,6 +25,7 @@ export const sceneModules = () =>
     import('./meadowModels'),
     import('./landscapeModels'),
     import('../world/heroBody'),
+    import('./groundsModels'),
   ] as const
 
 interface SceneState {
@@ -37,6 +38,7 @@ interface SceneState {
   season: SeasonNow
   sightings: string[] | undefined
   meadows: Meadows | undefined
+  broods: Brood[] | undefined
 }
 
 // Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
@@ -54,7 +56,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   const [attempt, setAttempt] = useState(0)
   const [place, setPlace] = useState<Place>({ kind: 'farm' })
   const { latitude, longitude, timezone } = where
-  const { farm, editing, placing, weather, ground, sheetPot, sightings, meadows } = state
+  const { farm, editing, placing, weather, ground, sheetPot, sightings, meadows, broods } = state
 
   useEffect(() => {
     latest.current = state
@@ -69,9 +71,9 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
     const offContext = bridge.on('scene-context', (context) => setGame(afterContext[context]))
     // The woods are a third of the first frame, so the scene waits for their trees as it does for its own code, and
     // for the shed, the shop, the cottage, the Shop's authored pieces, the balconies, the cottage's fittings inside,
-    // the cat, the pots, the meadow's detail, the landscaping and the gardener, which would otherwise stand built in code
-    // until their models arrived.
-    const [world, trees, buildings, decor, yards, rooms, cat, pots, meadow, landscaping, hero] = sceneModules()
+    // the cat, the pots, the meadow's detail, the landscaping, the gardener and the grounds' beds, door dressing and
+    // land extras, which would otherwise stand built in code until their models arrived.
+    const [world, trees, buildings, decor, yards, rooms, cat, pots, meadow, landscaping, hero, grounds] = sceneModules()
     Promise.all([
       world,
       trees.then(({ loadTreeModels }) => loadTreeModels()),
@@ -84,6 +86,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
       meadow.then(({ loadMeadowModels }) => loadMeadowModels()),
       landscaping.then(({ loadLandscapeModels }) => loadLandscapeModels()),
       hero.then(({ loadHeroModel }) => loadHeroModel()),
+      grounds.then(({ loadGroundsModels }) => loadGroundsModels()),
     ])
       .then(([{ startWorld }]) => {
         if (gone || !holder.current) return
@@ -128,6 +131,9 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   useEffect(() => {
     if (generation && meadows) bridge.emit('set-meadows', meadows)
   }, [generation, meadows])
+  useEffect(() => {
+    if (generation && broods) bridge.emit('set-broods', broods)
+  }, [generation, broods])
 
   return {
     holder,

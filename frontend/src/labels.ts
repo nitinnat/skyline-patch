@@ -6,6 +6,7 @@ import type {
   LogAction,
   PotSize,
   ProfileSummary,
+  PropagationMethod,
   QuestKind,
   Stage,
   Sun,
@@ -71,6 +72,9 @@ export const ACTION_LABELS: Record<LogAction, string> = {
   planted_out: 'Planted out in a bed',
   noted: 'Note',
   fed: 'Fed',
+  cutting: 'Took a cutting',
+  divided: 'Divided',
+  seed_saved: 'Saved seed',
 }
 
 export const SYMPTOM_LABELS: Record<Symptom, string> = {
@@ -93,6 +97,9 @@ export function roomFor(w: number, h: number) {
   if (Math.min(w, h) === 1) return 'a long planter'
   return w * h <= 4 ? 'a big tub' : 'a raised bed'
 }
+
+export const takenFrom = (method: PropagationMethod, name: string) =>
+  ({ cutting: `A cutting of ${name}`, division: `A division of ${name}`, seed: `Seed saved from ${name}` })[method]
 
 export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 

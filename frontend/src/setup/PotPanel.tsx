@@ -26,7 +26,7 @@ export function PotPanel({
   onCover,
 }: {
   pot: Pot
-  area: Pick<Area, 'width_ft' | 'depth_ft' | 'name'>
+  area: Pick<Area, 'width_ft' | 'depth_ft' | 'name' | 'kind'>
   onClose: () => void
   onMove: () => void
   onAddPlant: () => void
@@ -37,6 +37,8 @@ export function PotPanel({
   const pending = change.isPending ? change.variables : {}
   const size: PotSize = pending.size ?? pot.size
   const cover = (next: { w: number; h: number }) => change.mutate(next)
+  // A pot on the open ground is dragged to move, one tile at a time.
+  const ground = area.kind === 'ground'
   return (
     <Sheet
       title={plantNames(pot.plants) || 'Empty pot'}
@@ -78,36 +80,40 @@ export function PotPanel({
         disabled={change.isPending}
         onChange={(next) => change.mutate({ size: next })}
       />
-      <div className="flex flex-wrap gap-6">
-        <Stepper
-          label="Width it covers"
-          less="Cover less width"
-          more="Cover more width"
-          value={pending.w ?? w}
-          min={1}
-          max={area.width_ft - x}
-          onChange={(next) => cover({ w: next, h })}
-        />
-        <Stepper
-          label="Depth it covers"
-          less="Cover less depth"
-          more="Cover more depth"
-          value={pending.h ?? h}
-          min={1}
-          max={area.depth_ft - y}
-          onChange={(next) => cover({ w, h: next })}
-        />
-      </div>
+      {!ground && (
+        <div className="flex flex-wrap gap-6">
+          <Stepper
+            label="Width it covers"
+            less="Cover less width"
+            more="Cover more width"
+            value={pending.w ?? w}
+            min={1}
+            max={area.width_ft - x}
+            onChange={(next) => cover({ w: next, h })}
+          />
+          <Stepper
+            label="Depth it covers"
+            less="Cover less depth"
+            more="Cover more depth"
+            value={pending.h ?? h}
+            min={1}
+            max={area.depth_ft - y}
+            onChange={(next) => cover({ w, h: next })}
+          />
+        </div>
+      )}
       <ErrorText error={unless409(change.error, "It doesn't fit: that space is taken or off the edge.")} />
       <div className="flex flex-wrap gap-2">
-        <Button
-          onClick={() => {
-            change.reset()
-            onMove()
-          }}
-        >
-          <MoveIcon size={18} /> Move
-        </Button>
+        {!ground && (
+          <Button
+            onClick={() => {
+              change.reset()
+              onMove()
+            }}
+          >
+            <MoveIcon size={18} /> Move
+          </Button>
+        )}
         <Confirm
           label="Remove pot"
           question={removal(pot.plants.map(({ name }) => name))}

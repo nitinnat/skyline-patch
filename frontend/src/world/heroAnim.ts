@@ -1,8 +1,8 @@
 export type Move = 'idle' | 'walk' | 'sit'
-export type Action = 'water' | 'wave'
+export type Action = 'water' | 'wave' | 'pet'
 export type Pose = Move | Action
 
-export const ACTION_SECONDS: Record<Action, number> = { water: 2.6, wave: 1.8 }
+export const ACTION_SECONDS: Record<Action, number> = { water: 2.6, wave: 1.8, pet: 2.6 }
 export const FADE_SECONDS = 0.25
 
 export interface AnimState {
@@ -284,10 +284,29 @@ export function poseAt(pose: Pose, t: number, { cycle, speed, since }: Clip = ST
       elbowR: 0.14 + 0.1 * up,
     }
   }
+  if (pose === 'pet') {
+    // Down on his haunches, leaning in, he rubs the cat's belly with his free hand.
+    const rub = Math.sin(since * 8) * smooth(0.3, 0.6, since)
+    return {
+      ...rest,
+      neckX: 0.4,
+      neckY: 0,
+      neckZ: 0,
+      bodyX: 0.45,
+      hips: -0.22,
+      legL: -0.9,
+      legR: -0.9,
+      kneeL: 1.6,
+      kneeR: 1.6,
+      armRX: -0.65 + 0.1 * rub,
+      armRZ: 0.1,
+      elbowR: 0.3 + 0.08 * rub,
+    }
+  }
   return { ...rest, ...look }
 }
 
-const POSES: Pose[] = ['idle', 'walk', 'sit', 'water', 'wave']
+const POSES: Pose[] = ['idle', 'walk', 'sit', 'water', 'wave', 'pet']
 const JOINTS = [
   'bodyY',
   'bodyX',

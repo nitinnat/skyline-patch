@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { expect, test, vi } from 'vitest'
-import { Segmented } from './ui'
+import { controlClass, SearchField, Segmented } from './ui'
 
 const SIZES = { S: 'Small', M: 'Medium', L: 'Large' }
 
@@ -56,4 +56,13 @@ test('only the chosen option of a segmented control is in the Tab order, and oth
 
   expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus()
   expect(onChange).not.toHaveBeenCalled()
+})
+
+test('a search field is a labelled searchbox whose edge is drawn inside it, never a ring a scroll container clips', () => {
+  render(<SearchField label="Search plants" placeholder="Tomato..." />)
+
+  const box = screen.getByRole('searchbox', { name: 'Search plants' })
+  expect(box).toHaveAttribute('autocomplete', 'off')
+  expect(controlClass).not.toMatch(/\bring-/)
+  expect(controlClass).toContain('focus:shadow-[inset_')
 })

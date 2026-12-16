@@ -40,6 +40,10 @@ export function seasonOn(date: string, latitude: number): SeasonNow {
   return { season, progress: (today - start) / (end - start), mix }
 }
 
+// The month a moment in a season falls in, from 1 for January, as the northern year counts it: in either half of the
+// world the first third of spring is March.
+export const monthOf = ({ season, progress }: SeasonNow) => ((SEASONS.indexOf(season) * 3 + 2 + Math.min(2, Math.floor(progress * 3))) % 12) + 1
+
 export const gardenDay = (timeZone: string, now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(now)
 
 // In development `?season=autumn` forces a season, for previewing and verification.
