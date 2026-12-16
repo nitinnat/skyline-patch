@@ -386,6 +386,7 @@ export function JournalSheet({
             {count(journal.data.totals.photos, 'photo')}
             {journal.data.totals.harvests > 0 &&
               ` · ${harvestTally(journal.data.totals.harvests, journal.data.totals.picked)}`}
+            {journal.data.totals.fed > 0 && ` · Fed ${count(journal.data.totals.fed, 'time')}`}
           </p>
           {viewing !== null && (
             <Viewer

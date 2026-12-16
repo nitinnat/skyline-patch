@@ -352,6 +352,7 @@ export const demoToday: TodayOut = {
       rest_reason: restReasons[pot.id] ?? null,
       next_water_on: null,
       planted_on: null,
+      last_fed_on: null,
       plants: plants.map(({ pot_id, profile, ...plant }) => {
         const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
         const expected = expectations[plant.id] ?? null
@@ -489,7 +490,7 @@ export const demoJournal: Journal = {
   plant: { id: 2, pot_id: 2, name: 'Tomato', variety: 'Cherry', species: 'Tomato', stage: 'blooming', yard: 'Balcony', since: '2026-05-01' },
   photos: [],
   milestones: [],
-  totals: { watered: 12, sheltered: 0, photos: 0, harvests: 3, picked: null },
+  totals: { watered: 12, sheltered: 0, photos: 0, harvests: 3, picked: null, fed: 0 },
   threads: [],
   waterings: [],
 }

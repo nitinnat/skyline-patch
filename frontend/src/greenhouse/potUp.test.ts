@@ -6,7 +6,7 @@ import { bedChoices, potChoices, wantedSize } from './potUp'
 const [template] = demoToday.areas
 const basil = template.pots[0].plants
 const pot = (id: number, size: PotSize, shared = false): TodayPot => ({
-  id, x: id, y: 0, w: 1, h: 1, size, sheltered: false, rest_reason: null, next_water_on: null, planted_on: null, plants: shared ? basil : [],
+  id, x: id, y: 0, w: 1, h: 1, size, sheltered: false, rest_reason: null, next_water_on: null, planted_on: null, last_fed_on: null, plants: shared ? basil : [],
 })
 const area = (id: number, name: string, sun: Sun, pots: TodayPot[], kind: TodayArea['kind'] = 'balcony'): TodayArea => ({
   ...template, id, name, sun, kind, pots,

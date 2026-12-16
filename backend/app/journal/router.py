@@ -14,7 +14,7 @@ from app.garden.service import lock_pot, remove_plant
 from app.ids import RowId
 from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
 from app.journal.schemas import AmountIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
-from app.journal.service import celebrated_by, noticed, stories
+from app.journal.service import celebrated_by, last_fed, noticed, stories
 from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot
 from app.quests.actions import add_answer, add_log, countable
 from app.quests.sync import UNDER_GLASS
@@ -82,7 +82,9 @@ async def look_closer(
     log_id = await add_log(
         session, garden, now, pot_id=plant.pot_id, plant_id=plant.id, action=LogAction.noticed, note=body.symptom
     )
-    result = SymptomOut(log_id=log_id, **noticed(plant, body.symptom, garden_today(garden.timezone, now)).model_dump())
+    fed = (await last_fed(session, garden, [plant])).get(plant.pot_id)
+    thread = noticed(plant, body.symptom, garden_today(garden.timezone, now), fed)
+    result = SymptomOut(log_id=log_id, **thread.model_dump())
     await session.commit()
     logger.info(
         "[look_closer] plant=%s symptom=%s log=%s check_back_on=%s",

@@ -19,17 +19,19 @@ from app.deps import current_garden, get_http, get_now, get_session
 from app.garden.deps import POTS, get_plant, get_pot
 from app.garden.growth_model import expected_footing, expected_line
 from app.ids import RowId
+from app.journal.service import last_fed
 from app.models import Area, CareLog, Category, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus
 from app.quests.actions import (
-    add_pot_note, add_pot_photo, answer_all, answer_all_water, complete_quest, pot_history, undo_answers, water_pot,
+    add_pot_note, add_pot_photo, answer_all, answer_all_water, complete_quest, feed_pot, pot_history, undo_answers,
+    water_pot,
 )
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
 from app.quests.outlook import cold_crops, days_ahead
 from app.quests.photos import stored_photo
 from app.quests.rules import DAY, rest_reason, water_due
 from app.quests.schemas import (
-    ActionOut, AnswerAllOut, CompleteIn, HistoryEntry, NotedOut, NoteIn, OutlookOut, PotPhotoOut, TodayOut, UndoIn,
-    UndoOut, WaterAllIn, WaterIn, WrapUpOut,
+    ActionOut, AnswerAllOut, CompleteIn, FedIn, FedOut, HistoryEntry, NotedOut, NoteIn, OutlookOut, PotPhotoOut,
+    TodayOut, UndoIn, UndoOut, WaterAllIn, WaterIn, WrapUpOut,
 )
 from app.quests.sync import load_pot_facts, sync_quests
 from app.quests.titles import places_apart, quest_title
@@ -115,6 +117,7 @@ async def read_today(
         .where(Plant.removed_at.is_(None))
         .order_by(Quest.status != QuestStatus.open, Quest.id)
     )).all()
+    fed = await last_fed(session, garden, [plant for area in areas for pot in area.pots for plant in pot.plants])
     beds = await bed_facts(session, garden)
     names = {pot_id: bed.name for pot_id, bed in beds.items()}
     places = places_apart((plant.id, plant.name, area.name) for area in areas for pot in area.pots for plant in pot.plants)
@@ -152,6 +155,7 @@ async def read_today(
             pot.rest_reason = resting.get(pot.id)
             pot.next_water_on = next_water.get(pot.id)
             pot.planted_on = planted.get(pot.id)
+            pot.last_fed_on = fed.get(pot.id)
             for plant in pot.plants:
                 plant.harvest_now = harvests.get(plant.id)
                 if plant.id in outlooks:
@@ -300,6 +304,19 @@ async def add_pot_note_route(
     now: datetime = Depends(get_now),
 ) -> NotedOut:
     result = await add_pot_note(session, garden, pot, body.note, now)
+    await session.commit()
+    return result
+
+
+@router.post("/pots/{pot_id}/fed", response_model=FedOut, status_code=201)
+async def feed_route(
+    body: FedIn,
+    pot: Pot = Depends(get_pot),
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> FedOut:
+    result = await feed_pot(session, garden, pot, body.on, now)
     await session.commit()
     return result
 

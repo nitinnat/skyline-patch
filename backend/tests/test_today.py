@@ -102,7 +102,7 @@ async def test_today_payload(client, plant):
                 "kind": "balcony",
                 "room": None,
                 "pots": [
-                    {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "next_water_on": "2026-01-16", "planted_on": "2026-01-15", "plants": [BASIL]}
+                    {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "next_water_on": "2026-01-16", "planted_on": "2026-01-15", "last_fed_on": None, "plants": [BASIL]}
                 ],
             }
         ],
@@ -257,7 +257,7 @@ async def test_pot_with_no_plants(client, session, pot):
     payload = await today(client)
 
     assert payload["areas"][0]["pots"] == [
-        {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "next_water_on": None, "planted_on": None, "plants": []}
+        {"id": 1, "x": 0, "y": 0, "w": 1, "h": 1, "size": "M", "sheltered": False, "rest_reason": None, "next_water_on": None, "planted_on": None, "last_fed_on": None, "plants": []}
     ]
     assert payload["quests"] == []
     assert await session.scalar(select(func.count()).select_from(Quest)) == 0
