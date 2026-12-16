@@ -8,7 +8,7 @@ import { server } from '../test/handlers'
 import { pantryJars } from './pantry'
 import { PantryJars } from './PantryJars'
 
-const PICKLE: PantryJar = { id: 7, name: 'Pickled hot peppers', method: 'pickled-peppers', vessel: 'jar', plant_key: 'chilli', color: '#d42a1e', made_on: '2026-08-03' }
+const PICKLE: PantryJar = { id: 7, name: 'Pickled hot peppers', method: 'pickled-peppers', vessel: 'jar', plant_key: 'chilli', color: '#d42a1e', made_on: '2026-08-03', made_real: false }
 
 const shown = () =>
   render(
@@ -34,4 +34,12 @@ test('a jar tapped on the shelves is named, with the day it was made', () => {
   act(() => bridge.emit('jar-picked', PICKLE))
 
   expect(screen.getByRole('status')).toHaveTextContent('Pickled hot peppersMade Aug 3')
+})
+
+test('a jar made for real says so when tapped', () => {
+  shown()
+
+  act(() => bridge.emit('jar-picked', { ...PICKLE, made_real: true }))
+
+  expect(screen.getByRole('status')).toHaveTextContent('Pickled hot peppersMade Aug 3, made for real too')
 })

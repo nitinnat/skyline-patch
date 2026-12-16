@@ -38,6 +38,7 @@ import type {
   Landscaped,
   LandscapeTile,
   Larder,
+  MadeBatch,
   Memory,
   OnlinePlant,
   PantryJar,
@@ -204,6 +205,11 @@ export const api = {
   getLarder: () => json<Larder>('/kitchen/larder'),
   getRecipeBook: () => json<RecipeBook>('/kitchen/book'),
   makeBatch: (method: string, plantKey: string) => send<Batch>('POST', '/kitchen/batches', { method, plant_key: plantKey }),
+  makeReal: (batchId: number, file?: File) => {
+    const body = new FormData()
+    if (file) body.append('file', file)
+    return json<MadeBatch>(`/kitchen/batches/${batchId}/real`, { method: 'POST', body })
+  },
   getProjects: () => json<Project[]>('/projects'),
   getGardenYear: () => json<GardenYear>('/projects/year'),
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
