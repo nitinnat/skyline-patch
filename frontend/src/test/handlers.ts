@@ -1391,6 +1391,7 @@ export const handlers = [
   ),
   http.get('/api/plants/:id/journal', () => HttpResponse.json(demoJournal)),
   http.get('/api/propagations', () => HttpResponse.json([])),
+  http.get('/api/seed-tin', () => HttpResponse.json([])),
   http.post('/api/plants/:id/journal/seen', noContent),
   http.post('/api/plants/:id/symptoms', () => HttpResponse.json(demoThread)),
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),

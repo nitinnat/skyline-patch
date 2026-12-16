@@ -3,11 +3,11 @@ from datetime import date, datetime
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, computed_field
-from sqlalchemy import ColumnElement, Select, select
+from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased, selectinload
 
-from app.catalogue.propagation import ACTIONS, METHODS, Method
+from app.catalogue.propagation import ACTIONS, METHODS, Method, Viability, viability_of
 from app.clock import garden_today
 from app.deps import current_garden, get_now, get_session
 from app.garden.deps import get_plant
@@ -53,6 +53,16 @@ class PropagationOut(BaseModel):
     method: Method
     on: date
     plant: Parent
+
+
+class PacketOut(BaseModel):
+    """Seed he saved, its year the day he saved it; `sown` counts the plants grown from it."""
+
+    log_id: int
+    saved_on: date
+    parent: Parent
+    viability: Viability | None
+    sown: int
 
 
 def kin(garden: Garden, plant: Plant, action: LogAction, at: datetime) -> Kin:
@@ -104,6 +114,32 @@ async def propagations(
             plant=Parent.model_validate(plant),
         )
         for log_id, action, at, plant in rows
+    ]
+
+
+# Every packet he has saved, newest first. Viability is how long seed typically keeps, never a date it runs out.
+@router.get("/seed-tin", response_model=list[PacketOut])
+async def seed_tin(
+    garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
+) -> list[PacketOut]:
+    child = aliased(Plant)
+    sown = select(func.count()).where(child.parent_log_id == CareLog.id).scalar_subquery()
+    rows = await session.execute(
+        select(CareLog.id, CareLog.created_at, Plant, sown)
+        .join(Plant, Plant.id == CareLog.plant_id)
+        .where(CareLog.garden_id == garden.id, CareLog.action == LogAction.seed_saved)
+        .order_by(CareLog.created_at.desc(), CareLog.id.desc())
+        .options(selectinload(Plant.care_profile))
+    )
+    return [
+        PacketOut(
+            log_id=log_id,
+            saved_on=garden_today(garden.timezone, at),
+            parent=Parent.model_validate(plant),
+            viability=viability_of(plant.care_profile.catalogue_key),
+            sown=count,
+        )
+        for log_id, at, plant, count in rows
     ]
 
 

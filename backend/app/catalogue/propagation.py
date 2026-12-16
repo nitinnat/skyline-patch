@@ -27,16 +27,42 @@ class Propagation(BaseModel):
     sources: list[HttpUrl]
 
 
-@cache
-def propagation() -> dict[str, Propagation]:
-    facts = TypeAdapter(list[Propagation]).validate_json((Path(__file__).parent / "propagation.json").read_bytes())
+class Viability(BaseModel):
+    """How many years saved seed typically keeps sprouting well, as the sources give it, stored cool and dry. A
+    species left out is one no source gives years for."""
+
+    species: str
+    low: int
+    high: int
+    sources: list[HttpUrl]
+
+
+def load[Fact: Propagation | Viability](kind: type[Fact], file: str) -> dict[str, Fact]:
+    facts = TypeAdapter(list[kind]).validate_json((Path(__file__).parent / file).read_bytes())
     return {fact.species: fact for fact in facts}
 
 
-def propagation_of(catalogue_key: str | None) -> Propagation | None:
+@cache
+def propagation() -> dict[str, Propagation]:
+    return load(Propagation, "propagation.json")
+
+
+@cache
+def viability() -> dict[str, Viability]:
+    return load(Viability, "viability.json")
+
+
+def species_fact[Fact](facts: dict[str, Fact], catalogue_key: str | None) -> Fact | None:
     entry = get(catalogue_key) if catalogue_key else None
     if entry is None:
         return None
     words = entry.scientific_name.split()
-    facts = propagation()
     return facts.get(" ".join(words[:2])) or facts.get(words[0])
+
+
+def propagation_of(catalogue_key: str | None) -> Propagation | None:
+    return species_fact(propagation(), catalogue_key)
+
+
+def viability_of(catalogue_key: str | None) -> Viability | None:
+    return species_fact(viability(), catalogue_key)
