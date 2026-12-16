@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import LandPlot
+from app.restoration.forms import FORMS
 from app.restoration.natives import NATIVES, REGIONS, mix_for, region_at, region_key
 from tests.conftest import DEFAULT_NOW
 
@@ -66,6 +67,10 @@ def test_every_native_is_sourced_and_blooms_in_real_months():
         assert native.regions and set(native.regions) <= set(REGIONS)
 
 
+def test_every_native_is_drawn_by_an_authored_model():
+    assert set(FORMS) == {native.symbol for native in NATIVES}
+
+
 def test_outside_the_lower_48_there_is_no_mix():
     assert region_at(21.3, -157.8) is None and mix_for(None) == []
 
@@ -77,6 +82,7 @@ async def test_the_view_gives_his_region_mix_and_owned_plots(client, garden, mea
     body = response.json()
     assert body["region"]["key"] == "great_plains"
     assert {native["symbol"] for native in body["natives"]} == {native.symbol for native in mix_for(PLAINS)}
+    assert all(native["form"] == FORMS[native["symbol"]] for native in body["natives"])
     assert body["sow_now"] is True
     assert body["plots"] == [{"plot_key": "east_meadow", "future": None, "sown_on": None}]
 

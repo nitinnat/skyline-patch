@@ -5,6 +5,7 @@ import type { Spot as FurnishSpot } from '../interior/furniture'
 import type { InteriorKey } from '../interior/plan'
 import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
+import type { Meadows } from './meadowPlot'
 import type { Stroke, Tool } from './landscape'
 
 // An answer's care at its pots, which an undo takes back.
@@ -100,6 +101,7 @@ type Events = {
   'growth-at': { x: number; y: number }
   'home-at': { x: number; y: number }
   'set-sightings': string[]
+  'set-meadows': Meadows
   'visitor-met': { key: string; name: string; slot: number }
   'visitors-about': string[]
   'visitor-laid': { key: string; plant: string }
@@ -193,6 +195,7 @@ const listeners: Listeners = {
   'growth-at': new Set(),
   'home-at': new Set(),
   'set-sightings': new Set(),
+  'set-meadows': new Set(),
   'visitor-met': new Set(),
   'visitors-about': new Set(),
   'visitor-laid': new Set(),

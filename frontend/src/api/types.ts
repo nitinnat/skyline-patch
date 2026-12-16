@@ -797,6 +797,23 @@ export interface NativeRegion {
   source: string
 }
 
+export type NativeForm =
+  | 'coneflower'
+  | 'susan'
+  | 'blanket'
+  | 'blazingstar'
+  | 'penstemon'
+  | 'lupine'
+  | 'milkweed'
+  | 'showymilkweed'
+  | 'bergamot'
+  | 'aster'
+  | 'poppy'
+  | 'clarkia'
+  | 'columbine'
+  | 'flax'
+  | 'yarrow'
+
 export interface Native {
   symbol: string
   name: string
@@ -804,6 +821,7 @@ export interface Native {
   bloom: number[]
   colours: string[]
   source: string
+  form: NativeForm
 }
 
 export interface Restoration {

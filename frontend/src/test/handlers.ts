@@ -1135,6 +1135,7 @@ export const demoRestoration: Restoration = {
       bloom: [6, 7, 8, 9],
       colours: ['purple'],
       source: 'https://www.wildflower.org/plants/result.php?id_plant=DAPU5',
+      form: 'blazingstar',
     },
     {
       symbol: 'RACO3',
@@ -1143,6 +1144,7 @@ export const demoRestoration: Restoration = {
       bloom: [5, 6, 7, 8, 9, 10],
       colours: ['orange', 'yellow', 'brown'],
       source: 'https://www.wildflower.org/plants/result.php?id_plant=RACO3',
+      form: 'blanket',
     },
   ],
   sow_now: false,
