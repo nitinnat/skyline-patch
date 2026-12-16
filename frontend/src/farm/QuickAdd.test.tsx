@@ -94,12 +94,39 @@ test('Escape or a press outside closes it, a press inside does not', async () =>
 
 test('the card stands beside the pointer, below it high on the screen and above it low, inside the screen', () => {
   const laptop = { width: 1280, height: 800 }
-  expect(anchorAt({ x: 300, y: 200 }, laptop)).toEqual({ width: 288, left: 276, top: 210, transformOrigin: '24px top' })
+  expect(anchorAt({ x: 300, y: 200 }, laptop)).toEqual({
+    width: 288,
+    left: 276,
+    maxHeight: 480,
+    top: 210,
+    transformOrigin: '24px top',
+  })
   expect(anchorAt({ x: 1270, y: 700 }, laptop)).toEqual({
     width: 288,
     left: 984,
+    maxHeight: 480,
     bottom: 110,
     transformOrigin: '286px bottom',
   })
   expect(anchorAt({ x: 4, y: 100 }, { width: 300, height: 844 })).toMatchObject({ width: 284, left: 8 })
+})
+
+test('just below the middle of a laptop window the card opens above, its top kept on screen', () => {
+  expect(anchorAt({ x: 640, y: 420 }, { width: 1280, height: 800 })).toMatchObject({ bottom: 390, maxHeight: 402 })
+})
+
+test.each([
+  ['laptop', { width: 1280, height: 800 }],
+  ['phone', { width: 390, height: 844 }],
+  ['short phone', { width: 375, height: 560 }],
+])('on a %s the whole card fits inside the screen wherever he presses', (_, view) => {
+  for (const x of [0, 1, view.width / 2, view.width - 1, view.width])
+    for (const y of [0, 1, 200, view.height / 2 - 20, view.height / 2 + 20, view.height - 200, view.height - 1, view.height]) {
+      const card = anchorAt({ x, y }, view)
+      const top = 'top' in card ? card.top : view.height - card.bottom - card.maxHeight
+      expect(top).toBeGreaterThanOrEqual(8)
+      expect(top + card.maxHeight).toBeLessThanOrEqual(view.height - 8)
+      expect(card.left).toBeGreaterThanOrEqual(8)
+      expect(card.left + card.width).toBeLessThanOrEqual(view.width - 8)
+    }
 })

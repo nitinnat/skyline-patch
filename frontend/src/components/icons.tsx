@@ -1112,6 +1112,15 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M13.5 6.5c0-2.4 4.5-2.4 4.5 0" fill="none" stroke="#7a5236" />
     </>
   ),
+  sky_watch: (
+    <>
+      <path d="M1.5 18.5L6 13h10l-3.5 5.5z" fill="#3a4b7c" stroke="#e8dcc0" />
+      <path d="M4.5 16h9.5M9 13l-2.6 5.5" stroke="#26304f" strokeWidth="1.2" />
+      <path d="M18 13l-3 8M18 13l3 8M18 13v8" stroke="#a87e50" strokeWidth="1.3" />
+      <path d="M14.5 12.5l7-8" stroke="#24324f" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M15.6 11.3l1 .9M19.8 6.4l1 .9" stroke="#c8a04a" strokeWidth="1.2" />
+    </>
+  ),
   raised_bed: (
     <>
       <path d="M2.5 13.5h19v6h-19z" fill="#c08a58" stroke="#7a5236" />

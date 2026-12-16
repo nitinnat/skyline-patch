@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
+import { privateUrl } from '../api/laptop'
 import { keys } from '../api/queries'
 import type { Sighting } from '../api/types'
 import { CameraIcon, CheckIcon, CloseIcon } from '../components/icons'
@@ -25,8 +26,8 @@ export function SeenForRealMark({ sighting }: { sighting: Sighting }) {
   return (
     <div className="flex items-center gap-2 rounded-[0.8rem] bg-leaf-soft/70 p-1.5 pr-2.5 ring-1 ring-leaf/25">
       {photo && (
-        <a href={photo} target="_blank" rel="noreferrer" className="shrink-0">
-          <img src={`${photo}?thumb=1`} alt="Your photo" className="size-10 rounded-[0.55rem] object-cover" />
+        <a href={privateUrl(photo)} target="_blank" rel="noreferrer" className="shrink-0">
+          <img src={privateUrl(`${photo}?thumb=1`)} alt="Your photo" className="size-10 rounded-[0.55rem] object-cover" />
         </a>
       )}
       <div className="grid min-w-0 gap-0.5 pl-1">
