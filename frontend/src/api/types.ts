@@ -27,6 +27,7 @@ export type LogAction =
   | 'potted_up'
   | 'planted_out'
   | 'noted'
+  | 'fed'
 export type CareAction = Exclude<
   LogAction,
   'stage_changed' | 'grew' | 'photo' | 'noticed' | 'picked' | 'sown' | 'sprouted' | 'potted_up' | 'planted_out' | 'noted'
@@ -181,6 +182,7 @@ export interface TodayPot {
   next_water_on: string | null
   // The garden day its first live plant was added; no watering is taken before it.
   planted_on: string | null
+  last_fed_on: string | null
   plants: TodayPlant[]
 }
 
@@ -257,6 +259,8 @@ export interface Quest {
   reason: string
   reward_coins: number
   status: QuestStatus
+  // Paid once already: a quest an undo opened again pays nothing for a second answer.
+  paid: boolean
   check_back: boolean
   cause: Limit | null
   forecast: string | null
@@ -296,6 +300,12 @@ export interface Paid extends Progress {
 export interface ActionOut extends Paid {
   log_id: number
   can_undo: boolean
+}
+
+export interface FedOut {
+  log_id: number
+  can_undo: boolean
+  message: string
 }
 
 export interface AnswerAllOut extends Paid {
@@ -461,7 +471,7 @@ export interface Journal {
   }
   photos: JournalPhoto[]
   milestones: Milestone[]
-  totals: { watered: number; sheltered: number; photos: number; harvests: number; picked: number | null }
+  totals: { watered: number; sheltered: number; photos: number; harvests: number; picked: number | null; fed: number }
   threads: CareThread[]
   waterings?: string[]
 }

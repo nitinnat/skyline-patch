@@ -94,8 +94,9 @@ describe('hero animation states', () => {
 describe('poses', () => {
   test('in the air between two footfalls one leg trails and the other leads, and they change over a step on', () => {
     const [first, next] = [0.25, 0.75].map((cycle) => poseAt('walk', 0, { cycle, speed: STROLL, since: 0 }))
-    expect(first.legL).toBeGreaterThan(0.1)
+    expect(first.legL).toBeGreaterThan(0)
     expect(first.legR).toBeLessThan(-0.2)
+    expect(first.legL - first.legR).toBeGreaterThan(0.5)
     expect(next.legL).toBeCloseTo(first.legR)
     expect(next.legR).toBeCloseTo(first.legL)
   })
@@ -107,6 +108,17 @@ describe('poses', () => {
     for (const stride of [stroll, hurry]) {
       expect(stride.cadence * stride.step).toBeCloseTo(stride === stroll ? STROLL : STROLL / 0.6)
       expect(stride.planted).toBeLessThan(0.8)
+    }
+  })
+
+  test('at a stroll he walks briskly rather than lunging: the planted knee all but straight mid-step, the swinging knee under a right angle and the forearms below level', () => {
+    const poses = Array.from({ length: 100 }, (_, k) => poseAt('walk', 0, { cycle: k / 100, speed: STROLL, since: 0 }))
+    expect(poses[0].kneeL).toBeLessThan(0.35)
+    for (const pose of poses) {
+      expect(Math.max(pose.kneeL, pose.kneeR)).toBeLessThan(1.45)
+      expect(Math.min(pose.legL, pose.legR)).toBeGreaterThan(-0.7)
+      expect(pose.elbowR - pose.armRX).toBeLessThan(1.2)
+      expect(pose.elbowL - pose.armLX).toBeLessThan(1.2)
     }
   })
 

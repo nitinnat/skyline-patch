@@ -2,7 +2,9 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { type Box, FarmCamera, spanning, type Viewport, widened } from './farmCamera'
 import { demoFarm, demoLandFarm } from '../test/handlers'
 import { planFarm } from './farmPlan'
-import { type Ground, HERO_TALL, HORIZON, nearestFor, RIM, screenOf } from './follow'
+import { farthestFor, type Ground, HERO_TALL, HORIZON, nearestFor, RIM, screenOf, viewLimits } from './follow'
+import { walkMap, walkSouth } from './treeShade'
+import type { FarmOut } from '../api/types'
 
 const PHONE = { left: 0, top: 0, width: 390, height: 844 }
 const YARD = { x: 10, y: 10, w: 6, h: 4 }
@@ -1456,5 +1458,74 @@ test.each([
       expect(west, 'the haze reaches the left of the screen').toBeLessThanOrEqual(-1)
       expect(east, 'the haze reaches the right of the screen').toBeGreaterThanOrEqual(1)
     }
+  }
+})
+
+const walkedOn = (farm: FarmOut, width: number, height: number) => {
+  const plan = planFarm(farm)
+  const cam = new FarmCamera(() => ({ left: 0, top: 0, width, height }))
+  cam.setMap(plan.world.right, plan.world.bottom, farm.layout.yards, walkSouth(farm, walkMap(farm, plan).ground))
+  return { cam, world: plan.world }
+}
+
+test('close in, the view stops at the south edge of the ground he can walk instead of going in among the trees', () => {
+  const { cam } = walkedOn(demoFarm, 1280, 800)
+  cam.distance = nearestFor(1.6)
+  cam.focus = { x: 8.5, z: 40 }
+
+  run(cam, 3)
+
+  expect(cam.focus.z).toBeLessThanOrEqual(24.5)
+  cam.distance = 40
+  cam.focus = { x: 8.5, z: 40 }
+  run(cam, 3)
+  expect(cam.focus.z).toBeGreaterThan(28)
+})
+
+// A finger held up the screen keeps the view pressed on its south limit while it drags the view from the west woods
+// over every gap in the south tree line to the east woods.
+test.each([
+  ['a laptop', 1280, 800, demoFarm],
+  ['a phone', 390, 844, demoFarm],
+  ['a laptop with all the land', 1280, 800, demoLandFarm],
+  ['a phone with all the land', 390, 844, demoLandFarm],
+])('the south limit never jumps as the view pans along the south edge on %s', (_screen, width, height, farm) => {
+  for (const distance of [nearestFor(width / height), 20, 1e6]) {
+    const { cam, world } = walkedOn(farm, width, height)
+    cam.zoomAt(width / 2, height / 2, distance / cam.distance, false)
+    cam.focus = { x: -RIM, z: world.bottom }
+    run(cam, 1)
+    cam.panStart(width / 2, height / 2)
+    cam.panMove(width / 2, -height)
+    const xs: number[] = []
+    const zs: number[] = []
+    for (let px = width / 2; cam.focus.x < world.right + RIM / 2 && px > -100 * width; px -= 2) {
+      cam.panMove(px, -height)
+      cam.step(1 / 60, still)
+      xs.push(cam.focus.x)
+      zs.push(cam.focus.z)
+    }
+    const steps = zs.slice(1).map((z, i) => Math.abs(z - zs[i]) - Math.abs(xs[i + 1] - xs[i]))
+    if (distance < 1e6) expect(Math.max(...xs) - Math.min(...xs), `${distance}`).toBeGreaterThan(world.right / 2)
+    expect(Math.max(...steps), `${distance}`).toBeLessThan(0.05)
+  }
+})
+
+test.each([
+  ['a laptop', 1280, 800, demoFarm],
+  ['a phone', 390, 844, demoFarm],
+  ['a laptop with all the land', 1280, 800, demoLandFarm],
+  ['a phone with all the land', 390, 844, demoLandFarm],
+])('zoomed out, the south woods and the plots for sale show as far as before over every column on %s', (_screen, width, height, farm) => {
+  const plan = planFarm(farm)
+  const { right, bottom } = plan.world
+  const walked = walkSouth(farm, walkMap(farm, plan).ground)
+  const aspect = width / height
+  for (const distance of [30, 40, farthestFor(aspect, right, bottom)]) {
+    const [west, east] = viewLimits(distance, aspect, right, bottom).x
+    for (let x = west; x <= east; x += 0.25)
+      expect(viewLimits(distance, aspect, right, bottom, 1, x, walked).z, `${distance} ${x}`).toEqual(
+        viewLimits(distance, aspect, right, bottom).z,
+      )
   }
 })

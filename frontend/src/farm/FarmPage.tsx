@@ -54,7 +54,7 @@ import { VisitorHint } from './VisitorHint'
 import { OutsideTag } from '../interior/OutsideTag'
 import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
 import { KeyHint } from './KeyHint'
-import { useTodayAsked } from '../notifications/openToday'
+import { useTodayAsked, useWeatherAsked } from '../notifications/openToday'
 import { WorldLabel } from './WorldLabel'
 import { useWrapUpCard, WrapUpCard } from './WrapUp'
 
@@ -208,7 +208,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     blocked,
     useCallback((turned: Season) => add({ kind: 'season', season: turned }), [add]),
   )
-  useWrapUpCard(
+  const wrapUp = useWrapUpCard(
     !!today.data,
     turning || blocked || rewards.queue.length > 0 || beat.beats.length > 0 || scene.game !== 'ready',
     useCallback((wrap: WrapUp) => add({ kind: 'wrap', wrap }), [add]),
@@ -386,6 +386,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     play('open')
     dispatch({ type: 'open', overlay: { kind: 'weather' } })
   }
+  useWeatherAsked(!!today.data, openWeather)
   // One banner at most sits above the dock, a placement's first, so the bottom never stacks three bars.
   const banner = placing ? (
     (mode.kind === 'aim' || mode.kind === 'save') && (
@@ -447,6 +448,13 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             dispatch({ type: 'open', overlay: { kind: 'pot', id } })
           }}
           onRound={startRound}
+          onWrapUp={
+            wrapUp &&
+            (() => {
+              dispatch({ type: 'close', kind: 'today' })
+              wrapUp()
+            })
+          }
           onCollapse={
             inSheet
               ? undefined

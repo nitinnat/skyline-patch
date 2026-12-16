@@ -22,7 +22,15 @@ def every(days: float) -> str:
     return "every day" if round(days) <= 1 else f"every {round(days)} days"
 
 
-def care_tip(symptom: Symptom, name: str, profile: CareProfile) -> str:
+def ago(days: int) -> str:
+    if days < 2:
+        return ("today", "yesterday")[days]
+    if days < 14:
+        return f"{days} days ago"
+    return f"{days // 7} weeks ago" if days < 60 else f"{days // 30} months ago"
+
+
+def care_tip(symptom: Symptom, name: str, profile: CareProfile, fed_days_ago: int | None = None) -> str:
     """Hedged on purpose: a symptom has several possible causes, and the tip names the likeliest for this species."""
     days = profile.water_interval_days
     match symptom:
@@ -35,7 +43,8 @@ def care_tip(symptom: Symptom, name: str, profile: CareProfile) -> str:
             return (
                 "Yellowing, especially on lower leaves, can come from soggy soil or a plant that is getting hungry. "
                 f"Feel the soil an inch down before watering; the {name} usually wants water about {every(days)}. "
-                "A light feed can help if it has been a while."
+                "A light feed can help if it has been a while"
+                + ("." if fed_days_ago is None else f"; it was last fed {ago(fed_days_ago)}.")
             )
         case "drooping" if days <= QUICK_DRINKER_DAYS:
             return (

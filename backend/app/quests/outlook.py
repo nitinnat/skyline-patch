@@ -140,7 +140,7 @@ def days_ahead(pots: Sequence[PotFacts], beds: Collection[int], weather: Weather
                 note.kind, f"{note.figure} of about {whole(note.reading(day))}{note.unit}: {listed(names)} {note.wish}."
             )
             for limit, note in LIMIT_NOTES.items()
-            if (names := [name for name in limits[limit] if name not in week[limit]])
+            if (names := limits[limit])
         ]
         if (rain := rain_note(pots, beds, day)) is not None:
             notes.append(rain)

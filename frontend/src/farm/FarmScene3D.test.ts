@@ -13,6 +13,8 @@ import { beatReducer, type Spot } from './beat'
 import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmCamera } from './farmCamera'
+import { planFarm } from './farmPlan'
+import { walkMap } from './treeShade'
 import { loadTreeModels } from './treeModels'
 import { FarmScene3D, startFarm } from './FarmScene3D'
 import { disposeOwned, TREE } from './farmModels'
@@ -754,6 +756,30 @@ test("a round's stop for a seed tray walks him from the last pot to the greenhou
   expect(ring()?.visible).toBe(true)
   expect([ring()?.position.x, ring()?.position.z]).toEqual([x + 0.5, y + 0.5])
   expect(heard.at(-1)).toBeNull()
+})
+
+test("a round's stop for a seed tray with every side of the greenhouse door planted over walks him as near as he can get", () => {
+  const farm = trayFarm()
+  const [x, y] = farm.layout.greenhouse?.door ?? [0, 0]
+  farm.landscape = [
+    ...farm.landscape,
+    ...[-1, 1].map((dx) => ({ x: x + dx, y, layer: 'plant' as const, kind: 'box_shrub' })),
+    { x, y: y + 1, layer: 'plant' as const, kind: 'box_shrub' },
+  ]
+  const { scene, stage } = mount(farm)
+  const arrived: number[] = []
+  offs.push(bridge.on('round-at', (potId) => arrived.push(potId)))
+  const ring = () => stage.scene.getObjectByName('round-mark')
+  const start = { ...scene['walker'].tile }
+  const away = ({ x: tx, y: ty }: Point) => Math.hypot(tx - x, ty - y)
+
+  scene.stopAt([TRAY])
+  run(scene, 30)
+
+  expect(arrived).toEqual([TRAY])
+  expect(away(scene['walker'].tile)).toBeLessThan(away(start))
+  expect(away(scene['walker'].tile)).toBeLessThanOrEqual(Math.SQRT2)
+  expect([ring()?.position.x, ring()?.position.z]).toEqual([x + 0.5, y + 0.5])
 })
 
 test('at every stop of a round the ring and the hint are on the pot the round asks about, and he stands at it', () => {
@@ -1879,7 +1905,7 @@ test('a door tap takes him inside within 3 s from anywhere on the farm: a quick 
   const { scene } = mount(farm)
   const enter = vi.fn()
   offs.push(bridge.on('enter-building', enter))
-  const blocked = blockedTiles(farm)
+  const { blocked } = walkMap(farm, planFarm(farm))
   const tiles = farm.layout.rows.flatMap((row, y) => [...row].map((_, x) => ({ x, y })))
   for (const name of BUILDINGS) {
     const { door, ...body } = farm.layout[name]

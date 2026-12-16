@@ -100,6 +100,7 @@ class LogAction(StrEnum):
     potted_up = "potted_up"
     planted_out = "planted_out"
     noted = "noted"
+    fed = "fed"
 
 
 def str_enum(enum: type[StrEnum]) -> Enum:
@@ -124,6 +125,7 @@ class Garden(Base):
     home_level: Mapped[int] = mapped_column(default=0, server_default="0")
     season_seen: Mapped[str | None]
     moved_on: Mapped[date | None]
+    moved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     areas: Mapped[list["Area"]] = relationship(order_by="Area.sort_order, Area.id")
 

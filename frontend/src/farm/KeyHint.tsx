@@ -8,6 +8,15 @@ import { forInteract } from './farmInput'
 
 const EDGE = 12
 
+// Whether the scene itself is under every corner of the box, so no dialog, panel or card would sit over the hint.
+const onScene = (left: number, top: number, right: number, bottom: number) =>
+  [
+    [left + 1, top + 1],
+    [right - 1, top + 1],
+    [left + 1, bottom - 1],
+    [right - 1, bottom - 1],
+  ].every(([x, y]) => document.elementFromPoint(x, y) instanceof HTMLCanvasElement)
+
 export function Keycap({ children }: { children: string }) {
   return (
     <kbd
@@ -24,7 +33,7 @@ export function Keycap({ children }: { children: string }) {
 // "E · Okra": the interact key and what it acts on, floating over the thing the gardener faces, kept on screen and
 // below the HUD. The scene says where every frame, and a thing panned out of view takes its hint with it. The key acts
 // only while the hint is up, and the page leaves the hint out while a sheet is open or the farm is being arranged, so
-// the key never fires under either. A button that a click or a closing sheet left focused gives the keyboard back to
+// the key never fires under either; nor does it while a dialog, panel or card covers any of the hint. A button that a click or a closing sheet left focused gives the keyboard back to
 // the game when the key acts. It follows keyboard steps, so it only fades, and never moves on its own.
 export function KeyHint() {
   const holder = useRef<HTMLDivElement>(null)
@@ -34,10 +43,9 @@ export function KeyHint() {
   useEffect(
     () =>
       bridge.on('reach-at', (reach) => {
-        const seen = reach && reach.x >= 0 && reach.x <= window.innerWidth && reach.y >= 0 && reach.y <= window.innerHeight
-        setLabel(seen ? reach.label : null)
         const node = holder.current
-        if (!seen || !node) return
+        const seen = reach && reach.x >= 0 && reach.x <= window.innerWidth && reach.y >= 0 && reach.y <= window.innerHeight
+        if (!seen || !node) return setLabel(null)
         setShown(reach.label)
         const half = node.offsetWidth / 2
         const hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hud-bottom')) || 0
@@ -50,6 +58,7 @@ export function KeyHint() {
           EDGE,
         )
         node.style.transform = `translate3d(${left}px, ${bottom}px, 0) translate(-50%, -100%)`
+        setLabel(onScene(left - half, bottom - node.offsetHeight, left + half, bottom) ? reach.label : null)
       }),
     [],
   )

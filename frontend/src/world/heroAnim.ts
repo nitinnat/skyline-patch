@@ -110,38 +110,67 @@ const HIP = 0.77
 const REACH = 0.99 * (THIGH + SHIN)
 // How far a foot tips onto its toe before it leaves the ground.
 const PUSH = 0.6
-const BOB = 0.035
+// How far his hips dip at the least between two footfalls.
+const BOB = 0.012
 
-// At the walker's speeds he runs: each foot is planted for a stretch of ground, and he is in the air from one foot's
-// push to the other's landing. A faster pace takes quicker and longer steps. `planted` is the share of a step a foot is
-// down for, `front` how far ahead of his hip its toe lands, and `low` his hips' height at the middle of a footfall.
-export function gait(speed: number) {
-  const cadence = 2.35 + 0.22 * speed
-  const step = speed / cadence
-  const contact = Math.min(0.46 + 0.035 * speed, 0.8 * step)
-  const front = 0.55 * contact
-  const land = Math.sqrt(REACH ** 2 - (front - TOE) ** 2) + ANKLE
-  const off = Math.sqrt(REACH ** 2 - (front - contact - TOE * Math.cos(PUSH) + ANKLE * Math.sin(PUSH)) ** 2) + ANKLE * Math.cos(PUSH) + TOE * Math.sin(PUSH)
-  const planted = contact / step
-  return { cadence, step, contact, front, planted, low: Math.min(land, off) - (BOB * (1 - Math.cos(Math.PI * planted))) / 2 }
+// At the walker's speeds he walks briskly: each foot is planted for a stretch of ground, his hips riding up over it on
+// a leg all but straight and dipping between footfalls, so he never sinks into a crouch. A faster pace takes quicker
+// and longer steps. `planted` is the share of a step a foot is down for, `front` how far ahead of his hip its toe
+// lands, and his hips ride `high` over a planted foot and `low` between two.
+interface Stride {
+  cadence: number
+  step: number
+  contact: number
+  front: number
+  planted: number
 }
 
-type Gait = ReturnType<typeof gait>
+type Gait = Stride & { high: number; low: number }
+
+export function gait(speed: number): Gait {
+  const cadence = 2.9 + 0.22 * speed
+  const step = speed / cadence
+  const contact = Math.min(0.4 + 0.03 * speed, 0.8 * step)
+  const front = 0.55 * contact
+  const planted = contact / step
+  const stride: Stride = { cadence, step, contact, front, planted }
+  const vault = (along: number) => {
+    const { z, y } = down(stride, along)
+    return Math.sqrt(REACH ** 2 - z ** 2) + y
+  }
+  const high = vault(0)
+  let low = high - BOB
+  for (let k = 0; k <= 8; k++) {
+    const along = ((k / 8 - 0.5) * planted) / 2
+    const rise = hipRise(along)
+    if (rise < 1) low = Math.min(low, (vault(along) - high * rise) / (1 - rise))
+  }
+  return { ...stride, high, low }
+}
+
+// How far up from `low` to `high` his hips ride at a point in his stride, highest over each footfall.
+const hipRise = (cycle: number) => (1 + Math.cos(4 * Math.PI * cycle)) / 2
+
+// A planted foot `along` its footfall, from -1/4 to 1/4 of its share of a step: its toe moves back under him at exactly
+// the ground's speed, and it tips onto the toe at the end.
+function down({ step, contact, front, planted }: Stride, along: number) {
+  const half = planted / 4
+  const toe = -along * 2 * step + front - contact / 2
+  const pitch = PUSH * smooth(0.5, 1, (along + half) / (2 * half))
+  return { z: toe - TOE * Math.cos(pitch) + ANKLE * Math.sin(pitch), y: ANKLE * Math.cos(pitch) + TOE * Math.sin(pitch), pitch }
+}
 
 // One leg through the stride: its thigh's swing and its knee's bend, solved to put the ankle where the foot must be,
-// and the foot's pitch. A planted foot's toe moves back under him at exactly the ground's speed.
-function leg({ step, contact, front, planted, cadence }: Gait, speed: number, cycle: number, hips: number) {
+// and the foot's pitch.
+function leg(stride: Gait, speed: number, cycle: number, hips: number) {
+  const { contact, front, planted, cadence } = stride
   const along = cycle - Math.floor(cycle + 0.5)
   const half = planted / 4
   let z: number
   let y: number
   let pitch: number
-  if (Math.abs(along) <= half) {
-    const toe = -along * 2 * step + front - contact / 2
-    pitch = PUSH * smooth(0.5, 1, (along + half) / (2 * half))
-    z = toe - TOE * Math.cos(pitch) + ANKLE * Math.sin(pitch)
-    y = ANKLE * Math.cos(pitch) + TOE * Math.sin(pitch)
-  } else {
+  if (Math.abs(along) <= half) ({ z, y, pitch } = down(stride, along))
+  else {
     const u = ((along < 0 ? along + 1 : along) - half) / (1 - 2 * half)
     const from = front - contact - TOE * Math.cos(PUSH) + ANKLE * Math.sin(PUSH)
     const to = front - TOE
@@ -149,13 +178,13 @@ function leg({ step, contact, front, planted, cadence }: Gait, speed: number, cy
     const [a, b] = [u * u * (3 - 2 * u), u * u * (u - 1)]
     z = from + (to - from) * a + 0.25 * pull * (u * (1 - u) ** 2) + 0.35 * pull * b
     pitch = PUSH * (1 - smooth(0, 0.55, u)) - 0.2 * Math.sin(Math.PI * smooth(0.55, 1, u))
-    const lift = 0.05 * Math.sin(Math.PI * u) + (0.08 + 0.035 * speed) * Math.sin(Math.PI * u ** 0.8) ** 2
+    const lift = 0.05 * Math.sin(Math.PI * u) + (0.05 + 0.015 * speed) * Math.sin(Math.PI * u ** 0.8) ** 2
     y = ANKLE + (ANKLE * (Math.cos(PUSH) - 1) + TOE * Math.sin(PUSH)) * (1 - smooth(0, 0.35, u)) + lift
   }
-  const down = hips - y
-  const far = Math.min(THIGH + SHIN - 1e-4, Math.hypot(z, down))
+  const below = hips - y
+  const far = Math.min(THIGH + SHIN - 1e-4, Math.hypot(z, below))
   const knee = Math.PI - Math.acos((THIGH ** 2 + SHIN ** 2 - far ** 2) / (2 * THIGH * SHIN))
-  const swing = Math.atan2(-z, down) - Math.acos((THIGH ** 2 + far ** 2 - SHIN ** 2) / (2 * THIGH * far))
+  const swing = Math.atan2(-z, below) - Math.acos((THIGH ** 2 + far ** 2 - SHIN ** 2) / (2 * THIGH * far))
   return { swing, knee, pitch }
 }
 
@@ -190,14 +219,14 @@ export function poseAt(pose: Pose, t: number, { cycle, speed, since }: Clip = ST
   }
   if (pose === 'walk') {
     const stride = gait(speed)
-    const hips = stride.low + (BOB * (1 - Math.cos(4 * Math.PI * cycle))) / 2
+    const hips = stride.low + (stride.high - stride.low) * hipRise(cycle)
     const [left, right] = [leg(stride, speed, cycle, hips), leg(stride, speed, cycle + 0.5, hips)]
     const swing = Math.sin(2 * Math.PI * cycle)
     return {
       ...rest,
       ...look,
       bodyY: Math.abs(swing) * 0.03,
-      bodyX: 0.06 + 0.012 * speed,
+      bodyX: 0.05 + 0.008 * speed,
       hips: hips - HIP,
       legL: left.swing,
       legR: right.swing,
@@ -206,10 +235,10 @@ export function poseAt(pose: Pose, t: number, { cycle, speed, since }: Clip = ST
       footL: left.pitch,
       footR: right.pitch,
       // His arms swing against his legs, the one with the can less.
-      armLX: -swing * 0.28,
-      armRX: swing * 0.42,
+      armLX: -swing * 0.24,
+      armRX: swing * 0.32,
       elbowL: 0.45 + 0.15 * Math.max(0, swing),
-      elbowR: 1.15 - 0.2 * swing,
+      elbowR: 0.6 - 0.15 * swing,
     }
   }
   if (pose === 'water') return { ...rest, ...look, bodyX: 0.08, neckX: 0.3, armLX: -0.9, canX: 1 + Math.sin(t * 3) * 0.06, elbowL: 0.4 }

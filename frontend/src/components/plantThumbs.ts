@@ -100,7 +100,7 @@ const point = new THREE.Vector3()
 
 // Stands the camera along `toward` from `centre`, as near as keeps the model within `fill` of the picture: measured on
 // its own points, as the box round a turned model is wider than the model.
-function standSnug(camera: THREE.PerspectiveCamera, model: THREE.Object3D, centre: THREE.Vector3, toward: THREE.Vector3, fill: number) {
+function standSnug(camera: THREE.PerspectiveCamera, model: THREE.Object3D, centre: THREE.Vector3, toward: THREE.Vector3, fill: number, below: number) {
   camera.position.copy(centre).add(toward)
   camera.lookAt(centre)
   camera.updateMatrixWorld()
@@ -112,7 +112,9 @@ function standSnug(camera: THREE.PerspectiveCamera, model: THREE.Object3D, centr
     if (!(part instanceof THREE.Mesh)) return
     const positions = part.geometry.getAttribute('position')
     for (let i = 0; i < positions.count; i++) {
-      point.fromBufferAttribute(positions, i).applyMatrix4(part.matrixWorld).sub(centre)
+      point.fromBufferAttribute(positions, i).applyMatrix4(part.matrixWorld)
+      if (point.y > below) continue
+      point.sub(centre)
       distance = Math.max(distance, point.dot(toward) + Math.max(Math.abs(point.dot(right)) / camera.aspect, Math.abs(point.dot(up))) / spread)
     }
   })
@@ -130,6 +132,9 @@ interface ThumbOptions {
   toward?: THREE.Vector3
   // How much of the picture a snug model spans, where the default all but fills it.
   fill?: number
+  // Frames a snug model by what stands below this height, leaving what rises above it, such as a stove's flue, to run
+  // off the top of the picture.
+  below?: number
   // Lit as the farm is at a summer noon, for a plant to wear the leaf colour it has there, where the default is a warm
   // studio light from the side.
   noon?: boolean
@@ -154,9 +159,11 @@ export function modelThumb(key: string, build: () => THREE.Object3D, options: Th
   const scene = options.noon ? r.noon : r.studio
   scene.add(group)
   const box = new THREE.Box3().setFromObject(group, options.snug)
+  const { below = Infinity } = options
+  box.max.y = Math.min(box.max.y, below)
   const centre = box.getCenter(new THREE.Vector3())
   const radius = box.getSize(new THREE.Vector3()).length() / 2
-  if (options.snug) standSnug(r.camera, group, centre, options.toward ?? FRONT, options.fill ?? FILL)
+  if (options.snug) standSnug(r.camera, group, centre, options.toward ?? FRONT, options.fill ?? FILL, below)
   else {
     const distance = (radius / Math.sin(THREE.MathUtils.degToRad(r.camera.fov / 2))) * 0.82
     r.camera.position.set(centre.x, centre.y + distance * 0.42, centre.z + distance * 0.9)

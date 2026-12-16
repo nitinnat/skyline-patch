@@ -86,3 +86,9 @@ export function roundReducer(round: Round, action: RoundAction): Round {
       return round.phase === 'finished' ? OFF : round
   }
 }
+
+// The round is named for the part of the garden's day it is walked in.
+export function roundName(timeZone: string | undefined, now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(now))
+  return hour >= 5 && hour < 12 ? 'Morning round' : hour >= 12 && hour < 18 ? 'Afternoon round' : 'Evening round'
+}

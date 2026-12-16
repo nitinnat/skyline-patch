@@ -44,6 +44,7 @@ function OpenQuest({
         title={quest.title}
         reason={quest.reason}
         reward={quest.reward_coins}
+        paid={quest.paid}
         answers={questAnswers(quest)}
         pending={care.isPending}
         onAnswer={(answer, from) => care.mutate({ answer, note: null, from, kind: quest.kind })}
@@ -135,8 +136,10 @@ function AnswerAll({
 }) {
   const all = useAnswerAll(kind, events)
   const group = GROUPS[kind]
-  // The frost headline names the job only when frost is what every pot is sheltered from.
-  const title = group.title(which(covered(quests, beds)), quests.every(({ cause }) => cause === 'cold') ? headline : null)
+  // The frost headline names the job only when it names the night every pot's forecast does.
+  const night = headline?.replace(/^Frost /, ' ')
+  const frost = quests.every(({ cause, forecast }) => cause === 'cold' && night && forecast?.endsWith(night))
+  const title = group.title(which(covered(quests, beds)), frost ? headline : null)
   const questIds = quests.map(({ id }) => id)
   return (
     <div
@@ -149,7 +152,7 @@ function AnswerAll({
         <div className="grid min-w-0 flex-1 grid-cols-1 gap-0.5 pt-0.5">
           <p className="flex items-start justify-between gap-2 leading-snug font-extrabold">
             {title}
-            <CoinPill coins={quests.reduce((sum, quest) => sum + quest.reward_coins, 0)} />
+            <CoinPill coins={quests.reduce((sum, quest) => sum + quest.reward_coins, 0)} paid={quests.every(({ paid }) => paid)} />
           </p>
           {byCause(quests).map(({ cause, forecast, quests: pots }) => (
             <div key={cause ?? 'any'} className="grid gap-1.5 pt-1">
@@ -251,7 +254,7 @@ function Row({
   )
 }
 
-function AllDone({ earned, ahead }: { earned: number; ahead: string }) {
+function AllDone({ earned, ahead, onWrapUp }: { earned: number; ahead: string; onWrapUp?: () => void }) {
   return (
     <div className="relative grid justify-items-center gap-2 overflow-hidden rounded-card bg-linear-to-b from-coin-soft to-cream px-4 py-6 text-center ring-1 ring-coin/30 animate-[card-in_520ms_var(--ease-out)_both] motion-reduce:animate-none">
       <span aria-hidden className="pointer-events-none absolute inset-0">
@@ -269,6 +272,12 @@ function AllDone({ earned, ahead }: { earned: number; ahead: string }) {
         {earned ? `You earned ${count(earned, 'coin')}. ` : ''}The garden is happy. Enjoy the rest of the day.
       </p>
       <p className="text-sm text-ink-soft">{ahead}</p>
+      {onWrapUp && (
+        <Button look="ghost" size="sm" className="relative" onClick={onWrapUp}>
+          <LeafIcon size={16} />
+          Sum up the day
+        </Button>
+      )}
     </div>
   )
 }
@@ -281,6 +290,7 @@ export function TodayPanel({
   onOpen,
   onCollapse,
   onRound,
+  onWrapUp,
   ...events
 }: CareEvents & {
   today: TodayOut
@@ -290,6 +300,7 @@ export function TodayPanel({
   onOpen: (potId: number) => void
   onCollapse?: () => void
   onRound?: () => void
+  onWrapUp?: () => void
 }) {
   const jobs = todayJobs(today.quests, folded)
   const pots = today.areas.flatMap(({ pots }) => pots)
@@ -357,7 +368,7 @@ export function TodayPanel({
           <span className="text-sm font-semibold text-white/80">{tally(covered(open, beds))}</span>
         </Button>
       )}
-      {open.length === 0 && done.length > 0 && <AllDone earned={earned} ahead={comingUp(pots, beds, today.day)} />}
+      {open.length === 0 && done.length > 0 && <AllDone earned={earned} ahead={comingUp(pots, beds, today.day)} onWrapUp={onWrapUp} />}
       {groups.map(({ kind, quests }) => (
         <AnswerAll
           key={kind}

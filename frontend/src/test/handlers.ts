@@ -352,6 +352,7 @@ export const demoToday: TodayOut = {
       rest_reason: restReasons[pot.id] ?? null,
       next_water_on: null,
       planted_on: null,
+      last_fed_on: null,
       plants: plants.map(({ pot_id, profile, ...plant }) => {
         const { id, display_name, ...looks } = profile
         const expected = expectations[plant.id] ?? null
@@ -383,6 +384,7 @@ export const demoToday: TodayOut = {
       reason: 'The Basil is due for water. Check the soil first.',
       reward_coins: 10,
       status: 'open',
+      paid: false,
       check_back: false,
       cause: null,
       forecast: null,
@@ -396,6 +398,7 @@ export const demoToday: TodayOut = {
       reason: 'Gusts of 34 mph today, it suffers above 30 mph.',
       reward_coins: 15,
       status: 'open',
+      paid: false,
       check_back: false,
       cause: 'wind',
       forecast: 'Gusts of 34 mph today',
@@ -409,6 +412,7 @@ export const demoToday: TodayOut = {
       reason: 'The forecast is clear for the next three days.',
       reward_coins: 10,
       status: 'open',
+      paid: false,
       check_back: false,
       cause: null,
       forecast: null,
@@ -422,6 +426,7 @@ export const demoToday: TodayOut = {
       reason: 'How does the Marigold look today?',
       reward_coins: 5,
       status: 'open',
+      paid: false,
       check_back: false,
       cause: null,
       forecast: null,
@@ -435,6 +440,7 @@ export const demoToday: TodayOut = {
       reason: 'The Tomato is due for water. Check the soil first.',
       reward_coins: 10,
       status: 'done',
+      paid: false,
       check_back: false,
       cause: null,
       forecast: null,
@@ -486,7 +492,7 @@ export const demoJournal: Journal = {
   plant: { id: 2, pot_id: 2, name: 'Tomato', variety: 'Cherry', species: 'Tomato', stage: 'blooming', yard: 'Balcony', since: '2026-05-01' },
   photos: [],
   milestones: [],
-  totals: { watered: 12, sheltered: 0, photos: 0, harvests: 3, picked: null },
+  totals: { watered: 12, sheltered: 0, photos: 0, harvests: 3, picked: null, fed: 0 },
   threads: [],
   waterings: [],
 }

@@ -20,6 +20,7 @@ const PATH_Y = 0.018
 const PATH_HALF = 0.31
 const KERB = 0.06
 const HEDGE = { thick: 0.36, high: 0.72 }
+const LEAF_LIGHT = 0x9a9a9a
 
 function surfaceTexture(paint: (u: number, v: number) => Rgb) {
   const data = new Uint8Array(SIZE * SIZE * 4)
@@ -195,6 +196,20 @@ function drawable([file, part, build]: (typeof PARTS)[string]) {
   return geometry
 }
 
+// By night foliage glows faintly in its own colour, so a hedge's or a shrub's sides do not go black. By day it does not
+// glow at all: `glow` follows the scene's night glow.
+function foliage() {
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true, emissive: LEAF_LIGHT, emissiveIntensity: 0 })
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= diffuseColor.rgb;',
+    )
+  }
+  material.customProgramCacheKey = () => 'landscape-foliage'
+  return material
+}
+
 const shade = new THREE.Color()
 // The landscaping that casts a shadow, each from the coarse shape its file holds beside the part, `<part>Shadow`, or
 // from a simplified outline of itself when there is none.
@@ -209,7 +224,7 @@ export class Landscape {
   readonly group = new THREE.Group()
   private readonly surfaces = new Map<string, THREE.MeshStandardMaterial>()
   private readonly kerb: THREE.MeshStandardMaterial
-  private readonly leaves = new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true })
+  private readonly leaves = foliage()
   private readonly matte = new THREE.MeshStandardMaterial({ roughness: 0.85, vertexColors: true })
   private readonly flat = new THREE.MeshStandardMaterial({ roughness: 1 })
   private readonly bark: THREE.MeshStandardMaterial
@@ -243,6 +258,10 @@ export class Landscape {
       this.surfaces.set(kind, material)
     }
     return material
+  }
+
+  glow(level: number) {
+    this.leaves.emissiveIntensity = level
   }
 
   set(farm: FarmOut) {

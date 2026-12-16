@@ -26,9 +26,9 @@ async def log(
     await session.commit()
 
 
-async def frost(session, garden, day: date, low: float = 25.0) -> None:
+async def frost(session, garden, day: date, low: float = 25.0, fetched: datetime = DEFAULT_NOW) -> None:
     session.add(WeatherDay(garden_id=garden.id, day=day, temp_min_f=low, temp_max_f=40.0, precip_in=0.0,
-                           wind_gust_mph=5.0, fetched_at=DEFAULT_NOW))
+                           wind_gust_mph=5.0, fetched_at=fetched))
     await session.commit()
 
 
@@ -70,7 +70,7 @@ async def test_a_year_of_care_becomes_milestones_in_date_order(client, session, 
         {"kind": "frost", "day": "2025-12-21", "stage": None},
         {"kind": "year", "day": "2026-01-10", "stage": None},
     ]
-    assert body["totals"] == {"watered": 100, "sheltered": 1, "photos": 0, "harvests": 0, "picked": None}
+    assert body["totals"] == {"watered": 100, "sheltered": 1, "photos": 0, "harvests": 0, "picked": None, "fed": 0}
     assert body["photos"] == []
 
 
@@ -94,7 +94,7 @@ async def test_photos_group_by_the_stage_the_plant_was_in(client, session, garde
         {"kind": "stage", "day": "2025-06-10", "stage": "growing"},
         {"kind": "first_flower", "day": "2025-08-01", "stage": "blooming"},
     ]
-    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 4, "harvests": 0, "picked": None}
+    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 4, "harvests": 0, "picked": None, "fed": 0}
 
 
 async def test_a_plant_with_no_logs_has_an_empty_journal(client, session, garden, area, pot, plant):
@@ -102,7 +102,7 @@ async def test_a_plant_with_no_logs_has_an_empty_journal(client, session, garden
 
     assert body["plant"]["since"] is None
     assert (body["photos"], body["milestones"]) == ([], [])
-    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 0, "harvests": 0, "picked": None}
+    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 0, "harvests": 0, "picked": None, "fed": 0}
 
 
 async def test_a_plant_without_photos_still_has_its_milestones(client, session, garden, area, pot, plant):
@@ -132,7 +132,7 @@ async def test_a_moved_plant_keeps_what_names_it_and_takes_up_its_new_pots_histo
     body = await journal(client, plant)
 
     assert [p["url"] for p in body["photos"]] == [f"/media/{photo('a')}", f"/media/{photo('c')}"]
-    assert body["totals"] == {"watered": 1, "sheltered": 0, "photos": 2, "harvests": 0, "picked": None}
+    assert body["totals"] == {"watered": 1, "sheltered": 0, "photos": 2, "harvests": 0, "picked": None, "fed": 0}
     assert body["plant"]["since"] == "2025-09-05"
     assert body["milestones"] == [
         {"kind": "first_flower", "day": "2025-09-05", "stage": "blooming"},
@@ -284,6 +284,24 @@ async def test_a_forecast_frost_is_not_a_milestone_yet(client, session, garden, 
     await frost(session, garden, TODAY + timedelta(days=2))
 
     assert (await journal(client, plant))["milestones"] == []
+
+
+@pytest.mark.parametrize(
+    ("moved_on", "moved_at", "named"),
+    [
+        pytest.param(None, None, TODAY - timedelta(days=10), id="never moved"),
+        pytest.param(TODAY - timedelta(days=5), None, TODAY - timedelta(days=3), id="moved before the time was stored"),
+        pytest.param(TODAY - timedelta(days=5), DEFAULT_NOW - timedelta(days=5), TODAY - timedelta(days=3), id="moved"),
+    ],
+)
+async def test_a_story_names_no_frost_from_the_old_place(client, session, garden, pot, plant, moved_on, moved_at, named):
+    await log(session, pot, LogAction.sheltered, DEFAULT_NOW - timedelta(days=20))
+    await frost(session, garden, TODAY - timedelta(days=10), fetched=DEFAULT_NOW - timedelta(days=9))
+    await frost(session, garden, TODAY - timedelta(days=3))
+    garden.moved_on, garden.moved_at = moved_on, moved_at
+    await session.commit()
+
+    assert (await journal(client, plant))["milestones"] == [{"kind": "frost", "day": str(named), "stage": None}]
 
 
 @pytest.mark.parametrize(
