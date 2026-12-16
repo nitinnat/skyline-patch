@@ -74,7 +74,7 @@ function instances(geometry: THREE.BufferGeometry, material: THREE.Material, cou
   return mesh
 }
 
-type Standing = Tree & ReturnType<typeof treeLook>
+export type Standing = Tree & ReturnType<typeof treeLook>
 
 const mainSeason = (mix: SeasonMix) => SEASONS.reduce((best, season) => (mix[season] > mix[best] ? season : best))
 // A broadleaf still in leaf through the winter keeps its full crown, in the lightest of its winter greens.
@@ -84,14 +84,14 @@ const LEAFY: Record<Season, TreeLook<'broadleaf'>> = { spring: 'spring', summer:
 export const variantOf = ({ x, z }: Pick<Tree, 'x' | 'z'>, variants: number) => Math.floor(noise(x * 5.3, z * 9.1) * variants)
 // The most a tree leans off upright, in radians.
 export const LEAN = 0.035
-const placed = ({ x, z, scale: size, turn }: Tree) => {
+export const placed = ({ x, z, scale: size, turn }: Tree) => {
   const wide = size * (0.92 + 0.16 * noise(x * 3.1, z * 1.7))
   const way = noise(x * 6.1, z * 2.7) * Math.PI * 2
   quaternion.setFromAxisAngle(across.set(Math.cos(way), 0, Math.sin(way)), LEAN * noise(x * 2.3, z * 5.9)).multiply(turned.setFromAxisAngle(up, turn))
   return matrix.compose(at.set(x, 0, z), quaternion, scale.set(wide, size * (0.9 + 0.2 * noise(x * 7.7, z * 4.3)), wide))
 }
 
-const keyOf = (tree: Standing, season: Season) =>
+export const keyOf = (tree: Standing, season: Season) =>
   tree.pine
     ? treeKey('conifer', variantOf(tree, TREE_KINDS.conifer.variants), 'evergreen')
     : treeKey('broadleaf', variantOf(tree, TREE_KINDS.broadleaf.variants), tree.bare ? 'bare' : LEAFY[season])

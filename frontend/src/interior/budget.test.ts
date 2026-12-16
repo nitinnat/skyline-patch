@@ -4,11 +4,15 @@ import * as THREE from 'three'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { PantryJar, WeatherNow } from '../api/types'
 import { buildingModelReady } from '../farm/buildingModels'
+import { loadLandscapeModels } from '../farm/landscapeModels'
+import { loadTreeModels } from '../farm/treeModels'
 import { countDraws } from '../test/drawCount'
 import { furnitureFiles } from '../test/furniture'
 import { demoFarm, demoWeatherNow, fullTrays, server } from '../test/handlers'
 import { heroFiles } from '../test/hero'
+import { serveLandscaping } from '../test/landscaping'
 import { serveModels } from '../test/models'
+import { serveTrees } from '../test/trees'
 import type { Stage } from '../world'
 import { loadHeroModel } from '../world/heroBody'
 import { createLightRig, lightFor } from '../world/light'
@@ -24,7 +28,8 @@ import { setPantry } from '../kitchen/pantry'
 
 const SUMMER = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
 
-beforeEach(() => serveModels('models/hero/', 'models/interiors/', 'models/furniture/', 'models/buildings/', 'models/kitchen/'))
+const FOLDERS = ['models/hero/', 'models/interiors/', 'models/furniture/', 'models/buildings/', 'models/kitchen/']
+beforeEach(() => serveModels(...FOLDERS))
 
 const NIGHT: SunPhase = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 }
 const NOON: SunPhase = { elevation: 35, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 }
@@ -74,7 +79,10 @@ async function measure(width: number, height: number, level: number, sun: SunPha
     ),
     furnitureFiles(),
   )
-  await Promise.all([loadHeroModel(), loadRoomModels(), buildingModelReady('greenhouse')])
+  serveTrees()
+  serveLandscaping()
+  serveModels(...FOLDERS, 'models/trees/', 'models/landscaping/')
+  await Promise.all([loadHeroModel(), loadRoomModels(), buildingModelReady('greenhouse'), loadTreeModels(), loadLandscapeModels()])
   const scene3 = new THREE.Scene()
   scene3.userData.sun = sun
   const rig = createLightRig(scene3)
