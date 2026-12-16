@@ -25,6 +25,7 @@ import type {
   Pot,
   Propagation,
   Sighting,
+  Sketch,
   UndoOut,
   UpgradeHomeOut,
   BuyPieceOut,
@@ -1615,6 +1616,10 @@ export const handlers = [
   ),
   http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
   http.get('/api/farm/broods', () => HttpResponse.json([] satisfies Brood[])),
+  http.get('/api/farm/sketches', () => HttpResponse.json([] satisfies Sketch[])),
+  http.post<never, Pick<Sketch, 'visitor_key' | 'act'>>('/api/farm/sketches', async ({ request }) =>
+    HttpResponse.json({ ...(await request.json()), seen_at: '2026-01-15T18:00:00Z', temp_f: 41.5, precip_in: 0.3 } satisfies Sketch, { status: 201 }),
+  ),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
     HttpResponse.json({ ...unseen, kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),

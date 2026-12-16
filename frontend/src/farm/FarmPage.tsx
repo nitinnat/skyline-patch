@@ -53,6 +53,7 @@ import { LarderSheet } from '../kitchen/LarderSheet'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
 import { QuickAdd, type QuickSpot } from './QuickAdd'
+import { Watching } from './Watching'
 import { type TakeBack, useRewards } from './rewards'
 import { RoundCard, RoundFinish, useRound } from './MorningRound'
 import { useFarmScene } from './useFarmScene'
@@ -853,6 +854,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         />
       )}
       <LookCloser />
+      {!inside && <Watching show={show} />}
       {spot && (
         <QuickAdd
           key={`${spot.tile.x},${spot.tile.y}`}

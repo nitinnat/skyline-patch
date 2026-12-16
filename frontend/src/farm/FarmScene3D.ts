@@ -92,6 +92,8 @@ import {
 } from './grid'
 import { tendAt } from './tendAt'
 import { FACING, fadesIn, farmGround, HeroWalker, legStep, STEP_S } from './heroWalker'
+import { VISITORS } from '../world/visitors'
+import { createWatch, watchRoute } from './watch'
 import { farmTargets, Reach, type Target } from './interact'
 import { changes, edgesBetween, layerOf, priceOf, type Spot, type Stroke, swatchOf, tilesBetween, tilesOnly, type Tool } from './landscape'
 import { Landscape } from './landscapeModels'
@@ -238,6 +240,9 @@ export class FarmScene3D implements Surface {
   private plan: FarmPlan
   private blocked = new Set<string>()
   private footing = new Set<string>()
+  // The acts already sketched, as `key:act`, and the visitor he is watching, if any.
+  private readonly book = new Set<string>()
+  private readonly watch = createWatch(this.book)
   private placing: number | null = null
   private placeTurns = 0
   private ghost: PlaceGhost | null = null
@@ -374,6 +379,7 @@ export class FarmScene3D implements Surface {
         if (!rested) return
         this.overlay.walkTo(undefined)
         this.reach()
+        if (this.watch.state.kind === 'going') this.sitToWatch()
       },
       (interaction) => this.interact(interaction),
     )
@@ -956,6 +962,61 @@ export class FarmScene3D implements Surface {
     return plantable(this.farm, this.walker.tile, tile, this.footing)
   }
 
+  visitorUnder(clientX: number, clientY: number) {
+    if (!this.life || this.editing || this.placing !== null) return null
+    const slot = this.life.creatures.findIndex((c) => {
+      if (c.shown < 1 || c.mode === 'leaving') return false
+      const { x, y } = this.toClient(creatureAt.set(c.x, c.y, c.z))
+      return Math.hypot(x - clientX, y - clientY) < TAP_REACH
+    })
+    return slot < 0 ? null : { slot, key: VISITORS[this.life.creatures[slot].visitor].key }
+  }
+
+  // He walks to the nearest spot he can watch the visitor from without startling it, and sits down on the grass.
+  watchVisitor(slot: number) {
+    const c = this.life?.creatures[slot]
+    if (!c || c.mode === 'leaving' || c.mode === 'away') return
+    const route = watchRoute(this.farm, this.blocked, this.walker.tile, c)
+    if (!route) return bridge.emit('watch-ended', 'unreachable')
+    this.cancelVisits()
+    this.camera.follow()
+    this.watch.start(slot, c)
+    this.walker.walkTo(route, null)
+    this.overlay.walkTo(this.walker.destination)
+    if (!route.length && !this.walker.moving) this.sitToWatch()
+  }
+
+  setSketched(keys: string[]) {
+    this.book.clear()
+    for (const key of keys) this.book.add(key)
+  }
+
+  private sitToWatch() {
+    const c = this.watch.state.kind === 'going' && this.life?.creatures[this.watch.state.slot]
+    if (!c) return
+    const { x, z } = this.walker.body.position
+    this.walker.sit({ at: { x, z }, face: Math.atan2(c.x - x, c.z - z) }, true)
+    this.watch.sit()
+  }
+
+  private endWatch() {
+    if (this.watch.state.kind === 'idle') return
+    this.watch.end()
+    bridge.emit('watch-ended', 'walked')
+  }
+
+  private stepWatch(dt: number) {
+    const { state } = this.watch
+    const c = state.kind !== 'idle' && this.life?.creatures[state.slot]
+    if (!c) return
+    const step = this.watch.step(c, dt)
+    if (step?.kind === 'gone') return bridge.emit('watch-ended', 'left')
+    if (step) bridge.emit('sketched', { key: step.key, act: step.act })
+    if (this.watch.state.kind !== 'watching') return
+    this.walker.faceTowards(c.x, c.z)
+    bridge.emit('watch-at', { ...this.toClient(creatureAt.set(c.x, c.y + 0.3, c.z)), ring: this.watch.ring })
+  }
+
   buildingUnder(clientX: number, clientY: number) {
     return this.stage.pick(clientX, clientY, this.buildings) !== null
   }
@@ -997,6 +1058,7 @@ export class FarmScene3D implements Surface {
     this.takeOver()
     this.camera.follow()
     this.cancelVisits()
+    this.endWatch()
     this.walker.press(key)
   }
 
@@ -1037,6 +1099,7 @@ export class FarmScene3D implements Surface {
 
   private tapTile(tile: Point) {
     this.cancelVisits()
+    this.endWatch()
     const action = tapAction(this.farm, this.blocked, this.walker.tile, tile, this.footing)
     const opened = panelAt(this.farm, tile)
     const inside = interiorFor(opened)
@@ -1785,6 +1848,7 @@ export class FarmScene3D implements Surface {
     this.offerGrowth()
     this.placeLabel()
     this.placeVisitor()
+    this.stepWatch(dt)
     this.placeLandTags()
     this.inReach.show(this.walker.tile, this.walker.heading, (at) => this.toClient(at))
   }
@@ -2260,6 +2324,7 @@ export class FarmScene3D implements Surface {
       bridge.emit('land-cleared', this.clearing)
     }
     if (this.pending) bridge.emit('visits-pending', false)
+    this.endWatch()
     this.resize.disconnect()
     this.walker.dispose()
     this.living.dispose()
@@ -2398,6 +2463,8 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     bridge.on('clear-land', (key) => scene.clearLand(key)),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-sightings', (keys) => scene.setSightings(keys)),
+    bridge.on('set-sketched', (keys) => scene.setSketched(keys)),
+    bridge.on('watch-visitor', (slot) => scene.watchVisitor(slot)),
     bridge.on('set-meadows', (meadows) => scene.setMeadows(meadows)),
     bridge.on('set-broods', (broods) => scene.setBroods(broods)),
     bridge.on('show-visitor', (slot) => scene.showVisitor(slot)),

@@ -24,6 +24,7 @@ export interface Surface {
   thingUnder(x: number, y: number): Thing | null
   tileUnder(x: number, y: number): Point | null
   plantable(tile: Point): boolean
+  visitorUnder(x: number, y: number): { slot: number; key: string } | null
   buildingUnder(x: number, y: number): boolean
   hover(potId: number | null): void
   aim(x: number, y: number): void
@@ -191,8 +192,11 @@ export function createInput(surface: Surface, editing = false) {
       bridge.emit('move-pot-refused', { potId: thing.id, reason: drop.reason })
     if (drop.kind === 'refused' && thing.kind === 'decoration') bridge.emit('move-decoration-refused', thing.id)
   }
-  // A right-click, or a finger held still on open ground outside Arrange, offers a plant for that spot.
+  // A right-click, or a finger held still on open ground outside Arrange, offers to watch a visitor there, or else a
+  // plant for that spot.
   const quickAdd = (x: number, y: number) => {
+    const visitor = surface.visitorUnder(x, y)
+    if (visitor) return bridge.emit('visitor-menu', { ...visitor, x, y })
     const tile = surface.tileUnder(x, y)
     if (tile) bridge.emit('quick-add', { tile, x, y, fits: surface.plantable(tile) })
   }
