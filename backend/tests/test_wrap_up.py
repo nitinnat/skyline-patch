@@ -41,14 +41,17 @@ def test_a_plant_grows_only_onto_a_later_stage_or_out_of_dormancy(before, after,
         (12, None, 3, 0, True),
         (12, None, 0, 0, False),
         (17, None, 0, 2, False),
-        (18, None, 0, 2, True),
+        (18, None, 0, 2, False),
+        (18, None, 1, 3, False),
+        (20, None, 4, 0, True),
+        (17, None, 0, 0, False),
         (23, None, 0, 0, True),
         (20, TODAY, 3, 0, False),
         (12, TODAY, 3, 0, False),
         (20, TODAY - timedelta(days=1), 0, 0, True),
     ],
 )
-def test_the_wrap_up_is_due_in_the_evening_or_once_every_quest_is_answered(hour, seen_on, answered, still_open, due):
+def test_the_wrap_up_is_due_once_every_quest_is_answered_or_on_an_evening_with_none(hour, seen_on, answered, still_open, due):
     local = datetime(2026, 1, 15, hour, 30, tzinfo=CHICAGO)
 
     assert wrap_up_due(local, seen_on, answered, still_open) is due
@@ -104,8 +107,19 @@ async def test_answering_every_quest_brings_the_wrap_up_once(client, session, pl
     assert (await client.get("/api/wrap-up")).json()["show"] is False
 
 
-async def test_the_evening_brings_a_quiet_wrap_up_that_never_counts_what_is_left(client, plant, set_now):
+async def test_an_evening_with_jobs_open_waits_for_the_care_then_sums_it_up(client, plant, set_now):
     await client.get("/api/today")
+    set_now(EVENING)
+
+    waiting = (await client.get("/api/wrap-up")).json()
+    earned = await answer_everything(client)
+    wrap = (await client.get("/api/wrap-up")).json()
+
+    assert (waiting["show"], waiting["answered"]) == (False, 0)
+    assert (wrap["day"], wrap["show"], wrap["answered"], wrap["coins_earned"]) == ("2026-01-15", True, 2, earned)
+
+
+async def test_an_evening_with_no_jobs_brings_a_quiet_wrap_up(client, garden, set_now):
     set_now(EVENING)
 
     wrap = (await client.get("/api/wrap-up")).json()
