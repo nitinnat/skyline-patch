@@ -37,9 +37,9 @@ const allowed = (body: Body, habitat: Habitat, sky: Sky) =>
     .filter((visitor) => welcome(visitor, habitat, sky))
     .map(({ key }) => key)
 
-test('the guide holds thirty-six visitors, each with its own key', () => {
-  expect(VISITORS).toHaveLength(36)
-  expect(new Set(VISITORS.map(({ key }) => key)).size).toBe(36)
+test('the guide holds forty visitors, each with its own key', () => {
+  expect(VISITORS).toHaveLength(40)
+  expect(new Set(VISITORS.map(({ key }) => key)).size).toBe(40)
   expect(VISITORS.every(({ key }) => /^[a-z_]+$/.test(key))).toBe(true)
 })
 
@@ -80,8 +80,16 @@ test('in the rain only the birds that stay out come', () => {
 })
 
 test('summer nights bring moths to a light; without one no moth comes', () => {
-  expect(allowed('moth', full, night('summer'))).toEqual(['luna_moth', 'rosy_maple_moth', 'miller_moth'])
-  expect(allowed('moth', full, night('spring'))).toEqual(['miller_moth'])
+  expect(allowed('moth', full, night('summer'))).toEqual([
+    'luna_moth',
+    'rosy_maple_moth',
+    'miller_moth',
+    'io_moth',
+    'polyphemus_moth',
+    'five_spotted_hawk_moth',
+    'isabella_tiger_moth',
+  ])
+  expect(allowed('moth', full, night('spring'))).toEqual(['miller_moth', 'polyphemus_moth', 'isabella_tiger_moth'])
   expect(census(full, night('summer')).moth).toBe(2)
   expect(census(blooming, night('summer')).moth).toBe(0)
 })

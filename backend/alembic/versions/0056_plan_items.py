@@ -1,7 +1,7 @@
 """a coming season's plan for the vegetable beds
 
-Revision ID: 0060
-Revises: 0047
+Revision ID: 0056
+Revises: 0055
 Create Date: 2026-12-16 21:00:00
 
 """
@@ -10,8 +10,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = '0060'
-down_revision: str | Sequence[str] | None = '0047'
+revision: str = '0056'
+down_revision: str | Sequence[str] | None = '0055'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
