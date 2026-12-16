@@ -926,8 +926,8 @@ export interface Tiles {
   h: number
 }
 
-// o an old fruit tree, b the brook, k its footbridge
-export type Feature = [number, number, 'o' | 'b' | 'k']
+// o an old fruit tree, b the brook, k its footbridge, d a pond he dug
+export type Feature = [number, number, 'o' | 'b' | 'k' | 'd']
 
 export interface Land {
   key: string
@@ -944,7 +944,7 @@ export interface Land {
   trail: [number, number][]
 }
 
-export type LandFuture = 'meadow'
+export type LandFuture = 'meadow' | 'pond'
 
 export interface PlotFuture {
   plot_key: string
@@ -976,6 +976,13 @@ export type NativeForm =
   | 'columbine'
   | 'flax'
   | 'yarrow'
+  | 'pickerelweed'
+  | 'iris'
+  | 'cardinal'
+  | 'lobelia'
+  | 'arrowhead'
+  | 'marigold'
+  | 'yerbamansa'
 
 export interface Native {
   symbol: string
@@ -990,6 +997,7 @@ export interface Native {
 export interface Restoration {
   region: NativeRegion | null
   natives: Native[]
+  pond_edge: Native[]
   sow_now: boolean
   plots: PlotFuture[]
 }

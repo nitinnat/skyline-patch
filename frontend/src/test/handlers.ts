@@ -1299,6 +1299,26 @@ export const demoRestoration: Restoration = {
       form: 'blanket',
     },
   ],
+  pond_edge: [
+    {
+      symbol: 'LOCA2',
+      name: 'Cardinal flower',
+      latin: 'Lobelia cardinalis',
+      bloom: [5, 6, 7, 8, 9, 10],
+      colours: ['red'],
+      source: 'https://www.wildflower.org/plants/result.php?id_plant=LOCA2',
+      form: 'cardinal',
+    },
+    {
+      symbol: 'SALA2',
+      name: 'Broadleaf arrowhead',
+      latin: 'Sagittaria latifolia',
+      bloom: [7, 8, 9],
+      colours: ['white'],
+      source: 'https://www.wildflower.org/plants/result.php?id_plant=SALA2',
+      form: 'arrowhead',
+    },
+  ],
   sow_now: false,
   plots: [],
 }

@@ -4,8 +4,8 @@ import { demoLandFarm, demoRestoration, server } from '../test/handlers'
 import { only } from '../world/season'
 import { worldLook } from '../world/palette'
 import { authoredDetail, loadMeadowModels, NATIVE_KINDS } from './meadowModels'
-import { buildFarmMeadow, flowerLook, meadowPhase, sownPlan, sproutedOn } from './meadowPlot'
-import { meadowFiles } from '../test/meadow'
+import { buildFarmMeadow, flowerLook, meadowPhase, pondEdgePlan, sownPlan, sproutedOn } from './meadowPlot'
+import { dugPond, meadowFiles } from '../test/meadow'
 import { serveModels } from '../test/models'
 
 const [clover, hat] = demoRestoration.natives
@@ -66,7 +66,7 @@ test('the farm meadow grows the sown plot in place of its lawn, drawn from the a
   await loadMeadowModels()
   for (const kind of NATIVE_KINDS) expect(authoredDetail(kind), kind).toBeDefined()
   const look = worldLook(only('summer'))
-  const meadows = { plots: [{ plot_key: plot.key, future: 'meadow' as const, sown_on: '2026-04-20' }], natives: [clover, hat], today: '2027-07-15' }
+  const meadows = { plots: [{ plot_key: plot.key, future: 'meadow' as const, sown_on: '2026-04-20' }], natives: [clover, hat], pondEdge: [], today: '2027-07-15' }
   const lawn = buildFarmMeadow(demoLandFarm, { ...meadows, plots: [] }, look, [])
   const sown = buildFarmMeadow(demoLandFarm, meadows, look, [])
   const inPlot = (details: typeof lawn.details) =>
@@ -88,10 +88,31 @@ test('fresh sown ground shows raked soil under its few blades', () => {
   const look = worldLook(only('spring'))
   const meadow = buildFarmMeadow(
     demoLandFarm,
-    { plots: [{ plot_key: plot.key, future: 'meadow', sown_on: '2026-04-20' }], natives: [clover], today: '2026-04-25' },
+    { plots: [{ plot_key: plot.key, future: 'meadow', sown_on: '2026-04-20' }], natives: [clover], pondEdge: [], today: '2026-04-25' },
     look,
     [],
   )
   expect(meadow.group.getObjectByName('sown-soil')?.visible).toBe(true)
   meadow.dispose()
+})
+
+const pondFarm = dugPond(demoLandFarm)
+const [cardinal, arrowhead] = demoRestoration.pond_edge
+const water = new Set(pondFarm.land.flatMap(({ features }) => features.flatMap(([x, y, kind]) => (kind === 'd' ? [`${x},${y}`] : []))))
+const near = ({ x, z }: { x: number; z: number }) =>
+  [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => water.has(`${Math.floor(x) + dx},${Math.floor(z) + dy}`)))
+
+test("a dug pond's edge grows the region's pond-edge natives on the grass round it, never in the water", () => {
+  const edge = pondEdgePlan(pondFarm, [cardinal, arrowhead], '2026-08-10')
+  expect(edge.length).toBeGreaterThan(30)
+  expect(new Set(edge.map(({ kind }) => kind))).toEqual(new Set(['cardinal', 'arrowhead']))
+  expect(edge.every(near)).toBe(true)
+  expect(edge.some(({ x, z }) => water.has(`${Math.floor(x)},${Math.floor(z)}`))).toBe(false)
+  expect(edge.every(({ x, z }) => pondFarm.layout.rows[Math.floor(z)][Math.floor(x)] === 'g')).toBe(true)
+  expect(pondEdgePlan(demoLandFarm, [cardinal, arrowhead], '2026-08-10')).toEqual([])
+})
+
+test('pond-edge natives stand as reeds before their bloom months and as seed heads after them', () => {
+  expect(new Set(pondEdgePlan(pondFarm, [arrowhead], '2026-05-10').map(({ kind }) => kind))).toEqual(new Set(['reeds']))
+  expect(new Set(pondEdgePlan(pondFarm, [arrowhead], '2026-11-10').map(({ kind }) => kind))).toEqual(new Set(['seedhead']))
 })

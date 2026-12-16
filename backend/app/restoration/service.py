@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.farm.catalogue import PLOTS
-from app.farm.layout import Tile
+from app.farm.layout import POND, POND_LAND, Tile
 from app.farm.service import decoration_tiles, landscape_plants, load_layout, lock_farm
 from app.models import Garden, LandPlot, LandscapeTile
 from app.restoration.forms import FORMS
@@ -36,13 +36,32 @@ async def restoration_view(session: AsyncSession, garden: Garden, today: date) -
     return {
         "region": region and asdict(region),
         "natives": [{**asdict(native), "form": FORMS[native.symbol]} for native in mix_for(region)],
+        "pond_edge": [{**asdict(native), "form": FORMS[native.symbol]} for native in mix_for(region, pond=True)],
         "sow_now": region is not None and today.month in region.sow,
         "plots": plots.all(),
     }
 
 
+async def dig_pond(session: AsyncSession, garden: Garden, plot_key: str) -> None:
+    """The pond's ground must be clear of decorations, paving and landscape plants."""
+    corner = (await load_layout(session, garden)).land[plot_key].rect
+    water = {(corner.x + x, corner.y + y) for x, y, _ in POND}
+    laid = await session.execute(
+        select(LandscapeTile.x, LandscapeTile.y)
+        .where(LandscapeTile.garden_id == garden.id, LandscapeTile.layer.in_(("ground", "plant")))
+    )
+    if water & (await decoration_tiles(session, garden) | {(x, y) for x, y in laid}):
+        raise HTTPException(409, "Clear the decorations and landscaping from the pond's ground first.")
+
+
 async def choose_future(session: AsyncSession, garden: Garden, plot_key: str, future: str | None) -> LandPlot:
+    if future == "pond":
+        if plot_key != POND_LAND:
+            raise HTTPException(409, "Only Brook Clearing has a brook to feed a pond.")
+        await lock_farm(session, garden)
     plot = await owned_plot(session, garden, plot_key)
+    if future == "pond" and plot.future != "pond":
+        await dig_pond(session, garden, plot_key)
     if plot.future != future:
         plot.future, plot.sown_on, plot.trail = future, None, None
     logger.info("[choose_future] garden=%s plot=%s future=%s", garden.id, plot_key, future)

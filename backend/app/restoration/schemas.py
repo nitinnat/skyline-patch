@@ -7,7 +7,7 @@ from app.garden.schemas import Out
 from app.restoration.forms import NativeForm
 from app.restoration.trail import MAX_TILES
 
-Future = Literal["meadow"]
+Future = Literal["meadow", "pond"]
 
 
 class FutureIn(BaseModel):
@@ -45,5 +45,6 @@ class NativeOut(BaseModel):
 class RestorationOut(BaseModel):
     region: RegionOut | None
     natives: list[NativeOut]
+    pond_edge: list[NativeOut]
     sow_now: bool
     plots: list[PlotFutureOut]

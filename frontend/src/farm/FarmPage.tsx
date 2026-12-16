@@ -171,7 +171,13 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const season = useMemo(() => seasonNow(latitude, timezone), [latitude, timezone])
   const restoration = useRestoration().data
   const meadows = useMemo(
-    () => restoration && { plots: restoration.plots, natives: restoration.natives, today: gardenDay(timezone, new Date()) },
+    () =>
+      restoration && {
+        plots: restoration.plots,
+        natives: restoration.natives,
+        pondEdge: restoration.pond_edge,
+        today: gardenDay(timezone, new Date()),
+      },
     [restoration, timezone],
   )
   const editing = mode.kind === 'arranging'
