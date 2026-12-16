@@ -72,3 +72,22 @@ class WorkshopOut(BaseModel):
     frames: list[FrameOut]
     press_days: int
     source: str
+
+
+class CandleOut(BaseModel):
+    """`decoration_id` is the farm piece it became once set out, in the shed or placed."""
+
+    id: int
+    poured_on: date
+    ready_on: date
+    ready: bool
+    decoration_id: int | None
+
+
+class CandlesOut(BaseModel):
+    jars: int
+    wax_oz: float
+    candle_oz: int
+    wax_per_pound: float
+    candles: list[CandleOut]
+    source: str

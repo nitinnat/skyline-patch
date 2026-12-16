@@ -7,8 +7,8 @@ from app.models import Garden, Sighting
 from tests.conftest import DEFAULT_NOW
 
 
-def test_the_guide_has_thirty_six_distinct_visitors():
-    assert len(VISITORS) == len(set(VISITORS)) == 36
+def test_the_guide_has_forty_distinct_visitors():
+    assert len(VISITORS) == len(set(VISITORS)) == 40
 
 
 async def test_the_guide_starts_empty(client, garden):

@@ -1,5 +1,6 @@
 import type { Season } from '../world/season'
 import type { ModelId, Outfit, PlantForm, PlantLook } from '../world/types'
+import type { SketchAct } from '../world/sketches'
 
 export type Sun = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
 export type PotSize = 'S' | 'M' | 'L'
@@ -956,6 +957,7 @@ export interface Decoration {
   x: number | null
   y: number | null
   turns: number
+  lit: boolean
 }
 
 // Where an indoor piece goes: furniture stands on the floor, a rug lies under it, art hangs on a wall and curtains
@@ -1117,6 +1119,38 @@ export interface Sighting {
   real_photo_url: string | null
 }
 
+export type Tally = Record<string, number>
+
+export interface VisitorCount {
+  id: number
+  counted_on: string
+  seconds: number
+  tally: Tally
+}
+
+export interface SeasonCount {
+  year: number
+  counts: number
+  days: number
+  visitors: number
+  kinds: Tally
+}
+
+export interface CountsBySeason {
+  season: Season
+  now: SeasonCount
+  before: SeasonCount
+}
+
+// An act he watched a visitor do, with the stored temperature of that hour and the rain of that day.
+export interface Sketch {
+  visitor_key: string
+  act: SketchAct
+  seen_at: string
+  temp_f: number | null
+  precip_in: number | null
+}
+
 export type BroodPhase = 'egg' | 'caterpillar' | 'chrysalis' | 'emerged'
 
 // Eggs a butterfly laid on one of his plants on the farm, and what they have become: the farm's own, never real care.
@@ -1236,6 +1270,27 @@ export interface PlantOutIn {
   h: number
 }
 
+// A crop planned for a block of a bed's squares in a coming season: his intention only, never a plant of the garden's.
+export interface PlanItem {
+  id: number
+  season: string
+  decoration_id: number
+  catalogue_key: string
+  x: number
+  y: number
+  w: number
+  h: number
+  count: number
+}
+
+export type PlanItemIn = Pick<PlanItem, 'decoration_id' | 'catalogue_key' | 'x' | 'y' | 'w' | 'h'>
+
+// The seasons open to plan, the one under way first, each by the day it starts.
+export interface Plans {
+  seasons: { key: string; starts: string }[]
+  items: PlanItem[]
+}
+
 export interface PlantingIn {
   catalogue_key: string
   x: number
@@ -1255,6 +1310,7 @@ export interface FarmOut extends Progress {
   indoor_pots: IndoorPot[]
   catalogue: CatalogueItem[]
   landmarks: Landmark[]
+  made: CatalogueItem[]
   decorations: Decoration[]
   beds: FarmBed[]
   home_level: number
@@ -1517,21 +1573,23 @@ export interface Workshop {
   source: string
 }
 
-// The placed henhouse: the eggs in its nest boxes, the eggs collected into the larder, and today's real day length with
-// the eggs a day of it gives.
-export interface Coop {
-  eggs: number
-  holds: number
-  collected: number
-  hens: number
-  daylight: number
-  daily: number
-  steady_hours: number
-  source: string
+// A beeswax candle poured at the bench: curing until `ready_on`, then set out as the farm piece `decoration_id`.
+export interface Candle {
+  id: number
+  poured_on: string
+  ready_on: string
+  ready: boolean
+  decoration_id: number | null
 }
 
-export interface EggsCollected extends Coop {
-  taken: number
+// The wax of every jar of honey he has collected, `wax_per_pound` of its weight, less what his candles took.
+export interface Candles {
+  jars: number
+  wax_oz: number
+  candle_oz: number
+  wax_per_pound: number
+  candles: Candle[]
+  source: string
 }
 
 // The shed's drying rack: the basket's bunches that dry well hung, what hangs drying, and the wreaths and hanging bunches
@@ -1563,4 +1621,33 @@ export interface Rack {
   season: string
   dry_days: number
   source: string
+}
+
+// The placed henhouse: the eggs in its nest boxes, the eggs collected into the larder, and today's real day length with
+// the eggs a day of it gives.
+export interface Coop {
+  eggs: number
+  holds: number
+  collected: number
+  hens: number
+  daylight: number
+  daily: number
+  steady_hours: number
+  source: string
+}
+
+export interface EggsCollected extends Coop {
+  taken: number
+}
+
+export interface NightHour {
+  at: string
+  temp_f: number
+  gust_mph: number
+}
+
+// The kept night hours since the moth sheet went out, on the garden's wall clock.
+export interface MothSheet {
+  since: string
+  hours: NightHour[]
 }

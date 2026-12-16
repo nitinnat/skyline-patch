@@ -11,6 +11,7 @@ import { Button, ErrorText } from '../components/ui'
 import { dayWords } from '../garden/Journal'
 import { DryingRack } from './DryingRack'
 import { PressedPlate } from './PressedPlate'
+import { WorkshopCandles } from './WorkshopCandles'
 
 const heading =
   'flex items-center gap-3 text-xs font-extrabold tracking-wide text-ink-soft uppercase after:h-px after:flex-1 after:bg-line'
@@ -122,7 +123,7 @@ function Framed({ frame, hung }: { frame: PressedFrame; hung: boolean }) {
 
 // The flower press on the shed's bench and the drying rack beside it: today's basket of bunches gathered on the farm, a
 // Press for each and a Hang for those that dry well hung, what is in the press, counting down to the day it is flat and
-// dry, the frames he has made of finished pressings, and the rack. Nothing waits against him: a bunch keeps in the
+// dry, the rack, and the frames he has made of finished pressings. Nothing waits against him: a bunch keeps in the
 // basket and a pressing in the press for as long as he leaves them.
 export function WorkshopSheet({ onClose, onCover }: { onClose: () => void; onCover?: (cover: Cover) => void }) {
   const client = useQueryClient()
@@ -172,15 +173,15 @@ export function WorkshopSheet({ onClose, onCover }: { onClose: () => void; onCov
           <StageIcon stage="blooming" size={26} />
         </SheetIcon>
       }
-      subtitle={<span className="text-sm font-bold text-ink-soft">Flowers from the farm, pressed and dried</span>}
+      subtitle={<span className="text-sm font-bold text-ink-soft">Flowers pressed and dried, candles poured from the hive's wax</span>}
       snap
       onClose={onClose}
       onCover={onCover}
     >
       {workshop.isError && <ErrorText error={workshop.error} />}
       {press.isError && <ErrorText error={press.error} />}
-      {frame.isError && <ErrorText error={frame.error} />}
       {hang.isError && <ErrorText error={hang.error} />}
+      {frame.isError && <ErrorText error={frame.error} />}
       {workshop.isSuccess && !basket.length && !pressings.length && (
         <div className="grid justify-items-center gap-2 rounded-card border-2 border-dashed border-line px-6 py-8 text-center">
           <span className="grid size-12 place-items-center rounded-full bg-cream text-wood ring-1 ring-line">
@@ -254,6 +255,7 @@ export function WorkshopSheet({ onClose, onCover }: { onClose: () => void; onCov
         </section>
       )}
       <DryingRack />
+      <WorkshopCandles />
       {workshop.isSuccess && (
         <p className="text-xs text-pretty text-ink-soft">
           In a press, flowers dry flat in two to four weeks; the farm's press takes {workshop.data.press_days} days.{' '}

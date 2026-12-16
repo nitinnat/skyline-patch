@@ -9,11 +9,15 @@ import type {
   Area,
   Brood,
   CodeLeft,
+  CountsBySeason,
+  VisitorCount,
   Decoration,
   Furniture,
   Harvests,
   Larder,
   Workshop,
+  Candle,
+  Candles,
   Rack,
   RecipeBook,
   PhotosPage,
@@ -27,6 +31,7 @@ import type {
   Pot,
   Propagation,
   Sighting,
+  Sketch,
   UndoOut,
   UpgradeHomeOut,
   BuyPieceOut,
@@ -367,6 +372,9 @@ export const basilPropagation: Propagation = {
 }
 
 export const unseen = { real_count: 0, real_last_seen_on: null, real_photo_url: null }
+
+const uncounted = (year: number) => ({ year, counts: 0, days: 0, visitors: 0, kinds: {} })
+export const noCounts: CountsBySeason = { season: 'winter', now: uncounted(2025), before: uncounted(2024) }
 
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
@@ -855,9 +863,10 @@ export const demoFarm: FarmOut = {
       project: 'garden_year',
     })),
   ],
+  made: [{ key: 'beeswax_candles', name: 'Beeswax candles', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null }],
   decorations: [
-    { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0 },
-    { id: 2, item_key: 'lantern', x: null, y: null, turns: 0 },
+    { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0, lit: true },
+    { id: 2, item_key: 'lantern', x: null, y: null, turns: 0, lit: true },
   ],
   beds: [],
   home_level: 0,
@@ -1088,7 +1097,7 @@ export const demoOnline: OnlinePlant[] = [
   { common_name: null, scientific_name: 'Clausena excavata', rank: 'species', inat_id: 345598 },
 ]
 
-export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null, turns: 0 } }
+export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null, turns: 0, lit: true } }
 
 export const demoOutlook: Outlook = {
   week: [{ kind: 'cold', text: 'Lows of about 55 to 64°F every day ahead: Marble queen pothos may want shelter.' }],
@@ -1564,6 +1573,15 @@ export const demoLarder: Larder = {
 
 // The workshop with the tomato pot in flower, a bunch of it in the basket, one pressing under way and one pressed.
 const flowering = { ...tomato, deciduous: false }
+export const demoCandles: Candles = {
+  jars: 12,
+  wax_oz: 2.88,
+  candle_oz: 2,
+  wax_per_pound: 0.015,
+  candles: [],
+  source: 'https://extension.usu.edu/beekeeping/research/processing-and-using-beeswax',
+}
+
 export const demoWorkshop: Workshop = {
   sources: [{ kind: 'pot', id: 2, name: 'Tomato', plot_key: null, plant: flowering, gathered: false }],
   basket: [{ id: 3, name: 'Tomato', gathered_on: '2026-06-14', plant: flowering }],
@@ -1680,11 +1698,18 @@ export const handlers = [
   http.get('/api/kitchen/larder', () => HttpResponse.json(demoLarder)),
   http.get('/api/workshop', () => HttpResponse.json(demoWorkshop)),
   http.post('/api/workshop/gather', () => HttpResponse.json(demoWorkshop.basket[0], { status: 201 })),
+  http.get('/api/workshop/candles', () => HttpResponse.json(demoCandles)),
+  http.post('/api/workshop/candles', () =>
+    HttpResponse.json({ id: 1, poured_on: '2026-06-10', ready_on: '2026-06-11', ready: false, decoration_id: null } satisfies Candle, { status: 201 }),
+  ),
+  http.post('/api/workshop/candles/:id/set-out', ({ params }) =>
+    HttpResponse.json({ id: idOf(params), poured_on: '2026-06-10', ready_on: '2026-06-11', ready: true, decoration_id: 9 } satisfies Candle),
+  ),
   http.post('/api/workshop/press', () => HttpResponse.json(demoWorkshop.pressings[1], { status: 201 })),
-  http.post('/api/workshop/frames', () => HttpResponse.json(demoWorkshop.frames[0], { status: 201 })),
   http.get('/api/workshop/rack', () => HttpResponse.json(demoRack)),
   http.post('/api/workshop/rack/hang', () => HttpResponse.json(demoRack.dryings[0], { status: 201 })),
   http.post('/api/workshop/rack/make', () => HttpResponse.json(demoRack.pieces[0], { status: 201 })),
+  http.post('/api/workshop/frames', () => HttpResponse.json(demoWorkshop.frames[0], { status: 201 })),
   http.get('/api/kitchen/book', () => HttpResponse.json(demoRecipeBook)),
   http.post('/api/kitchen/batches/:id/real', ({ params }) =>
     HttpResponse.json({ id: Number(params.id), produce: 'Basil', made_on: '2026-06-10', made_real_on: '2026-06-12', photo_url: null }, { status: 201 }),
@@ -1718,6 +1743,10 @@ export const handlers = [
     const { x, y, turns } = await request.json()
     return HttpResponse.json({ ...placed, id: idOf(params), x, y, turns } satisfies Decoration)
   }),
+  http.patch<{ id: string }, Pick<Decoration, 'lit'>>('/api/farm/decorations/:id', async ({ params, request }) => {
+    const { lit } = await request.json()
+    return HttpResponse.json({ ...placed, id: idOf(params), lit } satisfies Decoration)
+  }),
   http.post('/api/farm/decorations/:id/store', ({ params }) =>
     HttpResponse.json({ ...stored, id: idOf(params), x: null, y: null } satisfies Decoration),
   ),
@@ -1731,6 +1760,15 @@ export const handlers = [
   ),
   http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
   http.get('/api/farm/broods', () => HttpResponse.json([] satisfies Brood[])),
+  http.get('/api/farm/counts', () => HttpResponse.json(noCounts)),
+  http.post('/api/farm/counts', () => HttpResponse.json({ id: 1, counted_on: '2026-01-15', seconds: 0, tally: {} } satisfies VisitorCount)),
+  http.put<{ id: string }, Pick<VisitorCount, 'tally'>>('/api/farm/counts/:id', async ({ params, request }) =>
+    HttpResponse.json({ id: idOf(params), counted_on: '2026-01-15', seconds: 60, ...(await request.json()) } satisfies VisitorCount),
+  ),
+  http.get('/api/farm/sketches', () => HttpResponse.json([] satisfies Sketch[])),
+  http.post<never, Pick<Sketch, 'visitor_key' | 'act'>>('/api/farm/sketches', async ({ request }) =>
+    HttpResponse.json({ ...(await request.json()), seen_at: '2026-01-15T18:00:00Z', temp_f: 41.5, precip_in: 0.3 } satisfies Sketch, { status: 201 }),
+  ),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
     HttpResponse.json({ ...unseen, kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),

@@ -44,3 +44,15 @@ class Frame(Base):
     garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"), index=True)
     furniture_id: Mapped[int] = mapped_column(ForeignKey("owned_furniture.id"), unique=True)
     made_on: Mapped[date]
+
+
+# A beeswax candle poured at the bench on `poured_on`, cured on `ready_on`, and once he sets it out, the farm piece
+# `decoration_id` kept in the shed until he places it.
+class Candle(Base):
+    __tablename__ = "workshop_candles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"), index=True)
+    poured_on: Mapped[date]
+    ready_on: Mapped[date]
+    decoration_id: Mapped[int | None] = mapped_column(ForeignKey("owned_decorations.id"), unique=True)

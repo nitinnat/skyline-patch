@@ -1,6 +1,6 @@
 """pressed-flower frames
 
-Revision ID: 0050
+Revision ID: 0049
 Revises: 0048
 Create Date: 2026-12-16 23:00:00
 
@@ -10,7 +10,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = '0050'
+revision: str = '0049'
 down_revision: str | Sequence[str] | None = '0048'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None

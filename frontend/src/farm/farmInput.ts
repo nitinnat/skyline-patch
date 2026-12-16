@@ -15,6 +15,9 @@ const PINCH = { gain: 0.8, step: Math.log(1.15) }
 // What a press can pick up: a pot anywhere, and a placed decoration in Arrange.
 export type Thing = { kind: 'pot' | 'decoration'; id: number }
 
+// A placed lamp piece outside Arrange, and whether it is switched on.
+export type Lamp = { id: number; lit: boolean }
+
 export type Drop =
   | { kind: 'moved'; thing: Thing; x: number; y: number }
   | { kind: 'refused'; thing: Thing; reason: 'outside' | 'occupied' }
@@ -25,8 +28,10 @@ export interface Surface {
   thingUnder(x: number, y: number): Thing | null
   tileUnder(x: number, y: number): Point | null
   plantable(tile: Point): boolean
+  visitorUnder(x: number, y: number): { slot: number; key: string } | null
   gatherUnder(x: number, y: number): GatherSpot | null
   buildingUnder(x: number, y: number): boolean
+  lampUnder(x: number, y: number): Lamp | null
   hover(potId: number | null): void
   aim(x: number, y: number): void
   grabPreview(x: number, y: number): boolean
@@ -201,8 +206,13 @@ export function createInput(surface: Surface, editing = false) {
     return spot !== null
   }
 
-  // A right-click, or a finger held still on open ground outside Arrange, offers a plant for that spot.
+  // A right-click, or a finger held still outside Arrange, offers to watch a visitor there, switches the lamp under it
+  // off or on, offers to gather where something is in flower, and on open ground offers a plant for that spot.
   const quickAdd = (x: number, y: number) => {
+    const visitor = surface.visitorUnder(x, y)
+    if (visitor) return bridge.emit('visitor-menu', { ...visitor, x, y })
+    const lamp = surface.lampUnder(x, y)
+    if (lamp) return bridge.emit('switch-lamp', { id: lamp.id, lit: !lamp.lit })
     if (!editing && offerGather(x, y)) return
     const tile = surface.tileUnder(x, y)
     if (tile) bridge.emit('quick-add', { tile, x, y, fits: surface.plantable(tile) })

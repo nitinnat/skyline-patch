@@ -4,16 +4,19 @@ import type {
   Almanac,
   Hive,
   Bunch,
+  Candle,
+  Candles,
   GatherKind,
   Pressing,
   PressedFrame,
   Workshop,
-  Coop,
-  EggsCollected,
   DriedKind,
   DriedPiece,
   Drying,
   Rack,
+  Coop,
+  MothSheet,
+  EggsCollected,
   HoneyCollected,
   AnswerAllOut,
   Area,
@@ -29,6 +32,7 @@ import type {
   CataloguePlant,
   ClaimOut,
   CompleteIn,
+  CountsBySeason,
   Crop,
   FarmBed,
   Decoration,
@@ -68,6 +72,9 @@ import type {
   PlantCards,
   PlantChanged,
   PlantCreate,
+  PlanItem,
+  PlanItemIn,
+  Plans,
   PlantingIn,
   PlantOutIn,
   PlantingItem,
@@ -88,16 +95,19 @@ import type {
   SeasonLessons,
   SeedPacket,
   Sighting,
+  Sketch,
   SowIn,
   SowingCalendar,
   Symptom,
   SymptomOut,
+  Tally,
   TodayOut,
   Town,
   TrialPlantingIn,
   TrialRecord,
   UndoOut,
   UpgradeHomeOut,
+  VisitorCount,
   WaterIn,
   YearBook,
   Outlook,
@@ -105,6 +115,7 @@ import type {
   WrapUp,
 } from './types'
 import type { InteriorKey } from '../interior/plan'
+import type { SketchAct } from '../world/sketches'
 import { oncePerWish } from './buyRequests'
 import { KEY_HEADER, keepLaptopKey, keepReadPass, laptopKey } from './laptop'
 
@@ -243,13 +254,17 @@ export const api = {
   gather: (source_kind: GatherKind, source_id: number) =>
     json<Bunch>('/workshop/gather', jsonBody('POST', { source_kind, source_id })),
   press: (bunch_id: number) => json<Pressing>('/workshop/press', jsonBody('POST', { bunch_id })),
-  getCoop: () => json<Coop>('/farm/henhouse'),
-  collectEggs: () => json<EggsCollected>('/farm/henhouse/collect', { method: 'POST' }),
-  frame: (pressing_ids: number[]) => json<PressedFrame>('/workshop/frames', jsonBody('POST', { pressing_ids })),
+  getCandles: () => json<Candles>('/workshop/candles'),
+  pourCandle: () => json<Candle>('/workshop/candles', { method: 'POST' }),
+  setOutCandle: (id: number) => json<Candle>(`/workshop/candles/${id}/set-out`, { method: 'POST' }),
   getRack: () => json<Rack>('/workshop/rack'),
   hang: (bunch_id: number) => json<Drying>('/workshop/rack/hang', jsonBody('POST', { bunch_id })),
   makeDried: (kind: DriedKind, drying_ids: number[]) =>
     json<DriedPiece>('/workshop/rack/make', jsonBody('POST', { kind, drying_ids })),
+  frame: (pressing_ids: number[]) => json<PressedFrame>('/workshop/frames', jsonBody('POST', { pressing_ids })),
+  getCoop: () => json<Coop>('/farm/henhouse'),
+  getMothSheet: () => json<MothSheet>('/farm/moth-sheet'),
+  collectEggs: () => json<EggsCollected>('/farm/henhouse/collect', { method: 'POST' }),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getLessons: () => json<SeasonLessons>('/almanac/lessons'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
@@ -273,9 +288,13 @@ export const api = {
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y, turns }),
   landscape: (kind: string | null, spots: Pick<LandscapeTile, 'x' | 'y' | 'layer'>[]) =>
     send<Landscaped>('POST', '/farm/landscape', { kind, spots }),
+  switchLamp: (id: number, lit: boolean) => send<Decoration>('PATCH', `/farm/decorations/${id}`, { lit }),
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
   bedCrops: () => json<Crop[]>('/beds/crops'),
   plantBed: (id: number, body: PlantingIn) => send<FarmBed>('POST', `/beds/${id}/plantings`, body),
+  plans: () => json<Plans>('/plans'),
+  planItem: (season: string, body: PlanItemIn) => send<PlanItem>('POST', `/plans/${season}/items`, body),
+  unplanItem: (id: number) => remove(`/plans/items/${id}`),
   trialPlants: (q: string) => json<Crop[]>(`/trials/plants?${new URLSearchParams({ q })}`),
   startTrials: async (id: number) => {
     await request(`/trials/${id}`, { method: 'PUT' })
@@ -314,6 +333,11 @@ export const api = {
     if (photo) body.append('file', photo)
     return json<Sighting>(`/farm/sightings/${kind}/real`, { method: 'POST', body })
   },
+  getCounts: () => json<CountsBySeason>('/farm/counts'),
+  startCount: () => json<VisitorCount>('/farm/counts', { method: 'POST' }),
+  keepCount: (id: number, tally: Tally) => send<VisitorCount>('PUT', `/farm/counts/${id}`, { tally }),
+  getSketches: () => json<Sketch[]>('/farm/sketches'),
+  keepSketch: (body: { visitor_key: string; act: SketchAct }) => send<Sketch>('POST', '/farm/sketches', body),
   getBroods: () => json<Brood[]>('/farm/broods'),
   layBrood: (kind: string, plantId: number) => send<Brood[]>('POST', '/farm/broods', { kind, plant_id: plantId }),
   getAccess: async () => {

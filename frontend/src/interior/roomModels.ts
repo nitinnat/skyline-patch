@@ -53,12 +53,13 @@ const pieces = partsLoader<string>('models/furniture', 'furnitureModels')
 const kitchen = partsLoader<'larder'>('models/kitchen', 'kitchenModels')
 // The shed's pressing bench and flower press, its drying rack with the bunches hung on it, and the pieces made at the
 // bench, authored by `assets/workshop/rebuild.sh` under `models/workshop`.
-const workshop = partsLoader<'press' | 'frame' | 'rack'>('models/workshop', 'workshopModels')
+const workshop = partsLoader<'press' | 'rack' | 'frame'>('models/workshop', 'workshopModels')
 // The pieces of furniture he makes at the workshop bench, by their files there.
 const MADE: Record<string, 'frame'> = { pressed_frame: 'frame' }
 
-// The pieces authored with the furniture but never sold: the almanac on its reading slope, the seed tin on its shelf.
-const UNSOLD = ['almanac', 'seed_tin'] as const
+// The pieces authored with the furniture but never sold: the almanac on its reading slope, the sketchbook beside it,
+// the seed tin on its shelf.
+const UNSOLD = ['almanac', 'sketchbook', 'seed_tin'] as const
 
 // Settles once every authored piece of furniture has loaded or could not be. The Shop's Cottage cards wait for it.
 export const loadFurnitureModels = () =>

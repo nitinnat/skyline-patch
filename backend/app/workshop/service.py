@@ -71,7 +71,7 @@ def pressing_out(pressing: Pressing, bunch: Bunch, plant: Plant | None, today: d
 
 
 async def bunches(session: AsyncSession, garden: Garden) -> tuple[list[tuple[Bunch, Pressing | None]], dict[int, Plant]]:
-    """Every bunch he has not hung to dry, with its pressing, if pressed, and the plants they were gathered from."""
+    """Every bunch he has gathered and not hung to dry, with its pressing, if pressed, and the plants they came from."""
     rows = await session.execute(
         select(Bunch, Pressing)
         .outerjoin(Pressing, Pressing.bunch_id == Bunch.id)
