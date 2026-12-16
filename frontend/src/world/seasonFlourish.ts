@@ -49,8 +49,8 @@ const LOOKS: Record<Flourish, Look> = {
     gust: 0.15,
   },
   frost: {
-    count: 260,
-    shape: () => new THREE.OctahedronGeometry(0.04, 0),
+    count: 320,
+    shape: () => new THREE.OctahedronGeometry(0.07, 0),
     colors: [0xffffff, 0xdff1ff, 0xc4e4ff],
     fall: -0.03,
     sway: 0.08,
@@ -59,9 +59,9 @@ const LOOKS: Record<Flourish, Look> = {
     glow: { from: 0 },
   },
   harvest: {
-    count: 140,
-    shape: () => new THREE.SphereGeometry(0.05, 6, 4),
-    colors: [0xffd36e, 0xffb347, 0xfff0b3],
+    count: 260,
+    shape: () => new THREE.SphereGeometry(0.09, 6, 4),
+    colors: [0xffc23d, 0xff9f1c, 0xffe08a],
     fall: -0.3,
     sway: 0.35,
     spin: 0,
