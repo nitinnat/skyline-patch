@@ -6,10 +6,13 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import func, select, update
 
-from app.models import CareLog, CareProfile, Garden, LogAction, Plant, Quest, QuestKind, QuestStatus, WeatherDay
+from app.models import (
+    Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot, PotSize, Quest, QuestKind, QuestStatus, Stage, Sun,
+    WeatherDay,
+)
 from app.quests import sync
 from app.quests.router import headline
-from app.quests.titles import quest_title
+from app.quests.titles import places_apart, quest_title
 from app.weather.client import DayWeather
 from tests.conftest import DEFAULT_NOW, add_log
 from tests.fakes import HERB_LOOK, OWNERS_PLANTS
@@ -21,13 +24,13 @@ BASIL = {"id": 1, "name": "basil", "variety": None, "stage": "growing", "categor
          "harvest_months": None, "deciduous": False, **HERB_LOOK}
 WATER = {"id": 1, "kind": "water", "pot_id": 1, "plant_id": 1, "title": "Water the basil",
          "reason": "No watering logged yet. Check the soil first.", "reward_coins": 10, "status": "open",
-         "check_back": False, "cause": None, "forecast": None}
+         "paid": False, "check_back": False, "cause": None, "forecast": None}
 LOOK_IN = {"id": 2, "kind": "look_in", "pot_id": 1, "plant_id": 1, "title": "Look in on the basil",
            "reason": "How does the basil look today?", "reward_coins": 5, "status": "open",
-           "check_back": False, "cause": None, "forecast": None}
+           "paid": False, "check_back": False, "cause": None, "forecast": None}
 PROTECT = {"id": 2, "kind": "protect", "pot_id": 1, "plant_id": 1, "title": "Shelter the basil",
            "reason": "Low of 28°F coming, it suffers below 40°F.", "reward_coins": 15,
-           "status": "open", "check_back": False, "cause": "cold", "forecast": "Low of 28°F coming"}
+           "status": "open", "paid": False, "check_back": False, "cause": "cold", "forecast": "Low of 28°F coming"}
 FROST = {"temp_min_f": {1: 28.0}}
 NOON, FOUR, EIGHT = DEFAULT_NOW, DEFAULT_NOW + timedelta(hours=4), DEFAULT_NOW + timedelta(hours=8)
 
@@ -128,7 +131,7 @@ async def test_new_pot_gets_quest_same_day(client, plant, area):
     assert before["quests"] == kept == [WATER, LOOK_IN]
     assert new == {"id": new["id"], "kind": "water", "pot_id": 2, "plant_id": 2, "title": "Water the mint",
                    "reason": "No watering logged yet. Check the soil first.", "reward_coins": 10, "status": "open",
-                   "check_back": False, "cause": None, "forecast": None}
+                   "paid": False, "check_back": False, "cause": None, "forecast": None}
     assert new["id"] > LOOK_IN["id"]
 
 
@@ -209,7 +212,7 @@ async def test_headline_frost(client, plant, frosty_http):
     assert payload["quests"][1] == {
         "id": 2, "kind": "protect", "pot_id": 1, "plant_id": 1, "title": "Shelter the basil",
         "reason": "Low of 28°F coming, it suffers below 40°F.", "reward_coins": 15, "status": "open",
-        "check_back": False, "cause": "cold", "forecast": "Low of 28°F coming",
+        "paid": False, "check_back": False, "cause": "cold", "forecast": "Low of 28°F coming",
     }
     assert kinds(payload) == {"water", "protect", "look_in"}
 
@@ -376,7 +379,7 @@ async def test_a_done_protect_quest_is_never_reopened_or_duplicated(client, sess
 
     evening = await today(client)
 
-    assert evening["quests"] == [WATER, LOOK_IN | {"id": 3}, PROTECT | {"status": "done"}]
+    assert evening["quests"] == [WATER, LOOK_IN | {"id": 3}, PROTECT | {"status": "done", "paid": True}]
     assert await quests_of(session, QuestKind.protect) == [(2, QuestStatus.done)]
     assert (await client.post("/api/quests/2/complete", json={"answer": "done"})).status_code == 409
     assert await session.scalar(select(Garden.coins)) == 15
@@ -571,6 +574,42 @@ def test_the_sync_line_is_let_through_and_request_urls_are_not():
 )
 def test_quest_title(kind, title):
     assert quest_title(kind, "fig") == title
+
+
+@pytest.mark.parametrize(
+    ("kind", "check_back", "title"),
+    [
+        (QuestKind.water, False, "Water the Vegetable bed"),
+        (QuestKind.protect, False, "Shelter the Vegetable bed"),
+        (QuestKind.bring_out, False, "Bring the Vegetable bed back out"),
+        (QuestKind.look_in, False, "Look in on the fig (Porch)"),
+        (QuestKind.look_in, True, "Check back on the fig (Porch)"),
+    ],
+)
+def test_a_bed_is_named_for_the_jobs_it_takes_as_one_and_a_plant_by_its_place(kind, check_back, title):
+    assert quest_title(kind, "fig", check_back, "Vegetable bed", "Porch") == title
+
+
+def test_only_plants_named_alike_in_different_places_are_told_apart():
+    plants = [(1, "Tomato", "Balcony"), (2, "Tomato", "Greenhouse"), (3, "Basil", "Balcony"), (4, "Basil", "Balcony")]
+
+    assert places_apart(plants) == {1: "Balcony", 2: "Greenhouse"}
+
+
+async def test_two_plants_of_one_name_are_told_apart_by_their_area(client, session, garden, pot, plant):
+    porch = Area(garden_id=garden.id, name="Porch", width_ft=4, depth_ft=4, sun=Sun.S, rain_reaches=True, sort_order=1)
+    session.add(porch)
+    await session.flush()
+    far = Pot(area_id=porch.id, x=0, y=0, size=PotSize.M, created_at=DEFAULT_NOW)
+    session.add(far)
+    await session.flush()
+    session.add(Plant(pot_id=far.id, care_profile_id=plant.care_profile_id, name="basil", stage=Stage.growing))
+    await session.commit()
+
+    titles = {(quest["pot_id"], quest["title"]) for quest in (await today(client))["quests"]}
+
+    assert {(pot.id, "Water the basil (Balcony)"), (far.id, "Water the basil (Porch)")} <= titles
+    assert all(title.endswith(f"({'Balcony' if pot_id == pot.id else 'Porch'})") for pot_id, title in titles)
 
 
 @pytest.mark.parametrize(

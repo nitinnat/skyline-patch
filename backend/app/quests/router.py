@@ -32,7 +32,7 @@ from app.quests.schemas import (
     UndoOut, WaterAllIn, WaterIn, WrapUpOut,
 )
 from app.quests.sync import load_pot_facts, sync_quests
-from app.quests.titles import quest_title
+from app.quests.titles import places_apart, quest_title
 from app.quests.wrap_up import mark_wrap_up_seen, read_wrap_up
 from app.weather.client import DayWeather
 from app.weather.conditions import condition_for
@@ -107,7 +107,7 @@ async def read_today(
             Quest.id, Quest.kind, Quest.pot_id, Quest.plant_id, Quest.reason, Quest.status,
             # A quest an undo reopened has paid, and offers nothing for a second answer.
             case((and_(Quest.paid, Quest.status == QuestStatus.open), 0), else_=Quest.reward_coins).label("reward_coins"),
-            Quest.check_back, Quest.cause, Quest.forecast, Plant.name.label("plant_name"),
+            Quest.paid, Quest.check_back, Quest.cause, Quest.forecast, Plant.name.label("plant_name"),
             watered_earlier.label("watered_earlier"),
         )
         .join(Plant, Plant.id == Quest.plant_id)
@@ -117,6 +117,7 @@ async def read_today(
     )).all()
     beds = await bed_facts(session, garden)
     names = {pot_id: bed.name for pot_id, bed in beds.items()}
+    places = places_apart((plant.id, plant.name, area.name) for area in areas for pot in area.pots for plant in pot.plants)
     payload = TodayOut.model_validate(
         {
             "garden": garden,
@@ -126,7 +127,12 @@ async def read_today(
             "tonight_low_f": tonight_low(synced.weather, synced.today, synced.coming),
             "areas": areas,
             "quests": [
-                {**row._asdict(), "title": quest_title(row.kind, row.plant_name, row.check_back, names.get(row.pot_id))}
+                {
+                    **row._asdict(),
+                    "title": quest_title(
+                        row.kind, row.plant_name, row.check_back, names.get(row.pot_id), places.get(row.plant_id)
+                    ),
+                }
                 for row in quests
             ],
         }

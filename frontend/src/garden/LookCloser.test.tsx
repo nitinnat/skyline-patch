@@ -14,6 +14,7 @@ const checkBack: Quest = {
   ...look,
   title: 'Check back on the Marigold',
   reason: 'Is the Marigold perking up? A few days ago you noticed yellow leaves.',
+  paid: false,
   check_back: true,
   cause: null,
   forecast: null,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useToday } from '../api/queries'
+import { useGarden, useToday } from '../api/queries'
 import type { Quest } from '../api/types'
 import { useEased } from '../components/CoinCounter'
 import { CoinIcon, LeafIcon, MARK_TINTS, MarkIcon, SunIcon } from '../components/icons'
@@ -13,7 +13,7 @@ import { count, plantNames } from '../labels'
 import { bridge } from './bridge'
 import { isDone, todayJobs } from './jobs'
 import type { Moment } from './rewards'
-import { ahead, asked, progress, type Round, roundReducer } from './round'
+import { ahead, asked, progress, type Round, roundName, roundReducer } from './round'
 
 // Runs the round against the scene: each walk asks it for the nearest pot left, which it names back, its arrival asks
 // that pot's quests, and the view it held comes back once the round ends, finished or left. Its finish counts the
@@ -113,6 +113,7 @@ function RoundQuest({ quest, events }: { quest: Quest; events: CareEvents }) {
       title={quest.title}
       reason={quest.reason}
       reward={quest.reward_coins}
+      paid={quest.paid}
       answers={questAnswers(quest)}
       pending={care.isPending || care.isSuccess}
       onAnswer={(answer, from) => care.mutate({ answer, note: null, from, kind: quest.kind })}
@@ -137,15 +138,16 @@ export function RoundCard({
 }) {
   const { at, of } = progress(round)
   const kept = useKept(round.phase === 'asking' ? round.potId : null)
+  const name = roundName(useGarden().data?.timezone)
   return (
     <section
-      aria-label="Morning round"
+      aria-label={name}
       className="glass pointer-events-auto grid w-full max-w-md gap-2.5 rounded-panel p-3 animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none"
     >
       <div className="flex items-center gap-2 pl-1">
         <div className="grid flex-1 gap-1.5">
           <p className="flex items-baseline justify-between text-sm font-extrabold">
-            Morning round
+            {name}
             <span className="tabular text-ink-soft">{`${at} of ${of}`}</span>
           </p>
           <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-ink/[0.07]">

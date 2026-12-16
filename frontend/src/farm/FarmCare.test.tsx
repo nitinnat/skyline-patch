@@ -855,7 +855,7 @@ test('with every quest done the dock shows a soft check, never a 0', async () =>
   expect(button).not.toHaveTextContent('0')
 })
 
-const COLD = { cause: 'cold', forecast: 'Low of 28°F coming' } as const
+const COLD = { cause: 'cold', forecast: 'Down to 28°F tonight' } as const
 const WIND = { cause: 'wind', forecast: 'Gusts of 34 mph today' } as const
 
 function frostNight(headline = 'Frost tonight') {
@@ -906,7 +906,7 @@ test('the pots to shelter are listed in the card, not again in the list below', 
   const user = renderFarm()
   const today = await openToday(user)
 
-  const pots = within(await today.findByRole('list', { name: 'Low of 28°F coming' }))
+  const pots = within(await today.findByRole('list', { name: 'Down to 28°F tonight' }))
   expect(pots.getAllByRole('button').map((button) => button.textContent)).toEqual([
     expect.stringMatching(/^Tomato, Marigold/),
     expect.stringMatching(/^Rosemary/),
@@ -923,7 +923,7 @@ test('a card for wind and frost lists each pot under its cause with the step for
   const card = within(await today.findByRole('group', { name: 'Shelter all 3 pots' }))
   expect(chipsIn(card, 'Gusts of 34 mph today')).toEqual([expect.stringMatching(/^Tomato, Marigold/), 'Basil'])
   expect(card.getByText('Move them out of the wind.')).toBeInTheDocument()
-  expect(chipsIn(card, 'Low of 28°F coming')).toEqual([expect.stringMatching(/^Rosemary/)])
+  expect(chipsIn(card, 'Down to 28°F tonight')).toEqual([expect.stringMatching(/^Rosemary/)])
   expect(card.getByText('Cover them or bring them in.')).toBeInTheDocument()
   for (const chip of card.getAllByRole('button')) expect(chip).not.toHaveAttribute('title')
 })
@@ -942,11 +942,39 @@ test('pots to shelter from the wind are asked to be moved out of it, never cover
 })
 
 test('the card says tomorrow night when the frost is tomorrow', async () => {
-  frostNight('Frost tomorrow night')
+  const { today: served } = frostNight('Frost tomorrow night')
+  served.quests = served.quests.map((quest) =>
+    quest.kind === 'protect' ? { ...quest, forecast: 'Down to 26°F tomorrow night' } : quest,
+  )
   const user = renderFarm()
   const today = await openToday(user)
 
   expect(await today.findByRole('group', { name: allShelter('Frost tomorrow night') })).toBeInTheDocument()
+})
+
+test.each(['Down to 23°F tomorrow night', 'Low of 23°F coming'])(
+  'a frost headline for another night than "%s" stays off the card',
+  async (forecast) => {
+    const { today: served } = frostNight()
+    served.quests = served.quests.map((quest) => (quest.kind === 'protect' ? { ...quest, forecast } : quest))
+    const user = renderFarm()
+    const today = await openToday(user)
+
+    const card = within(await today.findByRole('group', { name: 'Shelter both pots' }))
+    expect(card.getByText(`${forecast}.`)).toBeInTheDocument()
+  },
+)
+
+test('a quest an undo opened again shows a quiet paid mark where its coins were', async () => {
+  const { today: served } = serveToday()
+  served.quests = served.quests.map((quest) => (quest.kind === 'water' ? { ...quest, reward_coins: 0, paid: true } : quest))
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  const [first] = await today.findAllByRole('group', { name: /^Water the/ })
+  const card = within(first)
+  expect(card.getByText('Paid')).toBeInTheDocument()
+  expect(card.queryByText(/^\+\d/)).not.toBeInTheDocument()
 })
 
 test('one pot to shelter offers no card', async () => {
@@ -1193,7 +1221,7 @@ test('two plantings of one bed to shelter on a frost night are one bed to shelte
   const today = await openToday(user)
 
   const card = within(await today.findByRole('group', { name: 'Frost tonight: shelter the bed' }))
-  expect(within(card.getByRole('list', { name: 'Low of 28°F coming' })).getAllByRole('button').map((chip) => chip.textContent)).toEqual([
+  expect(within(card.getByRole('list', { name: 'Down to 28°F tonight' })).getAllByRole('button').map((chip) => chip.textContent)).toEqual([
     'Kitchen bed',
   ])
 })
@@ -2145,4 +2173,17 @@ test('a stage change that brings the first flower plays it in place of the growt
   expect(screen.queryByText(/^Marigold (started|is)/)).not.toBeInTheDocument()
   expect(offered).not.toHaveBeenCalled()
   off()
+})
+
+test('a done row names its plant apart from one of the same name and opens the pot that plant is in', async () => {
+  const { today: served } = serveToday()
+  served.quests = served.quests.map((quest) =>
+    quest.id === 5 ? { ...quest, status: 'done', title: 'Look in on the Marigold (Greenhouse)' } : quest,
+  )
+  const user = renderFarm()
+  const today = await openToday(user)
+
+  await user.click(await today.findByRole('button', { name: /^Look in on the Marigold \(Greenhouse\)/ }))
+
+  expect(await screen.findByRole('dialog', { name: 'Tomato, Marigold' })).toBeInTheDocument()
 })

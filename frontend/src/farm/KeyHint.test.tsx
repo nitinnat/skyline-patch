@@ -1,12 +1,21 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { keyBindings } from '../controls'
 import { rebind } from '../controls/bindings'
 import { bridge } from './bridge'
 import { KeyHint } from './KeyHint'
 
-afterEach(() => keyBindings.reset())
+const canvas = document.createElement('canvas')
+
+beforeEach(() => {
+  document.elementFromPoint = () => canvas
+})
+
+afterEach(() => {
+  keyBindings.reset()
+  Reflect.deleteProperty(document, 'elementFromPoint')
+})
 
 const reach = (label: string | null) => act(() => bridge.emit('reach-at', label === null ? null : { label, x: 300, y: 200 }))
 
@@ -47,6 +56,27 @@ test('a thing panned out of view takes its hint with it, and the key no longer a
 
   expect(hint).not.toHaveAttribute('data-shown')
   expect(acted).not.toHaveBeenCalled()
+  off()
+})
+
+test('a dialog or panel over any of the hint hides it, and the key does not act under it', () => {
+  const acted = vi.fn()
+  const off = bridge.on('act', acted)
+  const dialog = document.createElement('div')
+  render(<KeyHint />)
+  reach('Tomato')
+  const hint = screen.getByText('Tomato').closest('div')
+
+  document.elementFromPoint = (x) => (x > 300 ? dialog : canvas)
+  reach('Tomato')
+  fireEvent.keyDown(window, { key: 'e' })
+
+  expect(hint).not.toHaveAttribute('data-shown')
+  expect(acted).not.toHaveBeenCalled()
+
+  document.elementFromPoint = () => canvas
+  reach('Tomato')
+  expect(hint).toHaveAttribute('data-shown')
   off()
 })
 

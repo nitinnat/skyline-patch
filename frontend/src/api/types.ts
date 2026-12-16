@@ -250,6 +250,8 @@ export interface Quest {
   reason: string
   reward_coins: number
   status: QuestStatus
+  // Paid once already: a quest an undo opened again pays nothing for a second answer.
+  paid: boolean
   check_back: boolean
   cause: Limit | null
   forecast: string | null

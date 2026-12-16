@@ -112,14 +112,22 @@ def test_three_plants_are_all_named_and_a_fourth_is_the_first_to_be_counted():
     }
 
 
-def test_a_plant_past_a_limit_every_day_is_named_once_above_the_days_and_left_out_of_them():
+def test_a_plant_past_a_limit_every_day_is_summed_up_above_the_days_and_still_named_on_each():
     pots = [pot(1, a_plant(1, "marble queen pothos", min_temp_f=50)), pot(2, a_plant(2, "lemon", min_temp_f=32))]
     forecast = weather(*(day(offset, low=low) for offset, low in enumerate((38.0, 41.4, 30.0, 44.0, 36.0, 40.0), start=1)))
 
     assert days_ahead(pots, (), forecast, TODAY).week == (
         Note(NoteKind.cold, "Lows of about 30 to 44°F every day ahead: Marble queen pothos may want shelter."),
     )
-    assert notes(pots, forecast) == {3: [Note(NoteKind.cold, "Low of about 30°F: Lemon may want shelter.")]}
+    pothos = "Marble queen pothos may want shelter."
+    assert notes(pots, forecast) == {
+        1: [Note(NoteKind.cold, f"Low of about 38°F: {pothos}")],
+        2: [Note(NoteKind.cold, f"Low of about 41°F: {pothos}")],
+        3: [Note(NoteKind.cold, "Low of about 30°F: Marble queen pothos and lemon may want shelter.")],
+        4: [Note(NoteKind.cold, f"Low of about 44°F: {pothos}")],
+        5: [Note(NoteKind.cold, f"Low of about 36°F: {pothos}")],
+        6: [Note(NoteKind.cold, f"Low of about 40°F: {pothos}")],
+    }
 
 
 def test_most_of_the_days_are_rolled_up_naming_the_days_they_miss_and_half_of_them_stay_daily():
@@ -129,9 +137,12 @@ def test_most_of_the_days_are_rolled_up_naming_the_days_they_miss_and_half_of_th
     assert days_ahead(pots, (), forecast, TODAY).week == (
         Note(NoteKind.wind, "Gusts of about 26 to 35 mph every day ahead but Sunday and Tuesday: Tomato may want shelter."),
     )
+    # The days the summary names are the days whose rows name the Tomato, each with the gust the summary spans.
     assert notes(pots, forecast) == {
-        2: [Note(NoteKind.wind, "Gusts of about 33 mph: Basil may want shelter.")],
-        4: [Note(NoteKind.wind, "Gusts of about 35 mph: Basil may want shelter.")],
+        1: [Note(NoteKind.wind, "Gusts of about 28 mph: Tomato may want shelter.")],
+        2: [Note(NoteKind.wind, "Gusts of about 33 mph: Tomato and basil may want shelter.")],
+        4: [Note(NoteKind.wind, "Gusts of about 35 mph: Tomato and basil may want shelter.")],
+        6: [Note(NoteKind.wind, "Gusts of about 26 mph: Tomato may want shelter.")],
     }
 
     half = weather(day(1, gust=28.0), day(2, gust=28.0), day(4, gust=28.0))
@@ -152,7 +163,10 @@ def test_plants_past_a_limit_on_the_same_days_share_a_note_and_each_limit_has_it
         Note(NoteKind.cold, "Lows of about 35°F every day ahead but Sunday: Lemon may want shelter."),
         Note(NoteKind.wind, "Gusts of about 15 mph every day ahead: Pothos may want shelter."),
     )
-    assert notes(pots, forecast) == {}
+    assert notes(pots, forecast)[3] == [
+        Note(NoteKind.cold, "Low of about 42°F: Pothos and fig may want shelter."),
+        Note(NoteKind.wind, "Gusts of about 15 mph: Pothos may want shelter."),
+    ]
 
 
 def test_a_rainy_sky_with_too_little_rain_to_count_says_so_and_any_other_sky_says_nothing():
@@ -244,13 +258,15 @@ async def test_the_outlook_gives_six_days_with_their_figures_sky_and_notes(clien
     }
 
 
-async def test_the_outlook_says_a_cold_on_every_day_once(client, plant, set_weather):
+async def test_the_outlook_sums_up_a_cold_on_every_day_and_each_day_says_it(client, plant, set_weather):
     set_weather(temp_min_f={offset: 30.0 for offset in range(1, 7)})
 
     outlook = (await client.get("/api/outlook")).json()
 
     assert outlook["week"] == [{"kind": "cold", "text": "Lows of about 30°F every day ahead: Basil may want shelter."}]
-    assert [found["notes"] for found in outlook["days"]] == [[]] * 6
+    assert [found["notes"] for found in outlook["days"]] == [
+        [{"kind": "cold", "text": "Low of about 30°F: Basil may want shelter."}]
+    ] * 6
 
 
 async def test_the_outlook_never_names_a_sheltered_or_indoor_pot_for_frost(client, session, area, sheltered_pot, plant, set_weather):
@@ -307,7 +323,7 @@ def test_a_snowy_day_carries_no_rain_note_though_the_forecast_counts_its_snow_as
     }
 
 
-async def test_the_fixtures_cold_is_said_once_for_every_day_and_its_snowy_day_says_nothing_of_rain(client, plant, monkeypatch):
+async def test_the_fixtures_cold_is_summed_up_for_every_day_and_its_snowy_day_says_nothing_of_rain(client, plant, monkeypatch):
     monkeypatch.setitem(HANDLERS, WEATHER_HOST, lambda request: httpx.Response(200, json=FIXTURE))
 
     outlook = (await client.get("/api/outlook")).json()
@@ -315,9 +331,13 @@ async def test_the_fixtures_cold_is_said_once_for_every_day_and_its_snowy_day_sa
 
     assert (tomorrow["day"], tomorrow["sky"], tomorrow["precip_in"]) == ("2026-01-16", "snow", 0.5)
     assert outlook["week"] == [{"kind": "cold", "text": "Lows of about 13 to 34°F every day ahead: Basil may want shelter."}]
-    assert {found["day"]: found["notes"] for found in outlook["days"] if found["notes"]} == {
-        "2026-01-20": [{"kind": "rain", "text": "About 0.1 in of rain: likely too little to skip a watering."}]
+    lows = [note["text"] for found in outlook["days"] for note in found["notes"] if note["kind"] == "cold"]
+    assert len(lows) == 6 and {min(lows), max(lows)} == {
+        "Low of about 13°F: Basil may want shelter.", "Low of about 34°F: Basil may want shelter."
     }
+    assert [note for found in outlook["days"] for note in found["notes"] if note["kind"] == "rain"] == [
+        {"kind": "rain", "text": "About 0.1 in of rain: likely too little to skip a watering."}
+    ]
 
 
 async def test_pot_facts_read_without_growth_differ_only_in_having_no_growth_outlook(session, garden, plant):

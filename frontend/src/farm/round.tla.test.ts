@@ -33,6 +33,7 @@ const quest = (id: number, status: Quest['status'] = 'open'): Quest => ({
   reason: 'Dry soil',
   reward_coins: REWARD[id - 1],
   status,
+  paid: false,
   check_back: false,
   cause: null,
   forecast: null,

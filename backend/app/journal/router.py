@@ -16,7 +16,7 @@ from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photo
 from app.journal.schemas import AmountIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, noticed, stories
 from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot
-from app.quests.actions import add_log, countable
+from app.quests.actions import add_answer, add_log, countable
 from app.quests.sync import UNDER_GLASS
 
 logger = logging.getLogger(__name__)
@@ -119,9 +119,12 @@ async def pick(
         await remove_plant(session, plant, "removed", now)
     elif await session.scalar(select(Plant.removed_at).where(Plant.id == plant.id)) is not None:
         raise HTTPException(404, "Plant not found.")
-    log_id = await add_log(
-        session, garden, now, pot_id=plant.pot_id, plant_id=plant.id, action=LogAction.picked, amount=body.count
-    )
+    # A pick is undone from History as an answer is. Harvesting the lot ended the plant, so it is not.
+    fields = {"pot_id": plant.pot_id, "plant_id": plant.id, "action": LogAction.picked, "amount": body.count}
+    if body.lot:
+        log_id = await add_log(session, garden, now, **fields)
+    else:
+        log_id = await add_answer(session, garden, now, now, {}, **fields)
     story = (await stories(session, garden, [plant], now))[plant.id]
     harvests = story.totals.harvests
     said = f"{body.count} picked" if body.count else f"{harvests} {'harvest' if harvests == 1 else 'harvests'} so far"

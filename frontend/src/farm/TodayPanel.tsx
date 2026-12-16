@@ -44,6 +44,7 @@ function OpenQuest({
         title={quest.title}
         reason={quest.reason}
         reward={quest.reward_coins}
+        paid={quest.paid}
         answers={questAnswers(quest)}
         pending={care.isPending}
         onAnswer={(answer, from) => care.mutate({ answer, note: null, from, kind: quest.kind })}
@@ -135,8 +136,10 @@ function AnswerAll({
 }) {
   const all = useAnswerAll(kind, events)
   const group = GROUPS[kind]
-  // The frost headline names the job only when frost is what every pot is sheltered from.
-  const title = group.title(which(covered(quests, beds)), quests.every(({ cause }) => cause === 'cold') ? headline : null)
+  // The frost headline names the job only when it names the night every pot's forecast does.
+  const night = headline?.replace(/^Frost /, ' ')
+  const frost = quests.every(({ cause, forecast }) => cause === 'cold' && night && forecast?.endsWith(night))
+  const title = group.title(which(covered(quests, beds)), frost ? headline : null)
   const questIds = quests.map(({ id }) => id)
   return (
     <div
@@ -149,7 +152,7 @@ function AnswerAll({
         <div className="grid min-w-0 flex-1 grid-cols-1 gap-0.5 pt-0.5">
           <p className="flex items-start justify-between gap-2 leading-snug font-extrabold">
             {title}
-            <CoinPill coins={quests.reduce((sum, quest) => sum + quest.reward_coins, 0)} />
+            <CoinPill coins={quests.reduce((sum, quest) => sum + quest.reward_coins, 0)} paid={quests.every(({ paid }) => paid)} />
           </p>
           {byCause(quests).map(({ cause, forecast, quests: pots }) => (
             <div key={cause ?? 'any'} className="grid gap-1.5 pt-1">

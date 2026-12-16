@@ -313,7 +313,7 @@ async def test_a_crop_the_outlook_names_cold_tonight_is_the_one_the_shelter_ques
     await plant(client, bed, "tomato")
 
     titles = [quest["title"] for quest in (await client.get("/api/today")).json()["quests"] if quest["kind"] == "protect"]
-    assert titles == ["Shelter the Tomato"]
+    assert titles == ["Shelter the Vegetable bed"]
 
 
 async def test_watering_the_bed_answers_its_one_quest_and_pays_once(client, session, bed):
