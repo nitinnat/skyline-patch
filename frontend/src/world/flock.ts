@@ -29,7 +29,7 @@ export interface Heard {
 }
 
 export type Kind = Body
-export type Mode = 'away' | 'flying' | 'settled' | 'laying' | 'hover' | 'ground' | 'perched' | 'leaving'
+export type Mode = 'away' | 'flying' | 'settled' | 'laying' | 'hover' | 'ground' | 'perched' | 'running' | 'leaving'
 
 export interface Creature {
   kind: Kind
@@ -48,6 +48,7 @@ export interface Creature {
   t: number
   span: number
   lift: number
+  strides: number
   wait: number
   hop: number
   clock: number
@@ -58,12 +59,12 @@ export interface Creature {
   spread: number
 }
 
-export const FLEE = { butterfly: 2, bird: 2.5 }
+export const FLEE = { butterfly: 2, bird: 2.5, ground: 2.2 }
 export const REST = { min: 6, max: 12 }
 // How long a butterfly or moth stays on a host plant, laying, before it goes.
 export const LAY = { min: 6, max: 10 }
 export const PERCH_CHANCE = 0.15
-export const MOST = { butterfly: 4, bee: 3, bird: 3, moth: 6 }
+export const MOST = { butterfly: 4, bee: 3, bird: 3, moth: 6, mammal: 2, amphibian: 2 }
 // How close the gardener comes to a visitor to meet it, in tiles: just outside where birds take flight.
 export const MEET = 2.6
 // How long a visitor stays before it moves on and another may take its place, and how long that place stays empty.
@@ -75,6 +76,10 @@ const HOP = 0.22
 const FADE = 0.8
 const FOLDED = 0.32
 
+// How an animal on the ground gets about: its pace in tiles a second, its bounds to the tile, and how high it bounds.
+const GAIT = { mammal: { pace: 2.4, bounds: 2.2, height: 0.1 }, amphibian: { pace: 1.1, bounds: 1.6, height: 0.08 } }
+type Gait = (typeof GAIT)['mammal']
+
 // Too cold for butterflies, bees and moths to fly, in °F.
 export const CHILLY = 50
 export const chilly = (temperatureF: number | null) => temperatureF !== null && temperatureF < CHILLY
@@ -83,11 +88,13 @@ export const chilly = (temperatureF: number | null) => temperatureF !== null && 
 const PERCHED = new Set<Lure>(['bath', 'nest_box', 'log_pile', 'feeder'])
 
 // Where a visitor goes: the piece it seeks out this month, or else what drew it if anything did, otherwise its kind's
-// usual places.
+// usual places. Mammals forage the open grass whatever drew them, and keep the trees to run to.
 export function spotsFor(visitor: Visitor, home: Habitat, month: number) {
   const lure = haunting(visitor, home, month)?.lure ?? visitor.lure
   if (visitor.body === 'moth') return home.lamps
   if (visitor.body === 'bird') return lure && PERCHED.has(lure) ? spotsAt(home, lure) : home.ground
+  if (visitor.body === 'mammal') return home.ground
+  if (visitor.body === 'amphibian') return lure === 'water' ? home.banks : home.ground
   return lure ? spotsAt(home, lure) : home.flowers
 }
 
@@ -102,8 +109,12 @@ const some = (body: Body, home: Habitat, sky: Sky, many: number) => (open(body, 
 
 // Who is out for the light, the weather and the season, and how many: a garden with more in bloom, a bird bath, a
 // feeder, a pond, an arch or a bee hotel draws more of the creatures they bring, never more than MOST of each. At
-// night one owl hunts.
-export function census(home: Habitat, sky: Sky, into: Record<Kind, number> = { butterfly: 0, bee: 0, bird: 0, moth: 0 }) {
+// night one owl hunts. Trees bring more of the animals that keep to cover, and water more of the frogs.
+export function census(
+  home: Habitat,
+  sky: Sky,
+  into: Record<Kind, number> = { butterfly: 0, bee: 0, bird: 0, moth: 0, mammal: 0, amphibian: 0 },
+) {
   const { dark, wet } = sky
   const dry = wet < 0.05
   const birds = dark >= NIGHT ? 1 : dry ? 2 + home.baths.length / SPOTS.bath + home.feeders.length / SPOTS.feeder : 1
@@ -111,10 +122,12 @@ export function census(home: Habitat, sky: Sky, into: Record<Kind, number> = { b
   into.bee = dark < 0.15 && dry ? some('bee', home, sky, 1 + home.blooms.length + home.ponds.length / SPOTS.pond + home.hotels.length / SPOTS.bee_hotel) : 0
   into.bird = home.ground.length ? some('bird', home, sky, birds) : 0
   into.moth = dark > 0.4 && wet < 0.5 ? some('moth', home, sky, home.lamps.length * 2) : 0
+  into.mammal = some('mammal', home, sky, 1 + home.shelter.length / SPOTS.cover)
+  into.amphibian = some('amphibian', home, sky, 1 + home.banks.length / SPOTS.water)
   return into
 }
 
-const KINDS: Kind[] = ['butterfly', 'bee', 'bird', 'moth']
+const KINDS: Kind[] = ['butterfly', 'bee', 'bird', 'moth', 'mammal', 'amphibian']
 
 const creature = (kind: Kind, index: number, seed: number): Creature => ({
   kind,
@@ -132,6 +145,7 @@ const creature = (kind: Kind, index: number, seed: number): Creature => ({
   t: 0,
   span: 1,
   lift: 0,
+  strides: 1,
   wait: 0,
   hop: HOP,
   clock: seed * 10,
@@ -165,7 +179,7 @@ const copy = (into: Spot, x: number, y: number, z: number) => {
 export function createFlock(habitat: Habitat, rand: Rand) {
   let home = sorted(habitat)
   const all = KINDS.flatMap((kind) => Array.from({ length: MOST[kind] }, (_, index) => creature(kind, index, rand())))
-  const wanted: Record<Kind, number> = { butterfly: 0, bee: 0, bird: 0, moth: 0 }
+  const wanted: Record<Kind, number> = { butterfly: 0, bee: 0, bird: 0, moth: 0, mammal: 0, amphibian: 0 }
   // The visitors already in the guide; until the caller says which, nobody is new.
   let seen: Set<string> | null = null
   let month = 1
@@ -251,6 +265,67 @@ export function createFlock(habitat: Habitat, rand: Rand) {
     return landing
   }
 
+  // An animal on the ground bounds from where it is to `to`, rising and pitching with each bound.
+  const run = (c: Creature, to: Spot, gait: Gait, speed: number) => {
+    copy(c.from, c.x, c.y, c.z)
+    copy(c.to, to.x, to.y, to.z)
+    const far = apart(c, to)
+    c.span = Math.max(0.3, far / (gait.pace * speed))
+    c.strides = Math.max(1, Math.round(far * gait.bounds))
+    c.t = 0
+    c.heading = Math.atan2(to.x - c.x, to.z - c.z)
+    c.mode = 'running'
+  }
+
+  // It goes off the way it faces, or straight away from the gardener when he is near, fading as it goes.
+  const bolt = (c: Creature, gait: Gait, hero: Spot) => {
+    const a = apart(c, hero) < FLEE.ground * 2 ? Math.atan2(c.x - hero.x, c.z - hero.z) : c.heading
+    copy(off, c.x + Math.sin(a) * 3, c.y, c.z + Math.cos(a) * 3)
+    run(c, off, gait, 1.6 * pace(c))
+    c.mode = 'leaving'
+  }
+
+  const walkIn = (c: Creature, i: number, gait: Gait, hero: Spot) => {
+    const spots = flowers(c)
+    const share = spots.slice(Math.floor((i / MOST[c.kind]) * spots.length), Math.ceil(((i + 1) / MOST[c.kind]) * spots.length))
+    const target = pick(share, hero, FLEE.ground * 1.4) ?? pick(spots, hero, 0)
+    if (!target) return
+    const a = rand() * Math.PI * 2
+    copy(c, target.x + Math.sin(a) * 2.5, target.y, target.z + Math.cos(a) * 2.5)
+    run(c, scatter(target), gait, pace(c))
+  }
+
+  // A mammal sits and nibbles, a frog or toad sits still; each moves on to a nearby spot now and then. When the gardener
+  // comes close a mammal makes for cover and a frog or toad hops off.
+  const critter = (c: Creature, gait: Gait, hero: Spot) => {
+    if (c.mode === 'running' || c.mode === 'leaving') {
+      const p = Math.min(1, c.t / c.span)
+      const bound = p * c.strides
+      c.x = c.from.x + (c.to.x - c.from.x) * p
+      c.z = c.from.z + (c.to.z - c.from.z) * p
+      c.y = c.from.y + (c.to.y - c.from.y) * p + gait.height * Math.abs(Math.sin(Math.PI * bound))
+      c.tilt = -0.3 * Math.sin(2 * Math.PI * bound)
+      if (p < 1) return
+      c.tilt = 0
+      if (c.mode === 'leaving') return void (c.mode = 'away')
+      c.mode = 'ground'
+      c.wait = REST.min / 2 + rand() * (REST.max - REST.min)
+      return
+    }
+    c.tilt = c.kind === 'mammal' ? 0.3 * Math.max(0, Math.sin(c.clock * 1.1 + c.seed * 9)) ** 6 : 0
+    if (apart(c, hero) < FLEE.ground) {
+      const cover = c.kind === 'mammal' ? pick(home.shelter, hero, FLEE.ground * 2, c, 6) : null
+      if (cover && apart(cover, hero) >= FLEE.ground * 2) return run(c, scatter(cover), gait, 1.8 * pace(c))
+      bolt(c, gait, hero)
+      c.wait = GAP.min + rand() * (GAP.max - GAP.min)
+      return
+    }
+    if (c.wait > 0) return
+    const next = pick(flowers(c), hero, FLEE.ground * 1.4, c, 4)
+    if (next) run(c, scatter(next), gait, pace(c))
+    else c.wait = 2
+  }
+
   const groundFor = (sky: Sky) => (sky.wet >= 0.05 && home.shelter.length ? home.shelter : home.ground)
 
   // A butterfly or moth comes to lay on a host plant in the share of its weight the hosts give it, and always when
@@ -265,6 +340,7 @@ export function createFlock(habitat: Habitat, rand: Rand) {
   const arrive = (c: Creature, i: number, sky: Sky, hero: Spot) => {
     c.visitor = choose(c, sky)
     c.stay = STAY.min + rand() * (STAY.max - STAY.min)
+    if (c.kind === 'mammal' || c.kind === 'amphibian') return walkIn(c, i, GAIT[c.kind], hero)
     c.host = c.kind === 'butterfly' || c.kind === 'moth' ? layOn(c, hero) : null
     if (c.host) {
       const a = rand() * Math.PI * 2
@@ -491,6 +567,7 @@ export function createFlock(habitat: Habitat, rand: Rand) {
         if ((!want || c.stay <= 0 || !welcome(visitor(c), home, sky)) && c.mode !== 'leaving') {
           if (want) c.wait = GAP.min + rand() * (GAP.max - GAP.min)
           if (c.kind === 'moth' && !c.host) c.mode = 'leaving'
+          else if (c.kind === 'mammal' || c.kind === 'amphibian') bolt(c, GAIT[c.kind], hero)
           else leave(c)
         }
         if (!heard.met && c.shown === 1 && c.mode !== 'leaving' && apart(c, hero) < MEET && meet(c)) heard.met = c
@@ -502,6 +579,7 @@ export function createFlock(habitat: Habitat, rand: Rand) {
         else if (c.kind === 'butterfly') butterfly(c, sky, hero)
         else if (c.kind === 'bee') bee(c, sky, hero, heard)
         else if (c.kind === 'bird') bird(c, sky, hero, heard)
+        else if (c.kind === 'mammal' || c.kind === 'amphibian') critter(c, GAIT[c.kind], hero)
         else moth(c, i)
         if (c.kind === 'moth' && c.mode === 'leaving' && c.shown === 0) {
           c.mode = 'away'

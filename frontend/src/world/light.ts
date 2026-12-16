@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { type Moon, moonlight, opposite } from './moon'
 import { type LightTone, type SkyTone, SUMMER_LIGHT } from './palette'
 import type { SunPhase } from './sun'
 
@@ -61,31 +62,37 @@ export const skyTint = (sun: SunPhase, [day, dusk, night]: [number, number, numb
 // Where the sun's light comes from, never from lower than the light can fall.
 export const sunward = (sun: SunPhase, tone: LightTone) => toward(sun.azimuth, Math.min(tone.noon, Math.max(sun.elevation, 14)))
 
-// The moon is always full and keeps opposite the sun's hour, but in the northern sky the view faces: it rises in the
-// east, stands due north at midnight and sets in the west, never nearer due east or west than 20 degrees.
+// The moon's light comes from where it stands, but in the northern sky the view faces: one in the south is mirrored
+// into the north, and it is never nearer due east or west than 20 degrees.
 const MOON_SWING = 70
-export const moonward = (sun: SunPhase) => {
-  const opposite = sun.azimuth - 180
-  const north = Math.sign(opposite) * (90 - Math.abs(90 - Math.abs(opposite)))
+export const moonward = ({ azimuth }: Moon) => {
+  const bearing = ((azimuth + 180) % 360) - 180
+  const north = Math.sign(bearing) * (90 - Math.abs(90 - Math.abs(bearing)))
   return toward(THREE.MathUtils.clamp(north, -MOON_SWING, MOON_SWING), 50)
 }
+
+// How much of a full moon's night light, sun and sky, is left on a moonless night.
+const DARK = { power: 0.35, hemi: 0.7 }
 
 export function lightFor(
   sun: SunPhase,
   { cloud, flash, gloom = 0 }: Sky = { cloud: 0, flash: 0 },
   tone: LightTone = SUMMER_LIGHT,
+  moon: Moon = opposite(sun),
 ): Light {
   const solar = sunward(sun, tone)
-  const moon = moonward(sun)
-  const direction = solar.map((v, i) => v * (1 - sun.night) + moon[i] * sun.night)
+  const lunar = moonward(moon)
+  const direction = solar.map((v, i) => v * (1 - sun.night) + lunar[i] * sun.night)
+  const shed = moonlight(moon)
+  const moonlit = (part: number) => 1 - sun.night * (1 - part) * (1 - shed)
   const length = Math.hypot(...direction)
   return {
     sky: overcast(mixColor(sun, tone, (p) => p.sky), cloud, flash, gloom),
     ground: overcast(mixColor(sun, tone, (p) => p.ground), cloud),
     sun: overcast(mixColor(sun, tone, (p) => p.sun), cloud),
     fog: overcast(mixColor(sun, tone, (p) => p.fog), Math.min(1, cloud * 1.3), flash, gloom),
-    hemi: mix(sun, tone, (p) => p.hemi) * (1 - 0.15 * cloud) * (1 - 0.35 * gloom) + flash * 2.5,
-    power: mix(sun, tone, (p) => p.power) * (1 - 0.75 * cloud * (1 - 0.5 * sun.night)) * (1 - 0.3 * gloom) + flash * 1.5,
+    hemi: mix(sun, tone, (p) => p.hemi) * moonlit(DARK.hemi) * (1 - 0.15 * cloud) * (1 - 0.35 * gloom) + flash * 2.5,
+    power: mix(sun, tone, (p) => p.power) * moonlit(DARK.power) * (1 - 0.75 * cloud * (1 - 0.5 * sun.night)) * (1 - 0.3 * gloom) + flash * 1.5,
     env: mix(sun, tone, (p) => p.env) * (1 - 0.35 * cloud),
     glow: Math.min(1, sun.dusk * tone.dusky + sun.night + cloud * cloud * 0.2),
     direction: [direction[0] / length, direction[1] / length, direction[2] / length],

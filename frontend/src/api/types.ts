@@ -404,6 +404,21 @@ export interface Harvests {
   years: YearHarvests[]
 }
 
+// Everything picked, counted by the plant it came from, less what the kitchen has taken. `unit` agrees with `count`.
+export interface LarderLine {
+  plant_key: string
+  name: string
+  unit: string
+  count: number
+  first_picked: string
+  last_picked: string
+  plant: HarvestedPlant
+}
+
+export interface Larder {
+  shelves: { category: Category; lines: LarderLine[] }[]
+}
+
 // `settled`: every day it rests on was measured and its half of the year is over; `so_far`: that half is not over;
 // `gaps`: the half is over but some of its days were never measured.
 export interface Frost {
@@ -455,6 +470,43 @@ export interface Almanac {
   hottest: AlmanacWeek | null
   coldest: AlmanacWeek | null
   seasons: SeasonRecord[]
+}
+
+// A first flower or harvest against the catalogue: its day range from sowing where the sowing day is known, else
+// its months. `later` is only as sure as the log, which comes on or after the day itself.
+export interface PlantTiming {
+  on: string | null
+  days: number | null
+  books: [number, number] | null
+  months: number[] | null
+  against: 'earlier' | 'within' | 'later' | 'in_season' | 'out_of_season' | null
+}
+
+// `every_days` is the usual gap between watering days, named once the month holds three of them.
+export interface WateringMonth {
+  start: string
+  waterings: number
+  every_days: number | null
+}
+
+// `day` is how many days since sowing a plant that still grows is today.
+export interface PlantCard {
+  plant: HarvestedPlant
+  place: string
+  removed: Removal | null
+  sown_on: string | null
+  day: number | null
+  flowers: PlantTiming
+  harvest: PlantTiming
+  watering: WateringMonth[]
+  harvests: number
+  picked: number | null
+  frosts_sheltered: number
+  sources: string[]
+}
+
+export interface PlantCards {
+  plants: PlantCard[]
 }
 
 export type PostcardKind = 'season' | 'manual' | 'moment'
