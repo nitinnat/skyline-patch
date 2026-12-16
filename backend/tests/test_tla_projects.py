@@ -115,4 +115,5 @@ async def test_a_second_claim_while_the_first_is_under_way_waits_and_is_refused(
             async with asyncio.timeout(5):
                 await waiting
 
-    assert (await session.scalar(select(Garden.coins)), await session.scalar(select(func.count(OwnedDecoration.id)))) == (PURSE, 1)
+    landmarks = select(func.count()).where(OwnedDecoration.item_key == LANDMARK_FOR[KEY].key)
+    assert (await session.scalar(select(Garden.coins)), await session.scalar(landmarks)) == (PURSE, 1)
