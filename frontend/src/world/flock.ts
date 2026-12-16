@@ -94,7 +94,7 @@ export function census(home: Habitat, sky: Sky, into: Record<Kind, number> = { b
 
 const KINDS: Kind[] = ['butterfly', 'bee', 'bird', 'moth']
 
-const creature = (kind: Kind, index: number, seed: number): Creature => ({
+export const creature = (kind: Kind, index: number, seed: number): Creature => ({
   kind,
   index,
   visitor: VISITORS.findIndex((visitor) => visitor.body === kind),

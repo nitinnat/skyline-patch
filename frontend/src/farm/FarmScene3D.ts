@@ -59,6 +59,7 @@ import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface, type Thing } from './farmInput'
 import { buildLand, drawnFrom, groundShadows, potModel, standBuilding } from './farmLand'
 import { decoration } from './decorModels'
+import { addHiveBees, beeWeather, hiveEntrances } from './hiveBees'
 import { contactShadows, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
@@ -250,6 +251,7 @@ export class FarmScene3D implements Surface {
   private readonly inReach = new Reach(() => this.reachable(), (target) => this.hintAt(target))
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
+  private bees: ReturnType<typeof addHiveBees> | null = null
   private cat: ReturnType<typeof addCat> | null = null
   // The cat keeps this object and reads its porch afresh each time, so building the porch moves it there.
   private readonly catPlace: CatHome = { sunny: [], porch: { x: 0, y: 0, z: 0 }, route: () => null }
@@ -1826,7 +1828,9 @@ export class FarmScene3D implements Surface {
     this.hover(this.hovered !== null && this.models.has(this.hovered) ? this.hovered : null)
     this.overlay.select(this.selectedBox())
     this.retint()
-    this.life?.inhabit(this.habitat())
+    const habitat = this.habitat()
+    this.life?.inhabit(habitat)
+    this.bees?.inhabit(hiveEntrances(this.plan.decorations), habitat.blooms)
   }
 
   // Every placed decoration but one being carried; the living ones merge into their layer.
@@ -2016,6 +2020,11 @@ export class FarmScene3D implements Surface {
       laid: ({ key }, plant) => bridge.emit('visitor-laid', { key, plant }),
     })
     this.life.feel(this.weatherNow?.temperature_f ?? null)
+    this.bees?.dispose()
+    this.bees = addHiveBees(scene, () => {
+      const { userData } = this.stage.scene
+      return this.weatherNow !== null && beeWeather(this.weatherNow, Number(userData.precip ?? 0), Number(userData.glow ?? 0))
+    })
     if (this.known) this.life.know(this.known)
     this.homestead?.dispose()
     this.homestead = buildHomestead(this.plan, this.farm, this.glow, this.season.season)
@@ -2130,6 +2139,7 @@ export class FarmScene3D implements Surface {
     this.sightline.dispose()
     this.greenhouse.dispose()
     this.life?.dispose()
+    this.bees?.dispose()
     this.cat?.dispose()
     this.homestead?.dispose()
     this.smoke?.dispose()
