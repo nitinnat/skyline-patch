@@ -98,7 +98,7 @@ async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Fa
         logs=tuple((plant, category, action, garden_today(garden.timezone, at)) for plant, category, action, at in logs),
         meadows=tuple(meadows),
         trials=tuple(day for day in finished if day and day <= today),
-        made=(*(("frame", day) for day in frames), *dried.tuples()),
+        made=(*(("frame", day) for day in frames), *dried),
     )
 
 
