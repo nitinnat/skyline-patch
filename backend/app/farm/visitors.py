@@ -6,6 +6,8 @@ class Body(StrEnum):
     butterfly = "butterfly"
     moth = "moth"
     bee = "bee"
+    mammal = "mammal"
+    amphibian = "amphibian"
 
 
 # The field guide's visitors, in the guide's order, with the body each is drawn with. `frontend/src/world/visitors.ts`
@@ -38,4 +40,9 @@ VISITORS = {
     "bumblebee": Body.bee,
     "flower_fly": Body.bee,
     "green_darner": Body.bee,
+    "eastern_cottontail": Body.mammal,
+    "eastern_chipmunk": Body.mammal,
+    "gray_squirrel": Body.mammal,
+    "american_toad": Body.amphibian,
+    "green_frog": Body.amphibian,
 }

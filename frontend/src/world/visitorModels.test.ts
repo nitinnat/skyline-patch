@@ -13,7 +13,7 @@ beforeEach(() => serveModels('models/visitors/'))
 const files = (key: string) => new Uint8Array(readFileSync(`public/models/visitors/${key}.glb`)).buffer
 const pilots = ['great_horned_owl', 'northern_cardinal', 'monarch']
 
-test.each(VISITORS.map(({ key }) => key))('%s loads a small meshopt asset with separate wing hinges', async (key) => {
+test.each(VISITORS.map(({ key, body }) => [key, body] as const))('%s loads a small meshopt asset, a %s', async (key, kind) => {
   const bytes = files(key)
   expect(new TextDecoder().decode(bytes)).toContain('meshopt_compression')
   server.use(http.get(`*/models/visitors/${key}.glb`, () => HttpResponse.arrayBuffer(bytes)))
@@ -27,9 +27,14 @@ test.each(VISITORS.map(({ key }) => key))('%s loads a small meshopt asset with s
     calls++
     triangles += (node.geometry.index?.count ?? node.geometry.attributes.position.count) / 3
   })
-  expect(calls).toBe(3)
   expect(triangles).toBeGreaterThanOrEqual(1500)
   expect(triangles).toBeLessThanOrEqual(pilots.includes(key) ? 2000 : 4000)
+  if (kind === 'mammal' || kind === 'amphibian') {
+    expect(calls).toBe(1)
+    expect(wings).toEqual([])
+    return
+  }
+  expect(calls).toBe(3)
   poseVisitor(wings, key === 'monarch' ? 'butterfly' : 'bird', 0.7, 1)
   expect(wings).toHaveLength(2)
   expect(wings[0].rotation.z).toBeCloseTo(-wings[1].rotation.z)

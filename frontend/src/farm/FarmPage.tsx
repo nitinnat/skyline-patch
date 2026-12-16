@@ -25,7 +25,7 @@ import { sunPhase } from '../world/sun'
 import { type AlbumTab, AlbumSheet } from './Album'
 import { useAnswerBeat } from './beat'
 import { type Answered, bridge, type PlaceMode } from './bridge'
-import { FarmDock, FarmHeader, headerGap, MapControls } from './FarmControls'
+import { FarmDock, FarmHeader, headerEnd, headerGap, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
 import { LandCard, LandSheet } from './LandSheet'
 import { LandTags } from './LandTags'
@@ -44,6 +44,7 @@ import { readyToClaim } from './Projects'
 import { SeasonTurnMoment, useSeasonTurn } from './SeasonTurn'
 import { ShedPanel } from './ShedPanel'
 import { GreenhouseSheet } from '../greenhouse/GreenhouseSheet'
+import { LarderSheet } from '../kitchen/LarderSheet'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
@@ -277,18 +278,23 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       dispatch({ type: 'open', overlay: { kind: 'pot', id } })
     })
   }, [editing])
-  // Toasts drop in below the header, so they never cover a control in it.
+  // Toasts drop in below the header, so they never cover a control in it, and the map controls stop below the buttons
+  // above them.
   useEffect(() => {
     const node = header.current
     if (!node) return
     const root = document.documentElement.style
-    const place = () => root.setProperty('--hud-bottom', `${node.getBoundingClientRect().bottom}px`)
+    const place = () => {
+      root.setProperty('--hud-bottom', `${node.getBoundingClientRect().bottom}px`)
+      root.setProperty('--hud-end', `${headerEnd(node)}px`)
+    }
     const observer = new ResizeObserver(place)
     observer.observe(node)
     place()
     return () => {
       observer.disconnect()
       root.removeProperty('--hud-bottom')
+      root.removeProperty('--hud-end')
     }
   }, [])
   const arranging = mode.kind !== 'idle' || furnish.busy
@@ -564,49 +570,51 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         </aside>
       )}
 
+      {/* The map controls ride on the bottom stack, but never onto the header: past it they sit beside the card. */}
       <div
-        ref={base}
-        className={`pointer-events-none absolute right-safe-r bottom-0 left-safe-l z-20 grid justify-items-center gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)] transition-opacity duration-500 ${hud}`}
+        className={`pointer-events-none absolute inset-y-0 right-safe-r left-safe-l z-20 grid grid-rows-[minmax(0,1fr)_auto] content-end gap-3 px-3 pb-[calc(var(--spacing-safe-b)+0.75rem)] transition-opacity duration-500 ${hud}`}
       >
         {scene.game === 'ready' && current?.kind !== 'season' && !inside && (
           <MapControls
-            className="absolute right-3 bottom-full mb-3 transition-transform duration-300 ease-(--ease-out)"
+            className="mt-[calc(var(--hud-end,0px)+0.75rem)] justify-self-end self-end-safe transition-transform duration-300 ease-(--ease-out)"
             style={{ transform: `translateX(${-cover.right}px)` }}
           />
         )}
-        {banner}
-        <div className="grid w-full justify-items-center gap-3">
-          {editing ? (
-            <FarmEditor
-              areas={areas}
-              farm={farm}
-              picked={mode.picked}
-              dispatch={dispatch}
-              scene={scene.generation}
-              onDone={() => dispatch({ type: 'play' })}
-              onCover={setCover}
-            />
-          ) : round.round.phase === 'walking' || round.round.phase === 'asking' ? (
-            <RoundCard round={round.round} events={events} onSkip={round.skip} onLeave={round.leave} />
-          ) : (
-            !arranging && (
-              <FarmDock
-                wide={wide}
-                open={open}
-                todayOpen={overlay.kind === 'today'}
-                weatherOpen={overlay.kind === 'weather'}
-                shopOpen={overlay.kind === 'shop'}
-                onToday={openToday}
-                onWeather={openWeather}
-                onShop={() => openShop()}
-                onArrange={() => {
-                  if (inside) return furnish.arrange()
-                  play('tap')
-                  dispatch({ type: 'edit' })
-                }}
+        <div ref={base} className="row-start-2 grid justify-items-center gap-3">
+          {banner}
+          <div className="grid w-full justify-items-center gap-3">
+            {editing ? (
+              <FarmEditor
+                areas={areas}
+                farm={farm}
+                picked={mode.picked}
+                dispatch={dispatch}
+                scene={scene.generation}
+                onDone={() => dispatch({ type: 'play' })}
+                onCover={setCover}
               />
-            )
-          )}
+            ) : round.round.phase === 'walking' || round.round.phase === 'asking' ? (
+              <RoundCard round={round.round} events={events} onSkip={round.skip} onLeave={round.leave} />
+            ) : (
+              !arranging && (
+                <FarmDock
+                  wide={wide}
+                  open={open}
+                  todayOpen={overlay.kind === 'today'}
+                  weatherOpen={overlay.kind === 'weather'}
+                  shopOpen={overlay.kind === 'shop'}
+                  onToday={openToday}
+                  onWeather={openWeather}
+                  onShop={() => openShop()}
+                  onArrange={() => {
+                    if (inside) return furnish.arrange()
+                    play('tap')
+                    dispatch({ type: 'edit' })
+                  }}
+                />
+              )
+            )}
+          </div>
         </div>
       </div>
 
@@ -739,6 +747,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             onClose={() => dispatch({ type: 'close', kind: 'greenhouse' })}
             onCover={setCover}
           />
+        </ErrorBoundary>
+      )}
+      {overlay.kind === 'larder' && (
+        <ErrorBoundary label="The larder" className={sheetFallback}>
+          <LarderSheet onClose={() => dispatch({ type: 'close', kind: 'larder' })} onCover={setCover} />
         </ErrorBoundary>
       )}
       {overlay.kind === 'album' && (

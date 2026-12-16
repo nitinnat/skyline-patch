@@ -1,10 +1,13 @@
 import logging
+from collections import Counter
 from datetime import date, timedelta
 
 from sqlalchemy import select
 
 from app.farm.visitors import Body
-from app.models import Category, Garden, Limit, LogAction, OwnedDecoration, Plant, Quest, QuestKind, QuestStatus, Sighting
+from app.models import (
+    Category, Garden, Limit, LogAction, OwnedDecoration, Plant, Quest, QuestKind, QuestStatus, Sighting, Stage,
+)
 from app.projects.catalogue import PROJECTS, Step, StepKind
 from app.projects.progress import Facts, have, last_run, status
 from app.season import Season
@@ -52,6 +55,37 @@ def test_pieces_placed_and_frost_nights_within_the_window():
     assert have(Step(StepKind.frost_nights_sheltered, 5, ""), facts(frost_nights=nights), window) == 2
 
 
+def test_plants_logged_counts_each_plant_once_by_its_actions_and_category():
+    logs = ((1, Category.leafy_herb, LogAction.picked, TODAY), (1, Category.leafy_herb, LogAction.picked, TODAY),
+            (2, Category.fruiting, LogAction.picked, TODAY), (3, Category.fruiting, LogAction.sown, TODAY),
+            (4, Category.fruiting, LogAction.picked, date(2025, 11, 30)))
+
+    assert have(Step(StepKind.plants_logged, 3, "", actions=(LogAction.picked,)), facts(logs=logs), None) == 3
+    assert have(
+        Step(StepKind.plants_logged, 3, "", actions=(LogAction.picked,)), facts(logs=logs), (TODAY, TODAY + timedelta(1))
+    ) == 2
+    assert have(
+        Step(StepKind.plants_logged, 3, "", category=Category.fruiting, actions=(LogAction.picked, LogAction.sown)),
+        facts(logs=logs), None,
+    ) == 3
+
+
+def test_a_seasonal_project_rolls_over_to_a_fresh_run_each_year_and_an_unfinished_one_only_rests():
+    basket = PROJECTS["summer_basket"]
+    picks = tuple((plant, Category.fruiting, LogAction.picked, date(2026, 7, plant)) for plant in range(1, 5))
+    half = picks[:2]
+
+    finished = [status(basket, facts(logs=picks), day) for day in (date(2026, 8, 1), date(2027, 1, 5), date(2027, 6, 2))]
+    unfinished = [status(basket, facts(logs=half), day) for day in (date(2026, 9, 1), date(2027, 5, 31), date(2027, 6, 1))]
+
+    assert [(state.complete, state.year, state.in_season, state.steps) for state in finished] == [
+        (True, 2026, True, ((4, 4),)), (True, 2026, False, ((4, 4),)), (False, 2027, True, ((0, 4),)),
+    ]
+    assert [(state.complete, state.year, state.in_season, state.steps) for state in unfinished] == [
+        (False, 2026, False, ((2, 4),)), (False, 2026, False, ((2, 4),)), (False, 2027, True, ((0, 4),)),
+    ]
+
+
 def test_a_seasons_last_run_is_the_one_under_way_or_else_the_one_just_past():
     assert last_run(Season.winter, TODAY, NORTH) == (date(2025, 12, 1), date(2026, 3, 1))
     assert last_run(Season.winter, date(2026, 12, 1), NORTH) == (date(2026, 12, 1), date(2027, 3, 1))
@@ -81,9 +115,11 @@ def test_projects_without_a_season_run_once_and_cap_their_count_at_the_target():
     assert (settled.complete, settled.year, settled.in_season, settled.steps) == (True, None, True, ((6, 6),))
 
 
-def test_there_are_six_starter_projects_each_with_a_purse_of_150_to_400():
-    assert len(PROJECTS) == 6
-    assert all(150 <= project.purse <= 400 and len(key) <= 40 for key, project in PROJECTS.items())
+def test_there_are_six_starter_projects_and_three_seasonal_ones_a_season_each_with_a_purse_of_60_to_400():
+    seasons = Counter(project.season for project in PROJECTS.values())
+
+    assert seasons == {None: 5, Season.spring: 3, Season.summer: 3, Season.autumn: 3, Season.winter: 3}
+    assert all(60 <= project.purse <= 400 and len(key) <= 40 for key, project in PROJECTS.items())
 
 
 async def herbs(session, pot, plant, picked: int) -> None:
@@ -134,7 +170,9 @@ async def test_progress_reads_picks_sightings_pieces_and_frost_nights(client, se
 
     assert {key: [step["have"] for step in project["steps"]] for key, project in listed.items()} == {
         "first_fruits": [2], "herb_shelf": [2], "pollinator_patch": [0], "bird_table": [1], "winter_keeper": [2],
-        "settled_in": [1],
+        "settled_in": [1], "seed_tray": [0, 0], "moving_on": [0], "spring_blossom": [0], "summer_basket": [0],
+        "fruit_bowl": [0], "cut_and_come_again": [0], "seed_heads": [0], "first_frost": [0], "last_of_the_harvest": [0],
+        "windowsill_herbs": [2], "early_starts": [0],
     }
 
 
@@ -177,3 +215,37 @@ async def test_an_unknown_project_is_not_found_and_never_echoed(client, garden):
     assert (unknown.status_code, unknown.json()) == (404, {"detail": "Project not found."})
     assert too_long.status_code == 422
     assert "x" * 41 not in too_long.text
+
+
+async def test_seasonal_progress_reads_this_winters_sowings_and_picks(client, session, garden, pot, plant):
+    await herbs(session, pot, plant, 2)
+    await log(session, pot, LogAction.sown, at(TODAY), plant=plant)
+    await log(session, pot, LogAction.sown, at(date(2025, 11, 20)), plant=plant)
+    await log(session, pot, LogAction.grew, at(TODAY), plant=plant, note=Stage.blooming)
+    await log(session, pot, LogAction.grew, at(TODAY), plant=plant, note=Stage.growing)
+
+    listed = await projects(client)
+
+    assert {key: [step["have"] for step in listed[key]["steps"]] for key in ("early_starts", "windowsill_herbs")} == {
+        "early_starts": [1], "windowsill_herbs": [2],
+    }
+    assert (listed["spring_blossom"]["in_season"], listed["spring_blossom"]["complete"]) == (False, False)
+
+
+async def test_a_seasonal_project_pays_its_purse_and_leaves_no_landmark(client, session, garden, pot, plant):
+    await herbs(session, pot, plant, 2)
+
+    response = await client.post("/api/projects/windowsill_herbs/claim")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["coins_earned"] == 60
+    assert (await session.scalars(select(OwnedDecoration.item_key))).all() == []
+
+
+async def test_claiming_a_starter_project_puts_its_landmark_in_the_shed(client, session, garden, pot, plant):
+    await herbs(session, pot, plant, 3)
+
+    response = await client.post("/api/projects/herb_shelf/claim")
+
+    assert response.status_code == 200, response.text
+    assert (await session.scalars(select(OwnedDecoration.item_key))).all() == ["herb_drying_frame"]

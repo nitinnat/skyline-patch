@@ -10,6 +10,7 @@ import type {
   Decoration,
   Furniture,
   Harvests,
+  Larder,
   PhotosPage,
   Project,
   LandBought,
@@ -17,6 +18,7 @@ import type {
   PickedOut,
   PushOut,
   PlantChanged,
+  PlantCards,
   Pot,
   Propagation,
   Sighting,
@@ -1092,6 +1094,60 @@ export const demoPhotos: PhotosPage = {
   areas: [{ id: 1, name: 'Front yard' }],
 }
 
+const noTiming = { on: null, days: null, books: null, months: null, against: null }
+
+// A tomato sown in the greenhouse and set against the catalogue, a bought basil with only its own record, and a
+// radish since harvested whole.
+export const demoPlantCards: PlantCards = {
+  plants: [
+    {
+      plant: harvested(basil, 1, 'Basil', 'growing'),
+      place: 'Front yard',
+      removed: null,
+      sown_on: null,
+      day: null,
+      flowers: noTiming,
+      harvest: { ...noTiming, on: '2026-04-28', books: [60, 80] },
+      watering: [
+        { start: '2026-07-01', waterings: 14, every_days: 2 },
+        { start: '2026-06-01', waterings: 2, every_days: null },
+      ],
+      harvests: 4,
+      picked: null,
+      frosts_sheltered: 0,
+      sources: ['https://www.johnnyseeds.com/herbs/basil/'],
+    },
+    {
+      plant: harvested(tomato, 2, 'Tomato', 'blooming'),
+      place: 'Front yard',
+      removed: null,
+      sown_on: '2026-03-01',
+      day: 140,
+      flowers: { on: '2026-04-20', days: 50, books: [56, 56], months: null, against: 'earlier' },
+      harvest: { on: null, days: null, books: [82, 146], months: null, against: null },
+      watering: [{ start: '2026-07-01', waterings: 20, every_days: 1.5 }],
+      harvests: 0,
+      picked: null,
+      frosts_sheltered: 2,
+      sources: ['https://hgic.clemson.edu/factsheet/tomato/', 'https://extension.umd.edu/resource/growing-tomatoes-home-garden'],
+    },
+    {
+      plant: harvested(basil, 90, 'Radish', 'growing'),
+      place: 'Vegetable bed',
+      removed: { on: '2026-05-12', how: 'harvested' },
+      sown_on: '2026-02-14',
+      day: null,
+      flowers: noTiming,
+      harvest: { on: '2026-04-30', days: 75, books: [30, 70], months: null, against: 'later' },
+      watering: [],
+      harvests: 2,
+      picked: null,
+      frosts_sheltered: 0,
+      sources: ['https://eagriorg.github.io/eagri50/HORT281/pdf/lec28.pdf'],
+    },
+  ],
+}
+
 const project = (key: string, name: string, steps: [string, number, number][], fields: Partial<Project> = {}): Project => ({
   key,
   name,
@@ -1206,6 +1262,24 @@ export const demoHarvests: Harvests = {
   ],
 }
 
+export const demoLarder: Larder = {
+  shelves: [
+    {
+      category: 'fruiting',
+      lines: [
+        { plant_key: 'tomato', name: 'Tomato', unit: 'fruit', count: 4, first_picked: '2026-06-12', last_picked: '2026-06-12', plant: harvested(tomato, 2, 'Tomato', 'blooming') },
+      ],
+    },
+    {
+      category: 'leafy_herb',
+      lines: [
+        { plant_key: 'basil', name: 'Basil', unit: 'bunches', count: 7, first_picked: '2025-09-20', last_picked: '2026-05-30', plant: harvested(basil, 1, 'Basil', 'growing') },
+        { plant_key: 'radish', name: 'Radish', unit: 'roots', count: 2, first_picked: '2026-04-30', last_picked: '2026-05-12', plant: harvested(basil, 90, 'Radish', 'growing') },
+      ],
+    },
+  ],
+}
+
 export const demoWrapUp: WrapUp = {
   day: '2026-06-15',
   show: false,
@@ -1275,11 +1349,13 @@ export const handlers = [
   http.post('/api/season/seen', noContent),
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
+  http.get('/api/kitchen/larder', () => HttpResponse.json(demoLarder)),
   // Nothing waits to be claimed by default, so the album opens on the level; a test that wants a ready project serves
   // demoProjects whole.
   http.get('/api/projects', () => HttpResponse.json(demoProjects.filter(({ complete, claimed }) => !complete || claimed))),
   http.post('/api/projects/:key/claim', () => HttpResponse.json(demoClaim)),
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
+  http.get('/api/almanac/plants', () => HttpResponse.json(demoPlantCards)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),

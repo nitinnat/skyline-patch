@@ -9,9 +9,11 @@ function CloseButton({ label }: { label: string }) {
   return (
     <Drawer.Close
       aria-label={label}
-      className="pressable -mr-1 grid size-11 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-ink-soft"
+      className="pressable group -mr-2 grid size-11 shrink-0 place-items-center text-ink-soft"
     >
-      <CloseIcon size={20} />
+      <span className="grid size-8 place-items-center rounded-full bg-ink/[0.06] transition-colors duration-150 group-hover:bg-ink/10">
+        <CloseIcon size={16} />
+      </span>
     </Drawer.Close>
   )
 }
@@ -34,7 +36,7 @@ export function SheetHeader({
   const wide = useWide()
   if (bar && !wide)
     return (
-      <header className="flex shrink-0 items-center gap-2 px-5 pt-1 pb-3">
+      <header className="flex shrink-0 items-center gap-2 px-5 pt-1 pb-2">
         <Drawer.Title className="sr-only">{title}</Drawer.Title>
         <div className="min-w-0 flex-1">{bar}</div>
         {subtitle}
@@ -43,7 +45,7 @@ export function SheetHeader({
     )
   return (
     <>
-      <header className="flex shrink-0 items-start gap-3.5 px-5 pt-1 pb-3 lg:pt-5 lg:pb-4">
+      <header className="flex shrink-0 items-start gap-3.5 px-5 pt-1 pb-2 lg:pt-5 lg:pb-3">
         {media}
         <div className="grid min-w-0 flex-1 gap-1.5 pt-1">
           <Drawer.Title className="font-display text-[1.375rem] leading-[1.1] font-semibold text-balance lg:text-[1.5rem]">
@@ -283,7 +285,8 @@ export function Sheet({
             <SheetHeader title={title} media={media} subtitle={subtitle} bar={bar} close={close} />
             <Drawer.Content
               className={
-                'grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain px-5 ' +
+                // The top padding keeps the first control's edge and focus ring clear of the scroll clip.
+                'grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain px-5 pt-1 ' +
                 'pb-[calc(1.5rem+env(safe-area-inset-bottom))]'
               }
             >
