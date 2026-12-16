@@ -52,6 +52,7 @@ import { RoundCard, RoundFinish, useRound } from './MorningRound'
 import { useFarmScene } from './useFarmScene'
 import { isOpen, todayJobs, useFolded } from './jobs'
 import { useFurnish } from '../interior/useFurnish'
+import { PantryJars } from '../kitchen/PantryJars'
 import { VisitorHint } from './VisitorHint'
 import { OutsideTag } from '../interior/OutsideTag'
 import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
@@ -819,6 +820,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {!inside && !editing && <LandTags land={farm.land} level={farm.level} />}
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {inside && !arranging && <OutsideTag />}
+      <PantryJars />
       {scene.game === 'ready' && !sheeted && !arranging && <KeyHint />}
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>

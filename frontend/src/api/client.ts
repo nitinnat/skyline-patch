@@ -32,6 +32,7 @@ import type {
   LandscapeTile,
   Larder,
   OnlinePlant,
+  PantryJar,
   Opened,
   PairedDevice,
   PairingCode,
@@ -189,6 +190,7 @@ export const api = {
   getProjects: () => json<Project[]>('/projects'),
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
   getAlmanac: () => json<Almanac>('/almanac'),
+  getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),

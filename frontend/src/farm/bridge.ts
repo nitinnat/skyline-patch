@@ -1,4 +1,4 @@
-import type { CareAction, Celebrated, FarmOut, LogAction, QuestKind, Stage, WeatherNow } from '../api/types'
+import type { CareAction, Celebrated, FarmOut, LogAction, PantryJar, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import type { Spot as FurnishSpot } from '../interior/furniture'
@@ -141,6 +141,9 @@ type Events = {
   'set-arranging': boolean
   'piece-picked': number | null
   'piece-shown': number | null
+  'set-pantry': PantryJar[]
+  'jar-picked': PantryJar
+  'jar-at': { x: number; y: number }
   'reach-at': { label: string; x: number; y: number } | null
   act: null
 }
@@ -234,6 +237,9 @@ const listeners: Listeners = {
   'set-arranging': new Set(),
   'piece-picked': new Set(),
   'piece-shown': new Set(),
+  'set-pantry': new Set(),
+  'jar-picked': new Set(),
+  'jar-at': new Set(),
   'reach-at': new Set(),
   act: new Set(),
 }

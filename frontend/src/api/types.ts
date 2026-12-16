@@ -506,6 +506,18 @@ export interface Almanac {
   seasons: SeasonRecord[]
 }
 
+// A batch made in the kitchen from the larder (epic #565), in the order it was made: what it is called, the method it
+// was made by and what it is kept in, and the colour of what was picked for it.
+export interface PantryJar {
+  id: number
+  name: string
+  method: string
+  vessel: RecipePage['vessel']
+  plant_key: string
+  color: string
+  made_on: string
+}
+
 // A first flower or harvest against the catalogue: its day range from sowing where the sowing day is known, else
 // its months. `later` is only as sure as the log, which comes on or after the day itself.
 export interface PlantTiming {

@@ -45,6 +45,7 @@ FURNITURE = (
     Piece("blanket_chest", "Blanket chest", 140, 14, "floor"),
     Piece("butcher_block", "Butcher block", 160, 15, "floor"),
     Piece("kitchen_stool", "Kitchen stool", 75, 15, "floor"),
+    Piece("pantry_shelf", "Pantry shelves", 150, 15, "floor", 2, 1),
     Piece("wall_shelf", "Wall shelf", 120, 17, "wall"),
     Piece("writing_desk", "Writing desk", 200, 18, "floor", 2, 1),
     Piece("velvet_curtains", "Velvet curtains", 180, 20, "window"),
