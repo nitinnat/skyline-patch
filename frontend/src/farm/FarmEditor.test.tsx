@@ -607,7 +607,7 @@ function serveDecorations(fail = () => false) {
     ),
     http.post<{ id: string }>('/api/farm/decorations/:id/store', ({ params }) => {
       stored(params.id)
-      return HttpResponse.json({ id: Number(params.id), item_key: 'bench', x: null, y: null, turns: 0 })
+      return HttpResponse.json({ id: Number(params.id), item_key: 'bench', x: null, y: null, turns: 0, lit: true })
     }),
   )
   return { placed, stored }

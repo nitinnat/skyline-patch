@@ -3,6 +3,15 @@ import type {
   ActionOut,
   Almanac,
   Hive,
+  Bunch,
+  GatherKind,
+  Pressing,
+  PressedFrame,
+  Workshop,
+  DriedKind,
+  DriedPiece,
+  Drying,
+  Rack,
   Coop,
   EggsCollected,
   HoneyCollected,
@@ -87,6 +96,7 @@ import type {
   TodayOut,
   Town,
   TrialPlantingIn,
+  TrialRecord,
   UndoOut,
   UpgradeHomeOut,
   WaterIn,
@@ -231,6 +241,15 @@ export const api = {
   getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
   getHive: () => json<Hive>('/farm/hive'),
   collectHoney: () => json<HoneyCollected>('/farm/hive/collect', { method: 'POST' }),
+  getWorkshop: () => json<Workshop>('/workshop'),
+  gather: (source_kind: GatherKind, source_id: number) =>
+    json<Bunch>('/workshop/gather', jsonBody('POST', { source_kind, source_id })),
+  press: (bunch_id: number) => json<Pressing>('/workshop/press', jsonBody('POST', { bunch_id })),
+  getRack: () => json<Rack>('/workshop/rack'),
+  hang: (bunch_id: number) => json<Drying>('/workshop/rack/hang', jsonBody('POST', { bunch_id })),
+  makeDried: (kind: DriedKind, drying_ids: number[]) =>
+    json<DriedPiece>('/workshop/rack/make', jsonBody('POST', { kind, drying_ids })),
+  frame: (pressing_ids: number[]) => json<PressedFrame>('/workshop/frames', jsonBody('POST', { pressing_ids })),
   getCoop: () => json<Coop>('/farm/henhouse'),
   collectEggs: () => json<EggsCollected>('/farm/henhouse/collect', { method: 'POST' }),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
@@ -256,6 +275,7 @@ export const api = {
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y, turns }),
   landscape: (kind: string | null, spots: Pick<LandscapeTile, 'x' | 'y' | 'layer'>[]) =>
     send<Landscaped>('POST', '/farm/landscape', { kind, spots }),
+  switchLamp: (id: number, lit: boolean) => send<Decoration>('PATCH', `/farm/decorations/${id}`, { lit }),
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
   bedCrops: () => json<Crop[]>('/beds/crops'),
   plantBed: (id: number, body: PlantingIn) => send<FarmBed>('POST', `/beds/${id}/plantings`, body),
@@ -268,6 +288,10 @@ export const api = {
     await request(`/trials/${id}/plantings`, jsonBody('POST', body))
   },
   clearTrial: (id: number, trialId: number) => remove(`/trials/${id}/plantings/${trialId}`),
+  endTrial: async (id: number, trialId: number) => {
+    await request(`/trials/${id}/plantings/${trialId}/end`, { method: 'POST' })
+  },
+  trialRecords: () => json<TrialRecord[]>('/trials/records'),
   buyPiece: oncePerWish((item_key, request_id) =>
     send<BuyPieceOut>('POST', '/farm/furniture/buy', { item_key, request_id }),
   ),

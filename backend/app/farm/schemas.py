@@ -2,7 +2,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, computed_field
 
 from app.beds.schemas import BedOut
 from app.farm.broods import Phase
@@ -115,6 +115,7 @@ class DecorationOut(Out):
     x: int | None
     y: int | None
     turns: int
+    lit: bool
 
 
 Layer = Literal["ground", "plant", "edge_n", "edge_w"]
@@ -163,6 +164,7 @@ class PieceOut(Out):
     spot: PieceSpot
     w: int
     h: int
+    made: bool
 
 
 class FurnitureOut(Out):
@@ -216,6 +218,8 @@ class FarmOut(Progress):
     furniture: list[FurnitureOut]
     greenhouse: GreenhouseOut
     rooting: list[PropagationOut]
+    door_wreath: bool
+    hung_bunches: int
 
 
 class BuyIn(BaseModel):
@@ -262,6 +266,12 @@ class PlaceIn(BaseModel):
     x: int
     y: int
     turns: int = Field(default=0, ge=0, le=3)
+
+
+class LampIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lit: StrictBool
 
 
 class LandBought(BaseModel):

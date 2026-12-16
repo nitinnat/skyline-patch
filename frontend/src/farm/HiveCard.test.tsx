@@ -30,7 +30,7 @@ const HIVE: Hive = {
   variety: CITRUS,
 }
 
-const placing = (x: number | null) => ({ ...demoFarm, decorations: [{ id: 1, item_key: 'beehive', x, y: x, turns: 0 }] })
+const placing = (x: number | null) => ({ ...demoFarm, decorations: [{ id: 1, item_key: 'beehive', x, y: x, turns: 0, lit: true }] })
 
 const shed = (x: number | null) =>
   render(
