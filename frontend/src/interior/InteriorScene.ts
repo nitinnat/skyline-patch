@@ -14,6 +14,7 @@ import { lies } from '../world/frost'
 import { reducedMotion } from '../world/motion'
 import { pantryJars } from '../kitchen/pantry'
 import { PantryShelves } from '../kitchen/pantryShelves'
+import { RootingJars } from '../kitchen/rootingJars'
 import { type LightTone, lightTone, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
@@ -163,6 +164,7 @@ export class InteriorScene {
   private readonly furnishing: Furnishing
   private readonly pantry: PantryShelves
   private jars = pantryJars()
+  private readonly rooting = new RootingJars(this.finishes)
   private readonly placer: FurnishPlacer
   private arranging = false
   private readonly walker: HeroWalker<InteriorInteraction>
@@ -237,6 +239,7 @@ export class InteriorScene {
     this.furnishing.set(this.placed)
     this.pantry = new PantryShelves(plan, this.finishes)
     this.pantry.set(this.placed, this.jars)
+    this.rooting.set(this.cuttings())
     this.placer = new FurnishPlacer(plan, this.finishes, this.glows, reducedMotion)
     this.plants = new IndoorPlants({
       plan,
@@ -246,7 +249,7 @@ export class InteriorScene {
       screenAt: (at) => this.screenAt(at),
     })
     this.plants.set(farm.indoor_pots, this.taken())
-    this.room.add(this.furnishing.group, this.pantry.group, this.placer.group, this.plants.group)
+    this.room.add(this.furnishing.group, this.pantry.group, this.rooting.group, this.placer.group, this.plants.group)
     this.lamps = this.fixtures.lamps.map(() => new THREE.PointLight(0xffc27a, 0, 7, 1.8))
     this.placeLights()
     const { width, depth } = extent(plan)
@@ -342,6 +345,11 @@ export class InteriorScene {
     this.pantry.set(shown, this.jars)
   }
 
+  // The cuttings rooting on the sill, which only the cottage's kitchen has.
+  private cuttings() {
+    return this.interior.plan.key === 'cottage' ? this.farm.rooting : []
+  }
+
   setPantry(jars: PantryJar[]) {
     this.jars = jars
     this.pantry.set(this.shown(), jars)
@@ -393,6 +401,7 @@ export class InteriorScene {
     this.restock()
     this.placer.refresh(this.roomNow())
     this.showPlaced()
+    this.rooting.set(this.cuttings())
     this.plants.set(farm.indoor_pots, this.taken())
     this.walker.setGround(interiorGround(this.interior.plan, this.plants.blocked, this.stations()))
     this.reach.stale()
@@ -549,6 +558,11 @@ export class InteriorScene {
       this.named = { at: jar.at, until: this.time + LABEL_S }
       bridge.emit('jar-picked', jar.jar)
     }
+    const cutting = this.rooting.pick(this.raycaster.ray)
+    if (cutting) {
+      this.named = { at: cutting.at, until: this.time + LABEL_S }
+      bridge.emit('cutting-picked', cutting.cutting)
+    }
     if (!hit) return
     const { at, pot } = this.meant(hit)
     if (pot && this.faces(pot.at)) return bridge.emit('open-pot', pot.pot.id)
@@ -596,7 +610,7 @@ export class InteriorScene {
   // indoor pot the tap landed on, if it landed on one.
   private meant(floor: THREE.Vector3): { at: Point; pot: PlacedPot | null } {
     const tileOf = ({ x, z }: THREE.Vector3) => ({ x: Math.floor(x), y: Math.floor(z) })
-    const [first] = this.raycaster.intersectObjects([this.walls, this.furnished, this.goods, this.furnishing.group, this.pantry.group, this.plants.group])
+    const [first] = this.raycaster.intersectObjects([this.walls, this.furnished, this.goods, this.furnishing.group, this.pantry.group, this.rooting.group, this.plants.group])
     if (!first || first.point.y <= FLOOR_TOP) return { at: tileOf(floor), pot: null }
     const { x, z } = first.point
     const apart = (from: { x: number; z: number }) => Math.hypot(from.x - x, from.z - z)
@@ -778,6 +792,7 @@ export class InteriorScene {
     this.placer.dispose()
     this.furnishing.dispose()
     this.pantry.dispose()
+    this.rooting.dispose()
     this.room.removeFromParent()
     disposeOwned(this.room)
     for (const material of [...Object.values(this.finishes), ...Object.values(this.glows), this.hedgeMaterial]) material.dispose()
