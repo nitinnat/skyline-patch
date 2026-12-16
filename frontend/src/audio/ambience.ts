@@ -1,14 +1,15 @@
 import type { Condition } from '../api/types'
 import type { Phase } from '../world/sun'
+import type { Chorus, Owl } from './night'
 import { type Bus, noise, noiseBuffer, range, tone, type Voice } from './synth'
 
 export type Scene = 'garden' | 'farm'
-export type Weather = { condition: Condition; wind_mph: number }
+export type Weather = { condition: Condition; wind_mph: number; temperature_f: number | null }
 
-const BEDS: Record<Phase, { wind: number; birds: number; crickets: number }> = {
-  day: { wind: 0.25, birds: 1, crickets: 0 },
-  dusk: { wind: 0.25, birds: 0.25, crickets: 1 },
-  night: { wind: 0.24, birds: 0, crickets: 0.5 },
+const BEDS: Record<Phase, { wind: number; birds: number }> = {
+  day: { wind: 0.25, birds: 1 },
+  dusk: { wind: 0.25, birds: 0.25 },
+  night: { wind: 0.24, birds: 0 },
 }
 
 // rain 0..1, how much of the day, dusk or night bed stays under it (rain drowns crickets and wind), how strongly the
@@ -28,6 +29,7 @@ const WEATHER: Record<Condition, Mood> = {
 }
 
 export const weatherMood = (condition: Condition) => WEATHER[condition]
+export const dry = (condition: Condition) => !WEATHER[condition].rain && !WEATHER[condition].hush
 
 const FADE_IN = 2.5
 const FADE_OUT = 1.5
@@ -132,33 +134,71 @@ function birdCall(v: Voice) {
   } else chirp(v, f * 0.8, f * 1.25, 0.12, peak, pan, range(25, 40))
 }
 
-function cricket(ctx: BaseAudioContext, out: AudioNode, level: number, slow: number) {
-  const osc = ctx.createOscillator()
-  osc.frequency.value = range(4200, 4900)
-  const gate = ctx.createGain()
-  gate.gain.value = 0
-  const panner = ctx.createStereoPanner()
-  panner.pan.value = range(-0.8, 0.8)
-  osc.connect(gate).connect(panner).connect(out)
-  osc.start()
-  const period = range(0.8, 1.3) * slow
+// Snowy tree crickets chirp eight pulses at about 3 kHz (https://songsofinsects.com/crickets/snowy-tree-cricket), all
+// at the one rate the temperature sets.
+function snowyTreeCrickets(ctx: BaseAudioContext, out: AudioNode, voices: number, perMinute: number) {
+  const singers = Array.from({ length: voices }, () => {
+    const osc = ctx.createOscillator()
+    osc.frequency.value = range(2900, 3100)
+    const gate = ctx.createGain()
+    gate.gain.value = 0
+    const panner = ctx.createStereoPanner()
+    panner.pan.value = range(-0.8, 0.8)
+    osc.connect(gate).connect(panner).connect(out)
+    osc.start()
+    return { osc, gate, lag: range(0, 0.03), level: range(0.02, 0.035) }
+  })
   const stop = repeat(
     ctx,
-    () => period + range(-0.05, 0.05),
+    () => 60 / perMinute,
     () => {
-      const at = ctx.currentTime + 0.02
-      for (let i = 0; i < 3; i++) {
-        const start = at + i * 0.045
-        gate.gain.setValueAtTime(0, start)
-        gate.gain.linearRampToValueAtTime(level, start + 0.006)
-        gate.gain.linearRampToValueAtTime(0, start + 0.025)
-      }
+      for (const { gate, lag, level } of singers)
+        for (let i = 0; i < 8; i++) {
+          const start = ctx.currentTime + 0.02 + lag + i * 0.016
+          gate.gain.setValueAtTime(0, start)
+          gate.gain.linearRampToValueAtTime(level, start + 0.004)
+          gate.gain.linearRampToValueAtTime(0, start + 0.012)
+        }
     },
   )
   return () => {
     stop()
-    osc.stop()
+    singers.forEach(({ osc }) => osc.stop())
   }
+}
+
+// The common true katydid's raspy "ka-ty-did", peaking near 3 to 4 kHz (https://orthsoc.org/sina/141a.htm).
+function katydid(ctx: BaseAudioContext, out: AudioNode, wet: AudioNode) {
+  const pan = range(-0.9, 0.9)
+  const freq = range(3000, 4000)
+  return repeat(
+    ctx,
+    () => range(1.1, 2),
+    () => {
+      const at = ctx.currentTime + 0.02
+      const rasps = 2 + Math.floor(Math.random() * 2)
+      for (let i = 0; i < rasps; i++)
+        noise(
+          { ctx, at: at + i * 0.13, pitch: 1, dry: out, wet },
+          { filter: 'bandpass', freq, q: 6, peak: 0.09, attack: 0.008, hold: 0.04, decay: 0.03, pan, wet: 0.2 },
+        )
+    },
+  )
+}
+
+// A great horned owl's low hoots, the second and third shorter (https://www.audubon.org/field-guide/bird/great-horned-owl);
+// an eastern screech-owl's tremulous, descending wail or soft trill (https://www.audubon.org/field-guide/bird/eastern-screech-owl).
+function owlCall(v: Voice, owl: Owl) {
+  const pan = range(-0.6, 0.6)
+  if (owl === 'great_horned_owl') {
+    let at = v.at
+    for (const length of [0.4, 0.15, 0.15, 0.4, 0.4]) {
+      tone({ ...v, at }, { freq: 330, to: 300, peak: 0.07, attack: 0.06, decay: length, pan, wet: 0.7, filter: { type: 'lowpass', freq: 700, q: 0.5 } })
+      at += length + 0.12
+    }
+  } else if (Math.random() < 0.5)
+    tone(v, { freq: 900, to: 560, glide: 1.4, peak: 0.05, attack: 0.1, decay: 1.4, pan, wet: 0.6, vibrato: { rate: 11, depth: 40 } })
+  else tone(v, { freq: 680, peak: 0.04, attack: 0.15, hold: 1.2, decay: 0.6, pan, wet: 0.6, vibrato: { rate: 14, depth: 25 } })
 }
 
 function rain(ctx: BaseAudioContext, out: AudioNode, wet: AudioNode, amount: number) {
@@ -279,7 +319,14 @@ function fader(ctx: BaseAudioContext, out: AudioNode, fadeIn: number, fadeOut: n
   }
 }
 
-export function startBed(ctx: BaseAudioContext, bus: Bus, scene: Scene, phase: Phase, birdChance: () => number) {
+export function startBed(
+  ctx: BaseAudioContext,
+  bus: Bus,
+  scene: Scene,
+  phase: Phase,
+  birdChance: () => number,
+  { snowy, katydids, owls }: Chorus,
+) {
   const bed = BEDS[phase]
   const open = scene === 'farm' ? 1 : 0.6
   const stops: (() => void)[] = []
@@ -294,8 +341,11 @@ export function startBed(ctx: BaseAudioContext, bus: Bus, scene: Scene, phase: P
       }),
     )
   }
-  const crickets = Math.round(bed.crickets * 3 * open)
-  for (let i = 0; i < crickets; i++) stops.push(cricket(ctx, gain, 0.035, phase === 'night' ? 1.4 : 1))
+  const voices = Math.round(3 * open)
+  if (snowy) stops.push(snowyTreeCrickets(ctx, gain, voices, snowy))
+  if (katydids) for (let i = 0; i < voices - 1; i++) stops.push(katydid(ctx, gain, bus.wet))
+  for (const { key, often } of owls)
+    stops.push(repeat(ctx, () => range(25, 70) / often, () => owlCall({ ctx, at: ctx.currentTime + 0.02, pitch: 1, dry: gain, wet: bus.wet }, key)))
   return stop
 }
 
