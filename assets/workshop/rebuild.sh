@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 . assets/tools-image.sh
 docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" "$image" sh -eu -c '
-  if [ "$#" -eq 0 ]; then set -- press frame; fi
+  if [ "$#" -eq 0 ]; then set -- press frame rack; fi
   out=frontend/public/models/workshop
   mkdir -p "$out"
   for key do

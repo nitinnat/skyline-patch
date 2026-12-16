@@ -10,6 +10,10 @@ import type {
   Workshop,
   Coop,
   EggsCollected,
+  DriedKind,
+  DriedPiece,
+  Drying,
+  Rack,
   HoneyCollected,
   AnswerAllOut,
   Area,
@@ -241,6 +245,10 @@ export const api = {
   getCoop: () => json<Coop>('/farm/henhouse'),
   collectEggs: () => json<EggsCollected>('/farm/henhouse/collect', { method: 'POST' }),
   frame: (pressing_ids: number[]) => json<PressedFrame>('/workshop/frames', jsonBody('POST', { pressing_ids })),
+  getRack: () => json<Rack>('/workshop/rack'),
+  hang: (bunch_id: number) => json<Drying>('/workshop/rack/hang', jsonBody('POST', { bunch_id })),
+  makeDried: (kind: DriedKind, drying_ids: number[]) =>
+    json<DriedPiece>('/workshop/rack/make', jsonBody('POST', { kind, drying_ids })),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getLessons: () => json<SeasonLessons>('/almanac/lessons'),
   getPhotos: (filter: PhotoFilter, offset: number) =>

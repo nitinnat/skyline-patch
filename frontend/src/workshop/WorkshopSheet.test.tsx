@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
-import { demoFarm, demoWorkshop, server } from '../test/handlers'
+import { demoFarm, demoRack, demoWorkshop, server } from '../test/handlers'
 import { WorkshopSheet } from './WorkshopSheet'
 
 vi.mock('../components/plantThumbs', () => ({ plantThumb: async () => null, pressedThumb: async () => null }))
@@ -127,4 +127,28 @@ test('a frame hung in the cottage says so', async () => {
   sheet()
 
   expect(await screen.findByText('On the cottage wall')).toBeInTheDocument()
+})
+
+test('a bunch that dries well hung can go on the rack instead of the press', async () => {
+  const hung: unknown[] = []
+  server.use(
+    http.get('/api/workshop/rack', () => HttpResponse.json({ ...demoRack, dries: [3] })),
+    http.post('/api/workshop/rack/hang', async ({ request }) => {
+      hung.push(await request.json())
+      return HttpResponse.json(demoRack.dryings[0], { status: 201 })
+    }),
+  )
+  sheet()
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Hang' }))
+
+  await vi.waitFor(() => expect(hung).toEqual([{ bunch_id: 3 }]))
+  expect(screen.getAllByRole('button', { name: 'Press' })).toHaveLength(1)
+})
+
+test('a bunch that does not dry well has only the press', async () => {
+  sheet()
+
+  await screen.findByRole('region', { name: 'Basket' })
+  expect(screen.queryByRole('button', { name: 'Hang' })).not.toBeInTheDocument()
 })

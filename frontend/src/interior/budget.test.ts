@@ -128,6 +128,7 @@ async function measure(width: number, height: number, level: number, sun: SunPha
     furniture: framed ? [...furnished, ...FRAMED] : pantry ? pantried : full ? furnished : demoFarm.furniture,
     greenhouse: { ...demoFarm.greenhouse, trays: full ? fullTrays : [] },
     rooting: full ? ROOTING : [],
+    hung_bunches: full ? 12 : 0,
   }
   setPantry(pantry ? JARS : [])
   setFrames(framed ? FRAMES : [])
