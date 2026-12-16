@@ -9,21 +9,31 @@ export interface SunPhase {
   night: number
 }
 
-const RAD = Math.PI / 180
-
 const smooth = (e0: number, e1: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - e0) / (e1 - e0)))
   return t * t * (3 - 2 * t)
 }
 
-export function sunPosition(lat: number, lon: number, date: Date) {
-  const n = date.getTime() / 86400000 + 2440587.5 - 2451545
+export const RAD = Math.PI / 180
+
+export const sinceJ2000 = (date: Date) => date.getTime() / 86400000 + 2440587.5 - 2451545
+
+// The sun's ecliptic longitude, right ascension and declination, in radians, `n` days after J2000.
+export function sunCoords(n: number) {
   const meanLongitude = 280.46 + 0.9856474 * n
   const anomaly = (357.528 + 0.9856003 * n) * RAD
   const longitude = (meanLongitude + 1.915 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly)) * RAD
   const obliquity = (23.439 - 0.0000004 * n) * RAD
-  const ascension = Math.atan2(Math.cos(obliquity) * Math.sin(longitude), Math.cos(longitude))
-  const declination = Math.asin(Math.sin(obliquity) * Math.sin(longitude))
+  return {
+    longitude,
+    ascension: Math.atan2(Math.cos(obliquity) * Math.sin(longitude), Math.cos(longitude)),
+    declination: Math.asin(Math.sin(obliquity) * Math.sin(longitude)),
+  }
+}
+
+// The elevation and azimuth, in degrees, of a body at a right ascension and declination seen from a place `n` days after
+// J2000.
+export function horizontal(lat: number, lon: number, n: number, ascension: number, declination: number) {
   const sidereal = (280.46061837 + 360.98564736629 * n + lon) * RAD
   const hour = sidereal - ascension
   const phi = lat * RAD
@@ -35,6 +45,12 @@ export function sunPosition(lat: number, lon: number, date: Date) {
     Math.tan(declination) * Math.cos(phi) - Math.sin(phi) * Math.cos(hour),
   )
   return { elevation: elevation / RAD, azimuth: (azimuth / RAD + 360) % 360 }
+}
+
+export function sunPosition(lat: number, lon: number, date: Date) {
+  const n = sinceJ2000(date)
+  const { ascension, declination } = sunCoords(n)
+  return horizontal(lat, lon, n, ascension, declination)
 }
 
 export function sunPhase(lat: number, lon: number, date: Date): SunPhase {

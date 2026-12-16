@@ -651,6 +651,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             today={today.data}
             now={weather}
             live={live}
+            timezone={garden.timezone}
             choice={choice}
             season={season}
             place={gardenPlace(garden)}
