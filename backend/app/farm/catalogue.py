@@ -114,6 +114,8 @@ PAVILION = tuple(
 LANDMARKS += PAVILION
 SHOP = {item.key: item for item in CATALOGUE}
 ITEMS = SHOP | {landmark.key: landmark for landmark in LANDMARKS}
+# The pieces that light at dusk and that he can switch off and on.
+LAMPS = frozenset({"lantern", "lamp_post", "lantern_trio", "string_lights"})
 
 
 @dataclass(frozen=True)

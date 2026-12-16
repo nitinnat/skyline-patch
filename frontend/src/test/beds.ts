@@ -75,7 +75,7 @@ export function plantedBeds(base: FarmOut, stage: Stage = 'growing'): FarmOut {
       .flatMap((row, y) => [...row].map((_, x) => ({ x, y })))
       .find((spot) => footprint(item, spot).every((tile) => freeForDecoration(farm, tile)))
     if (!at) throw new Error('No room for a bed on this farm.')
-    const decoration = { id: 800 + index, item_key: item.key, x: at.x, y: at.y, turns: 0 }
+    const decoration = { id: 800 + index, item_key: item.key, x: at.x, y: at.y, turns: 0, lit: true }
     const bed: FarmBed = {
       decoration_id: decoration.id, pot_id: 700 + index, area_id: 600 + index, name: 'Vegetable bed', sun: 'S',
       w: item.w, h: item.h, max_w: item.w, max_h: item.h,

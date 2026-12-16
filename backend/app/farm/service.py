@@ -18,6 +18,7 @@ from app.farm.catalogue import (
     CATALOGUE,
     HOME,
     ITEMS,
+    LAMPS,
     LAND,
     LANDMARKS,
     LANDSCAPING,
@@ -420,6 +421,15 @@ async def place_decoration(
         "[place] garden=%s decoration=%s item=%s x=%s y=%s turns=%s",
         garden.id, decoration.id, decoration.item_key, x, y, turns,
     )
+    return decoration
+
+
+async def switch_lamp(session: AsyncSession, garden: Garden, decoration_id: int, lit: bool) -> OwnedDecoration:
+    decoration = await get_decoration(session, garden, decoration_id)
+    if decoration.item_key not in LAMPS:
+        raise HTTPException(409, "Only a lamp switches on and off.")
+    decoration.lit = lit
+    logger.info("[switch_lamp] garden=%s decoration=%s item=%s lit=%s", garden.id, decoration.id, decoration.item_key, lit)
     return decoration
 
 

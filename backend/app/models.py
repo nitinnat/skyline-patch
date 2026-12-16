@@ -327,6 +327,7 @@ class OwnedDecoration(Base):
     x: Mapped[int | None]
     y: Mapped[int | None]
     turns: Mapped[int] = mapped_column(default=0, server_default="0")
+    lit: Mapped[bool] = mapped_column(default=True, server_default=true())
 
 
 class LandPlot(Base):

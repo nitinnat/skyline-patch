@@ -97,6 +97,7 @@ import { changes, edgesBetween, layerOf, priceOf, type Spot, type Stroke, swatch
 import { Landscape } from './landscapeModels'
 import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeStep, lanternLit, playDust, playRaise } from './home'
 import { buildHomestead, doorOf } from './homestead'
+import { isLamp, switchOff } from './lamps'
 import { isAnimated, LivingDecorations, RIM, yawFor } from './living'
 import { buildMeadow, type Detail, overgrowthPlan, wetMeadow } from './meadow'
 import { buildFarmMeadow, type Meadows, NO_MEADOWS } from './meadowPlot'
@@ -958,6 +959,13 @@ export class FarmScene3D implements Surface {
 
   buildingUnder(clientX: number, clientY: number) {
     return this.stage.pick(clientX, clientY, this.buildings) !== null
+  }
+
+  lampUnder(clientX: number, clientY: number) {
+    if (this.editing) return null
+    const picked = this.stage.pick(clientX, clientY, this.pickable)
+    const lamp = picked && this.plan.decorations.find(({ id, key }) => id === picked.userData.decorationId && isLamp(key))
+    return lamp ? { id: lamp.id, lit: lamp.lit } : null
   }
 
   hover(potId: number | null) {
@@ -1942,6 +1950,7 @@ export class FarmScene3D implements Surface {
     )
     const models = shown.filter(({ key }) => !isAnimated(key)).map((planned) => {
       const model = decoration(planned.key, this.glow)
+      if (!planned.lit) switchOff(model, this.glow)
       model.name = planned.key
       model.position.set(planned.x, 0, planned.z)
       model.rotation.y = yawOf(planned.turns)
@@ -1967,7 +1976,7 @@ export class FarmScene3D implements Surface {
 
   // Where the wildlife goes, kept to the yards and a few tiles around them so it lives where the gardener walks:
   // blooming pots, flower beds and meadow flowers, open grass and paths, ground beside the trees, fence posts, just in
-  // front of every lamp, the rims of bird baths, the air over ponds and their banks, the banks of the brook on his own
+  // front of every lit lamp, the rims of bird baths, the air over ponds and their banks, the banks of the brook on his own
   // land, up and over trellis arches, and on the habitat pieces.
   private habitat(): Habitat {
     const { yards } = this.farm.layout
@@ -2029,7 +2038,7 @@ export class FarmScene3D implements Surface {
       perches: this.plan.posts.map(({ x, y }) => ({ x: x + 0.5, y: 0.8, z: y + 0.5 })),
       lamps: [
         ...lamps.map(({ x, y, z }) => ({ x, y, z: z + 0.25 })),
-        ...this.plan.decorations.filter(({ key }) => key === 'lamp_post').map(({ x, z }) => ({ x, y: 2.28, z: z + 0.25 })),
+        ...this.plan.decorations.filter(({ key, lit }) => key === 'lamp_post' && lit).map(({ x, z }) => ({ x, y: 2.28, z: z + 0.25 })),
       ],
       hosts: hostsOf(tops.flatMap(({ pot, at }) => pot.plants.map((plant) => ({ ...plant, at })))),
     }

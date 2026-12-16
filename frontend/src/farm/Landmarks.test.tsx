@@ -6,7 +6,7 @@ import { Landmarks } from './Landmarks'
 
 const earning = (...keys: string[]) => ({
   ...demoFarm,
-  decorations: keys.map((item_key, i) => ({ id: i + 1, item_key, x: null, y: null, turns: 0 })),
+  decorations: keys.map((item_key, i) => ({ id: i + 1, item_key, x: null, y: null, turns: 0, lit: true })),
 })
 
 test('earned landmarks are named and counted, the rest wait as silhouettes', () => {

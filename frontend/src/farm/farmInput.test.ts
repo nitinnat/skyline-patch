@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { bridge } from './bridge'
 import { keyBindings } from '../controls'
 import { rebind } from '../controls/bindings'
-import { createInput, type Drop, forInteract, LONG_PRESS_MS, type Surface, type Thing } from './farmInput'
+import { createInput, type Drop, forInteract, type Lamp, LONG_PRESS_MS, type Surface, type Thing } from './farmInput'
 import { farthestFor, nearestFor } from './follow'
 
 const POT: Thing = { kind: 'pot', id: 7 }
@@ -10,6 +10,8 @@ const BENCH: Thing = { kind: 'decoration', id: 4 }
 const AT_POT = { x: 100, y: 100 }
 const AT_BENCH = { x: 220, y: 100 }
 const AT_GROUND = { x: 300, y: 300 }
+const LAMP: Lamp = { id: 5, lit: true }
+const AT_LAMP = { x: 450, y: 300 }
 
 const STROKE = { kind: 'gravel', spots: [{ x: 3, y: 4, layer: 'ground' as const }] }
 
@@ -19,6 +21,7 @@ function fakeSurface(drop: Drop = { kind: 'moved', thing: POT, x: 2, y: 1 }, bru
     tileUnder: vi.fn(() => ({ x: 3, y: 4 })),
     plantable: vi.fn(() => true),
     buildingUnder: vi.fn(() => false),
+    lampUnder: vi.fn((x: number): Lamp | null => (x > 400 ? LAMP : null)),
     hover: vi.fn(),
     aim: vi.fn(),
     grabPreview: vi.fn(() => preview),
@@ -61,7 +64,8 @@ const heard = (
     | 'open-decoration'
     | 'pot-long-press'
     | 'landscape-stroke'
-    | 'quick-add',
+    | 'quick-add'
+    | 'switch-lamp',
 ) => {
   const listener = vi.fn()
   offs.push(bridge.on(event, listener))
@@ -446,6 +450,25 @@ test('a right-click offers a plant for the tile under it, in Arrange too, and a 
     expect(surface.panMove).toHaveBeenCalledExactlyOnceWith(360, 300)
     expect(surface.panEnd.mock.calls).toEqual([[false], [true]])
   }
+})
+
+test('a right-click or a held finger on a lamp switches it, and offers no plant', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  const switched = heard('switch-lamp')
+  const offered = heard('quick-add')
+  const mouse = { button: 2, pointerType: 'mouse' }
+
+  input.down(pointer('pointerdown', AT_LAMP, mouse))
+  input.up(pointer('pointerup', AT_LAMP, mouse))
+  surface.lampUnder.mockReturnValue({ id: 5, lit: false })
+  input.down(pointer('pointerdown', AT_LAMP))
+  vi.advanceTimersByTime(LONG_PRESS_MS)
+  input.up(pointer('pointerup', AT_LAMP))
+
+  expect(switched.mock.calls).toEqual([[{ id: 5, lit: false }], [{ id: 5, lit: true }]])
+  expect(offered).not.toHaveBeenCalled()
+  expect(surface.tap).not.toHaveBeenCalled()
 })
 
 test('a finger held still on open ground offers a plant there, and says when nothing can grow on it', () => {

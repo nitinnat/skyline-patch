@@ -132,6 +132,7 @@ test.each<[string, string, string, () => Promise<unknown>, unknown, unknown]>([
     { ...placed, x: 8, y: 16, turns: 1 },
   ],
   ['storeDecoration', 'POST', '/api/farm/decorations/2/store', () => api.storeDecoration(2), undefined, stored],
+  ['switchLamp', 'PATCH', '/api/farm/decorations/1', () => api.switchLamp(1, false), { lit: false }, { ...placed, lit: false }],
 ])('%s sends %s %s', async (_name, method, url, call, body, result) => {
   const fetchSpy = vi.spyOn(globalThis, 'fetch')
 
