@@ -15,6 +15,7 @@ from app.hive import models as hive_models  # noqa: F401
 from app.hens import models as hens_models  # noqa: F401
 from app.kitchen import models as kitchen_models  # noqa: F401
 from app.push import models as push_models  # noqa: F401
+from app.plans import models as plan_models  # noqa: F401
 from app.projects import models as project_models  # noqa: F401
 from app.trials import models as trial_models  # noqa: F401
 from app.config import settings

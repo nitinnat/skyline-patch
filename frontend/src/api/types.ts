@@ -1220,6 +1220,27 @@ export interface PlantOutIn {
   h: number
 }
 
+// A crop planned for a block of a bed's squares in a coming season: his intention only, never a plant of the garden's.
+export interface PlanItem {
+  id: number
+  season: string
+  decoration_id: number
+  catalogue_key: string
+  x: number
+  y: number
+  w: number
+  h: number
+  count: number
+}
+
+export type PlanItemIn = Pick<PlanItem, 'decoration_id' | 'catalogue_key' | 'x' | 'y' | 'w' | 'h'>
+
+// The seasons open to plan, the one under way first, each by the day it starts.
+export interface Plans {
+  seasons: { key: string; starts: string }[]
+  items: PlanItem[]
+}
+
 export interface PlantingIn {
   catalogue_key: string
   x: number

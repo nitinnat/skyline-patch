@@ -59,6 +59,9 @@ import type {
   PlantCards,
   PlantChanged,
   PlantCreate,
+  PlanItem,
+  PlanItemIn,
+  Plans,
   PlantingIn,
   PlantOutIn,
   PlantingItem,
@@ -257,6 +260,9 @@ export const api = {
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
   bedCrops: () => json<Crop[]>('/beds/crops'),
   plantBed: (id: number, body: PlantingIn) => send<FarmBed>('POST', `/beds/${id}/plantings`, body),
+  plans: () => json<Plans>('/plans'),
+  planItem: (season: string, body: PlanItemIn) => send<PlanItem>('POST', `/plans/${season}/items`, body),
+  unplanItem: (id: number) => remove(`/plans/items/${id}`),
   trialPlants: (q: string) => json<Crop[]>(`/trials/plants?${new URLSearchParams({ q })}`),
   startTrials: async (id: number) => {
     await request(`/trials/${id}`, { method: 'PUT' })
