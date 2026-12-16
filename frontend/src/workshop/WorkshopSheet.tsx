@@ -11,6 +11,7 @@ import { Button, ErrorText } from '../components/ui'
 import { dayWords } from '../garden/Journal'
 import { DryingRack } from './DryingRack'
 import { PressedPlate } from './PressedPlate'
+import { WorkshopCandles } from './WorkshopCandles'
 
 const heading =
   'flex items-center gap-3 text-xs font-extrabold tracking-wide text-ink-soft uppercase after:h-px after:flex-1 after:bg-line'
@@ -172,7 +173,7 @@ export function WorkshopSheet({ onClose, onCover }: { onClose: () => void; onCov
           <StageIcon stage="blooming" size={26} />
         </SheetIcon>
       }
-      subtitle={<span className="text-sm font-bold text-ink-soft">Flowers from the farm, pressed and dried</span>}
+      subtitle={<span className="text-sm font-bold text-ink-soft">Flowers pressed and dried, candles poured from the hive's wax</span>}
       snap
       onClose={onClose}
       onCover={onCover}
@@ -254,6 +255,7 @@ export function WorkshopSheet({ onClose, onCover }: { onClose: () => void; onCov
         </section>
       )}
       <DryingRack />
+      <WorkshopCandles />
       {workshop.isSuccess && (
         <p className="text-xs text-pretty text-ink-soft">
           In a press, flowers dry flat in two to four weeks; the farm's press takes {workshop.data.press_days} days.{' '}

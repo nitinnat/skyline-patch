@@ -3,7 +3,7 @@ import { keep } from '../world/shared'
 import type { Glow } from './farmModels'
 
 // The pieces that light at dusk and that he can switch off and on.
-export const LAMPS = ['lantern', 'lamp_post', 'lantern_trio', 'string_lights'] as const
+export const LAMPS = ['lantern', 'lamp_post', 'lantern_trio', 'string_lights', 'beeswax_candles'] as const
 export const isLamp = (key: string) => LAMPS.some((lamp) => lamp === key)
 
 // A switched-off lamp's glass: smoky, lit only by what is around it.

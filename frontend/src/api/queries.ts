@@ -21,6 +21,7 @@ export const keys = {
   almanac: ['almanac'],
   hive: ['hive'],
   workshop: ['workshop'],
+  candles: ['workshop', 'candles'],
   rack: ['workshop', 'rack'],
   coop: ['coop'],
   restoration: ['restoration'],
@@ -78,6 +79,7 @@ export const useRestoration = () => useQuery({ queryKey: keys.restoration, query
 export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.getFirsts })
 export const useHive = () => useQuery({ queryKey: keys.hive, queryFn: api.getHive })
 export const useWorkshop = () => useQuery({ queryKey: keys.workshop, queryFn: api.getWorkshop })
+export const useCandles = () => useQuery({ queryKey: keys.candles, queryFn: api.getCandles })
 export const useRack = () => useQuery({ queryKey: keys.rack, queryFn: api.getRack })
 export const useCoop = () => useQuery({ queryKey: keys.coop, queryFn: api.getCoop })
 export const useYearBooks = () => useQuery({ queryKey: keys.yearBooks, queryFn: api.getYearBooks })

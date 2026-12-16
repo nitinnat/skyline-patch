@@ -1289,6 +1289,7 @@ export interface FarmOut extends Progress {
   indoor_pots: IndoorPot[]
   catalogue: CatalogueItem[]
   landmarks: Landmark[]
+  made: CatalogueItem[]
   decorations: Decoration[]
   beds: FarmBed[]
   home_level: number
@@ -1548,6 +1549,25 @@ export interface Workshop {
   pressings: Pressing[]
   frames: PressedFrame[]
   press_days: number
+  source: string
+}
+
+// A beeswax candle poured at the bench: curing until `ready_on`, then set out as the farm piece `decoration_id`.
+export interface Candle {
+  id: number
+  poured_on: string
+  ready_on: string
+  ready: boolean
+  decoration_id: number | null
+}
+
+// The wax of every jar of honey he has collected, `wax_per_pound` of its weight, less what his candles took.
+export interface Candles {
+  jars: number
+  wax_oz: number
+  candle_oz: number
+  wax_per_pound: number
+  candles: Candle[]
   source: string
 }
 
