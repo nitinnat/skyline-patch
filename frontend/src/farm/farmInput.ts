@@ -4,6 +4,7 @@ import { bridge, type CellRect } from './bridge'
 import { HOLD_MS, isTap, TAP_SLOP } from './edit'
 import type { Direction, Point } from './grid'
 import type { Stroke } from './landscape'
+import type { GatherSpot } from '../workshop/gather'
 
 export const LONG_PRESS_MS = 400
 // A pinch zooms by the fingers' spread ratio softened by `gain`: a short spread from fingers close together is a step in,
@@ -13,6 +14,9 @@ const PINCH = { gain: 0.8, step: Math.log(1.15) }
 
 // What a press can pick up: a pot anywhere, and a placed decoration in Arrange.
 export type Thing = { kind: 'pot' | 'decoration'; id: number }
+
+// A placed lamp piece outside Arrange, and whether it is switched on.
+export type Lamp = { id: number; lit: boolean }
 
 export type Drop =
   | { kind: 'moved'; thing: Thing; x: number; y: number }
@@ -25,7 +29,9 @@ export interface Surface {
   tileUnder(x: number, y: number): Point | null
   plantable(tile: Point): boolean
   visitorUnder(x: number, y: number): { slot: number; key: string } | null
+  gatherUnder(x: number, y: number): GatherSpot | null
   buildingUnder(x: number, y: number): boolean
+  lampUnder(x: number, y: number): Lamp | null
   hover(potId: number | null): void
   aim(x: number, y: number): void
   grabPreview(x: number, y: number): boolean
@@ -170,11 +176,12 @@ export function createInput(surface: Surface, editing = false) {
     return true
   }
 
-  // Held still on a pot outside Arrange, the press becomes a lift: the scene goes into Arrange itself, tells the page,
-  // and the same finger or button keeps dragging the pot.
+  // Held still on a pot outside Arrange, the press offers to gather from a pot in flower; on any other pot it becomes a
+  // lift: the scene goes into Arrange itself, tells the page, and the same finger or button keeps dragging the pot.
   const longPress = (id: number, thing: Thing, x: number, y: number) => {
     if (gesture.kind !== 'press' || gesture.id !== id || editing || thing.kind !== 'pot') return false
     gesture = IDLE
+    if (offerGather(x, y)) return false
     editing = true
     leave()
     surface.enterEdit()
@@ -192,11 +199,21 @@ export function createInput(surface: Surface, editing = false) {
       bridge.emit('move-pot-refused', { potId: thing.id, reason: drop.reason })
     if (drop.kind === 'refused' && thing.kind === 'decoration') bridge.emit('move-decoration-refused', thing.id)
   }
-  // A right-click, or a finger held still on open ground outside Arrange, offers to watch a visitor there, or else a
-  // plant for that spot.
+  // A right-click or long press on a pot in flower, or on a sown meadow in bloom, offers to gather flowers there.
+  function offerGather(x: number, y: number) {
+    const spot = surface.gatherUnder(x, y)
+    if (spot) bridge.emit('gather-offer', { ...spot, x, y })
+    return spot !== null
+  }
+
+  // A right-click, or a finger held still outside Arrange, offers to watch a visitor there, switches the lamp under it
+  // off or on, offers to gather where something is in flower, and on open ground offers a plant for that spot.
   const quickAdd = (x: number, y: number) => {
     const visitor = surface.visitorUnder(x, y)
     if (visitor) return bridge.emit('visitor-menu', { ...visitor, x, y })
+    const lamp = surface.lampUnder(x, y)
+    if (lamp) return bridge.emit('switch-lamp', { id: lamp.id, lit: !lamp.lit })
+    if (!editing && offerGather(x, y)) return
     const tile = surface.tileUnder(x, y)
     if (tile) bridge.emit('quick-add', { tile, x, y, fits: surface.plantable(tile) })
   }

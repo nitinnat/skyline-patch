@@ -7,6 +7,7 @@ import { DIETS, genusOf } from '../world/hosts'
 import { sketchesOf } from '../world/sketches'
 import { type Body, drewIt, hint, type Visitor, VISITORS } from '../world/visitors'
 import { yardAt } from './edit'
+import { QuietCountCard } from './QuietCount'
 import { SeenForRealForm, SeenForRealMark } from './SeenForReal'
 import { SketchStrip } from './Sketches'
 import { WhenToLook } from './WhenToLook'
@@ -242,6 +243,7 @@ export function FieldGuidePage({
             )}
           </div>
         )}
+        <QuietCountCard onReal={() => setLogging(true)} />
       </div>
       {SHELVES.map(({ label, bodies, noun }) => {
         const shelf = VISITORS.filter(({ body }) => bodies.includes(body))

@@ -49,6 +49,7 @@ export interface PlannedDecoration {
   key: string
   tile: Point
   turns: number
+  lit: boolean
   x: number
   z: number
 }
@@ -194,8 +195,8 @@ export function planFarm(farm: FarmOut): FarmPlan {
       const middle = { x: pot.tile_x + pot.w / 2, z: pot.tile_y + pot.h / 2 }
       return { pot, ...middle, bed: beds.some((yard) => inside(yard, at)), mark: markOf(pot) }
     }),
-    decorations: owned(farm).flatMap(({ decoration: { id, item_key, x, y, turns }, item }) =>
-      x === null || y === null ? [] : [{ id, key: item_key, tile: { x, y }, turns, ...middleOf(item, { x, y }, turns) }],
+    decorations: owned(farm).flatMap(({ decoration: { id, item_key, x, y, turns, lit }, item }) =>
+      x === null || y === null ? [] : [{ id, key: item_key, tile: { x, y }, turns, lit, ...middleOf(item, { x, y }, turns) }],
     ),
   }
   rows.forEach((row, y) =>

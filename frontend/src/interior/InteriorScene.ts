@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { FarmOut, PantryJar, WeatherNow } from '../api/types'
+import type { FarmOut, PantryJar, PressedFrame, WeatherNow } from '../api/types'
 import { bridge, type FurnishMode, type ScreenBox, type ViewInset } from '../farm/bridge'
 import { isTap, TAP_SLOP } from '../farm/edit'
 import { disposeOwned, merged } from '../farm/farmModels'
@@ -13,6 +13,7 @@ import { playLevelBurst, type Stage, type Theatre } from '../world'
 import { frostFor, type Ground as Underfoot, lies, setFrost } from '../world/frost'
 import { reducedMotion } from '../world/motion'
 import { pantryJars } from '../kitchen/pantry'
+import { FramePictures, pressedFrames } from '../workshop/framePictures'
 import { PantryShelves } from '../kitchen/pantryShelves'
 import { RootingJars } from '../kitchen/rootingJars'
 import { type LightTone, lightTone, worldLook } from '../world/palette'
@@ -164,6 +165,8 @@ export class InteriorScene {
   private readonly furnishing: Furnishing
   private readonly pantry: PantryShelves
   private jars = pantryJars()
+  private readonly pictures: FramePictures
+  private frames = pressedFrames()
   private readonly rooting = new RootingJars(this.finishes)
   private readonly placer: FurnishPlacer
   private arranging = false
@@ -239,6 +242,8 @@ export class InteriorScene {
     this.furnishing.set(this.placed)
     this.pantry = new PantryShelves(plan, this.finishes)
     this.pantry.set(this.placed, this.jars)
+    this.pictures = new FramePictures(plan)
+    this.pictures.set(this.placed, this.frames)
     this.rooting.set(this.cuttings())
     this.placer = new FurnishPlacer(plan, this.finishes, this.glows, reducedMotion)
     this.plants = new IndoorPlants({
@@ -249,7 +254,7 @@ export class InteriorScene {
       screenAt: (at) => this.screenAt(at),
     })
     this.plants.set(farm.indoor_pots, this.taken())
-    this.room.add(this.furnishing.group, this.pantry.group, this.rooting.group, this.placer.group, this.plants.group)
+    this.room.add(this.furnishing.group, this.pantry.group, this.pictures.group, this.rooting.group, this.placer.group, this.plants.group)
     this.lamps = this.fixtures.lamps.map(() => new THREE.PointLight(0xffc27a, 0, 7, 1.8))
     this.placeLights()
     const { width, depth } = extent(plan)
@@ -338,11 +343,12 @@ export class InteriorScene {
     return this.placed.filter(({ id }) => id !== this.placer.hidden)
   }
 
-  // The placed pieces drawn, and the pantry's jars on whichever of them are pantry shelves.
+  // The placed pieces drawn, the pantry's jars on whichever of them are pantry shelves, and the pressings in the frames.
   private showPlaced() {
     const shown = this.shown()
     this.furnishing.set(shown)
     this.pantry.set(shown, this.jars)
+    this.pictures.set(shown, this.frames)
   }
 
   // The cuttings rooting on the sill, which only the cottage's kitchen has.
@@ -353,6 +359,11 @@ export class InteriorScene {
   setPantry(jars: PantryJar[]) {
     this.jars = jars
     this.pantry.set(this.shown(), jars)
+  }
+
+  setFrames(frames: PressedFrame[]) {
+    this.frames = frames
+    this.pictures.set(this.shown(), frames)
   }
 
   private roomNow(): Room {
@@ -795,6 +806,7 @@ export class InteriorScene {
     this.placer.dispose()
     this.furnishing.dispose()
     this.pantry.dispose()
+    this.pictures.dispose()
     this.rooting.dispose()
     this.room.removeFromParent()
     disposeOwned(this.room)
@@ -889,6 +901,7 @@ export function startInterior(
     bridge.on('walk-out', () => scene.walkOut()),
     bridge.on('act', () => scene.act()),
     bridge.on('set-pantry', (jars) => scene.setPantry(jars)),
+    bridge.on('set-frames', (frames) => scene.setFrames(frames)),
   ]
   return () => {
     offs.forEach((off) => off())

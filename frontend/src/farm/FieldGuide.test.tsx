@@ -248,3 +248,13 @@ test('a visitor met says when to look for each act that keeps a real hour or wea
   expect(within(cardinal).getByRole('link', { name: 'Dawn song' })).toHaveAttribute('href', 'https://www.nationalgeographic.com/animals/article/birds-dawn-chorus')
   expect(page.getByText('Monarch').closest('li')).toHaveTextContent('Basking: chilly, dry, sunny mornings.')
 })
+
+test('the quiet count sits in the guide, and counting in the real garden opens Seen for real', async () => {
+  const user = userEvent.setup()
+  const page = guide()
+
+  const count = within(page.getByRole('region', { name: 'A quiet count' }))
+  await user.click(count.getByRole('button', { name: 'Count in the real garden too' }))
+
+  expect(page.getByRole('form', { name: 'Seen for real' })).toBeInTheDocument()
+})

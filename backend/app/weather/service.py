@@ -20,7 +20,9 @@ logger = logging.getLogger(__name__)
 
 STALE_AFTER = timedelta(hours=3)
 RETRY_AFTER = timedelta(minutes=10)
-REFRESHED = ("temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "weather_code", "fetched_at")
+REFRESHED = (
+    "temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "weather_code", "wind_dir_deg", "fetched_at",
+)
 # The quests and the growth model read this far ahead; only the days ahead read the whole forecast.
 QUEST_DAYS_AHEAD = 3
 OUTLOOK_DAYS = FORECAST_DAYS - 1
@@ -74,7 +76,7 @@ async def stored_days(
     rows = await session.execute(
         select(
             WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph,
-            WeatherDay.weather_code,
+            WeatherDay.weather_code, WeatherDay.wind_dir_deg,
         )
         .where(WeatherDay.garden_id == garden.id, WeatherDay.day.between(since, until), *where)
         .order_by(WeatherDay.day)
