@@ -100,6 +100,12 @@ LANDMARKS = (
     Landmark("milestone", "Settler's milestone", 0, 0, False, project="settled_in"),
 )
 LANDMARK_FOR = {landmark.project: landmark for landmark in LANDMARKS}
+# The Garden Year's pavilion: one piece, built up a stage for each season with a seasonal project claimed.
+PAVILION = tuple(
+    Landmark(f"pavilion_{stage}", name, 0, 0, False, 3, 3, project="garden_year")
+    for stage, name in enumerate(("Pavilion footings", "Pavilion frame", "Roofed pavilion", "Garden pavilion"), 1)
+)
+LANDMARKS += PAVILION
 SHOP = {item.key: item for item in CATALOGUE}
 ITEMS = SHOP | {landmark.key: landmark for landmark in LANDMARKS}
 

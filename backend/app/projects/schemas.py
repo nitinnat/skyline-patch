@@ -29,3 +29,14 @@ class ProjectOut(BaseModel):
 
 class ClaimOut(Paid):
     project: ProjectOut
+
+
+class SeasonKept(BaseModel):
+    season: Season
+    kept_on: date | None
+
+
+# The pavilion stands at `stage`, one for each season kept.
+class GardenYearOut(BaseModel):
+    stage: int
+    seasons: list[SeasonKept]

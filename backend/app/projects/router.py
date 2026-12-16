@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_now, get_session
 from app.models import Garden
-from app.projects.schemas import ClaimOut, ProjectOut
-from app.projects.service import claim_project, list_projects
+from app.projects.schemas import ClaimOut, GardenYearOut, ProjectOut
+from app.projects.service import claim_project, garden_year, list_projects
 
 router = APIRouter(prefix="/projects")
 
@@ -19,6 +19,14 @@ async def read_projects(
     now: datetime = Depends(get_now),
 ) -> list[ProjectOut]:
     return await list_projects(session, garden, now)
+
+
+@router.get("/year", response_model=GardenYearOut)
+async def read_garden_year(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+) -> GardenYearOut:
+    return await garden_year(session, garden)
 
 
 @router.post("/{key}/claim", response_model=ClaimOut)

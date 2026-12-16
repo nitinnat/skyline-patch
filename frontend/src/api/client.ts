@@ -22,6 +22,7 @@ import type {
   Garden,
   GardenCreate,
   GardenPatch,
+  GardenYear,
   Harvests,
   HistoryEntry,
   Journal,
@@ -175,6 +176,7 @@ export const api = {
   markSeasonSeen: (season: string) => request('/season/seen', jsonBody('POST', { season })),
   getHarvests: () => json<Harvests>('/harvests'),
   getProjects: () => json<Project[]>('/projects'),
+  getGardenYear: () => json<GardenYear>('/projects/year'),
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),

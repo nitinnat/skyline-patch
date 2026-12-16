@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { serveDecor } from '../test/decor'
 import { SHADOW_ONLY } from '../world/light'
-import { DECOR, decoration, LANDMARKS, loadDecorModels } from './decorModels'
+import { DECOR, decoration, LANDMARKS, loadDecorModels, PAVILION } from './decorModels'
 import { builtDecoration, disposeOwned, Glow, TINT } from './farmModels'
 import { builtFurniture, type FurnitureKey, furnitureModel } from './furnitureModels'
 import { animatedModel, isAnimated } from './living'
@@ -104,6 +104,18 @@ test.each(LANDMARKS)('the landmark %s is authored, stands on its one tile and dr
   for (const axis of ['x', 'z'] as const) expect(Math.max(-box.min[axis], box.max[axis]), axis).toBeLessThanOrEqual(0.5)
   expect(box.min.y).toBeGreaterThan(-0.05)
   expect(meshes(authored).filter((mesh) => mesh.castShadow).map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
+})
+
+test.each(PAVILION)('the pavilion stage %s is authored, stands on its 3 by 3 tiles and draws within the budget', async (key) => {
+  await loadDecorModels()
+  const authored = decoration(key, new Glow())
+
+  const { calls, view } = cost(authored)
+  const box = new THREE.Box3().setFromObject(authored)
+  expect(calls).toBeLessThanOrEqual(3)
+  expect(view).toBeLessThanOrEqual(8000)
+  for (const axis of ['x', 'z'] as const) expect(Math.max(-box.min[axis], box.max[axis]), axis).toBeLessThanOrEqual(1.5)
+  expect(box.min.y).toBeGreaterThan(-0.05)
 })
 
 test.each(LIVING)('the authored $key stands where the code-built one did and costs no more to draw', async ({ key, built: build, drawn }) => {
@@ -236,6 +248,6 @@ test('a piece whose file failed is asked for again by the next load, and is auth
   expect(authored()).toBe(false)
   await fresh.loadDecorModels()
 
-  expect(asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/decor/'))).toEqual([...DECOR, ...LANDMARKS].map((key) => `models/decor/${key}.glb`).concat(`models/decor/${first}.glb`))
+  expect(asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/decor/'))).toEqual([...DECOR, ...LANDMARKS, ...PAVILION].map((key) => `models/decor/${key}.glb`).concat(`models/decor/${first}.glb`))
   expect(authored()).toBe(true)
 })

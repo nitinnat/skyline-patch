@@ -606,6 +606,30 @@ function vegetableBed(columns: number, rows: number) {
   )
 }
 
+// The Garden Year's pavilion at each of its stages: footings and deck, then posts, roof and the finished rails.
+const pavilion = (stage: number) => (
+  <>
+    <path d="M3.5 20.3h2.5v1.4H3.5zM10.8 20.3h2.4v1.4h-2.4zM18 20.3h2.5v1.4H18z" fill="#a9a49a" stroke="#6f695f" />
+    {stage >= 2 && <path d="M5 18.5V9.8M19 18.5V9.8M4 9.8h16" stroke="#9a6d44" strokeWidth="1.8" />}
+    {stage >= 3 && (
+      <>
+        <path d="M1.8 11L12 3.2 22.2 11z" fill="#6f7f62" stroke="#4a5640" />
+        <path d="M7 9.8L12 6l5 3.8z" fill="#e8dcc2" stroke="#6b4a2c" />
+      </>
+    )}
+    {stage === 4 && (
+      <>
+        <path d="M5 14.5h14M8 14.5v4M10.7 14.5v4M13.3 14.5v4M16 14.5v4" stroke="#9a6d44" />
+        <circle cx="12" cy="12.3" r="1.1" fill="#ffd97a" stroke="#3b3a3e" />
+        <circle cx="4.2" cy="13" r="1" fill="#c0392b" />
+        <circle cx="19.8" cy="15" r="1" fill="#c0392b" />
+      </>
+    )}
+    <path d="M3 18.3h18v2H3z" fill="#b08458" stroke="#6b4a2c" />
+    {stage === 1 && <path d="M7.5 16.6h9v1.7h-9z" fill="#9a6d44" stroke="#6b4a2c" />}
+  </>
+)
+
 const DECORATIONS: Record<string, ReactNode> = {
   veg_bed_4x4: vegetableBed(2, 2),
   veg_bed_4x8: vegetableBed(4, 2),
@@ -755,6 +779,10 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M10 16v2M12 16v2M14 16v2" stroke="#7d6a4f" />
     </>
   ),
+  pavilion_1: pavilion(1),
+  pavilion_2: pavilion(2),
+  pavilion_3: pavilion(3),
+  pavilion_4: pavilion(4),
   well: (
     <>
       <path d="M4 9l8-5.5L20 9z" fill="#b5523a" stroke="#6e3122" />
