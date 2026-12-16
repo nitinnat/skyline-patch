@@ -1,4 +1,4 @@
-import type { CareAction, Celebrated, FarmOut, QuestKind, Stage, WeatherNow } from '../api/types'
+import type { CareAction, Celebrated, FarmOut, LogAction, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import type { Spot as FurnishSpot } from '../interior/furniture'
@@ -6,6 +6,9 @@ import type { InteriorKey } from '../interior/plan'
 import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
 import type { Stroke, Tool } from './landscape'
+
+// An answer's care at its pots, which an undo takes back.
+export type Answered = { potIds: number[]; care: LogAction }
 
 export interface ViewInset {
   left: number
@@ -76,7 +79,7 @@ type Events = {
   'visit-landed': { potId: number; at: Spot | null }
   'visits-pending': boolean
   'resolve-visits': null
-  'answers-undone': number[]
+  'answers-undone': Answered
   'round-to': number[]
   'round-next': number
   'round-at': number

@@ -135,13 +135,15 @@ test('in front of a pot he stands clear of its side and level with its front, ne
   }
 })
 
-test("an undo takes back the visits to its pots, and a round's stops stay", () => {
+test("an undo takes back its own visits to its pots, and other answers' visits and a round's stops stay", () => {
   const visits = [
     { potId: 1, kind: 'water' as const, care: 'watered' as const },
     { potId: 2, kind: 'stop' as const },
     { potId: 2, kind: 'protect' as const, care: 'sheltered' as const },
     { potId: 3, kind: 'water' as const, care: 'watered' as const },
+    { potId: 1, kind: 'protect' as const, care: 'sheltered' as const },
   ]
 
-  expect(withdrawn(visits, [1, 2])).toEqual([visits[1], visits[3]])
+  expect(withdrawn(visits, { potIds: [1, 2], care: 'watered' })).toEqual(visits.slice(1))
+  expect(withdrawn(visits, { potIds: [1, 2], care: 'sheltered' })).toEqual(visits.slice(0, 2).concat(visits[3]))
 })

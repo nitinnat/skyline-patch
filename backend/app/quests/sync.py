@@ -209,9 +209,9 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
     is rewritten from the latest facts, so it never quotes the morning's figures beside the afternoon's, and a quest
     drafted before an update to the rules takes their new wording. A quest that expired because its plant
     was removed is retargeted to the plant the rules now pick, so the slot it holds is not lost for the day. If an
-    undo had reopened it after it paid, a Look in now asks about another plant and pays again; a pot's quest asks
-    for the same care of the same pot and stays paid. A paid quest keeps its reward when it is reworded or
-    retargeted, so the reward of a paid quest is always what it paid.
+    undo had reopened it after it paid, it stays paid whatever it now asks about: a quest row pays at most once a
+    day. A paid quest keeps its reward when it is reworded or retargeted, so the reward of a paid quest is always
+    what it paid.
 
     An open Water quest stays payable all day, even when a forecast later in the day gives the pot a Rest marker:
     it was asked for in the morning, and withdrawing a reward the owner may already be acting on would feel like a
@@ -246,7 +246,6 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
         todays_moves.where(Quest.status == QuestStatus.expired, asked, Quest.plant_id.not_in(removed))
         .values(status=QuestStatus.open)
     )
-    kept_paid = and_(Quest.paid, or_(Quest.status == QuestStatus.open, Quest.kind != QuestKind.look_in))
     written = []
     for keys, where in SLOTS:
         rows = [
@@ -263,8 +262,7 @@ async def sync_quests(session: AsyncSession, garden: Garden, now: datetime, http
                     set_={
                         **{name: upsert.excluded[name] for name in RETARGETED},
                         "status": QuestStatus.open,
-                        "reward_coins": case((kept_paid, Quest.reward_coins), else_=upsert.excluded.reward_coins),
-                        "paid": kept_paid,
+                        "reward_coins": case((Quest.paid, Quest.reward_coins), else_=upsert.excluded.reward_coins),
                     },
                     where=or_(
                         and_(Quest.status == QuestStatus.expired, Quest.plant_id.in_(removed)),

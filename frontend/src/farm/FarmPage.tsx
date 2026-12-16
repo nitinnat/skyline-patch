@@ -24,7 +24,7 @@ import { gardenDay, previewSeason, type Season, seasonNow } from '../world/seaso
 import { sunPhase } from '../world/sun'
 import { type AlbumTab, AlbumSheet } from './Album'
 import { useAnswerBeat } from './beat'
-import { bridge, type PlaceMode } from './bridge'
+import { type Answered, bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, headerGap, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
 import { LandCard, LandSheet } from './LandSheet'
@@ -357,8 +357,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const open = today.data && todayJobs(today.data.quests, folded).filter(isOpen).length
   const events = {
     onToast: show,
-    onPaid: (pots: number[], from: Element | null) => {
-      beat.paid({ id: performance.now(), pots, from: centreOf(from) })
+    onPaid: ({ potIds, care }: Answered, from: Element | null) => {
+      beat.paid({ id: performance.now(), pots: potIds, care, from: centreOf(from) })
       if (scene.game !== 'ready') released()
     },
   }

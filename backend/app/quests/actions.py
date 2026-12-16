@@ -4,7 +4,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import ColumnElement, Row, Select, and_, delete, func, literal, or_, select, tuple_, update
+from sqlalchemy import ColumnElement, Row, Select, and_, case, delete, func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -45,6 +45,7 @@ UNDONE = (
     "Undone. The quests are open again, and their coins stay yours.",
 )
 NOTE_KEPT = " Your note is kept."
+ALREADY_UNDONE = "That was already undone."
 MOIST = "Logged. The soil was probably still moist, so no coins this time."
 UNASKED = "Logged. No quest asked for this, so no coins this time."
 WATERED_ON = "Logged as watered {}."
@@ -355,25 +356,37 @@ async def answer_quest(
 Later = aliased(CareLog)
 
 
-def superseded() -> ColumnElement[bool]:
-    """A later entry of the same pot about the same fact, an answer or a cover put on by hand: undoing the earlier
-    one would put back what the later one replaced. Later by when the care was done, so a watering logged now for an
-    earlier day, which replaces no pot fact, does not stand in front of today's."""
-    same = or_(*(and_(CareLog.action.in_(fact), Later.action.in_(fact)) for fact in FACTS))
-    later = tuple_(Later.created_at, Later.id) > tuple_(CareLog.created_at, CareLog.id)
-    return select(Later.id).where(Later.pot_id == CareLog.pot_id, later, same).exists()
-
-
 def day_start(garden: Garden, now: datetime) -> datetime:
     zone = ZoneInfo(garden.timezone)
     return datetime.combine(now.astimezone(zone).date(), time(), zone)
 
 
-def undoable(garden: Garden, now: datetime) -> ColumnElement[bool]:
-    """Whether `undo_answers` would take back a care log row now, with its `AnswerUndo` outer-joined."""
-    return func.coalesce(
-        and_(AnswerUndo.answered_at >= day_start(garden, now), AnswerUndo.undone_at.is_(None), ~superseded()), False
+def superseded(start: datetime) -> ColumnElement[bool]:
+    """A later entry of the same pot about the same fact, an answer or a cover put on by hand: undoing the earlier
+    one would put back what the later one replaced. Later means written later, which the pot lock every entry takes
+    orders by id, and done today: a watering logged for an earlier day replaces no pot fact, so it neither stands in
+    front of another entry nor behind one."""
+    same = or_(*(and_(CareLog.action.in_(fact), Later.action.in_(fact)) for fact in FACTS))
+    later = and_(Later.id > CareLog.id, Later.created_at >= start)
+    return select(Later.id).where(Later.pot_id == CareLog.pot_id, later, same).exists()
+
+
+def refusal(garden: Garden, now: datetime) -> ColumnElement[str | None]:
+    """Why `undo_answers` would refuse to take back a care log row now, or None, with its `AnswerUndo` outer-joined."""
+    start = day_start(garden, now)
+    other_day = select(Quest.id).where(Quest.id == CareLog.quest_id, Quest.day != garden_today(garden.timezone, now))
+    live = select(Pot.id).where(Pot.id == CareLog.pot_id, Pot.removed_at.is_(None))
+    return case(
+        (AnswerUndo.log_id.is_(None), "That entry can't be undone."),
+        (AnswerUndo.undone_at.is_not(None), ALREADY_UNDONE),
+        (or_(AnswerUndo.answered_at < start, other_day.exists()), "Only today's answers can be undone."),
+        (~live.exists(), "This pot has been removed."),
+        (superseded(start), "A later entry for this pot replaced it, so it can no longer be undone."),
     )
+
+
+def undoable(garden: Garden, now: datetime) -> ColumnElement[bool]:
+    return refusal(garden, now).is_(None)
 
 
 async def can_undo(session: AsyncSession, garden: Garden, log_id: int, now: datetime) -> bool:
@@ -395,7 +408,6 @@ async def undo_answers(session: AsyncSession, garden: Garden, log_ids: Sequence[
     wanted = CareLog.garden_id == garden.id, CareLog.id.in_(log_ids)
     pot_ids = set(await session.scalars(select(CareLog.pot_id).where(*wanted, CareLog.pot_id.is_not(None))))
     await lock_pots(session, list(pot_ids))
-    live = set(await session.scalars(select(Pot.id).where(Pot.id.in_(pot_ids), Pot.removed_at.is_(None))))
     logs = {log.id: log for log in await session.scalars(select(CareLog).where(*wanted))}
     # A plant that was looked at gets its last look back below. It is locked here, before any quest, as the lock
     # order has it: the plant may have moved to a pot this request does not hold.
@@ -407,9 +419,9 @@ async def undo_answers(session: AsyncSession, garden: Garden, log_ids: Sequence[
             select(AnswerUndo).where(AnswerUndo.garden_id == garden.id, AnswerUndo.log_id.in_(log_ids))
         )
     }
-    replaced = set(await session.scalars(select(CareLog.id).where(*wanted, superseded())))
     today = garden_today(garden.timezone, now)
-    start = day_start(garden, now)
+    refusals = select(CareLog.id, refusal(garden, now)).outerjoin(AnswerUndo, AnswerUndo.log_id == CareLog.id)
+    refused = dict((await session.execute(refusals.where(*wanted))).all())
     answered = Quest.id.in_([log.quest_id for log in logs.values() if log.quest_id])
     await lock_quests(session, answered)
     quests = {
@@ -417,20 +429,10 @@ async def undo_answers(session: AsyncSession, garden: Garden, log_ids: Sequence[
         for quest in await session.scalars(select(Quest).where(answered).execution_options(populate_existing=True))
     }
     for log_id in log_ids:
-        log, undo = logs.get(log_id), undos.get(log_id)
-        if undo is None and log is None:
+        if log_id not in refused and log_id not in undos:
             raise HTTPException(404, "Entry not found.")
-        if undo is None:
-            raise HTTPException(409, "That entry can't be undone.")
-        if undo.undone_at is not None:
-            raise HTTPException(409, "That was already undone.")
-        quest = quests.get(log.quest_id)
-        if undo.answered_at < start or (quest is not None and quest.day != today):
-            raise HTTPException(409, "Only today's answers can be undone.")
-        if log.pot_id not in live:
-            raise HTTPException(409, "This pot has been removed.")
-        if log_id in replaced:
-            raise HTTPException(409, "A later entry for this pot replaced it, so it can no longer be undone.")
+        if (reason := refused.get(log_id, ALREADY_UNDONE)) is not None:
+            raise HTTPException(409, reason)
     for log_id in log_ids:
         log, undo = logs[log_id], undos[log_id]
         if (quest := quests.get(log.quest_id)) is not None:

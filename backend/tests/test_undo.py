@@ -4,7 +4,9 @@ import asyncio
 from datetime import timedelta
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.garden import router as garden_router
 from app.models import AnswerUndo, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind
@@ -53,6 +55,20 @@ async def state(client, session) -> dict:
         for entry in (await client.get(f"/api/pots/{pot_id}/history")).json()
     ] for pot_id, *_ in rows["pots"]}
     return {**rows, "today": today, "histories": histories, "journal": (await client.get("/api/plants/1/journal")).json()}
+
+
+async def assert_can_undo_agrees(client, session, now) -> None:
+    """Every History entry's `can_undo` is what `undo_answers` does with it, tried and rolled back."""
+    for entry in (await client.get("/api/pots/1/history")).json():
+        async with AsyncSession(session.bind) as dry:
+            try:
+                await actions.undo_answers(dry, await dry.get_one(Garden, 1), [entry["id"]], now)
+            except HTTPException:
+                undone = False
+            else:
+                undone = True
+            await dry.rollback()
+        assert undone is entry["can_undo"], entry
 
 
 async def water_on_a_quest(client, session, set_weather):
@@ -305,6 +321,19 @@ async def test_an_answer_for_a_pot_since_removed_cannot_be_undone(client, sessio
     r = await undo(client, answered["log_id"])
 
     assert (r.status_code, r.json()["detail"]) == (409, "This pot has been removed.")
+    assert await actions.can_undo(session, await session.get_one(Garden, 1), answered["log_id"], DEFAULT_NOW) is False
+
+
+async def test_an_answer_to_a_quest_of_another_day_cannot_be_undone(client, session, plant):
+    await client.get("/api/today")
+    answered = (await water(client)).json()
+    await session.execute(update(Quest).values(day=DEFAULT_NOW.date() - timedelta(days=1)))
+    await session.commit()
+
+    r = await undo(client, answered["log_id"])
+
+    assert (r.status_code, r.json()["detail"]) == (409, "Only today's answers can be undone.")
+    assert [entry["can_undo"] for entry in (await client.get("/api/pots/1/history")).json()] == [False]
 
 
 async def test_watering_them_all_is_undone_as_one(client, session, tender_pots):
@@ -488,14 +517,39 @@ async def test_a_watering_logged_for_yesterday_does_not_block_undoing_todays(cli
 
     yesterday = (await water(client, on="2026-01-14")).json()
 
-    assert (today["can_undo"], yesterday["can_undo"]) == (True, False)
-    assert (await undo(client, yesterday["log_id"])).status_code == 409
+    assert (today["can_undo"], yesterday["can_undo"]) == (True, True)
+    await assert_can_undo_agrees(client, session, DEFAULT_NOW + timedelta(minutes=5))
     assert (await undo(client, today["log_id"])).status_code == 200
     assert await session.scalar(select(Pot.interval_factor)) == 1.0
     assert (await undo(client, yesterday["log_id"])).status_code == 200
 
 
-async def test_a_retargeted_look_in_pays_for_its_new_plant(client, session, plant, other_pot):
+async def test_a_watering_logged_for_an_earlier_day_is_not_blocked_by_a_later_days_watering(client, session, pot, plant):
+    await planted_days_ago(session, 10)
+    await add_log(session, pot, LogAction.watered, timedelta(days=2))
+
+    answered = (await water(client, on="2026-01-12")).json()
+
+    assert answered["can_undo"] is True
+    await assert_can_undo_agrees(client, session, DEFAULT_NOW)
+    assert (await undo(client, answered["log_id"])).status_code == 200
+    assert [entry["id"] for entry in (await client.get("/api/pots/1/history")).json()] == [1]
+
+
+async def test_an_entry_written_later_on_a_device_whose_clock_is_behind_still_replaces_an_answer(
+    client, session, plant, frosty_http, set_now
+):
+    set_now(DEFAULT_NOW + timedelta(seconds=1))
+    answered = (await complete(client, (await open_quest(client, "protect"))["id"], "done")).json()
+    set_now(DEFAULT_NOW)
+    await client.patch("/api/pots/1", json={"sheltered": False})
+
+    assert [entry["can_undo"] for entry in (await client.get("/api/pots/1/history")).json()] == [False, False]
+    await assert_can_undo_agrees(client, session, DEFAULT_NOW)
+    assert (await undo(client, answered["log_id"])).status_code == 409
+
+
+async def test_a_retargeted_look_in_stays_paid(client, session, plant, other_pot):
     await client.post(f"/api/pots/{other_pot.id}/plants", json={"name": "mint", "stage": "growing"})
     look = await open_quest(client, "look_in")
     answered = (await complete(client, look["id"], "looks_good")).json()
@@ -505,9 +559,25 @@ async def test_a_retargeted_look_in_pays_for_its_new_plant(client, session, plan
     moved = await open_quest(client, "look_in")
     again = (await complete(client, moved["id"], "looks_good")).json()
 
-    assert (moved["id"], moved["plant_id"], moved["reward_coins"]) == (look["id"], 2, 5)
-    assert again["coins_earned"] == 5
-    assert await balance(session) == (10, 10)
+    assert (moved["id"], moved["plant_id"], moved["reward_coins"]) == (look["id"], 2, 0)
+    assert (again["coins_earned"], again["message"]) == (0, PAID_EARLIER)
+    assert await balance(session) == (5, 5)
+
+
+async def test_answering_undoing_and_removing_the_plant_over_and_over_pays_the_look_in_once(
+    client, session, tender_pots
+):
+    earned = []
+    for _ in tender_pots:
+        look = await open_quest(client, "look_in")
+        answered = (await complete(client, look["id"], "looks_good")).json()
+        earned.append(answered["coins_earned"])
+        assert (await undo(client, answered["log_id"])).status_code == 200
+        await client.delete(f"/api/plants/{look['plant_id']}", params={"reason": "removed"})
+
+    assert earned == [5, 0, 0]
+    assert await balance(session) == (5, 5)
+    assert (await client.get("/api/wrap-up")).json()["coins_earned"] == 5
 
 
 async def test_a_retargeted_pot_quest_stays_paid(client, session, pot, plant, frosty_http):

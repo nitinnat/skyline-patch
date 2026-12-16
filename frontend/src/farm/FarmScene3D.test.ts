@@ -943,7 +943,7 @@ test('sheltering them all covers each pot in turn in walking order, then the coi
   const { landed, covered } = landings(ids)
   const beats = landed.reduce(
     (state, { potId, at }) => beatReducer(state, { type: 'landed', potId, at }),
-    beatReducer([], { type: 'paid', id: 1, pots: ids, from: button }),
+    beatReducer([], { type: 'paid', id: 1, pots: ids, care: 'watered', from: button }),
   )
 
   expect(ids).toEqual([1, 2, 3, 6])
@@ -967,7 +967,7 @@ test('an undo stops him short of the undone pots: no splash, no landing, and he 
   scene.visit(first.id, 'water', 'watered')
   scene.visit(second.id, 'water', 'watered')
   run(scene, 0.5)
-  scene.withdrawVisits([first.id, second.id])
+  scene.withdrawVisits({ potIds: [first.id, second.id], care: 'watered' })
   run(scene, 30)
 
   expect(splash).not.toHaveBeenCalled()
@@ -983,10 +983,23 @@ test('an undo of one pot leaves the visit to the other to play out', () => {
   scene.visit(first.id, 'water', 'watered')
   scene.visit(second.id, 'water', 'watered')
   run(scene, 0.5)
-  scene.withdrawVisits([first.id])
+  scene.withdrawVisits({ potIds: [first.id], care: 'watered' })
   run(scene, 30)
 
   expect(splash.mock.calls).toEqual([[second.id]])
+})
+
+test("an undo at a pot leaves another answer's visit there to play out", () => {
+  const { scene } = mount()
+  const splash = vi.spyOn(scene, 'splash')
+
+  scene.visit(first.id, 'water', 'watered')
+  scene.visit(first.id, 'protect', 'sheltered')
+  run(scene, 0.5)
+  scene.withdrawVisits({ potIds: [first.id], care: 'sheltered' })
+  run(scene, 30)
+
+  expect(splash.mock.calls).toEqual([[first.id]])
 })
 
 test('cancelled visits land at once, but a pot whose can has already tipped does not land twice', () => {

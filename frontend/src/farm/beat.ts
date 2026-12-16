@@ -1,22 +1,23 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
-import type { FarmOut } from '../api/types'
+import type { FarmOut, LogAction } from '../api/types'
 import { TICK_MS } from '../components/CoinCounter'
 import { play } from '../components/sound'
+import type { Answered } from './bridge'
 
 export type Spot = { x: number; y: number }
 
 // The answer beat: paid coins wait for the hero's visits to land at their pots, fly from the last one to the counter,
 // and the counter and the level ring hold the old values until they arrive.
 export type Beat =
-  | { id: number; pots: number[]; phase: 'waiting'; from: Spot | null }
+  | { id: number; pots: number[]; care: LogAction; phase: 'waiting'; from: Spot | null }
   | { id: number; phase: 'flying' | 'settling'; from: Spot }
 
 export type BeatAction =
-  | { type: 'paid'; id: number; pots: number[]; from: Spot | null }
+  | { type: 'paid'; id: number; pots: number[]; care: LogAction; from: Spot | null }
   | { type: 'landed'; potId: number; at: Spot | null }
   | { type: 'released' }
   | { type: 'arrived' | 'done'; id: number }
-  | { type: 'withdrawn'; pots: number[] }
+  | ({ type: 'withdrawn' } & Answered)
 
 const fly = ({ id, from }: Beat, at: Spot | null): Beat[] => {
   const start = at ?? from
@@ -33,7 +34,7 @@ export const holding = (beats: Beat[]) => beats.some(({ phase }) => phase !== 's
 export function beatReducer(beats: Beat[], action: BeatAction): Beat[] {
   switch (action.type) {
     case 'paid':
-      return [...beats, { id: action.id, pots: action.pots, phase: 'waiting', from: action.from }]
+      return [...beats, { id: action.id, pots: action.pots, care: action.care, phase: 'waiting', from: action.from }]
     case 'landed': {
       const at = beats.findIndex((beat) => beat.phase === 'waiting' && beat.pots.includes(action.potId))
       return beats.flatMap((beat, index) =>
@@ -48,24 +49,24 @@ export function beatReducer(beats: Beat[], action: BeatAction): Beat[] {
       return beats.filter(({ id }) => id !== action.id)
     case 'withdrawn':
       return beats.flatMap((beat): Beat[] => {
-        if (beat.phase !== 'waiting') return [beat]
-        const pots = beat.pots.filter((id) => !action.pots.includes(id))
+        if (beat.phase !== 'waiting' || beat.care !== action.care) return [beat]
+        const pots = beat.pots.filter((id) => !action.potIds.includes(id))
         return pots.length ? [{ ...beat, pots }] : []
       })
   }
 }
 
 // The farm as the header shows it: coins tick up once the last flight arrives, and the ring fills as they finish. An
-// undone answer's coins stay but are not celebrated: its waiting flight is dropped and the counter shows the balance
-// at once, `settled` changing so it does not count up.
+// undone answer's coins stay but are not celebrated: its waiting flight is dropped, and when no other answer's coins
+// are still on their way the counter shows the balance at once, `settled` changing so it does not count up.
 export function useAnswerBeat(farm: FarmOut) {
   const [beats, dispatch] = useReducer(beatReducer, [])
   const [held, setHeld] = useState<FarmOut | null>(null)
   const [settled, setSettled] = useState(0)
   const holds = holding(beats)
-  const latest = useRef({ farm, holds })
+  const latest = useRef({ farm, holds, beats })
   useEffect(() => {
-    latest.current = { farm, holds }
+    latest.current = { farm, holds, beats }
   })
   useEffect(() => {
     if (holds || !held) return
@@ -78,7 +79,7 @@ export function useAnswerBeat(farm: FarmOut) {
     coins: holds && held ? held.coins : farm.coins,
     progress: held ?? farm,
     settled,
-    paid: useCallback((beat: { id: number; pots: number[]; from: Spot | null }) => {
+    paid: useCallback((beat: { id: number; pots: number[]; care: LogAction; from: Spot | null }) => {
       setHeld((current) => (current && latest.current.holds ? current : latest.current.farm))
       dispatch({ type: 'paid', ...beat })
     }, []),
@@ -89,8 +90,10 @@ export function useAnswerBeat(farm: FarmOut) {
       dispatch({ type: 'arrived', id })
     }, []),
     done: useCallback((id: number) => dispatch({ type: 'done', id }), []),
-    withdraw: useCallback((pots: number[]) => {
-      dispatch({ type: 'withdrawn', pots })
+    withdraw: useCallback((undone: Answered) => {
+      const action: BeatAction = { type: 'withdrawn', ...undone }
+      dispatch(action)
+      if (holding(beatReducer(latest.current.beats, action))) return
       setHeld(null)
       setSettled((n) => n + 1)
     }, []),

@@ -1038,7 +1038,7 @@ test('undoing them all while he is still on his way drops his visits and shows t
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
 
   expect(await screen.findByText('Undone. The quests are open again, and their coins stay yours.')).toBeInTheDocument()
-  expect(undone).toHaveBeenCalledExactlyOnceWith([TOMATO, ROSEMARY])
+  expect(undone).toHaveBeenCalledExactlyOnceWith({ potIds: [TOMATO, ROSEMARY], care: 'sheltered' })
   expect(screen.getByText('150 coins')).toBeInTheDocument()
   expect(shown()).toBe('150')
   act(() => bridge.emit('visits-pending', false))

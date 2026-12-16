@@ -33,7 +33,7 @@ import type { SeasonNow } from '../world/season'
 import { letGo } from '../world/shared'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { CLEAR, windEast } from '../world/weatherModel'
-import { bridge, type CellRect, type PlaceMode, type SkyGap, type ViewInset } from './bridge'
+import { type Answered, bridge, type CellRect, type PlaceMode, type SkyGap, type ViewInset } from './bridge'
 import { FARM_BUDGET } from './budget'
 import {
   cellIn,
@@ -1270,10 +1270,10 @@ export class FarmScene3D implements Surface {
 
   // Answers at these pots were undone: their visits still to come are dropped, and one he is on stops where he is
   // unless its effect has landed, so no water or cloche plays on a pot whose quest is open again.
-  withdrawVisits(potIds: number[]) {
-    this.visits = withdrawn(this.visits, potIds)
+  withdrawVisits(undone: Answered) {
+    this.visits = withdrawn(this.visits, undone)
     const { visiting } = this
-    if (visiting && this.unlanded()[0] === visiting.visit && !withdrawn([visiting.visit], potIds).length) {
+    if (visiting && this.unlanded()[0] === visiting.visit && !withdrawn([visiting.visit], undone).length) {
       this.walker.stop()
       this.overlay.walkTo(undefined)
       this.nextVisit()
@@ -2198,7 +2198,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     bridge.on('quest-answered', ({ potId, kind, care }) => scene.visit(potId, kind, care)),
     bridge.on('quests-answered', ({ potIds, kind, care }) => scene.visitAll(potIds, kind, care)),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
-    bridge.on('answers-undone', (potIds) => scene.withdrawVisits(potIds)),
+    bridge.on('answers-undone', (undone) => scene.withdrawVisits(undone)),
     bridge.on('round-to', (potIds) => scene.stopAt(potIds)),
     bridge.on('round-end', () => scene.endRound()),
     bridge.on('celebrate', () => scene.celebrate()),

@@ -19,7 +19,7 @@ import { CoinIcon, FruitIcon, LeafIcon, MARK_TINTS, MarkIcon } from '../componen
 import { useSheetDip } from '../components/Sheet'
 import { buzz, play } from '../components/sound'
 import { Button, Confirm, ErrorText } from '../components/ui'
-import { bridge } from '../farm/bridge'
+import { type Answered, bridge } from '../farm/bridge'
 import { milestoneLine, milestones } from '../farm/milestones'
 import { useSavePostcard } from '../farm/Postcards'
 import type { Mark } from '../labels'
@@ -56,11 +56,11 @@ export const lookCloser = {
 }
 
 // The care log entries an answer added, which its Undo takes back, and the pots it was about.
-export type Undoable = { logIds: number[]; potIds: number[] }
+export type Undoable = Answered & { logIds: number[] }
 
 export interface CareEvents {
   onToast: (message: string, coins?: number, undo?: Undoable) => void
-  onPaid: (potIds: number[], from: Element | null) => void
+  onPaid: (answered: Answered, from: Element | null) => void
 }
 
 const SOUNDS: Partial<Record<QuestKind, 'water' | 'look' | 'shelter'>> = {
@@ -120,7 +120,7 @@ function rewarded(
   visit: () => void,
 ) {
   if (coins_earned) {
-    onPaid(potIds, from)
+    onPaid({ potIds, care: undo.care }, from)
     dip()
   }
   visit()
@@ -144,7 +144,7 @@ export function useCare(potId: number, events: CareEvents, onLogged?: (logId: nu
       buzz(10)
     },
     onSuccess: (result, { answer, from, kind }) => {
-      const undo = { logIds: result.can_undo ? [result.log_id] : [], potIds: [potId] }
+      const undo = { logIds: result.can_undo ? [result.log_id] : [], potIds: [potId], care: answer.care }
       rewarded(result, undo, [potId], from, events, dip, () =>
         bridge.emit('quest-answered', { potId, kind, care: answer.care }),
       )
@@ -181,7 +181,11 @@ export function useAnswerAll(kind: Grouped, events: CareEvents) {
     onSuccess: (result, { from }) => {
       const potIds = result.answered.map(({ pot_id }) => pot_id)
       const undoable = result.answered.filter(({ result }) => result.can_undo)
-      const undo = { logIds: undoable.map(({ result }) => result.log_id), potIds: undoable.map(({ pot_id }) => pot_id) }
+      const undo = {
+        logIds: undoable.map(({ result }) => result.log_id),
+        potIds: undoable.map(({ pot_id }) => pot_id),
+        care,
+      }
       rewarded(result, undo, potIds, from, events, dip, () => bridge.emit('quests-answered', { potIds, kind, care }))
       return Promise.all([
         invalidateCoinsAndQuests(client),
@@ -204,8 +208,8 @@ export function useUndo(onToast: CareEvents['onToast'], onFail?: (message: strin
       play('tap')
       buzz(10)
     },
-    onSuccess: ({ message }, { potIds }) => {
-      bridge.emit('answers-undone', potIds)
+    onSuccess: ({ message }, { potIds, care }) => {
+      bridge.emit('answers-undone', { potIds, care })
       onToast(message)
     },
     onError: (error) => {

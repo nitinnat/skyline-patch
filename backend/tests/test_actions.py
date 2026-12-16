@@ -934,7 +934,7 @@ async def test_an_earlier_watering_answers_today_s_quest_and_pays_it_once(client
 
     assert first == action(1, 10, 10, "Nice work. +10 coins.")
     assert again == action(1, 0, 10, "Logged.")
-    assert other == action(2, 0, 10, "Logged as watered on Monday.", can_undo=False)
+    assert other == action(2, 0, 10, "Logged as watered on Monday.")
     assert await coins(session) == 10
     assert await logs(session) == [(LogAction.watered, 1, None, 1, None), (LogAction.watered, 1, None, None, None)]
     assert await factor(session) == 1.0
@@ -946,7 +946,7 @@ async def test_an_unasked_watering_for_an_earlier_day_pays_nothing_and_says_the_
 
     r = (await water(client, on="2026-01-14")).json()
 
-    assert r == action(2, 0, 10, "Logged as watered yesterday.", can_undo=False)
+    assert r == action(2, 0, 10, "Logged as watered yesterday.")
     assert await factor(session) == 1.0
 
 
@@ -957,7 +957,7 @@ async def test_a_day_already_watered_is_not_logged_again(client, session, plant,
     tuesday = (await water(client, on="2026-01-13")).json()
 
     assert r == action(1, 0, 0, "Logged.", can_undo=False)
-    assert tuesday == action(2, 0, 0, "Logged as watered on Tuesday.", can_undo=False)
+    assert tuesday == action(2, 0, 0, "Logged as watered on Tuesday.")
     assert await factor(session) == 1.0
 
 
