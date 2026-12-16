@@ -5,8 +5,9 @@ from mathutils import Matrix, Vector
 from kit import Piece, lit, mix, rgb
 
 # A stone sundial: two dressed steps, a turned column with a moulded capital, and a bronze dial plate set into its top,
-# its hours cut round a ring and its gnomon standing up towards the north (-z) so its shadow, the game's own, tells the
-# time. The plate has gone brown with a green bloom of verdigris in the hour cuts; moss creeps along the lower step.
+# its hours cut round a ring and its gnomon standing up towards the north (-z) so its shadow tells the time: the
+# `Dial` the game turns and stretches with the sun, a thin wedge a unit long towards +z from the gnomon's foot. The
+# plate has gone brown with a green bloom of verdigris in the hour cuts; moss creeps along the lower step.
 STONE = rgb(0xa39a88)
 PALE = rgb(0xb4ab98)
 BRONZE = rgb(0x8a6a42)
@@ -39,6 +40,8 @@ for k in range(12):
     dial.face([inner + across, inner - across, outer - across, outer + across], [mix(CUT, GREEN, .35)] * 4, weather=False)
 blade = [(-.11, 0), (.11, 0), (.11, GNOMON), (.085, GNOMON), (-.1, .012)]
 dial.slab(blade, .012, (0, TOP, 0), lit(BRONZE, 1.05), Matrix.Rotation(pi / 2, 4, "Y"), bevel=.002, shade=(.85, 1.15))
+dial.surface([Vector((.032, TOP + .001, 0)), Vector((-.032, TOP + .001, 0)), Vector((0, TOP + .001, 1))], [(0, 1, 2)], [lit(BRONZE, .5)] * 3, "Dial",
+             weather=False)
 
 # Moss along the lower step, and two tufts at its corners.
 for x, z, size in ((.22, .2, .04), (-.2, .14, .03), (-.21, -.22, .035)):

@@ -4,7 +4,17 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { Garden, Plant, PlantCreate, PlantingItem, Pot, PotCreate, PotPatch, ProfileSummary } from '../api/types'
+import type {
+  Garden,
+  Plant,
+  PlantCreate,
+  PlantingItem,
+  Pot,
+  PotCreate,
+  PotPatch,
+  ProfileSummary,
+  PropagationLog,
+} from '../api/types'
 import App from '../App'
 import { demoCatalogue, demoGarden, demoOnline, server } from '../test/handlers'
 import { bridge, type CellRect } from './bridge'
@@ -245,6 +255,32 @@ test('with an empty search box the plants added most recently come first', async
     expect(calls).toEqual([
       ['pot', '1', { x: 1, y: 0, w: 1, h: 1, size: 'M', plant: { catalogue_key: 'rosemary', stage: 'growing' } }],
     ]),
+  )
+})
+
+test('a new pot can grow from a logged cutting, which names its parent', async () => {
+  const garden = serveGarden()
+  const calls = servePlanting(garden)
+  const basil = demoGarden.areas[0].pots[0].plants[0]
+  const cutting: PropagationLog = {
+    log_id: 7,
+    method: 'cutting',
+    on: '2026-05-04',
+    plant: { ...basil.profile, id: basil.id, name: 'Basil', variety: 'Genovese', growing: true },
+  }
+  server.use(http.get('/api/propagations', () => HttpResponse.json([cutting])))
+  const { user } = await editFarm()
+
+  const picker = await openPicker(user)
+  const grown = within(await picker.findByRole('list', { name: 'Grown from your plants' }))
+  const row = grown.getByRole('button', { name: /^A cutting of Basil/ })
+  expect(within(row).getByText('Genovese · May 4, 2026')).toBeInTheDocument()
+  await user.click(row)
+  expect(picker.getByText('Grown from: A cutting of Basil, May 4, 2026. Its journal will name its parent.')).toBeInTheDocument()
+  await user.click(picker.getByRole('button', { name: 'Plant it' }))
+
+  await waitFor(() =>
+    expect(calls).toEqual([['pot', '1', { x: 1, y: 0, w: 1, h: 1, size: 'M', plant: { from_log: 7, stage: 'growing' } }]]),
   )
 })
 

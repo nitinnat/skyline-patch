@@ -1,10 +1,11 @@
-import type { CareAction, Celebrated, FarmOut, LogAction, PantryJar, QuestKind, Stage, WeatherNow } from '../api/types'
+import type { Brood, CareAction, Celebrated, DueFirst, FarmOut, LogAction, PantryJar, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import type { Spot as FurnishSpot } from '../interior/furniture'
 import type { InteriorKey } from '../interior/plan'
 import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
+import type { Meadows } from './meadowPlot'
 import type { Stroke, Tool } from './landscape'
 
 // An answer's care at its pots, which an undo takes back.
@@ -98,12 +99,16 @@ type Events = {
   'show-growth': { potId: number; plantId: number }
   'offer-plant': { potId: number; plantId: number }
   'show-milestone': { potId: number; plantId: number; milestone: Celebrated }
+  'show-first': DueFirst['kind']
   'growth-at': { x: number; y: number }
   'home-at': { x: number; y: number }
   'set-sightings': string[]
+  'set-meadows': Meadows
   'visitor-met': { key: string; name: string; slot: number }
   'visitors-about': string[]
-  'visitor-laid': { key: string; plant: string }
+  'visitor-laid': { key: string; plant: string; plantId: number }
+  'set-broods': Brood[]
+  'brood-emerged': { key: string; plant: string }
   'show-visitor': number
   'hold-home': null
   'show-upgrade': number
@@ -195,12 +200,16 @@ const listeners: Listeners = {
   'show-growth': new Set(),
   'offer-plant': new Set(),
   'show-milestone': new Set(),
+  'show-first': new Set(),
   'growth-at': new Set(),
   'home-at': new Set(),
   'set-sightings': new Set(),
+  'set-meadows': new Set(),
   'visitor-met': new Set(),
   'visitors-about': new Set(),
   'visitor-laid': new Set(),
+  'set-broods': new Set(),
+  'brood-emerged': new Set(),
   'show-visitor': new Set(),
   'hold-home': new Set(),
   'show-upgrade': new Set(),

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../.."
 . assets/tools-image.sh
 docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" "$image" sh -eu -c '
   if [ "$#" -eq 0 ]; then
-    set -- hedge edging flower_border box_shrub flowering_shrub conifer ornamental_tree
+    set -- hedge edging flower_border box_shrub flowering_shrub conifer ornamental_tree lookout_bench mown_edge
   fi
   out=frontend/public/models/landscaping
   mkdir -p "$out"

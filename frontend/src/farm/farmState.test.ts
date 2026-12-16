@@ -48,6 +48,10 @@ test('the cottage door opens the Home tab of the shop', () => {
   expect(run([{ type: 'interact', interaction: { kind: 'home' } }]).overlay).toEqual({ kind: 'shop', tab: 'home' })
 })
 
+test('the almanac on the window seat opens the Almanac tab of the album', () => {
+  expect(run([{ type: 'interact', interaction: { kind: 'almanac' } }]).overlay).toEqual({ kind: 'album', tab: 'almanac' })
+})
+
 test('stepping off a door closes the shop or shed, never a sheet', () => {
   const offDoor = { type: 'interact', interaction: null } as const
 
@@ -55,6 +59,7 @@ test('stepping off a door closes the shop or shed, never a sheet', () => {
   expect(run([{ type: 'interact', interaction: { kind: 'home' } }, offDoor]).overlay).toEqual({ kind: 'none' })
   expect(run([{ type: 'interact', interaction: { kind: 'larder' } }]).overlay).toEqual({ kind: 'larder' })
   expect(run([{ type: 'interact', interaction: { kind: 'larder' } }, offDoor]).overlay).toEqual({ kind: 'none' })
+  expect(run([{ type: 'interact', interaction: { kind: 'hive' } }, offDoor]).overlay).toEqual({ kind: 'hive' })
   expect(run([{ type: 'open', overlay: { kind: 'pot', id: 4 } }, offDoor]).overlay).toEqual({ kind: 'pot', id: 4 })
   expect(run([{ type: 'open', overlay: { kind: 'weather' } }, offDoor]).overlay).toEqual({ kind: 'weather' })
 })

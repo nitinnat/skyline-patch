@@ -57,7 +57,7 @@ test('a shade lover is kept out of strong sun, and a seedling of unknown light i
 
 test('beds with a free block for one plant come first, and a full one or one too tight for a sprawler has no room', () => {
   const bed = (id: number, w: number, h: number, plantings: FarmBed['plantings'] = []): FarmBed => ({
-    decoration_id: id, pot_id: id, area_id: id, name: `Bed ${id}`, sun: 'S', w, h, max_w: w, max_h: h, plantings,
+    decoration_id: id, pot_id: id, area_id: id, name: `Bed ${id}`, sun: 'S', w, h, max_w: w, max_h: h, plantings, trial: null,
   })
   const planted = { plant_id: 1, x: 0, y: 0, w: 2, h: 2, count: 4, sown_on: '2026-01-01', planted_out_on: null }
   const beds = [bed(1, 2, 2, [planted]), bed(2, 4, 4, [planted]), bed(3, 2, 2)]

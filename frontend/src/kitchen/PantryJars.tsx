@@ -17,7 +17,7 @@ export function PantryJars() {
   }, [data])
   useEffect(() => bridge.on('jar-picked', setNamed), [])
   return named ? (
-    <WorldLabel key={named.id} follow="jar-at" icon={<FruitIcon size={16} />} detail={madeOn(named.made_on)} onDone={() => setNamed(null)}>
+    <WorldLabel key={named.id} follow="jar-at" icon={<FruitIcon size={16} />} detail={named.made_real ? `${madeOn(named.made_on)}, made for real too` : madeOn(named.made_on)} onDone={() => setNamed(null)}>
       {named.name}
     </WorldLabel>
   ) : null

@@ -2,8 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
-import { invalidateCoinsAndQuests } from '../api/queries'
-import type { CataloguePlant, Crop, FarmBed, Greenhouse, Sowing, SowingPhase, TodayOut, TodayPlant, Tray } from '../api/types'
+import { invalidateCoinsAndQuests, keys, useSeedTin } from '../api/queries'
+import type { CataloguePlant, Crop, FarmBed, Greenhouse, SeedPacket, Sowing, SowingPhase, TodayOut, TodayPlant, Tray } from '../api/types'
 import { flashBed } from '../beds/bedFlash'
 import { Squares } from '../beds/BedSheet'
 import { type Block, blockIn, IDLE, type Plan, type PlanEvent, planStep, plantsIn, refusal, spacingLabel } from '../beds/squares'
@@ -14,6 +14,7 @@ import { Button, ErrorText, Field } from '../components/ui'
 import { count, plantNames, SIZE_LABELS } from '../labels'
 import { FADE_BELOW, useMoreBelow } from './moreBelow'
 import { bedChoices, potChoices } from './potUp'
+import { FromTin, keeps, packetName, SeedTin } from './SeedTin'
 import { EMPTY_TINT, freeRun, PHASE_TINTS, plantedOutLine, sowingLines, whereTo } from './sowings'
 
 const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -73,7 +74,8 @@ function Cells({ tray, greenhouse, lifted }: { tray: Tray; greenhouse: Greenhous
 function SowForm({ tray, greenhouse, today, onDone }: { tray: Tray; greenhouse: Greenhouse; today: string; onDone: () => void }) {
   const client = useQueryClient()
   const [query, setQuery] = useState('')
-  const [chosen, setChosen] = useState<CataloguePlant | null>(null)
+  const [chosen, setChosen] = useState<CataloguePlant | SeedPacket | null>(null)
+  const packets = useSeedTin().data ?? []
   const [variety, setVariety] = useState('')
   const most = freeRun(tray.sowings, greenhouse.cells)
   const [cells, setCells] = useState(Math.min(6, most))
@@ -86,12 +88,17 @@ function SowForm({ tray, greenhouse, today, onDone }: { tray: Tray; greenhouse: 
   })
   const hits = useMoreBelow<HTMLUListElement>(found.data?.length ?? 0)
   const sow = useMutation({
-    mutationFn: (plant: CataloguePlant) =>
-      api.sow(tray.id, { catalogue_key: plant.key, variety: variety.trim() || null, cells, sown_on: day }),
+    mutationFn: (seed: CataloguePlant | SeedPacket) =>
+      api.sow(tray.id, {
+        ...('log_id' in seed ? { packet: seed.log_id } : { catalogue_key: seed.key }),
+        variety: variety.trim() || null,
+        cells,
+        sown_on: day,
+      }),
     onSuccess: () => {
       play('plant')
       onDone()
-      return invalidateCoinsAndQuests(client)
+      return Promise.all([invalidateCoinsAndQuests(client), client.invalidateQueries({ queryKey: keys.seedTin })])
     },
     onError: () => play('deny'),
   })
@@ -109,6 +116,7 @@ function SowForm({ tray, greenhouse, today, onDone }: { tray: Tray; greenhouse: 
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
+        {!query.trim() && packets.length > 0 && <FromTin packets={packets} onChoose={setChosen} />}
         <ul {...hits} aria-label="Seeds" className={`grid max-h-56 gap-1.5 overflow-y-auto px-0.5 pt-0.5 pb-1.5 ${FADE_BELOW}`}>
           {found.data?.map((plant) => (
             <li key={plant.key}>
@@ -136,7 +144,16 @@ function SowForm({ tray, greenhouse, today, onDone }: { tray: Tray; greenhouse: 
         sow.mutate(chosen)
       }}
     >
-      <p className="font-extrabold">{chosen.name}</p>
+      {'log_id' in chosen ? (
+        <p className="grid gap-0.5">
+          <span className="font-extrabold">{`${packetName(chosen)} seed from your tin`}</span>
+          <span className="text-xs font-bold text-ink-soft">
+            {[`Saved ${chosen.saved_on.slice(0, 4)}`, keeps(chosen)].filter(Boolean).join(' · ')}
+          </span>
+        </p>
+      ) : (
+        <p className="font-extrabold">{chosen.name}</p>
+      )}
       <Field label="Variety (optional)" value={variety} maxLength={100} onChange={(event) => setVariety(event.target.value)} />
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-bold">Cells</span>
@@ -384,6 +401,7 @@ export function GreenhouseSheet({
   onCover?: (cover: Cover) => void
 }) {
   const client = useQueryClient()
+  const packets = useSeedTin().data ?? []
   const [doing, setDoing] = useState<Doing>(null)
   const [lifted, setLifted] = useState<Lifted | null>(null)
   const day = today?.day ?? new Date().toISOString().slice(0, 10)
@@ -477,6 +495,7 @@ export function GreenhouseSheet({
         </Button>
       )}
       <ErrorText error={addTray.error} />
+      {packets.length > 0 && <SeedTin packets={packets} />}
     </Sheet>
   )
 }

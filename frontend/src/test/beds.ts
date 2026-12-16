@@ -80,6 +80,7 @@ export function plantedBeds(base: FarmOut, stage: Stage = 'growing'): FarmOut {
       decoration_id: decoration.id, pot_id: 700 + index, area_id: 600 + index, name: 'Vegetable bed', sun: 'S',
       w: item.w, h: item.h, max_w: item.w, max_h: item.h,
       plantings: plantings.map(([key, x, y, w, h]) => planting(++id, key, x, y, w, h)),
+      trial: null,
     }
     const pot: FarmPot = {
       id: bed.pot_id, tile_x: at.x, tile_y: at.y, w: item.w, h: item.h,

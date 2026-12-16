@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime
 
 import httpx
@@ -11,10 +12,11 @@ from sqlalchemy.orm import selectinload
 
 from app.catalogue import Entry, get, match_scientific_name
 from app.catalogue.lookup import OnlinePlant, look_up
+from app.catalogue.propagation import METHODS
 from app.garden.deps import LIVE_PLANTS, POTS
 from app.garden.footprints import Footprint
 from app.garden.schemas import PlantCreate
-from app.models import Area, AreaKind, Garden, Plant, Pot, Quest, QuestStatus
+from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestStatus
 from app.profiles.service import get_or_create_profile
 
 logger = logging.getLogger(__name__)
@@ -135,7 +137,30 @@ async def garden_tree(session: AsyncSession, garden: Garden) -> Garden:
     return (await session.execute(select(Garden).where(Garden.id == garden.id).options(areas))).scalar_one()
 
 
-async def plant_source(body: PlantCreate, http: httpx.AsyncClient, now: datetime) -> Entry | OnlinePlant | str:
+@dataclass(frozen=True)
+class Propagated:
+    log: CareLog
+    parent: Plant
+
+
+async def propagated_from(session: AsyncSession, garden_id: int, log_id: int) -> Propagated:
+    """A logged cutting, division or saved seed of the garden's, whether or not its parent is still growing."""
+    row = (await session.execute(
+        select(CareLog, Plant)
+        .join(Plant, Plant.id == CareLog.plant_id)
+        .where(CareLog.id == log_id, CareLog.garden_id == garden_id, CareLog.action.in_(METHODS))
+        .options(selectinload(Plant.care_profile))
+    )).one_or_none()
+    if row is None:
+        raise HTTPException(422, "Choose a cutting, division or saved seed you logged.")
+    return Propagated(*row)
+
+
+async def plant_source(
+    session: AsyncSession, garden_id: int, body: PlantCreate, http: httpx.AsyncClient, now: datetime
+) -> Entry | OnlinePlant | str | Propagated:
+    if body.from_log is not None:
+        return await propagated_from(session, garden_id, body.from_log)
     if body.catalogue_key is not None:
         return catalogue_entry(body.catalogue_key)
     if body.scientific_name is None:
@@ -152,8 +177,20 @@ async def plant_source(body: PlantCreate, http: httpx.AsyncClient, now: datetime
 
 
 async def new_plant(
-    session: AsyncSession, body: PlantCreate, source: Entry | OnlinePlant | str, now: datetime
+    session: AsyncSession, body: PlantCreate, source: Entry | OnlinePlant | str | Propagated, now: datetime
 ) -> Plant:
+    if isinstance(source, Propagated):
+        # A cutting or division is the parent again; saved seed may not come true, so it does not take the variety.
+        clone = source.log.action is not LogAction.seed_saved
+        parent = source.parent
+        return Plant(
+            care_profile=parent.care_profile,
+            name=parent.name,
+            variety=body.variety or (parent.variety if clone else None),
+            stage=body.stage,
+            created_at=now,
+            parent_log_id=source.log.id,
+        )
     profile = await get_or_create_profile(session, source)
     name = source if isinstance(source, str) else source.name
     return Plant(care_profile=profile, name=name, variety=body.variety, stage=body.stage, created_at=now)

@@ -5,7 +5,7 @@ from mathutils import Matrix, Vector
 from kit import IRON, Piece, lit, rgb
 
 # Three lanterns of different heights grouped on a flat stone: two of black iron and one of honey-coloured timber,
-# each a square cage of glass under a pyramid roof with a ring to carry it by. The glass is the `Lantern` the game
+# each a square cage of glass under a pyramid roof with a ring to carry it by. The glass is the `Light` the game
 # lights at dusk, and the group casts a pool of warm light round it.
 HONEY = rgb(0xb88a5a)
 STONE = rgb(0xa59d8c)
@@ -29,7 +29,7 @@ def lantern(x, z, h, turn, frame):
         return at + spin @ Vector(p)
 
     trio.board((w * 1.08, h * .06, w * 1.08), put((0, h * .03, 0)), frame, spin, bevel=h * .012, wobble=.004)
-    trio.box((w * .84, glass, w * .84), put((0, h * .06 + glass / 2, 0)), (1, 1, 1), spin, skip=("-y", "+y"), part="Lantern", weather=False)
+    trio.box((w * .84, glass, w * .84), put((0, h * .06 + glass / 2, 0)), (1, 1, 1), spin, skip=("-y", "+y"), part="Light", weather=False)
     for sx in (-1, 1):
         for sz in (-1, 1):
             trio.board((h * .045, glass, h * .045), put((sx * w * .44, h * .06 + glass / 2, sz * w * .44)), frame, spin, bevel=0, skip=("-y", "+y"),

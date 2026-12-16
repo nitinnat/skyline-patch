@@ -167,13 +167,16 @@ export function buildLand(plan: FarmPlan, farm: FarmOut, glow: Glow, look: World
     posts: plan.posts.filter((post) => !railing.posts.includes(post)),
     rails: plan.rails.filter((rail) => !railing.rails.includes(rail)),
   }
-  const posts = instanced(FENCE.post(), FENCE.material(), fence.posts.length)
+  const garden = kit
+    ? { post: kit.fencePost, paint: TINT, foot: 0, rail: kit.fenceRail, heights: [0] }
+    : { post: FENCE.post(), paint: FENCE.material(), foot: 0.39, rail: FENCE.rail(), heights: [0.3, 0.58] }
+  const posts = instanced(garden.post, garden.paint, fence.posts.length)
   posts.name = 'fence-post'
-  fence.posts.forEach(({ x, y }, i) => posts.setMatrixAt(i, placed(x + 0.5, 0.39, y + 0.5)))
-  const rails = instanced(FENCE.rail(), FENCE.material(), fence.rails.length * 2)
+  fence.posts.forEach(({ x, y }, i) => posts.setMatrixAt(i, placed(x + 0.5, garden.foot, y + 0.5)))
+  const rails = instanced(garden.rail, garden.paint, fence.rails.length * garden.heights.length)
   rails.name = 'fence'
   fence.rails.forEach(({ x, z, along }, i) =>
-    [0.3, 0.58].forEach((y, k) => rails.setMatrixAt(i * 2 + k, placed(x, y, z, 1, turned(along)))),
+    garden.heights.forEach((y, k) => rails.setMatrixAt(i * garden.heights.length + k, placed(x, y, z, 1, turned(along)))),
   )
   const rail = kit
     ? { post: kit.post, postPaint: TINT, foot: 0, span: kit.span, spanPaint: TINT }

@@ -159,7 +159,7 @@ async def test_a_bed_is_not_a_yard_and_its_pot_stands_where_the_bed_is_placed(cl
     assert len(pot["tiles"]) == 16 and after["layout"]["yards"] == []
     assert after["beds"] == [{
         "decoration_id": stored.id, "pot_id": pot["id"], "area_id": 1, "name": "Vegetable bed", "sun": "S",
-        "w": 4, "h": 4, "max_w": 4, "max_h": 4, "plantings": [],
+        "w": 4, "h": 4, "max_w": 4, "max_h": 4, "plantings": [], "trial": None,
     }]
 
 
