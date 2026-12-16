@@ -1,7 +1,7 @@
 import type { FarmOut } from '../api/types'
 import type { FarmPlan } from './farmPlan'
 import { HERO_TALL, TILT } from './follow'
-import { blockedTiles } from './grid'
+import { blockedTiles, pointOf, reachable } from './grid'
 import { variantOf } from './woods'
 
 // Each authored variant's crown as the camera sees it, per unit of the tree's scale: its reach from the trunk and the
@@ -46,18 +46,23 @@ export function shadedTiles({ trees, woods, scenery }: Pick<FarmPlan, 'trees' | 
   return shaded
 }
 
-// Where the gardener may not stand: what blocks the grid, and where the trees would hide him, but for the stakes of
-// land for sale, which stand in the gaps of the tree line and which he must reach to buy it.
-export function walkBlocked(farm: FarmOut, plan: FarmPlan) {
+// Where the gardener may not stand, what blocks the grid and where the trees would hide him, and the ground he can
+// reach from the spawn round whatever stands on it, where anything may be placed. The stakes of land for sale stand in
+// the gaps of the tree line and stay open: he must reach them to buy it.
+export function walkMap(farm: FarmOut, plan: FarmPlan) {
   const shaded = shadedTiles(plan)
   for (const { stake } of farm.land) if (stake) shaded.delete(`${stake[0]},${stake[1]}`)
-  return new Set([...blockedTiles(farm), ...shaded])
+  const bare = new Set([...blockedTiles({ ...farm, pots: [], decorations: [] }), ...shaded])
+  return {
+    blocked: new Set([...blockedTiles(farm), ...shaded]),
+    ground: reachable(farm, bare, pointOf(farm.layout.spawn)),
+  }
 }
 
-// The south edge of the ground the gardener can stand on, column by column.
-export function walkSouth(farm: FarmOut, blocked: Set<string>) {
-  return Array.from({ length: farm.layout.width }, (_, x) => {
-    const open = farm.layout.rows.map((_, y) => !blocked.has(`${x},${y}`))
-    return open.lastIndexOf(true) + 1
-  })
+// The south edge of the ground he can reach, column by column: 0 where a column has none.
+export function walkSouth(farm: FarmOut, ground: Set<string>) {
+  return Array.from(
+    { length: farm.layout.width },
+    (_, x) => farm.layout.rows.map((_, y) => ground.has(`${x},${y}`)).lastIndexOf(true) + 1,
+  )
 }

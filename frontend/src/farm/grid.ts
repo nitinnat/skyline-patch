@@ -85,22 +85,40 @@ export function blockedTiles(farm: FarmOut): Set<string> {
   return blocked
 }
 
-export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: Point): Point[] | null {
+const trace = (cameFrom: Map<string, Point>, from: Point, to: Point) => {
+  const path: Point[] = []
+  for (let step = to; !same(step, from); step = cameFrom.get(key(step)) ?? from) path.push(step)
+  return path.reverse()
+}
+
+// Every tile he can walk to from `from`, nearest first, each with the tile it is reached from; with `to`, up to it.
+function spread(farm: FarmOut, blocked: Set<string>, from: Point, to?: Point) {
   const cameFrom = new Map<string, Point>()
   const queue = [from]
   for (const at of queue) {
-    if (same(at, to)) {
-      const path: Point[] = []
-      for (let step = at; !same(step, from); step = cameFrom.get(key(step)) ?? from) path.push(step)
-      return path.reverse()
-    }
+    if (to && same(at, to)) break
     for (const next of neighbours(at)) {
       if (same(next, from) || cameFrom.has(key(next)) || !open(farm, blocked, next) || blocked.has(crossing(at, next))) continue
       cameFrom.set(key(next), at)
       queue.push(next)
     }
   }
-  return null
+  return { queue, cameFrom }
+}
+
+export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: Point): Point[] | null {
+  const { cameFrom } = spread(farm, blocked, from, to)
+  return same(from, to) || cameFrom.has(key(to)) ? trace(cameFrom, from, to) : null
+}
+
+export const reachable = (farm: FarmOut, blocked: Set<string>, from: Point) =>
+  new Set(spread(farm, blocked, from).queue.map(key))
+
+// The walk to the tile he can reach nearest to any of `tiles`, for ground he cannot stand on or beside.
+function toward(farm: FarmOut, blocked: Set<string>, from: Point, tiles: Point[]) {
+  const { queue, cameFrom } = spread(farm, blocked, from)
+  const gap = (at: Point) => Math.min(...tiles.map(({ x, y }) => Math.hypot(x - at.x, y - at.y)))
+  return trace(cameFrom, from, queue.reduce((best, at) => (gap(at) < gap(best) ? at : best)))
 }
 
 // The camera looks north, so a tall plant hides a hero standing behind it and its leaves can reach over him at its
@@ -109,7 +127,15 @@ export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: P
 const SIDE_STEPS = 4
 const BEHIND_STEPS = 8
 
-export function visitRoute(farm: FarmOut, blocked: Set<string>, from: Point, pot: FarmPot): Point[] | null {
+// A pot on ground he cannot reach, such as one placed before the trees came to hide it, is walked to as near as he can
+// get.
+export function visitRoute(
+  farm: FarmOut,
+  blocked: Set<string>,
+  from: Point,
+  pot: FarmPot,
+  ground: Set<string> | null = null,
+): Point[] | null {
   const scored = pot.tiles.flatMap((tile) =>
     neighbours(pointOf(tile)).flatMap((beside) => {
       const path = findPath(farm, blocked, from, beside)
@@ -117,7 +143,9 @@ export function visitRoute(farm: FarmOut, blocked: Set<string>, from: Point, pot
       return path ? [{ path, cost: path.length + extra }] : []
     }),
   )
-  return scored.sort((a, b) => a.cost - b.cost).at(0)?.path ?? null
+  const route = scored.sort((a, b) => a.cost - b.cost).at(0)?.path ?? null
+  const tiles = pot.tiles.map(pointOf)
+  return route || !ground || tiles.some((tile) => ground.has(key(tile))) ? route : toward(farm, blocked, from, tiles)
 }
 
 export const within = ({ x, y, w, h }: Tiles, at: Point) => at.x >= x && at.x < x + w && at.y >= y && at.y < y + h
@@ -148,21 +176,27 @@ export function panelAt(farm: FarmOut, tap: Point): Interaction | null {
   return land ? { kind: 'land', key: land.key } : null
 }
 
-export function tapRoute(farm: FarmOut, blocked: Set<string>, from: Point, tap: Point): Point[] | null {
+// A tap on ground he cannot reach, such as under the trees, walks him as near to it as he can get.
+export function tapRoute(
+  farm: FarmOut,
+  blocked: Set<string>,
+  from: Point,
+  tap: Point,
+  ground: Set<string> | null = null,
+): Point[] | null {
   const building = houses(farm).find((body) => within(body, tap))
   if (building) return findPath(farm, blocked, from, pointOf(building.door))
   const land = forSale(farm, tap, true)
   if (land) return findPath(farm, blocked, from, pointOf(land.stake))
   if (open(farm, blocked, tap)) return findPath(farm, blocked, from, tap)
-  return (
-    neighbours(tap)
-      .flatMap((beside) => {
-        const path = open(farm, blocked, beside) && findPath(farm, blocked, from, beside)
-        return path ? [path] : []
-      })
-      .sort((a, b) => a.length - b.length)
-      .at(0) ?? null
-  )
+  const beside = neighbours(tap)
+    .flatMap((next) => {
+      const path = open(farm, blocked, next) && findPath(farm, blocked, from, next)
+      return path ? [path] : []
+    })
+    .sort((a, b) => a.length - b.length)
+    .at(0)
+  return beside ?? (ground && !ground.has(key(tap)) ? toward(farm, blocked, from, [tap]) : null)
 }
 
 export function stepFrom(farm: FarmOut, blocked: Set<string>, from: Point, direction: Direction): Point | null {
@@ -213,10 +247,20 @@ export const freeForDecoration = (farm: FarmOut, at: Point, moving: number | nul
   !laid(farm).has(spotKey({ ...at, layer: 'plant' })) &&
   !placed(farm, moving).some(({ tiles }) => tiles.some((tile) => same(tile, at)))
 
-// The decoration being placed, turned `turns` quarters, covers its footprint from `at` down and to the right.
-export function placeable(farm: FarmOut, hero: Point, at: Point, moving: number | null = null, turns = 0) {
+// The decoration being placed, turned `turns` quarters, covers its footprint from `at` down and to the right, all of
+// it on the `ground` he can reach.
+export function placeable(
+  farm: FarmOut,
+  hero: Point,
+  at: Point,
+  moving: number | null = null,
+  turns = 0,
+  ground: Set<string> | null = null,
+) {
   const size = owned(farm).find(({ decoration }) => decoration.id === moving)?.item ?? { w: 1, h: 1 }
-  return footprint(size, at, turns).every((tile) => freeForDecoration(farm, tile, moving) && !same(tile, hero))
+  return footprint(size, at, turns).every(
+    (tile) => freeForDecoration(farm, tile, moving) && !same(tile, hero) && (!ground || ground.has(key(tile))),
+  )
 }
 
 // Of the `grass` tiles, the one nearest `around` that can take the decoration being placed; null when none can.
@@ -235,9 +279,15 @@ export function spotNear(
 }
 
 // A placed decoration dragged in Arrange and let go with its corner over `at`, keeping its turn.
-export function decorationDrop(farm: FarmOut, hero: Point, { id, x, y, turns }: Decoration, at: Point) {
+export function decorationDrop(
+  farm: FarmOut,
+  hero: Point,
+  { id, x, y, turns }: Decoration,
+  at: Point,
+  ground: Set<string> | null = null,
+) {
   if (x === at.x && y === at.y) return 'stayed'
-  return placeable(farm, hero, at, id, turns) ? 'moved' : 'refused'
+  return placeable(farm, hero, at, id, turns, ground) ? 'moved' : 'refused'
 }
 
 // A tap on a tile under a pot opens it at once and walks beside it; a pot the hero cannot get next to, such as one
@@ -248,8 +298,9 @@ export function tapAction(
   blocked: Set<string>,
   hero: Point,
   at: Point,
+  ground: Set<string> | null = null,
 ): { open: number; route: Point[] | null } | { route: Point[] | null } {
   const pot = potAt(farm, at)
-  if (!pot) return { route: tapRoute(farm, blocked, hero, at) }
-  return { open: pot.id, route: nextTo(hero, at) ? [] : tapRoute(farm, blocked, hero, at) }
+  if (!pot) return { route: tapRoute(farm, blocked, hero, at, ground) }
+  return { open: pot.id, route: nextTo(hero, at) ? [] : tapRoute(farm, blocked, hero, at, ground) }
 }

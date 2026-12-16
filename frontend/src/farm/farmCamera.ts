@@ -131,9 +131,7 @@ export class FarmCamera {
   private limits(distance = this.distance, x = this.focus.x) {
     const { height } = this.view()
     const top = 1 - (2 * this.inset.top) / Math.max(height, 1)
-    const { walked } = this.map
-    const column = walked[Math.min(walked.length - 1, Math.max(0, Math.floor(x)))] ?? Infinity
-    return viewLimits(distance, this.aspect(), this.map.width, this.map.depth, top, column)
+    return viewLimits(distance, this.aspect(), this.map.width, this.map.depth, top, x, this.map.walked)
   }
 
   // Where the view goes to show `centre` in the middle of the uncovered area, stopping short of the world's edge. A

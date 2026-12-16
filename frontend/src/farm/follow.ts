@@ -149,15 +149,31 @@ export function fogFor(fog: { near: number; far: number }, focus: Ground, distan
 // The top of the tallest tree's crown: the tallest authored variant at the largest scale and stretch (treeShade.ts).
 export const CANOPY = 6.2
 
-// Where the view's centre may rest at this distance, so the whole screen shows the world. What lies past the far woods
-// shows under the haze, so the HUD across the top of the screen, down to the row `top` (ndc), may cover it: every part
-// of the world can be brought out from under the HUD. A screen deeper than the world keeps its near edge on it.
-// Close in, the camera stands among the woods' crowns south of the view, so the view's centre stays on the ground the
-// gardener can walk, north of `walked`, by a tile more for every tile the camera stands above the crowns.
-export function viewLimits(distance: number, aspect: number, width: number, depth: number, top = 1, walked = Infinity) {
+// Where the view's centre may rest at this distance over the column `x`, so the whole screen shows the world. What lies
+// past the far woods shows under the haze, so the HUD across the top of the screen, down to the row `top` (ndc), may
+// cover it: every part of the world can be brought out from under the HUD. A screen deeper than the world keeps its
+// near edge on it.
+// Close in, the camera stands among the woods' crowns south of the view, so the view's centre stays north of the south
+// edge of the ground the gardener can walk, `walked` column by column, across the middle row of the screen. For every
+// tile the camera stands above the crowns it may go a tile further south and take the edge of a column a tile further
+// off, and a column's edge counts a tile less for every tile beyond that, so the limit never jumps as the view pans.
+export function viewLimits(
+  distance: number,
+  aspect: number,
+  width: number,
+  depth: number,
+  top = 1,
+  x = 0,
+  walked: number[] = [],
+) {
   const { half, near } = footprint(distance, aspect)
   const { far } = footprint(distance, aspect, top)
-  const south = Math.min(depth + RIM - GIVE - near, walked + Math.max(0, distance * Math.cos(TILT) - CANOPY))
+  const above = Math.max(0, distance * Math.cos(TILT) - CANOPY)
+  const across = footprint(distance, aspect, 0).half + above
+  const edge = walked.length
+    ? Math.max(...walked.map((south, column) => south - Math.max(0, Math.abs(x - column - 0.5) - across)))
+    : Infinity
+  const south = Math.min(depth + RIM - GIVE - near, edge + above)
   return {
     x: [GIVE - RIM + half, width + RIM - GIVE - half] as [number, number],
     z: [Math.min(GIVE - RIM - SLACK - far, south), south] as [number, number],

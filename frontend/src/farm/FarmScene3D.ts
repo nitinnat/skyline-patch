@@ -103,7 +103,7 @@ import { BedModels, bedGhost } from '../beds/bedModel'
 import { bedOfDecoration, bedOfPot } from '../beds/layout'
 import { POSTCARD } from './postcard'
 import type { Placed } from './tour'
-import { walkBlocked, walkSouth } from './treeShade'
+import { walkMap, walkSouth } from './treeShade'
 import { frontOf } from './wildLand'
 import { yardKit } from './yardModels'
 import {
@@ -204,6 +204,7 @@ export class FarmScene3D implements Surface {
   private farm: FarmOut
   private plan: FarmPlan
   private blocked = new Set<string>()
+  private reachable = new Set<string>()
   private placing: number | null = null
   private placeTurns = 0
   private ghost: PlaceGhost | null = null
@@ -457,7 +458,8 @@ export class FarmScene3D implements Surface {
   }
 
   private placeableHere(tile: Point) {
-    return this.placing !== null && placeable(this.farm, this.walker.tile, tile, this.placing, this.placeTurns)
+    const { farm, walker, placing, placeTurns, reachable } = this
+    return placing !== null && placeable(farm, walker.tile, tile, placing, placeTurns, reachable)
   }
 
   // With a landscaping swatch in hand, a resting mouse shows the spot a press would paint. A piece being placed stays
@@ -978,7 +980,7 @@ export class FarmScene3D implements Surface {
 
   private tapTile(tile: Point) {
     this.cancelVisits()
-    const action = tapAction(this.farm, this.blocked, this.walker.tile, tile)
+    const action = tapAction(this.farm, this.blocked, this.walker.tile, tile, this.reachable)
     const opened = panelAt(this.farm, tile)
     const inside = interiorFor(opened)
     if ('open' in action) bridge.emit('open-pot', action.open)
@@ -1181,7 +1183,7 @@ export class FarmScene3D implements Surface {
 
   private routeTo(potId: number, from = this.walker.tile) {
     const pot = this.farm.pots.find(({ id }) => id === potId)
-    return pot ? visitRoute(this.farm, this.blocked, from, pot) : null
+    return pot ? visitRoute(this.farm, this.blocked, from, pot, this.reachable) : null
   }
 
   private reach() {
@@ -1399,7 +1401,8 @@ export class FarmScene3D implements Surface {
     this.hover(null)
     this.drawDecorations()
     this.overlay.setAim({ ...start, ...ghost.size })
-    this.overlay.setFree(this.plan.ground.grass.filter((at) => placeable(this.farm, this.walker.tile, at, id, turns)))
+    const fits = (at: Point) => placeable(this.farm, this.walker.tile, at, id, turns, this.reachable)
+    this.overlay.setFree(this.plan.ground.grass.filter(fits))
     return true
   }
 
@@ -1411,7 +1414,7 @@ export class FarmScene3D implements Surface {
     carried.at = at
     carried.ghost.aim(at)
     this.face(carried.ghost)
-    const legal = decorationDrop(this.farm, this.walker.tile, decoration, at) !== 'refused'
+    const legal = decorationDrop(this.farm, this.walker.tile, decoration, at, this.reachable) !== 'refused'
     this.overlay.setAim({ ...at, ...carried.ghost.size }, legal)
   }
 
@@ -1420,7 +1423,8 @@ export class FarmScene3D implements Surface {
     this.overlay.setFree([])
     const thing: Thing = { kind: 'decoration', id: carried.ghost.id }
     const decoration = this.farm.decorations.find(({ id }) => id === thing.id)
-    const outcome = commit && decoration ? decorationDrop(this.farm, this.walker.tile, decoration, carried.at) : 'stayed'
+    const outcome =
+      commit && decoration ? decorationDrop(this.farm, this.walker.tile, decoration, carried.at, this.reachable) : 'stayed'
     if (outcome === 'moved') {
       carried.step = 'saving'
       carried.ghost.send({ type: 'hold', at: carried.at })
@@ -1502,7 +1506,7 @@ export class FarmScene3D implements Surface {
     lifted.last = [x, z, now]
     model.position.set(x, lifted.home.y + LIFT, z)
     lifted.rect = snapMove(lifted.start, x - lifted.home.x, z - lifted.home.z)
-    lifted.legal = fitsYard(this.farm, lifted.yard, lifted.rect, lifted.potId)
+    lifted.legal = fitsYard(this.farm, lifted.yard, lifted.rect, lifted.potId, this.reachable)
     this.mark(lifted.yard, lifted.rect, lifted.legal)
   }
 
@@ -1539,7 +1543,7 @@ export class FarmScene3D implements Surface {
     if (!yard) return false
     const from = cellIn(yard, tile)
     const rect = rectFrom(from, from)
-    this.selecting = { yard, from, rect, legal: fitsYard(this.farm, yard, rect) }
+    this.selecting = { yard, from, rect, legal: fitsYard(this.farm, yard, rect, null, this.reachable) }
     this.mark(yard, rect, this.selecting.legal)
     return true
   }
@@ -1549,7 +1553,7 @@ export class FarmScene3D implements Surface {
     const selecting = this.selecting
     if (!selecting || !tile) return
     selecting.rect = rectFrom(selecting.from, cellIn(selecting.yard, tile))
-    selecting.legal = fitsYard(this.farm, selecting.yard, selecting.rect)
+    selecting.legal = fitsYard(this.farm, selecting.yard, selecting.rect, null, this.reachable)
     this.mark(selecting.yard, selecting.rect, selecting.legal)
   }
 
@@ -1719,6 +1723,9 @@ export class FarmScene3D implements Surface {
 
   private draw() {
     this.inReach.stale()
+    const { blocked, ground } = walkMap(this.farm, this.plan)
+    this.blocked = blocked
+    this.reachable = ground
     // The walkway and the farm path are both authored once the balcony kit arrives, so its arrival rebuilds them together.
     const kit = Boolean(yardKit())
     const key = JSON.stringify([this.farm.layout, kit])
@@ -1778,7 +1785,6 @@ export class FarmScene3D implements Surface {
     this.stage.scene.add(this.things)
     this.drawDecorations()
     this.regrow()
-    this.blocked = walkBlocked(this.farm, this.plan)
     this.walker.setGround(farmGround(this.farm, this.blocked))
     this.overlay.walkTo(this.walker.destination)
     if (this.editing) this.overlay.setEditing(true, this.farm)
@@ -1907,7 +1913,7 @@ export class FarmScene3D implements Surface {
         model.position.copy(held)
         model.scale.setScalar(1.05)
         lifted.yard = yard
-        lifted.legal = fitsYard(this.farm, yard, lifted.rect, lifted.potId)
+        lifted.legal = fitsYard(this.farm, yard, lifted.rect, lifted.potId, this.reachable)
         this.mark(yard, lifted.rect, lifted.legal)
       } else {
         this.lifted = null
@@ -1959,7 +1965,7 @@ export class FarmScene3D implements Surface {
       'yards',
       yards.map(({ area_id, name }) => ({ areaId: area_id, name })),
     )
-    this.camera.setMap(this.plan.world.right, this.plan.world.bottom, yards, walkSouth(this.farm, walkBlocked(this.farm, this.plan)))
+    this.camera.setMap(this.plan.world.right, this.plan.world.bottom, yards, walkSouth(this.farm, this.reachable))
     this.overlay.setLayout(this.farm)
     this.drift?.dispose()
     this.drift = this.shed(trees)
