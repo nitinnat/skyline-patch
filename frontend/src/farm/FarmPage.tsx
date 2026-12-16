@@ -28,6 +28,7 @@ import { useBroodKeeper } from './useBroodKeeper'
 import { type Answered, bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, headerEnd, headerGap, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
+import { HenhouseSheet } from './HenhouseCard'
 import { HiveSheet } from './HiveCard'
 import { LandCard, LandSheet } from './LandSheet'
 import { LandTags } from './LandTags'
@@ -814,6 +815,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {overlay.kind === 'hive' && (
         <ErrorBoundary label="The beehive" className={sheetFallback}>
           <HiveSheet onClose={() => dispatch({ type: 'close', kind: 'hive' })} onCover={setCover} />
+        </ErrorBoundary>
+      )}
+      {overlay.kind === 'henhouse' && (
+        <ErrorBoundary label="The henhouse" className={sheetFallback}>
+          <HenhouseSheet onClose={() => dispatch({ type: 'close', kind: 'henhouse' })} onCover={setCover} />
         </ErrorBoundary>
       )}
       {overlay.kind === 'album' && (
