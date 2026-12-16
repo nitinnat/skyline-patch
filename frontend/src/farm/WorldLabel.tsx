@@ -17,7 +17,7 @@ export function WorldLabel({
   detail,
   onDone,
 }: {
-  follow: 'growth-at' | 'visitor-at' | 'home-at'
+  follow: 'growth-at' | 'visitor-at' | 'home-at' | 'jar-at'
   icon: ReactNode
   children: string
   detail?: string

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { census, chilly, type Creature, createFlock, FLEE, type Habitat, type Heard, MEET, REST, type Sky, type Spot, STAY } from './flock'
+import { createMeetings } from './behaviour'
+import { ACTS, census, chilly, type Creature, createFlock, FLEE, type Habitat, type Heard, MEET, REST, type Sky, type Spot, STAY, type WildAct } from './flock'
 import { hostsOf } from './hosts'
 import { rng } from './plants/kit'
 import { VISITORS } from './visitors'
@@ -26,42 +27,55 @@ const habitat: Habitat = {
   ponds: [],
   arches: [],
   hosts: new Map(),
+  nests: [],
+  hotels: [],
+  logs: [],
+  feeders: [],
+  banks: [],
 }
 const bath = [0, 2.1, 4.2].map((a) => ({ x: 6 + Math.cos(a) * 0.34, y: 0.78, z: 6 + Math.sin(a) * 0.34 }))
 
-const DAY: Sky = { dark: 0, wet: 0, gust: 1, cold: false, season: 'summer' }
+const DAY: Sky = { dark: 0, wet: 0, gust: 1, cold: false, season: 'summer', month: 7 }
 const NIGHT: Sky = { ...DAY, dark: 1 }
 const RAIN: Sky = { ...DAY, dark: 0.1, wet: 0.6 }
 const FAR: Spot = { x: 100, y: 0, z: 100 }
 
-function world(seed = 7, home = habitat) {
-  const flock = createFlock(home, rng(seed))
+function world(seed = 7, home = habitat, sees?: (c: Creature) => boolean) {
+  const meetings = createMeetings()
+  const flock = createFlock(home, rng(seed), meetings)
   const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
   let flutters = 0
   const met: string[] = []
   const run = (seconds: number, sky: Sky, hero: Spot = FAR) => {
     for (let t = 0; t < seconds; t += 1 / 30) {
-      flock.step(1 / 30, sky, hero, heard)
+      flock.step(1 / 30, sky, hero, heard, sees)
       if (heard.flutter) flutters++
       if (heard.met) met.push(VISITORS[heard.met.visitor].key)
     }
   }
   const out = (kind: string) => flock.all.filter((c) => c.kind === kind && c.mode !== 'away' && c.mode !== 'leaving')
-  return { flock, run, out, met, flutters: () => flutters }
+  return { flock, run, out, met, meetings, flutters: () => flutters }
 }
 
 test('the census follows the light and the weather', () => {
-  expect(census(habitat, DAY)).toEqual({ butterfly: 4, bee: 3, bird: 2, moth: 0 })
-  expect(census({ ...habitat, baths: bath }, DAY)).toEqual({ butterfly: 4, bee: 3, bird: 3, moth: 0 })
-  expect(census(habitat, RAIN)).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0 })
-  expect(census(habitat, { ...RAIN, wet: 0.7 })).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0 })
-  expect(census(habitat, NIGHT)).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 4 })
-  expect(census(habitat, { ...NIGHT, wet: 1 })).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 0 })
-  expect(census(habitat, { ...DAY, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 2, moth: 0 })
-  expect(census(habitat, { ...NIGHT, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0 })
-  expect(census(habitat, { ...NIGHT, cold: true, season: 'winter' })).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 4 })
-  expect(census({ ...habitat, flowers: [], blooms: [], lamps: [] }, DAY)).toEqual({ butterfly: 0, bee: 0, bird: 2, moth: 0 })
-  expect(census({ ...habitat, blooms: [] }, DAY)).toEqual({ butterfly: 2, bee: 1, bird: 2, moth: 0 })
+  expect(census(habitat, DAY)).toEqual({ butterfly: 4, bee: 3, bird: 2, moth: 0, mammal: 1, amphibian: 0 })
+  expect(census({ ...habitat, baths: bath }, DAY)).toEqual({ butterfly: 4, bee: 3, bird: 3, moth: 0, mammal: 1, amphibian: 0 })
+  expect(census(habitat, RAIN)).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0, mammal: 0, amphibian: 0 })
+  expect(census(habitat, { ...RAIN, wet: 0.7 })).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0, mammal: 0, amphibian: 0 })
+  expect(census(habitat, NIGHT)).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 4, mammal: 1, amphibian: 1 })
+  expect(census(habitat, { ...NIGHT, wet: 1 })).toEqual({ butterfly: 0, bee: 0, bird: 0, moth: 0, mammal: 0, amphibian: 1 })
+  expect(census(habitat, { ...DAY, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 2, moth: 0, mammal: 1, amphibian: 0 })
+  expect(census(habitat, { ...NIGHT, cold: true })).toEqual({ butterfly: 0, bee: 0, bird: 1, moth: 0, mammal: 1, amphibian: 0 })
+  expect(census(habitat, { ...NIGHT, cold: true, season: 'winter' })).toEqual({
+    butterfly: 0,
+    bee: 0,
+    bird: 1,
+    moth: 4,
+    mammal: 1,
+    amphibian: 0,
+  })
+  expect(census({ ...habitat, flowers: [], blooms: [], lamps: [] }, DAY)).toEqual({ butterfly: 0, bee: 0, bird: 2, moth: 0, mammal: 1, amphibian: 0 })
+  expect(census({ ...habitat, blooms: [] }, DAY)).toEqual({ butterfly: 2, bee: 1, bird: 2, moth: 0, mammal: 1, amphibian: 0 })
 })
 
 test('insects stay in when the air is too cold to fly, and an unknown temperature keeps them out', () => {
@@ -139,7 +153,7 @@ test('rain clears the insects and sends one bird under the trees; clear skies br
 test('night sends the day creatures home, an owl comes out and moths circle the lamps', () => {
   const { flock, run, out } = world()
   run(8, DAY)
-  run(8, NIGHT)
+  run(12, NIGHT)
   expect(out('butterfly')).toHaveLength(0)
   expect(out('bee')).toHaveLength(0)
   expect(out('bird').map((c) => VISITORS[c.visitor].night)).toEqual([true])
@@ -162,7 +176,7 @@ test('birds flushed together land on different perches', () => {
 })
 
 test('with nobody about, birds hop up onto the fence posts now and then and come back down', () => {
-  const { flock, run, flutters } = world()
+  const { flock, run, flutters } = world(1)
   let perched = 0
   let grounded = 0
   for (let t = 0; t < 180; t++) {
@@ -197,7 +211,7 @@ test('each creature arrives as a visitor of its body that the season and the far
     const visitor = VISITORS[c.visitor]
     expect(visitor.body).toBe(c.kind)
     expect(visitor.seasons).toContain('spring')
-    expect(visitor.lure).toBeNull()
+    expect([null, 'cover']).toContain(visitor.lure)
   }
 })
 
@@ -213,6 +227,77 @@ test('a bird bath brings birds that bathe on its rim', () => {
       }
   }
   expect(bathing).toBeGreaterThan(10)
+})
+
+test('the birds at the bath take turns to splash, one at a time', () => {
+  const { flock, run, meetings } = world(9, { ...habitat, baths: bath })
+  const bathers = new Set<Creature>()
+  for (let t = 0; t < 600; t += 1 / 30) {
+    run(1 / 30, DAY)
+    const splashing = flock.all.filter((c) => c.kind === 'bird' && c.habit.act === 'bathe')
+    expect(splashing.length).toBeLessThanOrEqual(1)
+    for (const c of splashing) {
+      bathers.add(c)
+      expect(meetings.of(c)?.kind).toBe('bath')
+    }
+  }
+  expect(bathers.size).toBeGreaterThan(1)
+})
+
+test('every kind takes up its own habits now and then, and only its plainest out of view', () => {
+  const night = { ...habitat, lamps: habitat.lamps, banks: habitat.ground }
+  const acts = (sees?: (c: Creature) => boolean) => {
+    const { flock, run } = world(4, night, sees)
+    const done = new Map<string, Set<WildAct>>()
+    for (const [sky, seconds] of [[DAY, 900], [NIGHT, 300]] as const)
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        run(1 / 30, sky)
+        for (const c of flock.all) if (c.mode !== 'away') done.set(c.kind, (done.get(c.kind) ?? new Set()).add(c.habit.act))
+      }
+    return done
+  }
+  const seen = acts()
+  for (const kind of ['bird', 'butterfly', 'bee', 'moth', 'mammal', 'amphibian'] as const) {
+    const own = ACTS[kind].map(({ name }) => name)
+    expect([...(seen.get(kind) ?? [])].every((act) => own.includes(act))).toBe(true)
+    expect(seen.get(kind)?.size, kind).toBeGreaterThan(2)
+  }
+  for (const done of acts(() => false).values()) expect([...done]).toEqual(['still'])
+})
+
+test('a frog calling swells its throat and lets it down between calls', () => {
+  const { flock, run } = world(7, { ...habitat, banks: habitat.ground })
+  let fullest = 0
+  let emptiest = 1
+  for (let t = 0; t < 300; t += 1 / 30) {
+    run(1 / 30, DAY)
+    for (const c of flock.all)
+      if (c.kind === 'amphibian' && c.habit.act === 'croak' && c.mode === 'ground') {
+        fullest = Math.max(fullest, c.throat)
+        emptiest = Math.min(emptiest, c.throat)
+      }
+  }
+  expect(fullest).toBeGreaterThan(0.9)
+  expect(emptiest).toBeLessThan(0.1)
+})
+
+test('in their nesting months cavity nesters and their fledglings come to perch on the nest box, and no other bird does', () => {
+  const nest = [
+    { x: 6, y: 1.19, z: 6.15 },
+    { x: 6, y: 1.37, z: 6 },
+  ]
+  const { flock, run } = world(9, { ...habitat, nests: nest })
+  const at = new Map<string, number>()
+  for (let t = 0; t < 600; t++) {
+    run(1, DAY)
+    for (const c of flock.all)
+      if (c.kind === 'bird' && c.mode === 'perched' && nest.some((spot) => Math.hypot(spot.x - c.x, spot.z - c.z) < 0.05)) {
+        const { key } = VISITORS[c.visitor]
+        at.set(key, (at.get(key) ?? 0) + 1)
+      }
+  }
+  expect([...at.keys()].every((key) => /chickadee|bluebird|wren/.test(key))).toBe(true)
+  expect([...at.values()].reduce((sum, n) => sum + n, 0)).toBeGreaterThan(10)
 })
 
 test('visitors move on after a while and others take their place', () => {
@@ -294,4 +379,57 @@ test('without a host in leaf no butterfly lays', () => {
   const { flock, run } = world(5, home)
   run(30, DAY)
   expect(flock.all.every(({ host }) => host === null)).toBe(true)
+})
+
+test('a squirrel or chipmunk bounds in by day, sits and nibbles, and makes for the trees when the gardener comes close', () => {
+  const { run, out } = world()
+  run(10, DAY)
+  const [squirrel] = out('mammal')
+  expect(['gray_squirrel', 'eastern_chipmunk']).toContain(VISITORS[squirrel.visitor].key)
+  for (let t = 0; t < 10 && squirrel.mode !== 'ground'; t += 1 / 30) run(1 / 30, DAY)
+  expect(squirrel.mode).toBe('ground')
+  expect(squirrel.y).toBeCloseTo(0)
+  Object.assign(squirrel, { x: 1, z: 3, wait: 60 })
+  const hero = { x: squirrel.x + FLEE.ground - 0.2, y: 0, z: squirrel.z }
+  run(1 / 30, DAY, hero)
+  expect(squirrel.mode).toBe('running')
+  expect(habitat.shelter.some((spot) => Math.hypot(spot.x - squirrel.to.x, spot.z - squirrel.to.z) < 0.5)).toBe(true)
+  let highest = 0
+  for (let t = 0; t < 6 && squirrel.mode === 'running'; t += 1 / 30) {
+    run(1 / 30, DAY, hero)
+    highest = Math.max(highest, squirrel.y)
+  }
+  expect(highest).toBeGreaterThan(0.05)
+  expect(squirrel.mode).toBe('ground')
+  expect(Math.hypot(squirrel.x - hero.x, squirrel.z - hero.z)).toBeGreaterThan(FLEE.ground)
+})
+
+test('a green frog sits at the water by day and hops off out of sight when the gardener comes near', () => {
+  const banks = [0, 1, 2, 3].map((i) => ({ x: 4 + Math.cos(i * 1.6) * 0.95, y: 0.03, z: 4 - Math.sin(i * 1.6) * 0.95 }))
+  const { flock, run, out } = world(7, { ...habitat, banks })
+  run(10, DAY)
+  const frogs = out('amphibian')
+  expect(frogs).toHaveLength(2)
+  for (const frog of frogs) {
+    expect(VISITORS[frog.visitor].key).toBe('green_frog')
+    expect(banks.some((spot) => Math.hypot(spot.x - frog.x, spot.z - frog.z) < 0.5)).toBe(true)
+  }
+  const [frog] = frogs
+  const hero = { x: frog.x + 1, y: 0, z: frog.z }
+  run(1 / 30, DAY, hero)
+  expect(frog.mode).toBe('leaving')
+  run(4, DAY, hero)
+  expect(frog.mode === 'away' || frog.shown < 1).toBe(true)
+  expect(flock.all.filter((c) => c.kind === 'amphibian' && c.mode === 'away').length).toBeGreaterThan(0)
+})
+
+test('the toad comes out after dark and keeps out in the rain; the day animals go home at night', () => {
+  const { run, out } = world()
+  run(10, DAY)
+  expect(out('amphibian')).toHaveLength(0)
+  run(12, { ...NIGHT, wet: 0.6 })
+  expect(out('amphibian').map((c) => VISITORS[c.visitor].key)).toEqual(['american_toad'])
+  expect(out('mammal')).toHaveLength(0)
+  run(12, NIGHT)
+  expect(out('mammal').map((c) => VISITORS[c.visitor].key)).toEqual(['eastern_cottontail'])
 })

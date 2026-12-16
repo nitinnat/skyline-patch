@@ -14,6 +14,8 @@ const album = (open: AlbumTab) =>
         open={open}
         farm={demoFarm}
         sightings={[]}
+        latitude={40}
+        longitude={-100}
         timezone="America/Chicago"
         season="spring"
         postcards={{ canSnap: true, snapping: false, onSnap: () => {} }}
@@ -38,16 +40,16 @@ test('the album button ring pulses only while a level-up is being celebrated', (
   expect(container.querySelector('[data-pulse]')).not.toBeNull()
 })
 
-test('the album opens on the tab asked for, and its tabs hold projects, the level, field guide, postcards, collection, harvests, almanac and photos', async () => {
+test('the album opens on the tab asked for, and its tabs hold projects, the level, field guide, postcards, collection, harvests, almanac, calendar and photos', async () => {
   album('postcards')
   const sheet = within(screen.getByRole('dialog', { name: 'Album' }))
 
-  expect(sheet.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'))).toEqual(['Projects', 'Level', 'Field guide', 'Postcards', 'Collection', 'Harvests', 'Almanac', 'Photos'])
+  expect(sheet.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'))).toEqual(['Projects', 'Level', 'Field guide', 'Postcards', 'Collection', 'Harvests', 'Almanac', 'Calendar', 'Photos'])
   expect(sheet.getByRole('tab', { name: 'Postcards' })).toHaveAttribute('aria-selected', 'true')
   expect(sheet.getByRole('button', { name: 'Take a postcard' })).toBeInTheDocument()
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Field guide' }))
-  expect(sheet.getByText('0 of 27')).toBeInTheDocument()
+  expect(sheet.getByText('0 of 36')).toBeInTheDocument()
   expect(sheet.queryByRole('button', { name: 'Take a postcard' })).not.toBeInTheDocument()
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Collection' }))
@@ -58,6 +60,9 @@ test('the album opens on the tab asked for, and its tabs hold projects, the leve
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Almanac' }))
   expect(await sheet.findByRole('region', { name: 'Frosts 2025' })).toHaveTextContent('191 frost-free days')
+
+  await userEvent.click(sheet.getByRole('tab', { name: 'Calendar' }))
+  expect(await sheet.findByRole('listitem', { name: 'First harvest: Tomato' })).toBeInTheDocument()
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Photos' }))
   expect(await sheet.findByRole('region', { name: 'June 2026' })).toBeInTheDocument()
@@ -99,6 +104,8 @@ test('the album reports the cover it takes to the farm, and clears it once it cl
         open="level"
         farm={demoFarm}
         sightings={[]}
+        latitude={40}
+        longitude={-100}
         timezone="America/Chicago"
         season="spring"
         postcards={{ canSnap: true, snapping: false, onSnap: () => {} }}

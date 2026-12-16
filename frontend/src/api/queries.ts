@@ -12,9 +12,14 @@ export const keys = {
   postcards: ['postcards'],
   harvests: ['harvests'],
   larder: ['larder'],
+  recipeBook: ['recipe-book'],
   projects: ['projects'],
+  gardenYear: ['projects', 'year'],
   almanac: ['almanac'],
   restoration: ['restoration'],
+  firsts: ['firsts'],
+  pantry: ['pantry'],
+  plantCards: ['almanac', 'plants'],
   photos: (filter: PhotoFilter) => ['photos', filter],
   history: (potId: number) => ['history', potId],
   journal: (plantId: number) => ['journal', plantId],
@@ -51,9 +56,14 @@ export const useFarm = () => useQuery({ queryKey: keys.farm, queryFn: api.getFar
 export const usePostcards = () => useQuery({ queryKey: keys.postcards, queryFn: api.getPostcards })
 export const useHarvests = () => useQuery({ queryKey: keys.harvests, queryFn: api.getHarvests })
 export const useLarder = () => useQuery({ queryKey: keys.larder, queryFn: api.getLarder })
+export const useRecipeBook = () => useQuery({ queryKey: keys.recipeBook, queryFn: api.getRecipeBook })
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: api.getProjects })
+export const useGardenYear = () => useQuery({ queryKey: keys.gardenYear, queryFn: api.getGardenYear })
 export const useAlmanac = () => useQuery({ queryKey: keys.almanac, queryFn: api.getAlmanac })
 export const useRestoration = () => useQuery({ queryKey: keys.restoration, queryFn: api.getRestoration })
+export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.getFirsts })
+export const usePantry = () => useQuery({ queryKey: keys.pantry, queryFn: api.getPantry })
+export const usePlantCards = () => useQuery({ queryKey: keys.plantCards, queryFn: api.getPlantCards })
 export const usePhotos = (filter: PhotoFilter) =>
   useInfiniteQuery({
     queryKey: keys.photos(filter),

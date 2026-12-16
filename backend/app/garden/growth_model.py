@@ -181,13 +181,15 @@ def season(months: list[int], today: date) -> tuple[date, date] | None:
     return min((run for run in runs if run[1] >= today), default=None)
 
 
-def by_season(growth: Growth, today: date, south: bool) -> Outlook | None:
-    def shifted(months: list[int] | None) -> list[int] | None:
-        if months is None or not south:
-            return months
-        return [(month + 5) % 12 + 1 for month in months]
+def in_hemisphere(months: list[int] | None, south: bool) -> list[int] | None:
+    """The catalogue's northern months, moved six on for a garden in the south."""
+    if months is None or not south:
+        return months
+    return [(month + 5) % 12 + 1 for month in months]
 
-    flowering, harvesting = shifted(growth.flower_months), shifted(growth.harvest_months)
+
+def by_season(growth: Growth, today: date, south: bool) -> Outlook | None:
+    flowering, harvesting = in_hemisphere(growth.flower_months, south), in_hemisphere(growth.harvest_months, south)
     flowers = season(flowering, today) if flowering else None
     harvest = season(harvesting, today) if harvesting else None
     all_year = harvesting is not None and len(set(harvesting)) == 12
@@ -253,17 +255,19 @@ def expected_footing(found: Outlook, stage: Stage, today: date) -> Footing | Non
     return footing_on(found, named[1])
 
 
-def expected_line(found: Outlook, stage: Stage, fruiting: bool, today: date) -> str | None:
-    def around(day: date) -> str:
-        footing = footing_on(found, day)
-        if found.seasonal or footing is Footing.seasons:
-            named, year = f"{day:%B}", f" {day.year}"
-        elif footing is Footing.records:
-            named, year = f"{PARTS[min((day.day - 1) // 10, 2)]} {day:%B}", f" {day.year}"
-        else:
-            named, year = f"{day:%B} {day.day}", f", {day.year}"
-        return named if day.year == today.year else named + year
+def around(found: Outlook, day: date, today: date) -> str:
+    """`day` named only as closely as what it rests on allows."""
+    footing = footing_on(found, day)
+    if found.seasonal or footing is Footing.seasons:
+        named, year = f"{day:%B}", f" {day.year}"
+    elif footing is Footing.records:
+        named, year = f"{PARTS[min((day.day - 1) // 10, 2)]} {day:%B}", f" {day.year}"
+    else:
+        named, year = f"{day:%B} {day.day}", f", {day.year}"
+    return named if day.year == today.year else named + year
 
+
+def expected_line(found: Outlook, stage: Stage, fruiting: bool, today: date) -> str | None:
     first, crop = "" if found.seasonal else "first ", "fruit" if fruiting else "harvest"
     if found.all_year:
         return f"{crop} through the year"
@@ -272,7 +276,7 @@ def expected_line(found: Outlook, stage: Stage, fruiting: bool, today: date) -> 
         return None
     what, day = named
     if what == "harvest":
-        return f"{first}{crop} around {around(day)}"
+        return f"{first}{crop} around {around(found, day, today)}"
     if what == "flowers":
-        return f"{first}flowers around {around(day)}"
-    return f"{'picking' if fruiting else 'harvest'} time, until around {around(day)}"
+        return f"{first}flowers around {around(found, day, today)}"
+    return f"{'picking' if fruiting else 'harvest'} time, until around {around(found, day, today)}"
