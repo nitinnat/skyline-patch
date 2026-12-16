@@ -15,6 +15,7 @@ from app.models import Area, AreaKind, Garden, LandPlot, Plant, Pot, Stage
 from app.restoration.natives import mix_for, region_at
 from app.workshop.meadow import in_bloom
 from app.workshop.models import Bunch, Frame, Pressing
+from app.workshop.rack_models import Drying
 
 logger = logging.getLogger(__name__)
 
@@ -70,11 +71,12 @@ def pressing_out(pressing: Pressing, bunch: Bunch, plant: Plant | None, today: d
 
 
 async def bunches(session: AsyncSession, garden: Garden) -> tuple[list[tuple[Bunch, Pressing | None]], dict[int, Plant]]:
-    """Every bunch he has gathered with its pressing, if pressed, and the plants they were gathered from."""
+    """Every bunch he has gathered and not hung to dry, with its pressing, if pressed, and the plants they came from."""
     rows = await session.execute(
         select(Bunch, Pressing)
         .outerjoin(Pressing, Pressing.bunch_id == Bunch.id)
-        .where(Bunch.garden_id == garden.id)
+        .outerjoin(Drying, Drying.bunch_id == Bunch.id)
+        .where(Bunch.garden_id == garden.id, Drying.id.is_(None))
         .order_by(Bunch.gathered_on, Bunch.id)
     )
     pairs = list(rows.tuples())
@@ -154,6 +156,8 @@ async def press(session: AsyncSession, garden: Garden, bunch_id: int, today: dat
     bunch = await session.scalar(select(Bunch).where(Bunch.id == bunch_id, Bunch.garden_id == garden.id))
     if bunch is None:
         raise HTTPException(404, "No such bunch.")
+    if await session.scalar(select(Drying.id).where(Drying.bunch_id == bunch.id)):
+        raise HTTPException(409, "That bunch is on the drying rack.")
     pressing_id = await session.scalar(
         insert(Pressing)
         .values(garden_id=garden.id, bunch_id=bunch.id, started_on=today, ready_on=today + timedelta(days=PRESS_DAYS))

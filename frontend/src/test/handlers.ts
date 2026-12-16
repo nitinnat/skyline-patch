@@ -14,6 +14,7 @@ import type {
   Harvests,
   Larder,
   Workshop,
+  Rack,
   RecipeBook,
   PhotosPage,
   Project,
@@ -924,6 +925,8 @@ export const demoFarm: FarmOut = {
   ],
   greenhouse: demoGreenhouse,
   rooting: [],
+  door_wreath: false,
+  hung_bunches: 0,
 }
 
 // A farm with the greenhouse built beside the shed, as build_layout draws it, holding `trays`.
@@ -1583,6 +1586,22 @@ export const demoWorkshop: Workshop = {
   source: 'https://www.rhs.org.uk/education-learning/school-gardening/resources/gardening-club/pressing-flowers-and-leaves',
 }
 
+// The drying rack with one bunch drying, two dry, and last autumn's wreath.
+const dryBunch = (id: number, name: string) => ({ id, name, gathered_on: '2026-05-01', plant: null })
+export const demoRack: Rack = {
+  dries: [],
+  dryings: [
+    { id: 1, bunch: dryBunch(4, 'Lavender'), hung_on: '2026-06-10', ready_on: '2026-07-01', days_left: 16, ready: false },
+    { id: 2, bunch: dryBunch(5, 'Statice'), hung_on: '2026-05-01', ready_on: '2026-05-22', days_left: 0, ready: true },
+    { id: 3, bunch: dryBunch(6, 'Yarrow'), hung_on: '2026-05-01', ready_on: '2026-05-22', days_left: 0, ready: true },
+  ],
+  pieces: [{ id: 1, kind: 'wreath', season: '2025-autumn', made_on: '2025-10-12', flowers: ['Strawflower', 'Statice', 'Wildflowers'] }],
+  wreath: null,
+  season: '2026-summer',
+  dry_days: 21,
+  source: 'https://extension.missouri.edu/publications/g6540',
+}
+
 export const demoWrapUp: WrapUp = {
   day: '2026-06-15',
   show: false,
@@ -1662,6 +1681,9 @@ export const handlers = [
   http.get('/api/workshop', () => HttpResponse.json(demoWorkshop)),
   http.post('/api/workshop/gather', () => HttpResponse.json(demoWorkshop.basket[0], { status: 201 })),
   http.post('/api/workshop/press', () => HttpResponse.json(demoWorkshop.pressings[1], { status: 201 })),
+  http.get('/api/workshop/rack', () => HttpResponse.json(demoRack)),
+  http.post('/api/workshop/rack/hang', () => HttpResponse.json(demoRack.dryings[0], { status: 201 })),
+  http.post('/api/workshop/rack/make', () => HttpResponse.json(demoRack.pieces[0], { status: 201 })),
   http.post('/api/workshop/frames', () => HttpResponse.json(demoWorkshop.frames[0], { status: 201 })),
   http.get('/api/kitchen/book', () => HttpResponse.json(demoRecipeBook)),
   http.post('/api/kitchen/batches/:id/real', ({ params }) =>

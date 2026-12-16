@@ -1875,7 +1875,7 @@ export class FarmScene3D implements Surface {
     this.footing = ground
     // The walkway and the farm path are both authored once the balcony kit arrives, so its arrival rebuilds them together.
     const kit = Boolean(yardKit())
-    const key = JSON.stringify([this.farm.layout, kit])
+    const key = JSON.stringify([this.farm.layout, kit, this.farm.door_wreath])
     if (key !== this.landKey) {
       this.landKey = key
       this.rebuildLand()

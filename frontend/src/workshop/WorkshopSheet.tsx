@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api/client'
-import { keys, useFarm, useWorkshop } from '../api/queries'
+import { keys, useFarm, useRack, useWorkshop } from '../api/queries'
 import type { Bunch, PressedFrame, Pressing } from '../api/types'
 import { CheckIcon, StageIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
@@ -9,6 +9,7 @@ import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { dayWords } from '../garden/Journal'
+import { DryingRack } from './DryingRack'
 import { PressedPlate } from './PressedPlate'
 
 const heading =
@@ -24,7 +25,17 @@ function Gathered({ bunch }: { bunch: Bunch }) {
   )
 }
 
-function InBasket({ bunch, onPress, pressing }: { bunch: Bunch; onPress: () => void; pressing: boolean }) {
+function InBasket({
+  bunch,
+  onPress,
+  onHang,
+  busy,
+}: {
+  bunch: Bunch
+  onPress: () => void
+  onHang?: () => void
+  busy: boolean
+}) {
   return (
     <li className={row}>
       {bunch.plant ? (
@@ -33,7 +44,12 @@ function InBasket({ bunch, onPress, pressing }: { bunch: Bunch; onPress: () => v
         <PressedPlate plant={null} className="size-14" />
       )}
       <Gathered bunch={bunch} />
-      <Button look="primary" size="sm" className="shrink-0" disabled={pressing} onClick={onPress}>
+      {onHang && (
+        <Button size="sm" className="shrink-0" disabled={busy} onClick={onHang}>
+          Hang
+        </Button>
+      )}
+      <Button look="primary" size="sm" className="shrink-0" disabled={busy} onClick={onPress}>
         Press
       </Button>
     </li>
@@ -104,9 +120,10 @@ function Framed({ frame, hung }: { frame: PressedFrame; hung: boolean }) {
   )
 }
 
-// The flower press on the shed's bench: today's basket of bunches gathered on the farm, a Press for each, what is in
-// the press, counting down to the day it is flat and dry, and the frames he has made of finished pressings. Nothing waits against him: a bunch keeps in the basket and
-// a pressing in the press for as long as he leaves them.
+// The flower press on the shed's bench and the drying rack beside it: today's basket of bunches gathered on the farm, a
+// Press for each and a Hang for those that dry well hung, what is in the press, counting down to the day it is flat and
+// dry, the rack, and the frames he has made of finished pressings. Nothing waits against him: a bunch keeps in the
+// basket and a pressing in the press for as long as he leaves them.
 export function WorkshopSheet({ onClose, onCover }: { onClose: () => void; onCover?: (cover: Cover) => void }) {
   const client = useQueryClient()
   const workshop = useWorkshop()
@@ -129,6 +146,15 @@ export function WorkshopSheet({ onClose, onCover }: { onClose: () => void; onCov
     },
     onError: () => play('deny'),
   })
+  const dries = useRack().data?.dries ?? []
+  const hang = useMutation({
+    mutationFn: api.hang,
+    onSuccess: () => {
+      play('drop')
+      return Promise.all([client.invalidateQueries({ queryKey: keys.workshop }), client.invalidateQueries({ queryKey: keys.farm })])
+    },
+    onError: () => play('deny'),
+  })
   const { basket = [], pressings = [], sources = [], frames = [] } = workshop.data ?? {}
   const blooming = sources.filter(({ gathered }) => !gathered).map(({ name }) => name)
   const pressed = pressings.filter(({ ready }) => ready)
@@ -140,19 +166,20 @@ export function WorkshopSheet({ onClose, onCover }: { onClose: () => void; onCov
     farm.data?.furniture.some(({ id, interior }) => id === furnitureId && interior !== null) ?? false
   return (
     <Sheet
-      title="Flower press"
+      title="Workshop bench"
       media={
         <SheetIcon>
           <StageIcon stage="blooming" size={26} />
         </SheetIcon>
       }
-      subtitle={<span className="text-sm font-bold text-ink-soft">Flowers from the farm, pressed flat</span>}
+      subtitle={<span className="text-sm font-bold text-ink-soft">Flowers from the farm, pressed and dried</span>}
       snap
       onClose={onClose}
       onCover={onCover}
     >
       {workshop.isError && <ErrorText error={workshop.error} />}
       {press.isError && <ErrorText error={press.error} />}
+      {hang.isError && <ErrorText error={hang.error} />}
       {frame.isError && <ErrorText error={frame.error} />}
       {workshop.isSuccess && !basket.length && !pressings.length && (
         <div className="grid justify-items-center gap-2 rounded-card border-2 border-dashed border-line px-6 py-8 text-center">
@@ -172,7 +199,13 @@ export function WorkshopSheet({ onClose, onCover }: { onClose: () => void; onCov
           <h3 className={heading}>Basket</h3>
           <ul className="grid gap-2">
             {basket.map((bunch) => (
-              <InBasket key={bunch.id} bunch={bunch} pressing={press.isPending} onPress={() => press.mutate(bunch.id)} />
+              <InBasket
+                key={bunch.id}
+                bunch={bunch}
+                busy={press.isPending || hang.isPending}
+                onPress={() => press.mutate(bunch.id)}
+                onHang={dries.includes(bunch.id) ? () => hang.mutate(bunch.id) : undefined}
+              />
             ))}
           </ul>
         </section>
@@ -220,6 +253,7 @@ export function WorkshopSheet({ onClose, onCover }: { onClose: () => void; onCov
           </ul>
         </section>
       )}
+      <DryingRack />
       {workshop.isSuccess && (
         <p className="text-xs text-pretty text-ink-soft">
           In a press, flowers dry flat in two to four weeks; the farm's press takes {workshop.data.press_days} days.{' '}

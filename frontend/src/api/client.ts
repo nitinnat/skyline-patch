@@ -8,6 +8,10 @@ import type {
   Pressing,
   PressedFrame,
   Workshop,
+  DriedKind,
+  DriedPiece,
+  Drying,
+  Rack,
   Coop,
   EggsCollected,
   HoneyCollected,
@@ -239,6 +243,10 @@ export const api = {
   gather: (source_kind: GatherKind, source_id: number) =>
     json<Bunch>('/workshop/gather', jsonBody('POST', { source_kind, source_id })),
   press: (bunch_id: number) => json<Pressing>('/workshop/press', jsonBody('POST', { bunch_id })),
+  getRack: () => json<Rack>('/workshop/rack'),
+  hang: (bunch_id: number) => json<Drying>('/workshop/rack/hang', jsonBody('POST', { bunch_id })),
+  makeDried: (kind: DriedKind, drying_ids: number[]) =>
+    json<DriedPiece>('/workshop/rack/make', jsonBody('POST', { kind, drying_ids })),
   frame: (pressing_ids: number[]) => json<PressedFrame>('/workshop/frames', jsonBody('POST', { pressing_ids })),
   getCoop: () => json<Coop>('/farm/henhouse'),
   collectEggs: () => json<EggsCollected>('/farm/henhouse/collect', { method: 'POST' }),

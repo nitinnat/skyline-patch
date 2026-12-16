@@ -216,6 +216,8 @@ class FarmOut(Progress):
     furniture: list[FurnitureOut]
     greenhouse: GreenhouseOut
     rooting: list[PropagationOut]
+    door_wreath: bool
+    hung_bunches: int
 
 
 class BuyIn(BaseModel):

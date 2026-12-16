@@ -51,9 +51,9 @@ const rooms = partsLoader<RoomKey>('models/interiors', 'roomModels')
 const pieces = partsLoader<string>('models/furniture', 'furnitureModels')
 // The kitchen's own pieces authored in Blender by `assets/kitchen/rebuild.sh`, each a file under `models/kitchen`.
 const kitchen = partsLoader<'larder'>('models/kitchen', 'kitchenModels')
-// The shed's pressing bench and flower press, and the pieces made at it, authored by `assets/workshop/rebuild.sh` under
-// `models/workshop`.
-const workshop = partsLoader<'press' | 'frame'>('models/workshop', 'workshopModels')
+// The shed's pressing bench and flower press, its drying rack with the bunches hung on it, and the pieces made at the
+// bench, authored by `assets/workshop/rebuild.sh` under `models/workshop`.
+const workshop = partsLoader<'press' | 'rack' | 'frame'>('models/workshop', 'workshopModels')
 // The pieces of furniture he makes at the workshop bench, by their files there.
 const MADE: Record<string, 'frame'> = { pressed_frame: 'frame' }
 
@@ -71,6 +71,7 @@ export const loadRoomModels = () =>
     ...AUTHORED.map(rooms.ready),
     kitchen.ready('larder'),
     workshop.ready('press'),
+    workshop.ready('rack'),
     ...UNSOLD.map(pieces.ready),
     loadFurnitureModels(),
     loadVesselModels(),
@@ -104,10 +105,10 @@ export function larderParts() {
   return parts
 }
 
-// The same for the shed's pressing bench and flower press.
-export function pressParts() {
-  const parts = workshop.parts('press')
-  if (!parts) void workshop.ready('press')
+// The same for the shed's pressing bench and flower press, or its drying rack.
+export function workshopParts(key: 'press' | 'rack') {
+  const parts = workshop.parts(key)
+  if (!parts) void workshop.ready(key)
   return parts
 }
 
