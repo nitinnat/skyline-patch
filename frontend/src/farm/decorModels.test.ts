@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { serveDecor } from '../test/decor'
 import { SHADOW_ONLY } from '../world/light'
-import { DECOR, decoration, LANDMARKS, loadDecorModels } from './decorModels'
+import { AUTHORED_ONLY, DECOR, decoration, LANDMARKS, loadDecorModels } from './decorModels'
 import { builtDecoration, disposeOwned, Glow, TINT } from './farmModels'
 import { builtFurniture, type FurnitureKey, furnitureModel } from './furnitureModels'
 import { animatedModel, isAnimated } from './living'
@@ -102,6 +102,22 @@ test.each(LANDMARKS)('the landmark %s is authored, stands on its one tile and dr
   expect(calls).toBeLessThanOrEqual(3)
   expect(view).toBeLessThanOrEqual(2500)
   for (const axis of ['x', 'z'] as const) expect(Math.max(-box.min[axis], box.max[axis]), axis).toBeLessThanOrEqual(0.5)
+  expect(box.min.y).toBeGreaterThan(-0.05)
+  expect(meshes(authored).filter((mesh) => mesh.castShadow).map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
+})
+
+test.each(AUTHORED_ONLY)('the Shop piece %s is authored, stands within its two tiles and draws cheaply', async (key) => {
+  expect(new TextDecoder().decode(new Uint8Array(readFileSync(`public/models/decor/${key}.glb`)))).toContain('meshopt_compression')
+  await loadDecorModels()
+  const authored = decoration(key, new Glow())
+
+  const { calls, view } = cost(authored)
+  const box = new THREE.Box3().setFromObject(authored)
+  expect(meshes(authored)[0].material).toBe(TINT)
+  expect(calls).toBeLessThanOrEqual(2)
+  expect(view).toBeLessThanOrEqual(2500)
+  expect(Math.max(-box.min.x, box.max.x)).toBeLessThanOrEqual(1)
+  expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(0.5)
   expect(box.min.y).toBeGreaterThan(-0.05)
   expect(meshes(authored).filter((mesh) => mesh.castShadow).map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
 })
@@ -236,6 +252,6 @@ test('a piece whose file failed is asked for again by the next load, and is auth
   expect(authored()).toBe(false)
   await fresh.loadDecorModels()
 
-  expect(asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/decor/'))).toEqual([...DECOR, ...LANDMARKS].map((key) => `models/decor/${key}.glb`).concat(`models/decor/${first}.glb`))
+  expect(asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/decor/'))).toEqual([...DECOR, ...LANDMARKS, ...AUTHORED_ONLY].map((key) => `models/decor/${key}.glb`).concat(`models/decor/${first}.glb`))
   expect(authored()).toBe(true)
 })

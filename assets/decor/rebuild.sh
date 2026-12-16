@@ -6,7 +6,7 @@ docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" "$image" sh -eu -c 
   if [ "$#" -eq 0 ]; then
     set -- fence stepping_stone flower_bed signpost barrel lantern bench well mailbox garden_chair watering_can_stand \
       frosted_evergreen brazier woodpile blossom_planter birdhouse bulb_basket \
-      garden_table picnic_blanket large_planter bird_feeder raised_bed adirondack_chair wind_chime
+      garden_table picnic_blanket large_planter bird_feeder raised_bed adirondack_chair wind_chime sky_watch
   fi
   out=frontend/public/models/decor
   mkdir -p "$out"

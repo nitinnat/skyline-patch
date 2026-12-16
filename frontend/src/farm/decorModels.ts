@@ -36,6 +36,8 @@ export const DECOR = [
   'wind_chime',
 ] as const
 export const LANDMARKS = ['harvest_cairn', 'herb_drying_frame', 'skep_plinth', 'perch_post', 'keepers_lamp', 'milestone'] as const
+// Shop pieces authored from the start, with no code-built model of their own.
+export const AUTHORED_ONLY = ['sky_watch'] as const
 
 // A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the `Sway` of leaves
 // and flowers that move in the wind, the `Ember` of a fire that brightens as the evening comes, each part named from
@@ -47,7 +49,7 @@ const living = new Map<string, Baked>()
 
 // Settles once every authored piece has loaded or could not be. The farm and the Shop's pictures wait for it, so a
 // piece built in code shows only when its file could not be had; one that could not be is asked for again next time.
-export const loadDecorModels = () => Promise.all([...DECOR, ...LANDMARKS].map(pieces.ready)).then(() => undefined)
+export const loadDecorModels = () => Promise.all([...DECOR, ...LANDMARKS, ...AUTHORED_ONLY].map(pieces.ready)).then(() => undefined)
 
 // The decoration `key`, authored when its model has loaded and built in code when it has not. The stepping stone
 // casts no shadow; every other piece casts its outline's.

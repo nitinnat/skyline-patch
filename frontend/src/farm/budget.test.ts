@@ -27,6 +27,7 @@ import { animatedModel } from './living'
 import { isLiving, livingModel } from './livingModels'
 import { builtSeasonal, isSeasonal, seasonalModel } from './seasonalModels'
 import { freeForDecoration } from './grid'
+import { footprint } from './turns'
 import { canLandscape } from './landscape'
 import { loadLandscapeModels } from './landscapeModels'
 import { plantedBeds } from '../test/beds'
@@ -377,6 +378,24 @@ test.each([
 
   drawsMore(after, before, DECORATIONS, 'the furniture')
   expect(after.calls).toBeLessThanOrEqual(before.calls)
+})
+
+const SKY_WATCH: CatalogueItem = { key: 'sky_watch', name: 'Sky-watch blanket', price: 340, level: 1, walkable: false, w: 2, h: 1, season: null }
+
+test('the sky-watch blanket placed on the full farm is drawn, adds at most two draw calls and stays inside the budget', async () => {
+  const farm = fullFarm()
+  const watched = structuredClone({ ...farm, catalogue: [...farm.catalogue, SKY_WATCH] })
+  const at = watched.layout.rows
+    .flatMap((row, y) => [...row].map((_, x) => ({ x, y })))
+    .find((spot) => footprint(SKY_WATCH, spot).every((tile) => freeForDecoration(watched, tile)))
+  assert(at, 'the sky-watch blanket has room to lie')
+  watched.decorations.push({ id: 999, item_key: SKY_WATCH.key, turns: 0, ...at })
+  const before = await measure(1440, 900, 'summer', farm, 'above')
+  const after = await measure(1440, 900, 'summer', watched, 'above')
+  console.info(`[budget] sky watch: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
+
+  drawsMore(after, before, /sky_watch/, 'the sky-watch blanket')
+  expect(after.calls - before.calls).toBeLessThanOrEqual(2)
 })
 
 test.each(SEASONS)("placing all three of %s's pieces, seen over the whole farm, adds no more than six draw calls", async (season) => {
