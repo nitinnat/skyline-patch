@@ -63,6 +63,7 @@ import { buildDrift, type Drift } from './drift'
 import { createInput, type Drop, type Surface, type Thing } from './farmInput'
 import { buildLand, drawnFrom, groundShadows, potModel, standBuilding } from './farmLand'
 import { decoration } from './decorModels'
+import { addHiveBees, beeWeather, hiveEntrances } from './hiveBees'
 import { contactShadows, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
@@ -273,6 +274,7 @@ export class FarmScene3D implements Surface {
   private readonly inReach = new Reach(() => this.reachable(), (target) => this.hintAt(target))
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
+  private bees: ReturnType<typeof addHiveBees> | null = null
   private cat: ReturnType<typeof addCat> | null = null
   // The cat keeps this object and reads its porch afresh each time, so building the porch moves it there.
   private readonly catPlace: CatHome = { sunny: [], porch: { x: 0, y: 0, z: 0 }, route: () => null }
@@ -1895,7 +1897,9 @@ export class FarmScene3D implements Surface {
     this.hover(this.hovered !== null && this.models.has(this.hovered) ? this.hovered : null)
     this.overlay.select(this.selectedBox())
     this.retint()
-    this.life?.inhabit(this.habitat())
+    const habitat = this.habitat()
+    this.life?.inhabit(habitat)
+    this.bees?.inhabit(hiveEntrances(this.plan.decorations), habitat.blooms)
     this.placeBroods()
   }
 
@@ -2110,6 +2114,11 @@ export class FarmScene3D implements Surface {
       sight: sightOf(this.stage.camera),
     })
     this.life.feel(this.weatherNow?.temperature_f ?? null)
+    this.bees?.dispose()
+    this.bees = addHiveBees(scene, () => {
+      const { userData } = this.stage.scene
+      return this.weatherNow !== null && beeWeather(this.weatherNow, Number(userData.precip ?? 0), Number(userData.glow ?? 0))
+    })
     if (this.known) this.life.know(this.known)
     this.placeBroods()
     this.homestead?.dispose()
@@ -2230,6 +2239,7 @@ export class FarmScene3D implements Surface {
     this.sightline.dispose()
     this.greenhouse.dispose()
     this.life?.dispose()
+    this.bees?.dispose()
     this.broodLayer?.dispose()
     this.cat?.dispose()
     this.homestead?.dispose()

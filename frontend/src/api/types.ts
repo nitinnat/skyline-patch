@@ -1163,3 +1163,18 @@ export interface LandBought {
   coins: number
   key: string
 }
+
+export interface Hive {
+  honey: number
+  holds: number
+  jars: number
+  blooms: number
+  daily: number
+  flying_today: boolean
+  flight_f: number
+  source: string
+}
+
+export interface HoneyCollected extends Hive {
+  taken: number
+}
