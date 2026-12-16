@@ -13,6 +13,9 @@ class StepKind(StrEnum):
     pieces_placed = "pieces_placed"
     frost_nights_sheltered = "frost_nights_sheltered"
     plants_logged = "plants_logged"
+    butterflies_raised = "butterflies_raised"
+    nest_box_fledglings = "nest_box_fledglings"
+    honey_jars = "honey_jars"
 
 
 # `category` narrows the plants harvested or logged, `body` the visitors met, `seasons` counts first flowers within one
@@ -77,6 +80,18 @@ PROJECTS = {
         Project(
             "settled_in", "Settled In", "Make the farm your own with six pieces set out.", None, 150,
             (Step(StepKind.pieces_placed, 6, "Pieces set out"),),
+        ),
+        Project(
+            "raised_here", "Raised Here", "See two butterflies through from eggs laid on your plants.", None, 250,
+            (Step(StepKind.butterflies_raised, 2, "Butterflies raised"),),
+        ),
+        Project(
+            "full_nest", "Full Nest", "Watch young birds of two kinds fledge from your nest boxes.", None, 300,
+            (Step(StepKind.nest_box_fledglings, 2, "Kinds fledged"),),
+        ),
+        Project(
+            "honey_shelf", "Honey Shelf", "Take six jars of honey from the hive.", None, 200,
+            (Step(StepKind.honey_jars, 6, "Jars of honey taken"),),
         ),
         Project(
             "seed_tray", "Seed Tray", "Sow three plants this spring and see two come up.", Season.spring, 80,

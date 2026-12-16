@@ -34,10 +34,13 @@ WANTED = Counter({ware.key: 1 for ware in WARES}) | Counter(
     fence=12, stepping_stone=14, flower_bed=6, signpost=2, barrel=2, lantern=3, bench=2, trellis_arch=2,
     garden_chair=2, dining_chair=4, kitchen_stool=2,
 )
-# The simulation grows no fruit or flowers, sows nothing and meets no visitors, so the projects that count them are
-# claimed on the day a first spring and summer typically finish them, or the seasonal ones this many days into each run
+# The simulation grows no fruit or flowers, sows nothing, meets no visitors, raises no butterflies and keeps no hive, so
+# the projects that count them are claimed on the day a first spring and summer typically finish them, or the seasonal ones this many days into each run
 # of their season. The others count the pieces bought and the frosty nights sheltered, as the game does.
-CLAIM_DAYS = {"bird_table": 30, "herb_shelf": 45, "pollinator_patch": 100, "first_fruits": 120}
+CLAIM_DAYS = {
+    "bird_table": 30, "herb_shelf": 45, "pollinator_patch": 100, "first_fruits": 120, "raised_here": 150,
+    "full_nest": 180, "honey_shelf": 200,
+}
 SEASON_CLAIM_DAY = 45
 COUNTED = {StepKind.pieces_placed, StepKind.frost_nights_sheltered}
 # name: water interval in days, coldest and hottest temperature in F, strongest gust in mph

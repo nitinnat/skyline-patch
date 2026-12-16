@@ -7,9 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.clock import garden_today
+from app.farm.broods import Brood
 from app.farm.catalogue import LANDMARK_FOR
 from app.farm.landmarks import grant_landmark, raise_pavilion
 from app.farm.visitors import VISITORS
+from app.hive.models import Hive
 from app.journal.service import stories
 from app.models import (
     Area, CareLog, CareProfile, Garden, Limit, LogAction, OwnedDecoration, Plant, Pot, Quest, QuestKind, QuestStatus,
@@ -29,6 +31,7 @@ RAISED = (
     "The pavilion's footings are down.", "The pavilion's frame is up.", "The pavilion has its roof.",
     "The garden pavilion is finished.",
 )
+FLEDGLING = "_fledgling"
 LOGGED = (LogAction.picked, LogAction.sown, LogAction.sprouted, LogAction.potted_up, LogAction.planted_out)
 
 
@@ -60,16 +63,23 @@ async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Fa
             CareLog.action.in_(LOGGED), and_(CareLog.action == LogAction.grew, CareLog.note == Stage.blooming),
         ))
     )
+    met = [(kind, garden_today(garden.timezone, seen)) for kind, seen in sightings]
+    raised = await session.scalars(
+        select(Brood.emerged_on).where(Brood.garden_id == garden.id, Brood.emerged_on.is_not(None))
+    )
     return Facts(
         latitude=garden.latitude,
         harvests=tuple((plant.id, plant.care_profile.category, m.day) for plant, m in milestones if m.kind in HARVESTED),
         flowers=tuple((plant.id, m.day) for plant, m in milestones if m.kind == "first_flower"),
-        met=tuple((VISITORS[kind], garden_today(garden.timezone, seen)) for kind, seen in sightings),
+        met=tuple((VISITORS[kind], day) for kind, day in met),
         placed=await session.scalar(
             select(func.count()).where(OwnedDecoration.garden_id == garden.id, OwnedDecoration.x.is_not(None))
         ),
         frost_nights=frozenset(frosts),
         logs=tuple((plant, category, action, garden_today(garden.timezone, at)) for plant, category, action, at in logs),
+        raised=tuple(raised),
+        fledged=tuple(day for kind, day in met if kind.endswith(FLEDGLING)),
+        honey_jars=await session.scalar(select(Hive.jars).where(Hive.garden_id == garden.id)) or 0,
     )
 
 

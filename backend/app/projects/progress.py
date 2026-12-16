@@ -22,6 +22,10 @@ class Facts:
     frost_nights: frozenset[date] = frozenset()
     # Every care log a project counts, each season afresh; `grew` only into bloom.
     logs: tuple[tuple[int, Category, LogAction, date], ...] = ()
+    # The days butterflies emerged from broods on his plants, and young birds of each kind first fledged from a nest box.
+    raised: tuple[date, ...] = ()
+    fledged: tuple[date, ...] = ()
+    honey_jars: int = 0
 
 
 @dataclass(frozen=True)
@@ -70,6 +74,12 @@ def have(step: Step, facts: Facts, window: Window | None) -> int:
         case StepKind.plants_logged:
             return len({plant for plant, category, action, day in facts.logs
                         if within(day) and action in step.actions and step.category in (None, category)})
+        case StepKind.butterflies_raised:
+            return sum(map(within, facts.raised))
+        case StepKind.nest_box_fledglings:
+            return sum(map(within, facts.fledged))
+        case StepKind.honey_jars:
+            return facts.honey_jars
 
 
 def status(project: Project, facts: Facts, today: date) -> Status:

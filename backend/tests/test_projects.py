@@ -4,7 +4,9 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 
+from app.farm.broods import Brood
 from app.farm.visitors import Body
+from app.hive.models import Hive
 from app.models import (
     Category, Garden, Limit, LogAction, OwnedDecoration, Plant, Quest, QuestKind, QuestStatus, Sighting, Stage,
 )
@@ -73,6 +75,16 @@ def test_plants_logged_counts_each_plant_once_by_its_actions_and_category():
     ) == 3
 
 
+def test_butterflies_raised_and_nest_box_fledglings_count_within_the_window_and_honey_jars_count_whole():
+    window = (date(2026, 6, 1), date(2026, 9, 1))
+    days = (date(2026, 5, 31), date(2026, 6, 1), date(2026, 8, 31), date(2026, 9, 1))
+
+    assert have(Step(StepKind.butterflies_raised, 2, ""), facts(raised=days), window) == 2
+    assert have(Step(StepKind.butterflies_raised, 2, ""), facts(raised=days), None) == 4
+    assert have(Step(StepKind.nest_box_fledglings, 2, ""), facts(fledged=days[:3]), window) == 2
+    assert have(Step(StepKind.honey_jars, 6, ""), facts(honey_jars=4), window) == 4
+
+
 def test_a_seasonal_project_rolls_over_to_a_fresh_run_each_year_and_an_unfinished_one_only_rests():
     basket = PROJECTS["summer_basket"]
     picks = tuple((plant, Category.fruiting, LogAction.picked, date(2026, 7, plant)) for plant in range(1, 5))
@@ -121,7 +133,7 @@ def test_projects_without_a_season_run_once_and_cap_their_count_at_the_target():
 def test_there_are_six_starter_projects_and_three_seasonal_ones_a_season_each_with_a_purse_of_60_to_400():
     seasons = Counter(project.season for project in PROJECTS.values())
 
-    assert seasons == {None: 5, Season.spring: 3, Season.summer: 3, Season.autumn: 3, Season.winter: 3}
+    assert seasons == {None: 8, Season.spring: 3, Season.summer: 3, Season.autumn: 3, Season.winter: 3}
     assert all(60 <= project.purse <= 400 and len(key) <= 40 for key, project in PROJECTS.items())
 
 
@@ -175,8 +187,24 @@ async def test_progress_reads_picks_sightings_pieces_and_frost_nights(client, se
         "first_fruits": [2], "herb_shelf": [2], "pollinator_patch": [0], "bird_table": [1], "winter_keeper": [2],
         "settled_in": [1], "seed_tray": [0, 0], "moving_on": [0], "spring_blossom": [0], "summer_basket": [0],
         "fruit_bowl": [0], "cut_and_come_again": [0], "seed_heads": [0], "first_frost": [0], "last_of_the_harvest": [0],
-        "windowsill_herbs": [2], "early_starts": [0],
+        "windowsill_herbs": [2], "early_starts": [0], "raised_here": [0], "full_nest": [0], "honey_shelf": [0],
     }
+
+
+async def test_progress_reads_butterflies_raised_fledglings_and_honey_jars(client, session, garden, plant):
+    session.add_all([
+        Brood(garden_id=garden.id, kind="monarch", plant_id=plant.id, laid_on=TODAY - timedelta(days=40),
+              emerged_on=TODAY - timedelta(days=5)),
+        Brood(garden_id=garden.id, kind="cabbage_white", plant_id=plant.id, laid_on=TODAY - timedelta(days=3)),
+        Sighting(garden_id=garden.id, kind="house_wren_fledgling", first_seen_at=DEFAULT_NOW),
+        Sighting(garden_id=garden.id, kind="house_wren", first_seen_at=DEFAULT_NOW),
+        Hive(garden_id=garden.id, since=TODAY, honey=0.5, jars=4),
+    ])
+    await session.commit()
+
+    listed = await projects(client)
+
+    assert [listed[key]["steps"][0]["have"] for key in ("raised_here", "full_nest", "honey_shelf")] == [1, 1, 4]
 
 
 async def test_claiming_pays_the_purse_once_through_a_project_quest(client, session, garden, pot, plant, caplog):
