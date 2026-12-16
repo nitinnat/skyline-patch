@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { useBroods } from '../api/queries'
+import { useBroods, useRestoration } from '../api/queries'
 import type { FarmOut, Sighting } from '../api/types'
 import { Button } from '../components/ui'
 import { firstRaised } from '../world/broods'
 import { DIETS, genusOf } from '../world/hosts'
+import { gardenDay } from '../world/season'
 import { type Body, drewIt, hint, type Visitor, VISITORS } from '../world/visitors'
 import { yardAt } from './edit'
+import { meadowHosts } from './meadowPlot'
 import { SeenForRealForm, SeenForRealMark } from './SeenForReal'
 import { useVisitorsAbout } from './VisitorHint'
 
@@ -24,17 +26,22 @@ const SHELVES: { label: string; bodies: Body[]; noun: [string, string] }[] = [
 
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1)
 
-// "Kale (West balcony)" for each of his plants that a visitor's caterpillars eat, by visitor.
-export function gardenHosts({ pots, layout }: Pick<FarmOut, 'pots' | 'layout'>) {
+// "Kale (West balcony)" for each of his plants, and "Meadow (North field)" for each sown meadow, that a visitor's
+// caterpillars eat, by visitor.
+export function gardenHosts({ pots, layout }: Pick<FarmOut, 'pots' | 'layout'>, meadow: { latin: string; plant: string }[] = []) {
   const grown = new Map<string, string[]>()
   for (const { key } of VISITORS) {
     const genera = new Set(DIETS[key]?.hosts.map(({ genus }) => genus))
-    const names = pots.flatMap((pot) => {
-      const yard = yardAt({ layout }, { x: pot.tile_x, y: pot.tile_y })
-      return pot.plants
-        .filter(({ scientific_name }) => scientific_name && genera.has(genusOf(scientific_name) ?? ''))
-        .map(({ name }) => (yard ? `${capital(name)} (${yard.name})` : capital(name)))
-    })
+    const eaten = (scientific: string | null) => !!scientific && genera.has(genusOf(scientific) ?? '')
+    const names = [
+      ...pots.flatMap((pot) => {
+        const yard = yardAt({ layout }, { x: pot.tile_x, y: pot.tile_y })
+        return pot.plants
+          .filter(({ scientific_name }) => eaten(scientific_name))
+          .map(({ name }) => (yard ? `${capital(name)} (${yard.name})` : capital(name)))
+      }),
+      ...meadow.filter(({ latin }) => eaten(latin)).map(({ plant }) => plant),
+    ]
     if (names.length) grown.set(key, [...new Set(names)])
   }
   return grown
@@ -139,7 +146,7 @@ export function FieldGuidePage({
 }: {
   sightings: Sighting[]
   timezone: string
-  farm: Pick<FarmOut, 'pots' | 'layout'>
+  farm: FarmOut
 }) {
   const [plates, setPlates] = useState<Map<string, string>>()
   useEffect(() => {
@@ -169,7 +176,12 @@ export function FieldGuidePage({
   const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
   const raised = new Map([...firstRaised(useBroods().data ?? [])].map(([kind, on]) => [kind, day.format(new Date(on))]))
   const nearby = useVisitorsAbout().length
-  const grown = gardenHosts(farm)
+  const restoration = useRestoration().data
+  const grown = gardenHosts(
+    farm,
+    restoration &&
+      meadowHosts(farm, { plots: restoration.plots, natives: restoration.natives, pondEdge: [], today: gardenDay(timezone, new Date()) }),
+  )
   return (
     <>
       <div className="grid gap-2">

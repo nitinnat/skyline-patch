@@ -4,7 +4,9 @@ import { demoLandFarm, demoRestoration, server } from '../test/handlers'
 import { only } from '../world/season'
 import { worldLook } from '../world/palette'
 import { authoredDetail, loadMeadowModels, NATIVE_KINDS } from './meadowModels'
-import { buildFarmMeadow, flowerLook, meadowPhase, pondEdgePlan, sownPlan, sproutedOn } from './meadowPlot'
+import { hostsOf } from '../world/hosts'
+import { welcome, VISITORS } from '../world/visitors'
+import { buildFarmMeadow, flowerLook, meadowHosts, meadowPhase, pondEdgePlan, sownPlan, sproutedOn } from './meadowPlot'
 import { dugPond, meadowFiles } from '../test/meadow'
 import { serveModels } from '../test/models'
 
@@ -94,6 +96,47 @@ test('fresh sown ground shows raked soil under its few blades', () => {
   )
   expect(meadow.group.getObjectByName('sown-soil')?.visible).toBe(true)
   meadow.dispose()
+})
+
+const commonMilkweed: Native = {
+  symbol: 'ASSY',
+  name: 'Common milkweed',
+  latin: 'Asclepias syriaca',
+  bloom: [6, 7, 8],
+  colours: ['pink'],
+  source: 'https://www.wildflower.org/plants/result.php?id_plant=ASSY',
+  form: 'milkweed',
+}
+const sownMeadow = (today: string, future: 'meadow' | null = 'meadow') => ({
+  plots: [{ plot_key: plot.key, future, sown_on: future && '2026-04-20' }],
+  natives: [commonMilkweed, hat],
+  pondEdge: [],
+  today,
+})
+const summerDay = { dark: 0, wet: 0, gust: 1, cold: false, season: 'summer' as const, month: 7 }
+const monarch = VISITORS.find(({ key }) => key === 'monarch')
+const drawn = (today: string, future?: 'meadow' | null) => {
+  if (!monarch) throw new Error('no monarch')
+  const hosts = hostsOf([], meadowHosts(demoLandFarm, sownMeadow(today, future)))
+  return { hosts, welcome: welcome(monarch, { flowers: [], blooms: [], ground: [], shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [], hosts, nests: [], hotels: [], logs: [], feeders: [], banks: [] }, summerDay) }
+}
+
+test('a sown meadow with milkweed in leaf draws a monarch in season, at its plants in the plot', () => {
+  const { hosts, welcome } = drawn('2027-07-15')
+  expect(welcome).toBe(true)
+  const spots = hosts.get('Asclepias') ?? []
+  expect(spots.length).toBeGreaterThan(0)
+  expect(spots.every(({ plant, plantId }) => plant === `Meadow (${plot.name})` && plantId === null)).toBe(true)
+  expect(spots.every(({ x, z }) => x >= plot.rect.x && x < plot.rect.x + plot.rect.w && z >= plot.rect.y && z < plot.rect.y + plot.rect.h)).toBe(true)
+  expect(hosts.get('Ratibida')?.length).toBeGreaterThan(0)
+  expect(drawn('2026-07-15').welcome).toBe(true)
+})
+
+test('a meadow in winter seed heads, one not yet sprouted, or a plot left as grass hosts no one', () => {
+  expect(drawn('2027-12-15').hosts.size).toBe(0)
+  expect(drawn('2027-12-15').welcome).toBe(false)
+  expect(drawn('2026-05-01').hosts.size).toBe(0)
+  expect(drawn('2027-07-15', null).hosts.size).toBe(0)
 })
 
 const pondFarm = dugPond(demoLandFarm)

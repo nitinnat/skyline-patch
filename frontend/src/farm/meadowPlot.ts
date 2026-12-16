@@ -75,8 +75,8 @@ export function sownPlan(farm: FarmOut, rect: Tiles, sownOn: string, natives: Na
     for (let x = rect.x; x < rect.x + rect.w; x++) {
       if (!openGround(farm, { x, y })) continue
       const random = rng(hash(`sown:${x},${y}`))
-      const add = (kind: MeadowKind, scale: number) =>
-        details.push({ kind, x: x + 0.1 + random() * 0.8, z: y + 0.1 + random() * 0.8, turn: random() * Math.PI * 2, scale })
+      const add = (kind: MeadowKind, scale: number, latin?: string) =>
+        details.push({ kind, x: x + 0.1 + random() * 0.8, z: y + 0.1 + random() * 0.8, turn: random() * Math.PI * 2, scale, latin })
       const grass = { sown: 1, 'first-year': 2, established: 2 }[phase]
       for (let i = 0; i < grass; i++)
         if (phase === 'established') add('tall', 0.55 + random() * 0.3)
@@ -86,8 +86,9 @@ export function sownPlan(farm: FarmOut, rect: Tiles, sownOn: string, natives: Na
         const drift = valueNoise(x / 5 + 41 + random() * 0.5, y / 5 + 7 + random() * 0.5)
         const native = natives[Math.min(natives.length - 1, Math.floor(drift * natives.length))]
         const look = flowerLook(native.bloom, month)
-        if (phase === 'first-year' && random() >= QUICK) add('rosette', 0.7 + random() * 0.3)
-        else add(look === 'bloom' ? native.form : look === 'leaf' ? 'rosette' : 'seedhead', 0.85 + random() * 0.35)
+        const latin = look === 'seed' ? undefined : native.latin
+        if (phase === 'first-year' && random() >= QUICK) add('rosette', 0.7 + random() * 0.3, latin)
+        else add(look === 'bloom' ? native.form : look === 'leaf' ? 'rosette' : 'seedhead', 0.85 + random() * 0.35, latin)
       }
     }
   return details
@@ -172,11 +173,24 @@ export const NO_MEADOWS: Meadows = { plots: [], natives: [], pondEdge: [], today
 
 // The meadow on every free grass tile, with each sown plot growing its native meadow in place of the lawn and natives
 // round a dug pond.
-export function buildFarmMeadow(farm: FarmOut, { plots, natives, pondEdge, today }: Meadows, look: WorldLook, parts: Tiles[]) {
-  const sown = plots.flatMap(({ plot_key, future, sown_on }) => {
-    const rect = farm.land.find(({ key, owned }) => key === plot_key && owned)?.rect
-    return rect && future === 'meadow' && sown_on ? [{ key: plot_key, rect, sownOn: sown_on, phase: meadowPhase(sown_on, today) }] : []
+const sownPlots = (farm: FarmOut, plots: PlotFuture[], today: string) =>
+  plots.flatMap(({ plot_key, future, sown_on }) => {
+    const plot = farm.land.find(({ key, owned }) => key === plot_key && owned)
+    return plot && future === 'meadow' && sown_on
+      ? [{ key: plot_key, name: plot.name, rect: plot.rect, sownOn: sown_on, phase: meadowPhase(sown_on, today) }]
+      : []
   })
+
+// Each sown native in leaf or flower where it grows, named for its plot: "Meadow (North field)".
+export const meadowHosts = (farm: FarmOut, { plots, natives, today }: Meadows) =>
+  sownPlots(farm, plots, today).flatMap(({ name, rect, sownOn }) =>
+    sownPlan(farm, rect, sownOn, natives, today).flatMap(({ latin, x, z, scale }) =>
+      latin ? [{ latin, plant: `Meadow (${name})`, at: { x, y: 0.38 * scale, z } }] : [],
+    ),
+  )
+
+export function buildFarmMeadow(farm: FarmOut, { plots, natives, pondEdge, today }: Meadows, look: WorldLook, parts: Tiles[]) {
+  const sown = sownPlots(farm, plots, today)
   const details = [
     ...meadowPlan(
       farm,

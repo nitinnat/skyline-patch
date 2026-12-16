@@ -432,7 +432,7 @@ export const VISITORS: Visitor[] = [
 ]
 
 // Where creatures go and what is on the farm to draw them. `blooms` are his own flowering pots and flower beds; the
-// meadow's flowers count among `flowers` but draw no one in particular. `hosts` are his pots in leaf, by genus.
+// meadow's flowers count among `flowers`. `hosts` are his pots and the sown meadow's natives in leaf, by genus.
 export interface Habitat {
   flowers: Spot[]
   blooms: Spot[]

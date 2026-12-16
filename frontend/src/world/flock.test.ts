@@ -371,6 +371,21 @@ test('a butterfly drawn by a host flies to that pot, lays there a while and leav
   expect(flock.all.filter((c) => c.kind === 'bee' || c.kind === 'bird').every(({ host }) => host === null)).toBe(true)
 })
 
+test('a monarch drawn by milkweed in the sown meadow settles there to lay, as on a pot', () => {
+  const at = { x: 30, y: 0.4, z: 30 }
+  const { flock } = world(5, { ...habitat, blooms: [], flowers: [], hosts: hostsOf([], [{ latin: 'Asclepias syriaca', plant: 'Meadow (North field)', at }]) })
+  const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
+  let laid: Creature | null = null
+  for (let t = 0; t < 30 && !laid; t += 1 / 30) {
+    flock.step(1 / 30, DAY, FAR, heard)
+    laid = heard.laid
+  }
+  if (!laid) throw new Error('nobody laid')
+  expect(VISITORS[laid.visitor].key).toBe('monarch')
+  expect(laid.host).toEqual({ ...at, plant: 'Meadow (North field)', plantId: null })
+  expect(laid.mode).toBe('laying')
+})
+
 test('without a host in leaf no butterfly lays', () => {
   const home: Habitat = {
     ...habitat,

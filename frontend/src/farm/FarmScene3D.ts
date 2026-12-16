@@ -99,7 +99,7 @@ import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeSte
 import { buildHomestead, doorOf } from './homestead'
 import { isAnimated, LivingDecorations, RIM, yawFor } from './living'
 import { buildMeadow, type Detail, overgrowthPlan, wetMeadow } from './meadow'
-import { buildFarmMeadow, type Meadows, NO_MEADOWS } from './meadowPlot'
+import { buildFarmMeadow, type Meadows, meadowHosts, NO_MEADOWS } from './meadowPlot'
 import { clientOf, screenOutline } from './outline'
 import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
@@ -2031,7 +2031,10 @@ export class FarmScene3D implements Surface {
         ...lamps.map(({ x, y, z }) => ({ x, y, z: z + 0.25 })),
         ...this.plan.decorations.filter(({ key }) => key === 'lamp_post').map(({ x, z }) => ({ x, y: 2.28, z: z + 0.25 })),
       ],
-      hosts: hostsOf(tops.flatMap(({ pot, at }) => pot.plants.map((plant) => ({ ...plant, at })))),
+      hosts: hostsOf(
+        tops.flatMap(({ pot, at }) => pot.plants.map((plant) => ({ ...plant, at }))),
+        meadowHosts(this.farm, this.meadows),
+      ),
     }
   }
 
@@ -2139,7 +2142,9 @@ export class FarmScene3D implements Surface {
       sound: (name) => sfx.play(name),
       meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),
       about: (keys) => bridge.emit('visitors-about', keys),
-      laid: ({ key }, { plant, plantId }) => bridge.emit('visitor-laid', { key, plant, plantId }),
+      laid: ({ key }, { plant, plantId }) => {
+        if (plantId !== null) bridge.emit('visitor-laid', { key, plant, plantId })
+      },
       sight: sightOf(this.stage.camera),
     })
     this.life.feel(this.weatherNow?.temperature_f ?? null)

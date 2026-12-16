@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
 import { keys } from '../api/queries'
 import type { Brood, FarmOut, Sighting } from '../api/types'
-import { demoFarm, server, unseen } from '../test/handlers'
+import { demoFarm, demoLandFarm, demoRestoration, server, unseen } from '../test/handlers'
 import { bridge } from './bridge'
 import { FieldGuidePage } from './FieldGuide'
 
@@ -16,11 +16,12 @@ const SIGHTINGS: Sighting[] = [
   { ...unseen, kind: 'northern_cardinal', first_seen_at: '2026-01-16T03:30:00Z' },
 ]
 
-const NO_FARM = { pots: [], layout: demoFarm.layout }
+const NO_FARM = { ...demoFarm, pots: [] }
 
-const guide = (farm: Pick<FarmOut, 'pots' | 'layout'> = NO_FARM, sightings = SIGHTINGS, broods: Brood[] = []) => {
+const guide = (farm: FarmOut = NO_FARM, sightings = SIGHTINGS, broods: Brood[] = [], restoration = demoRestoration) => {
   const client = new QueryClient()
   client.setQueryData(keys.broods, broods)
+  client.setQueryData(keys.restoration, restoration)
   const { container } = render(
     <QueryClientProvider client={client}>
       <FieldGuidePage sightings={sightings} timezone="America/Chicago" farm={farm} />
@@ -104,7 +105,7 @@ test('a butterfly met says what its caterpillars feed on, with its source, and w
   const [plant] = pot.plants
   const milkweed = { ...plant, name: 'swamp milkweed', scientific_name: 'Asclepias incarnata', stage: 'dormant' as const }
   const basil = { ...plant, name: 'basil', scientific_name: 'Ocimum basilicum' }
-  const page = guide({ layout: demoFarm.layout, pots: [{ ...pot, plants: [milkweed, basil] }] })
+  const page = guide({ ...demoFarm, pots: [{ ...pot, plants: [milkweed, basil] }] })
 
   const monarch = page.getByText('Monarch').closest('li')
   if (!monarch) throw new Error('no monarch card')
@@ -112,6 +113,16 @@ test('a butterfly met says what its caterpillars feed on, with its source, and w
   expect(within(monarch).getByRole('link', { name: 'Source' })).toHaveAttribute('href', 'https://www.canr.msu.edu/uploads/resources/pdfs/Milkweeds_Monarchs.pdf')
   expect(monarch).toHaveTextContent(`In your garden: Swamp milkweed (${yard?.name})`)
   expect(page.getByText('Northern cardinal').closest('li')).not.toHaveTextContent('Caterpillars')
+})
+
+test('a sown meadow with milkweed in leaf is named in the garden by its plot', () => {
+  vi.setSystemTime(new Date('2027-07-15T17:00:00Z'))
+  const [plot] = demoLandFarm.land
+  const milkweed = { ...demoRestoration.natives[0], name: 'Common milkweed', latin: 'Asclepias syriaca' }
+  const restoration = { ...demoRestoration, natives: [milkweed], plots: [{ plot_key: plot.key, future: 'meadow' as const, sown_on: '2026-04-20' }] }
+  const monarch = guide({ ...demoLandFarm, pots: [] }, SIGHTINGS, [], restoration).getByText('Monarch').closest('li')
+  expect(monarch).toHaveTextContent(`In your garden: Meadow (${plot.name})`)
+  vi.useRealTimers()
 })
 
 test('without a host in his garden the page names none', () => {
