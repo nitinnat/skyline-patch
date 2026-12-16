@@ -7,6 +7,7 @@ import { onDay } from '../garden/Journal'
 import { count } from '../labels'
 import { PlantReports } from './PlantReports'
 import { SEASON_NAMES, SEASON_TINTS } from './seasonal'
+import { SowingCalendar } from './SowingCalendar'
 
 const ENOUGH_DAYS = 30
 
@@ -218,6 +219,7 @@ export function AlmanacPage() {
         </>
       )}
       <PlantReports />
+      <SowingCalendar />
     </>
   )
 }
