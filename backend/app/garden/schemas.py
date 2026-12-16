@@ -201,13 +201,14 @@ class PlantCreate(BaseModel):
     scientific_name: Name | None = None
     common_name: Name | None = None
     inat_id: int | None = None
+    from_log: RowId | None = None
     variety: Variety | None = None
     stage: Stage
 
     @model_validator(mode="after")
     def one_plant(self) -> Self:
-        if [self.name, self.catalogue_key, self.scientific_name].count(None) != 2:
-            raise ValueError("Give one of a name, a catalogue key or a scientific name.")
+        if [self.name, self.catalogue_key, self.scientific_name, self.from_log].count(None) != 3:
+            raise ValueError("Give one of a name, a catalogue key, a scientific name or a logged propagation.")
         return self
 
 

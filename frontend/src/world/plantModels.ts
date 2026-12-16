@@ -4,7 +4,7 @@ import { GLTFLoader, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import listed from 'virtual:plant-models'
 import type { Stage } from '../api/types'
-import { modelFiles } from './modelFiles'
+import { modelFiles, textureDecoder } from './modelFiles'
 import families from './plants/families.json'
 import fruitLengths from './plants/fruitLengths.json'
 import { BARK } from './plants/forms'
@@ -42,14 +42,6 @@ const FINISHES: Finish[] = ['matte', 'waxy', 'gloss', 'petal']
 const FORM_FINISH: Finish = 'petal'
 // A form model stores its colours at half their value, so its painted highlights can rise above the species tint.
 const FORM_GAIN = 2
-
-// The decoder for the form models' atlas, the one image any plant model carries, kept apart so tests can stand in for
-// the browser's image decoding.
-export const textureDecoder = {
-  async decode(image: Blob): Promise<THREE.Texture> {
-    return new THREE.Texture(await createImageBitmap(image, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }))
-  },
-}
 
 // Every form model embeds the same atlas, so it is decoded once, from the first file to need it, and shared.
 let atlas: Promise<THREE.Texture> | undefined

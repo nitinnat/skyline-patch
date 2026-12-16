@@ -6,6 +6,7 @@ import type {
   LogAction,
   PotSize,
   ProfileSummary,
+  PropagationMethod,
   QuestKind,
   Stage,
   Sun,
@@ -96,6 +97,9 @@ export function roomFor(w: number, h: number) {
   if (Math.min(w, h) === 1) return 'a long planter'
   return w * h <= 4 ? 'a big tub' : 'a raised bed'
 }
+
+export const takenFrom = (method: PropagationMethod, name: string) =>
+  ({ cutting: `A cutting of ${name}`, division: `A division of ${name}`, seed: `Seed saved from ${name}` })[method]
 
 export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 

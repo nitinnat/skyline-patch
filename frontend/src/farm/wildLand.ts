@@ -3,9 +3,11 @@ import { frosted } from '../world/frost'
 import type { WorldLook } from '../world/palette'
 import { type Season, type SeasonMix, SEASONS } from '../world/season'
 import { Builder, IDENTITY } from '../world/plants/kit'
-import { cylinder, geo, outlineOf, paint, part, rounded, TREE } from './farmModels'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { cylinder, geo, outlineOf, paint, part, rounded, TINT, TREE } from './farmModels'
 import type { FarmPlan, Wild } from './farmPlan'
 import type { Point } from './grid'
+import { groundsKit, stretched } from './groundsModels'
 import { grassDetailed } from './groundDetail'
 import { grassAt } from './meadow'
 import { farTwin, shadowTwin } from './slim'
@@ -35,14 +37,56 @@ const PENNANTS = [0xefe3c4, 0x9db38a, 0xc9825f]
 const ropeCurve = (from: THREE.Vector3, to: THREE.Vector3) =>
   new THREE.QuadraticBezierCurve3(from, from.clone().lerp(to, 0.5).setY(from.y - SAG), to)
 
+const UP = new THREE.Vector3(0, 1, 0)
+
+// The rope, its posts and pennants and the stake from their authored pieces, each laid where the built one stands, the
+// rope stretched from post to post.
+function authoredSale(kit: NonNullable<ReturnType<typeof groundsKit>>, tops: THREE.Vector3[], stake: THREE.Matrix4) {
+  const turn = new THREE.Matrix4()
+  const parts = tops.map((top) => kit('SalePost').clone().translate(top.x, 0, top.z))
+  for (const [a, b] of [tops.slice(0, 2), tops.slice(1)]) {
+    turn.makeRotationAxis(UP, Math.atan2(a.z - b.z, b.x - a.x)).setPosition(a.clone().lerp(b, 0.5).setY(0))
+    parts.push(stretched(kit('Rope'), a.distanceTo(b)).applyMatrix4(turn))
+    for (let k = 1; k <= 4; k++) {
+      const at = ropeCurve(a, b).getPoint(k / 5)
+      turn.setPosition(at)
+      parts.push(kit(`Pennant${k % PENNANTS.length}`).clone().applyMatrix4(turn))
+    }
+  }
+  parts.push(kit('Stake').clone().applyMatrix4(stake))
+  const merged = mergeGeometries(parts)
+  parts.forEach((piece) => piece.dispose())
+  return merged
+}
+
 // A low rope hung with small faded pennants across the gap on three short posts, and the "For sale" stake standing
-// just inside it, in one mesh and the painted board. The stake answers a tap as the tile the gardener stands on.
+// just inside it, in one mesh and the painted board, authored once their file has loaded. The stake answers a tap as
+// the tile the gardener stands on.
 export function saleMarker(wild: Wild, sign: Sign) {
   const { from, along, out } = frontOf(wild)
-  const wood = new Builder()
   const tops = [0.08, 0.5, 0.92].map((share) =>
     from.clone().addScaledVector(along, share).addScaledVector(out, 0.08).setY(0.62),
   )
+  const stake = new THREE.Group()
+  const spot = from.clone().addScaledVector(along, 0.8).addScaledVector(out, 0.55)
+  stake.position.set(spot.x, 0, spot.z)
+  stake.rotation.set(0, out.x ? -0.3 : 0.12, 0.04)
+  stake.updateMatrix()
+  const group = new THREE.Group()
+  const kit = groundsKit('land')
+  if (kit) part(group, authoredSale(kit, tops, stake.matrix), TINT)
+  else part(group, builtSale(tops, stake.matrix), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }))
+  const board = sign('For sale', 0.9, 0.44)
+  board.position.set(0, 1.12, 0.088)
+  board.castShadow = true
+  const [x, y] = wild.land.stake
+  stake.userData.tile = { x, y }
+  group.add(stake.add(board))
+  return { group, stake }
+}
+
+function builtSale(tops: THREE.Vector3[], stake: THREE.Matrix4) {
+  const wood = new Builder()
   for (const top of tops) {
     wood.add(cylinder(0.05, 0.062, 0.66, 8), new THREE.Matrix4().makeTranslation(top.x, 0.33, top.z), 'matte', WOOD)
     wood.add(cylinder(0.07, 0.07, 0.04, 8), new THREE.Matrix4().makeTranslation(top.x, 0.68, top.z), 'matte', DARK_WOOD)
@@ -56,24 +100,11 @@ export function saleMarker(wild: Wild, sign: Sign) {
       wood.add(pennant, new THREE.Matrix4().makeTranslation(at.x, at.y, at.z), 'matte', PENNANTS[k % PENNANTS.length])
     }
   }
-  const stake = new THREE.Group()
-  const spot = from.clone().addScaledVector(along, 0.8).addScaledVector(out, 0.55)
-  stake.position.set(spot.x, 0, spot.z)
-  stake.rotation.set(0, out.x ? -0.3 : 0.12, 0.04)
-  stake.updateMatrix()
-  const on = (x: number, y: number, z: number) => stake.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))
+  const on = (x: number, y: number, z: number) => stake.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))
   wood.add(rounded(0.1, 1.42, 0.1, 0.025), on(0, 0.71, 0), 'matte', DARK_WOOD)
   wood.add(rounded(1.02, 0.56, 0.06, 0.035), on(0, 1.12, 0.055), 'matte', WOOD)
   const [[, merged]] = wood.geometries()
-  const group = new THREE.Group()
-  part(group, merged, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }))
-  const board = sign('For sale', 0.9, 0.44)
-  board.position.set(0, 1.12, 0.088)
-  board.castShadow = true
-  const [x, y] = wild.land.stake
-  stake.userData.tile = { x, y }
-  group.add(stake.add(board))
-  return { group, stake }
+  return merged
 }
 
 // Dry stubble and earth under overgrown land, in the wild meadow's drifting colours under the grass-scale detail,
@@ -159,7 +190,7 @@ function authoredFruitTrees(group: THREE.Group, spots: Point[], mix: SeasonMix, 
   for (let variant = 0; variant < variants; variant++) {
     const mine = spots.filter(({ x, y }) => variantOf({ x, z: y }, variants) === variant)
     const key = treeKey('fruit_tree', variant, look)
-    const [geometry, coarse, far] = [models.get(key), models.get(`${key}-light`), models.get(`${key}-far`)]
+    const [geometry, coarse] = [models.get(key), models.get(`${key}-light`)]
     if (!geometry || !coarse || !mine.length) continue
     const mesh = instances(geometry, material, mine.length)
     mesh.name = `fruit-tree-${variant + 1}-${look}`
@@ -168,7 +199,7 @@ function authoredFruitTrees(group: THREE.Group, spots: Point[], mix: SeasonMix, 
       mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(x + 0.5, 0, y + 0.5), turn, new THREE.Vector3().setScalar(0.94 + 0.04 * ((x + y) % 4))))
       mesh.setColorAt(i, tint.copy(leaf).multiplyScalar(0.94 + ((x + y) % 3) * 0.06))
     })
-    group.add(mesh, shadowTwin(mesh, coarse), ...(far ? [farTwin(mesh, far)] : []))
+    group.add(mesh, shadowTwin(mesh, coarse), farTwin(mesh, coarse))
   }
 }
 
@@ -299,9 +330,16 @@ function brook(water: Point[], bridges: Point[]) {
   return group.add(stones)
 }
 
-// A small arched footbridge of planks across the brook, with a rail on each side.
+// A small arched footbridge of planks across the brook, with a rail on each side, authored once its file has loaded.
 function footbridge({ x, y }: Point, across: boolean) {
   const bridge = Object.assign(new THREE.Group(), { name: 'footbridge' })
+  bridge.position.set(x + 0.5, 0, y + 0.5)
+  bridge.rotation.y = across ? 0 : Math.PI / 2
+  const kit = groundsKit('land')
+  if (kit) {
+    part(bridge, kit('Footbridge'), TINT)
+    return bridge
+  }
   for (let k = -3; k <= 3; k++) {
     const along = k * 0.2
     part(bridge, rounded(0.18, 0.05, 0.78, 0.015), paint(k % 2 ? WOOD : 0xa77852), along, 0.07 + 0.07 * Math.cos(along * 1.6), 0)
@@ -312,16 +350,62 @@ function footbridge({ x, y }: Point, across: boolean) {
     part(bridge, rail, paint(DARK_WOOD), 0, 0.42, side)
     for (const along of [-0.62, 0, 0.62]) part(bridge, post, paint(DARK_WOOD), along, 0.25 + (along ? 0 : 0.06), side)
   }
-  bridge.position.set(x + 0.5, 0, y + 0.5)
-  bridge.rotation.y = across ? 0 : Math.PI / 2
   return bridge
 }
 
-// What comes with each plot of land, bought or not: the old fruit trees, and the brook with its footbridge.
+// A flat shape on the ground through `outline`, given as points on the ground.
+function flat(outline: THREE.Vector2[]) {
+  return new THREE.ShapeGeometry(new THREE.Shape(outline.map(({ x, y }) => new THREE.Vector2(x, -y))), 1).rotateX(-Math.PI / 2)
+}
+
+// The dug pond: a rounded pool of still water deeper in tone than the brook, filling the rows of its tiles at least
+// three wide, with a short inlet from the brook through the rest, between muddy banks set with stones, and rimed over
+// with the brook when it freezes.
+function pond(tiles: Point[]) {
+  const group = Object.assign(new THREE.Group(), { name: 'pond' })
+  const body = tiles.filter(({ y }) => tiles.filter((tile) => tile.y === y).length >= 3)
+  if (!body.length) return group
+  const left = Math.min(...body.map(({ x }) => x))
+  const top = Math.min(...body.map(({ y }) => y))
+  const middle = new THREE.Vector2((left + Math.max(...body.map(({ x }) => x)) + 1) / 2, (top + Math.max(...body.map(({ y }) => y)) + 1) / 2)
+  const radius = new THREE.Vector2(middle.x - left, middle.y - top)
+  const steps = 40
+  const outline = (out: number) =>
+    Array.from({ length: steps }, (_, i) => {
+      const a = (i / steps) * Math.PI * 2
+      const wobble = 1 + 0.06 * Math.sin(a * 3 + 1) + 0.04 * Math.sin(a * 5)
+      return new THREE.Vector2(middle.x + Math.cos(a) * (radius.x * 0.9 + out) * wobble, middle.y + Math.sin(a) * (radius.y * 0.86 + out) * wobble)
+    })
+  const surface = frosted(
+    new THREE.MeshStandardMaterial({ color: 0x3f7f99, roughness: 0.1, metalness: 0.05, transparent: true, opacity: 0.92 }),
+  )
+  part(group, flat(outline(0.22)), paint(0x6e5a3d, 1), 0, 0.006, 0, false)
+  part(group, flat(outline(0)), surface, 0, 0.018, 0, false)
+  for (const { x, y } of tiles.filter((tile) => !body.includes(tile))) {
+    const down = body.some((tile) => tile.x === x && tile.y === y - 1)
+    const inlet = new THREE.LineCurve3(new THREE.Vector3(x + 0.5, 0, down ? y : y + 1), new THREE.Vector3(x + 0.5, 0, down ? y + 1.4 : y - 0.4))
+    part(group, ribbon(inlet, 1.0, 6), paint(0x6e5a3d, 1), 0, 0.007, 0, false)
+    part(group, ribbon(inlet, 0.62, 6), surface, 0, 0.017, 0, false)
+  }
+  const rim = outline(0.14)
+  const stones = instances(new THREE.DodecahedronGeometry(0.1, 0), paint(0x9c968a, 0.9), Math.floor(steps / 2))
+  const matrix = new THREE.Matrix4()
+  const spin = new THREE.Quaternion()
+  const size = new THREE.Vector3()
+  for (let i = 0; i < stones.count; i++) {
+    const at = rim[(i * 2 + (i % 3)) % steps]
+    size.set(1.2, 0.55, 1).multiplyScalar(0.75 + 0.55 * Math.abs(Math.sin(i * 2.7)))
+    stones.setMatrixAt(i, matrix.compose(new THREE.Vector3(at.x, 0.02, at.y), spin.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, i * 1.9), size))
+  }
+  return group.add(stones)
+}
+
+// What comes with each plot of land, bought or not: the old fruit trees, the brook with its footbridge, and the pond
+// he dug beside it.
 export function buildScenery(plan: FarmPlan, look: WorldLook) {
-  const { o, b, k } = plan.scenery
+  const { o, b, k, d } = plan.scenery
   const water = new Set(b.map(key))
-  const group = new THREE.Group().add(fruitTrees(o, look.mix, look.bark), brook(b, k))
+  const group = new THREE.Group().add(fruitTrees(o, look.mix, look.bark), brook(b, k), pond(d))
   for (const at of k) group.add(footbridge(at, [-1, 1].some((d) => water.has(key({ x: at.x, y: at.y + d })))))
   return group
 }

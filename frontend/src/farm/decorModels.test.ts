@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { serveDecor } from '../test/decor'
 import { SHADOW_ONLY } from '../world/light'
-import { DECOR, decoration, LANDMARKS, loadDecorModels, PAVILION } from './decorModels'
+import { DECOR, decoration, LANDMARKS, loadDecorModels, MARKS, PAVILION, WORKING } from './decorModels'
 import { builtDecoration, disposeOwned, Glow, TINT } from './farmModels'
 import { builtFurniture, type FurnitureKey, furnitureModel } from './furnitureModels'
 import { animatedModel, isAnimated } from './living'
@@ -26,6 +26,13 @@ const FURNISHED: FurnitureKey[] = [
   'bird_table',
   'string_lights',
   'sundial_planter',
+  'heron_statue',
+  'armillary',
+  'pergola',
+  'fountain',
+  'gazebo',
+  'porch_swing',
+  'hammock_stand',
 ]
 // The authored pieces drawn in the living decorations' shared layers, beside the code-built model each replaces.
 const LIVING = [
@@ -98,7 +105,7 @@ test.each(DECOR.filter((key) => !isAnimated(key) && !HABITAT.includes(key)))('th
   else expect(shadows.map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
 })
 
-test.each(LANDMARKS)('the landmark %s is authored, stands on its one tile and draws cheaply', async (key) => {
+test.each([...LANDMARKS, ...WORKING])('the piece %s is authored, stands on its one tile and draws cheaply', async (key) => {
   expect(new TextDecoder().decode(new Uint8Array(readFileSync(`public/models/decor/${key}.glb`)))).toContain('meshopt_compression')
   await loadDecorModels()
   const authored = decoration(key, new Glow())
@@ -203,6 +210,61 @@ test('the authored chime swings whole from the tip of its hook, and each feeder 
   expect(hooks(furnitureModel('bird_feeder')).map(([x]) => Math.sign(x)).sort()).toEqual([-1, 1])
 })
 
+// Each distinct pivot the vertices of `layer` moving by `code` turn about.
+function pivots(layer: THREE.BufferGeometry | null, code: number) {
+  const moves = layer?.getAttribute('aMove')
+  const found = new Set<string>()
+  if (moves) for (let i = 0; i < moves.count; i++) if (moves.getW(i) === code) found.add([moves.getX(i), moves.getY(i), moves.getZ(i)].map((n) => n.toFixed(3)).join(' '))
+  return [...found].map((pivot) => pivot.split(' ').map(Number))
+}
+
+test('the authored hammock rocks whole about the eyes its ropes hang from, and its posts stand still', async () => {
+  await loadDecorModels()
+  const { solid } = seasonalModel('hammock')
+  const rocking = pivots(solid, MOVE.rock)
+
+  expect(rocking).toHaveLength(1)
+  expect(rocking[0][0]).toBeCloseTo(0, 2)
+  expect(rocking[0][1]).toBeGreaterThan(1)
+  expect(pivots(solid, MOVE.still)).not.toHaveLength(0)
+})
+
+test.each([
+  ['porch_swing', 1.85],
+  ['hammock_stand', 1.1],
+] as const)('the authored %s rocks its seat whole about one point at the top of its ropes, and its frame stands still', async (key, top) => {
+  await loadDecorModels()
+  const { solid } = furnitureModel(key)
+  const rocking = pivots(solid, MOVE.rock)
+
+  expect(rocking).toHaveLength(1)
+  expect(rocking[0][0]).toBeCloseTo(0, 2)
+  expect(rocking[0][1]).toBeGreaterThan(top)
+  expect(pivots(solid, MOVE.still)).not.toHaveLength(0)
+})
+
+test("the authored pergola's roses sway in sprays, each bending about its own foot high on the frame", async () => {
+  await loadDecorModels()
+  const { detail } = furnitureModel('pergola')
+  const feet = new Set(pivots(detail, MOVE.stalk).map(([, y]) => y))
+  const position = detail?.getAttribute('position')
+  const moves = detail?.getAttribute('aMove')
+  let reach = 0
+  for (let i = 0; i < (position?.count ?? 0); i++) reach = Math.max(reach, (position?.getY(i) ?? 0) - (moves?.getY(i) ?? 0))
+
+  expect(feet.size).toBeGreaterThan(10)
+  expect(Math.max(...feet)).toBeGreaterThan(2)
+  expect(reach, 'no spray is taller than a stretch of cane').toBeLessThan(0.8)
+})
+
+test("the authored leaf pile's loose leaves each scatter about their own foot, in the layer that casts no shadow", async () => {
+  await loadDecorModels()
+  const { solid, detail } = seasonalModel('leaf_pile')
+
+  expect(pivots(detail, MOVE.scatter).length).toBeGreaterThan(20)
+  expect(pivots(solid, MOVE.scatter)).toEqual([])
+})
+
 test('the lamp post and the string lights light glass that pools light at dusk, and each bulb swings with its socket', async () => {
   await loadDecorModels()
   const lamp = animatedModel('lamp_post')
@@ -296,6 +358,9 @@ test('a piece whose file cannot be had stays built in code, and frees what it bu
 
   expect(meshes(barrel).some((mesh) => mesh.material === models.TINT)).toBe(false)
   expect(furniture.furnitureModel('mailbox').detail).not.toBeNull()
+  const seasonal = await import('./seasonalModels')
+  for (const key of ['deck_chair', 'hammock', 'citrus_crate', 'pumpkin_stack', 'leaf_pile', 'wheelbarrow'] as const)
+    expect(seasonal.seasonalModel(key)).toBe(seasonal.builtSeasonal(key))
   const living = await import('./living')
   const built = await import('./livingModels')
   for (const key of ['potting_bench', 'bird_table', 'string_lights', 'sundial_planter'] as const)
@@ -321,6 +386,6 @@ test('a piece whose file failed is asked for again by the next load, and is auth
   expect(authored()).toBe(false)
   await fresh.loadDecorModels()
 
-  expect(asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/decor/'))).toEqual([...DECOR, ...LANDMARKS, ...PAVILION].map((key) => `models/decor/${key}.glb`).concat(`models/decor/${first}.glb`))
+  expect(asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/decor/'))).toEqual([...DECOR, ...LANDMARKS, ...PAVILION, ...WORKING, ...MARKS].map((key) => `models/decor/${key}.glb`).concat(`models/decor/${first}.glb`))
   expect(authored()).toBe(true)
 })

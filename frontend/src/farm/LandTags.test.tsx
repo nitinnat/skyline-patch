@@ -1,6 +1,8 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
-import { demoLand } from '../test/handlers'
+import { demoLand, demoRestoration, server } from '../test/handlers'
 import { bridge } from './bridge'
 import { LandTags } from './LandTags'
 
@@ -13,7 +15,7 @@ afterEach(() => {
 })
 
 test('a price tag names its plot and sits where the scene puts it, hidden while it is off the canvas', () => {
-  render(<LandTags land={demoLand} level={5} />)
+  render(<LandTags land={demoLand} level={5} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
 
   act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 120, y: 80 } }))
@@ -25,7 +27,7 @@ test('a price tag names its plot and sits where the scene puts it, hidden while 
 })
 
 test('a tag ignores the scene talking about another plot', () => {
-  render(<LandTags land={demoLand} level={5} />)
+  render(<LandTags land={demoLand} level={5} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
 
   act(() => bridge.emit('land-at', { key: 'south_orchard', at: { x: 10, y: 10 } }))
@@ -34,7 +36,7 @@ test('a tag ignores the scene talking about another plot', () => {
 })
 
 test('a tag that would run off the left or right edge is held inside the screen', () => {
-  render(<LandTags land={demoLand} level={5} />)
+  render(<LandTags land={demoLand} level={5} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
   Object.defineProperty(tag, 'offsetWidth', { value: 200 })
 
@@ -46,14 +48,14 @@ test('a tag that would run off the left or right edge is held inside the screen'
 })
 
 test('a price tag shows the price with a coin', () => {
-  render(<LandTags land={demoLand} level={5} />)
+  render(<LandTags land={demoLand} level={5} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement
 
   expect(tag?.querySelector('svg')).not.toBeNull()
 })
 
 test("a price tag is kept off the HUD, the dock and the sheets, the cover the page reports", () => {
-  render(<LandTags land={demoLand} level={5} />)
+  render(<LandTags land={demoLand} level={5} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
 
   act(() => bridge.emit('set-view-inset', { left: 0, right: 0, top: 100, bottom: 200 }))
@@ -66,7 +68,7 @@ test("a price tag is kept off the HUD, the dock and the sheets, the cover the pa
 })
 
 test("a price tag is kept off a building's door", () => {
-  render(<LandTags land={demoLand} level={5} />)
+  render(<LandTags land={demoLand} level={5} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
 
   act(() => bridge.emit('doors-at', [{ x: 400, y: 300 }]))
@@ -78,7 +80,7 @@ test("a price tag is kept off a building's door", () => {
 
 test('a price tag is hidden while a fade veils the scene, even one that came back with the farm mid-fade', () => {
   act(() => bridge.emit('veiled', true))
-  render(<LandTags land={demoLand} level={5} />)
+  render(<LandTags land={demoLand} level={5} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
 
   act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 300, y: 300 } }))
@@ -90,7 +92,7 @@ test('a price tag is hidden while a fade veils the scene, even one that came bac
 })
 
 test('a price tag with any part under the cover or an open sheet is hidden, not left poking out', () => {
-  render(<LandTags land={demoLand} level={5} />)
+  render(<LandTags land={demoLand} level={5} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
   Object.defineProperty(tag, 'offsetWidth', { value: 200 })
   Object.defineProperty(tag, 'offsetHeight', { value: 40 })
@@ -111,7 +113,7 @@ test('a price tag with any part under the cover or an open sheet is hidden, not 
 
 test('at level 2 a plot he can buy shows its price, and a level-5 plot only a quiet sign with its name and level', () => {
   const near = { ...demoLand[0], key: 'near_copse', name: 'Near Copse', level: 2, price: 300 }
-  render(<LandTags land={[near, ...demoLand]} level={2} />)
+  render(<LandTags land={[near, ...demoLand]} level={2} onOpen={() => {}} />)
 
   const full = screen.getByText('Near Copse · Level 2').parentElement as HTMLElement
   expect(full).toHaveTextContent('300')
@@ -129,7 +131,7 @@ const outline = (left: number, right: number, top: number, bottom: number) => [
 ]
 
 test('a tag whose box would overlap a yard on screen is hidden', () => {
-  render(<LandTags land={demoLand} level={2} />)
+  render(<LandTags land={demoLand} level={2} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
   Object.defineProperty(tag, 'offsetWidth', { value: 200 })
   Object.defineProperty(tag, 'offsetHeight', { value: 30 })
@@ -144,7 +146,7 @@ test('a tag whose box would overlap a yard on screen is hidden', () => {
 })
 
 test('a tag is kept off a button floating over the farm, as the find-me button is', () => {
-  render(<LandTags land={demoLand} level={2} />)
+  render(<LandTags land={demoLand} level={2} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
   Object.defineProperty(tag, 'offsetWidth', { value: 200 })
   Object.defineProperty(tag, 'offsetHeight', { value: 20 })
@@ -159,7 +161,7 @@ test('a tag is kept off a button floating over the farm, as the find-me button i
 })
 
 test("a tag in the grass beside a yard's far fence shows, though it sits inside the yard's bounding box", () => {
-  render(<LandTags land={demoLand} level={2} />)
+  render(<LandTags land={demoLand} level={2} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
   Object.defineProperty(tag, 'offsetWidth', { value: 100 })
   Object.defineProperty(tag, 'offsetHeight', { value: 30 })
@@ -179,7 +181,7 @@ test("a tag in the grass beside a yard's far fence shows, though it sits inside 
 
 test('without checkVisibility, as on Safari before 17.4, a hidden or faded button does not hide a tag, as a visible one does', () => {
   expect(Element.prototype).not.toHaveProperty('checkVisibility')
-  render(<LandTags land={demoLand} level={2} />)
+  render(<LandTags land={demoLand} level={2} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
   Object.defineProperty(tag, 'offsetWidth', { value: 200 })
   Object.defineProperty(tag, 'offsetHeight', { value: 20 })
@@ -221,7 +223,7 @@ test('where the browser has checkVisibility, a tag asks it whether a button show
   onTestFinished(() => {
     Reflect.deleteProperty(Element.prototype, 'checkVisibility')
   })
-  render(<LandTags land={demoLand} level={2} />)
+  render(<LandTags land={demoLand} level={2} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
   Object.defineProperty(tag, 'offsetWidth', { value: 200 })
   Object.defineProperty(tag, 'offsetHeight', { value: 20 })
@@ -235,7 +237,7 @@ test('where the browser has checkVisibility, a tag asks it whether a button show
 })
 
 test('a tag fades in and out rather than blinking, and switches at once under reduced motion', () => {
-  render(<LandTags land={demoLand} level={5} />)
+  render(<LandTags land={demoLand} level={5} onOpen={() => {}} />)
   const tag = screen.getByText('East Meadow · Level 5').parentElement as HTMLElement
   expect(tag).toHaveClass('opacity-0', 'transition-[opacity,visibility]', 'motion-reduce:transition-none')
 
@@ -244,4 +246,35 @@ test('a tag fades in and out rather than blinking, and switches at once under re
   act(() => bridge.emit('land-at', { key: 'east_meadow', at: null }))
   expect(tag.style.opacity).toBe('0')
   expect(tag.style.visibility).toBe('hidden')
+})
+
+test('a plot he owns has a tag that says what it is becoming and opens it', async () => {
+  server.use(
+    http.get('/api/restoration', () =>
+      HttpResponse.json({
+        ...demoRestoration,
+        plots: [
+          { plot_key: 'east_meadow', future: 'meadow', sown_on: null },
+          { plot_key: 'brook_clearing', future: 'pond', sown_on: null },
+        ],
+      }),
+    ),
+  )
+  const onOpen = vi.fn()
+  const owned = demoLand.map((plot, k) => (k === 1 ? plot : { ...plot, owned: true, gap: null, stake: null }))
+  const { unmount } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LandTags land={owned} level={5} onOpen={onOpen} />
+    </QueryClientProvider>,
+  )
+  const tag = await screen.findByRole('button', { name: 'East Meadow: Meadow to sow' })
+  expect(screen.getByRole('button', { name: 'Brook Clearing: Dug pond' })).toBeInTheDocument()
+
+  act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 300, y: 200 } }))
+  expect(tag.style.visibility).toBe('visible')
+  tag.click()
+
+  expect(onOpen).toHaveBeenCalledWith('east_meadow')
+  expect(screen.queryByText('East Meadow · Level 5')).not.toBeInTheDocument()
+  unmount()
 })

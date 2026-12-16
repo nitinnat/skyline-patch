@@ -1,9 +1,12 @@
+import * as THREE from 'three'
 import { expect, test } from 'vitest'
 import { demoFarm, demoLandFarm } from '../test/handlers'
 import { planFarm } from './farmPlan'
 import type { FarmOut, FarmPot } from '../api/types'
 import { blockedTiles, findPath, houses, placeable, type Point, pointOf, reachable, stepFrom, tapRoute, visitRoute } from './grid'
-import { shadedTiles, walkMap, walkSouth } from './treeShade'
+import { serveTrees } from '../test/trees'
+import { loadTreeModels, TREE_KINDS, treeKeys } from './treeModels'
+import { CROWNS, shadedTiles, walkMap, walkSouth } from './treeShade'
 
 const spawn = pointOf(demoFarm.layout.spawn)
 
@@ -93,4 +96,28 @@ test('a pot or a tap deep in the south tree belt walks him to the nearest ground
   expect(visitRoute(demoFarm, blocked, spawn, pot, ground)?.at(-1)).toEqual({ x: 8, y: 23 })
   expect(tapRoute(demoFarm, blocked, spawn, deep)).toBeNull()
   expect(tapRoute(demoFarm, blocked, spawn, deep, ground)?.at(-1)).toEqual({ x: 8, y: 23 })
+})
+
+test('each variant\'s crown in the table holds every look of the authored tree, full and light, and no more than a tenth over', async () => {
+  serveTrees()
+  const models = await loadTreeModels()
+  const point = new THREE.Vector3()
+  for (const [kind, crowns] of Object.entries(CROWNS)) {
+    expect(crowns, kind).toHaveLength(TREE_KINDS[kind as keyof typeof TREE_KINDS].variants)
+    crowns.forEach(({ reach, top }, variant) => {
+      const measured = { reach: 0, top: 0 }
+      for (const key of treeKeys().filter((key) => key.startsWith(`${kind}/${variant + 1}-`))) {
+        const position = models?.get(key)?.getAttribute('position')
+        for (let i = 0; i < (position?.count ?? 0); i++) {
+          if (position) point.fromBufferAttribute(position, i)
+          measured.reach = Math.max(measured.reach, Math.hypot(point.x, point.z))
+          measured.top = Math.max(measured.top, point.y)
+        }
+      }
+      expect(measured.reach, `${kind} ${variant + 1}`).toBeLessThanOrEqual(reach)
+      expect(measured.top, `${kind} ${variant + 1}`).toBeLessThanOrEqual(top)
+      expect(reach - measured.reach, `${kind} ${variant + 1}`).toBeLessThan(0.1)
+      expect(top - measured.top, `${kind} ${variant + 1}`).toBeLessThan(0.1)
+    })
+  }
 })

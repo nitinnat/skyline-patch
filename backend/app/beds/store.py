@@ -1,5 +1,6 @@
 import logging
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from typing import Any
@@ -14,6 +15,7 @@ from app.farm.catalogue import ITEMS, Item
 from app.garden.footprints import Footprint, turned
 from app.greenhouse.models import Sowing
 from app.models import Area, AreaKind, Garden, OwnedDecoration, Plant, Pot, PotSize, Sun
+from app.trials.models import TrialPlanting
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +83,7 @@ async def live_plantings(session: AsyncSession, pot_ids: list[int]) -> list[tupl
     return [(planting, pot_id) for planting, pot_id in rows]
 
 
-def bed_out(bed: Bed, plantings: list[BedPlanting]) -> dict[str, Any]:
+def bed_out(bed: Bed, plantings: list[BedPlanting], trial: dict[str, Any] | None = None) -> dict[str, Any]:
     item = ITEMS[bed.decoration.item_key]
     return {
         "decoration_id": bed.decoration.id,
@@ -94,14 +96,16 @@ def bed_out(bed: Bed, plantings: list[BedPlanting]) -> dict[str, Any]:
         "max_w": item.w,
         "max_h": item.h,
         "plantings": plantings,
+        "trial": trial,
     }
 
 
-async def beds_view(session: AsyncSession, beds: list[Bed]) -> list[dict[str, Any]]:
+async def beds_view(session: AsyncSession, beds: list[Bed], trials: Mapping[int, dict[str, Any]]) -> list[dict[str, Any]]:
+    """`trials` holds the trial beds' trials, by the bed's decoration."""
     planted = defaultdict(list)
     for planting, pot_id in await live_plantings(session, [bed.pot_id for bed in beds]):
         planted[pot_id].append(planting)
-    return [bed_out(bed, planted[bed.pot_id]) for bed in beds]
+    return [bed_out(bed, planted[bed.pot_id], trials.get(bed.decoration.id)) for bed in beds]
 
 
 async def planting_starts(session: AsyncSession, garden: Garden) -> dict[int, Start]:
@@ -124,7 +128,8 @@ async def require_empty_bed(session: AsyncSession, decoration_id: int) -> None:
     if pot_id is None:
         return
     await session.execute(select(Pot.id).where(Pot.id == pot_id).with_for_update(key_share=True))
-    if await live_plantings(session, [pot_id]):
+    tried = select(TrialPlanting.id).where(TrialPlanting.decoration_id == decoration_id).limit(1)
+    if await live_plantings(session, [pot_id]) or await session.scalar(tried) is not None:
         raise HTTPException(409, "Clear the bed's plantings before putting it away.")
 
 

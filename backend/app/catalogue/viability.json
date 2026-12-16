@@ -1,0 +1,189 @@
+[
+ {
+  "species": "Ocimum basilicum",
+  "low": 3,
+  "high": 5,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf"
+  ]
+ },
+ {
+  "species": "Mentha",
+  "low": 4,
+  "high": 4,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf"
+  ]
+ },
+ {
+  "species": "Salvia rosmarinus",
+  "low": 1,
+  "high": 4,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf"
+  ]
+ },
+ {
+  "species": "Thymus vulgaris",
+  "low": 1,
+  "high": 4,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf"
+  ]
+ },
+ {
+  "species": "Origanum vulgare",
+  "low": 4,
+  "high": 4,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf"
+  ]
+ },
+ {
+  "species": "Origanum majorana",
+  "low": 1,
+  "high": 4,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf"
+  ]
+ },
+ {
+  "species": "Salvia officinalis",
+  "low": 1,
+  "high": 3,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf"
+  ]
+ },
+ {
+  "species": "Allium schoenoprasum",
+  "low": 1,
+  "high": 3,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf"
+  ]
+ },
+ {
+  "species": "Melissa officinalis",
+  "low": 1,
+  "high": 4,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf"
+  ]
+ },
+ {
+  "species": "Coriandrum sativum",
+  "low": 1,
+  "high": 4,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf"
+  ]
+ },
+ {
+  "species": "Anethum graveolens",
+  "low": 1,
+  "high": 4,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf"
+  ]
+ },
+ {
+  "species": "Petroselinum crispum",
+  "low": 1,
+  "high": 4,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf",
+   "https://extension.colostate.edu/resource/storing-vegetable-and-flower-seeds/"
+  ]
+ },
+ {
+  "species": "Solanum lycopersicum",
+  "low": 3,
+  "high": 7,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf",
+   "https://extension.colostate.edu/resource/storing-vegetable-and-flower-seeds/"
+  ]
+ },
+ {
+  "species": "Capsicum",
+  "low": 2,
+  "high": 5,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf",
+   "https://extension.colostate.edu/resource/storing-vegetable-and-flower-seeds/"
+  ]
+ },
+ {
+  "species": "Phaseolus vulgaris",
+  "low": 2,
+  "high": 4,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf",
+   "https://extension.colostate.edu/resource/storing-vegetable-and-flower-seeds/"
+  ]
+ },
+ {
+  "species": "Pisum sativum",
+  "low": 2,
+  "high": 4,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf",
+   "https://extension.colostate.edu/resource/storing-vegetable-and-flower-seeds/"
+  ]
+ },
+ {
+  "species": "Cucumis",
+  "low": 3,
+  "high": 6,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf",
+   "https://extension.colostate.edu/resource/storing-vegetable-and-flower-seeds/"
+  ]
+ },
+ {
+  "species": "Cucurbita",
+  "low": 3,
+  "high": 6,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf",
+   "https://extension.colostate.edu/resource/storing-vegetable-and-flower-seeds/"
+  ]
+ },
+ {
+  "species": "Citrullus lanatus",
+  "low": 4,
+  "high": 5,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf",
+   "https://extension.colostate.edu/resource/storing-vegetable-and-flower-seeds/"
+  ]
+ },
+ {
+  "species": "Zea mays",
+  "low": 1,
+  "high": 3,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf",
+   "https://extension.colostate.edu/resource/storing-vegetable-and-flower-seeds/"
+  ]
+ },
+ {
+  "species": "Daucus carota",
+  "low": 3,
+  "high": 4,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf",
+   "https://extension.colostate.edu/resource/storing-vegetable-and-flower-seeds/"
+  ]
+ },
+ {
+  "species": "Beta vulgaris",
+  "low": 2,
+  "high": 5,
+  "sources": [
+   "https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf",
+   "https://extension.colostate.edu/resource/storing-vegetable-and-flower-seeds/"
+  ]
+ }
+]
