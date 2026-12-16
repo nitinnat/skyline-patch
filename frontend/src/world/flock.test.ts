@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { census, chilly, createFlock, FLEE, type Habitat, type Heard, MEET, REST, type Sky, type Spot, STAY } from './flock'
+import { census, chilly, type Creature, createFlock, FLEE, type Habitat, type Heard, MEET, REST, type Sky, type Spot, STAY } from './flock'
+import { hostsOf } from './hosts'
 import { rng } from './plants/kit'
 import { VISITORS } from './visitors'
 
@@ -24,6 +25,7 @@ const habitat: Habitat = {
   baths: [],
   ponds: [],
   arches: [],
+  hosts: new Map(),
 }
 const bath = [0, 2.1, 4.2].map((a) => ({ x: 6 + Math.cos(a) * 0.34, y: 0.78, z: 6 + Math.sin(a) * 0.34 }))
 
@@ -34,7 +36,7 @@ const FAR: Spot = { x: 100, y: 0, z: 100 }
 
 function world(seed = 7, home = habitat) {
   const flock = createFlock(home, rng(seed))
-  const heard: Heard = { flutter: false, hum: false, met: null }
+  const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
   let flutters = 0
   const met: string[] = []
   const run = (seconds: number, sky: Sky, hero: Spot = FAR) => {
@@ -253,4 +255,43 @@ test('walking up to a visitor not yet in the guide meets it once; known visitors
   run(5, DAY, { x: bird.x, y: 0, z: bird.z })
   expect(met).toHaveLength(1)
   expect(flock.meet(bird)).toBe(false)
+})
+
+test('a butterfly drawn by a host flies to that pot, lays there a while and leaves; the gardener coming close cuts it short', () => {
+  const pot = { x: 30, y: 0.6, z: 30 }
+  const home: Habitat = {
+    ...habitat,
+    blooms: [],
+    flowers: [],
+    hosts: hostsOf([{ name: 'Kale', scientific_name: 'Brassica oleracea var. sabellica', stage: 'growing', at: pot }]),
+  }
+  const { flock } = world(5, home)
+  const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
+  let laid: Creature | null = null
+  for (let t = 0; t < 30 && !laid; t += 1 / 30) {
+    flock.step(1 / 30, DAY, FAR, heard)
+    laid = heard.laid
+  }
+  if (!laid) throw new Error('nobody laid')
+  const white = laid
+  expect(VISITORS[white.visitor].key).toBe('cabbage_white')
+  expect(white.host?.plant).toBe('Kale')
+  expect(white.mode).toBe('laying')
+  expect(Math.hypot(white.x - pot.x, white.z - pot.z)).toBeLessThan(0.01)
+  for (let t = 0; t < 4; t += 1 / 30) flock.step(1 / 30, DAY, FAR, heard)
+  expect(white.mode).toBe('laying')
+  flock.step(1 / 30, DAY, { x: pot.x + 0.5, y: 0, z: pot.z }, heard)
+  expect(white.mode).toBe('leaving')
+  for (let t = 0; t < 12; t += 1 / 30) flock.step(1 / 30, DAY, FAR, heard)
+  expect(flock.all.filter((c) => c.kind === 'bee' || c.kind === 'bird').every(({ host }) => host === null)).toBe(true)
+})
+
+test('without a host in leaf no butterfly lays', () => {
+  const home: Habitat = {
+    ...habitat,
+    hosts: hostsOf([{ name: 'Kale', scientific_name: 'Brassica oleracea var. sabellica', stage: 'dormant', at: { x: 3, y: 0.6, z: 3 } }]),
+  }
+  const { flock, run } = world(5, home)
+  run(30, DAY)
+  expect(flock.all.every(({ host }) => host === null)).toBe(true)
 })

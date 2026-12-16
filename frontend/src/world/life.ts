@@ -345,6 +345,8 @@ export interface LifeOptions {
   meet?: (visitor: Visitor, slot: number) => void
   // The visitors not yet in the guide that are out now changed; told at most twice a second.
   about?: (keys: string[]) => void
+  // A butterfly or moth settled to lay on one of his plants.
+  laid?: (visitor: Visitor, plant: string) => void
 }
 
 // The flock draws each visitor as its model once that has loaded, and nothing for it until then or if it fails to load;
@@ -361,6 +363,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     sound = () => {},
     meet = () => {},
     about = () => {},
+    laid = () => {},
   } = options
   const span = bounds.getSize(new THREE.Vector3())
   const middle = bounds.getCenter(new THREE.Vector3())
@@ -374,6 +377,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     baths: [],
     ponds: [],
     arches: [],
+    hosts: new Map(),
   }
   const flock = createFlock(habitat, rng(hash(`${bounds.min.x},${bounds.min.z}`)))
   const models = loadVisitorFlock(object)
@@ -402,7 +406,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
   }
 
   const sky: Sky = { dark: 0, wet: 0, gust: 1, cold: winter, season }
-  const heard: Heard = { flutter: false, hum: false, met: null }
+  const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
   let last = 0
   let hummed = -Infinity
   let looked = -Infinity
@@ -414,6 +418,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     flock.step(Math.min(0.05, t - last), sky, hero, heard)
     last = t
     if (heard.met) meet(VISITORS[heard.met.visitor], flock.all.indexOf(heard.met))
+    if (heard.laid?.host) laid(VISITORS[heard.laid.visitor], heard.laid.host.plant)
     if (heard.flutter) sound('flutter')
     if (heard.hum && t - hummed > 3.5) {
       hummed = t

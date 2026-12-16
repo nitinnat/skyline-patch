@@ -1,5 +1,7 @@
 import { act, render, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
+import type { FarmOut } from '../api/types'
+import { demoFarm } from '../test/handlers'
 import { bridge } from './bridge'
 import { FieldGuidePage } from './FieldGuide'
 
@@ -10,8 +12,10 @@ const SIGHTINGS = [
   { kind: 'northern_cardinal', first_seen_at: '2026-01-16T03:30:00Z' },
 ]
 
-const guide = () => {
-  const { container } = render(<FieldGuidePage sightings={SIGHTINGS} timezone="America/Chicago" />)
+const NO_FARM = { pots: [], layout: demoFarm.layout }
+
+const guide = (farm: Pick<FarmOut, 'pots' | 'layout'> = NO_FARM) => {
+  const { container } = render(<FieldGuidePage sightings={SIGHTINGS} timezone="America/Chicago" farm={farm} />)
   return within(container)
 }
 
@@ -66,4 +70,26 @@ test('the guide says how many visitors not yet in it are on the farm now, and no
 
   act(() => bridge.emit('visitors-about', []))
   expect(page.queryByText(/nearby/)).not.toBeInTheDocument()
+})
+
+test('a butterfly met says what its caterpillars feed on, with its source, and which of his plants they are', () => {
+  const [pot] = demoFarm.pots
+  const yard = demoFarm.layout.yards.find(({ x, y, w, h }) => pot.tile_x >= x && pot.tile_x < x + w && pot.tile_y >= y && pot.tile_y < y + h)
+  const [plant] = pot.plants
+  const milkweed = { ...plant, name: 'swamp milkweed', scientific_name: 'Asclepias incarnata', stage: 'dormant' as const }
+  const basil = { ...plant, name: 'basil', scientific_name: 'Ocimum basilicum' }
+  const page = guide({ layout: demoFarm.layout, pots: [{ ...pot, plants: [milkweed, basil] }] })
+
+  const monarch = page.getByText('Monarch').closest('li')
+  if (!monarch) throw new Error('no monarch card')
+  expect(monarch).toHaveTextContent('Caterpillars feed on: milkweeds.')
+  expect(within(monarch).getByRole('link', { name: 'Source' })).toHaveAttribute('href', 'https://www.canr.msu.edu/uploads/resources/pdfs/Milkweeds_Monarchs.pdf')
+  expect(monarch).toHaveTextContent(`In your garden: Swamp milkweed (${yard?.name})`)
+  expect(page.getByText('Northern cardinal').closest('li')).not.toHaveTextContent('Caterpillars')
+})
+
+test('without a host in his garden the page names none', () => {
+  const monarch = guide().getByText('Monarch').closest('li')
+  expect(monarch).toHaveTextContent('Caterpillars feed on: milkweeds.')
+  expect(monarch).not.toHaveTextContent('In your garden')
 })

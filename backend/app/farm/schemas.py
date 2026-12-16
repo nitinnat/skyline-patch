@@ -2,9 +2,10 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from app.beds.schemas import BedOut
+from app.catalogue import get as catalogue_entry
 from app.garden.schemas import Out, PlantLook, Progress
 from app.greenhouse.schemas import GreenhouseOut
 from app.interior.catalogue import Spot as PieceSpot
@@ -47,6 +48,11 @@ class FarmPlant(PlantLook):
     id: int
     name: str
     stage: Stage
+
+    @computed_field
+    def scientific_name(self) -> str | None:
+        entry = catalogue_entry(self.catalogue_key) if self.catalogue_key else None
+        return entry.scientific_name if entry else None
 
 
 class LastCare(Out):
