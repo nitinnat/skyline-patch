@@ -12,6 +12,7 @@ from app.catalogue.harvest import Harvest, harvest_of
 from app.clock import garden_today
 from app.garden.service import lock_quests
 from app.journal.service import owned_logs
+from app.kitchen.larder import refuse_overdrawn
 from app.models import (
     AnswerUndo, CareLog, CareProfile, Category, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus,
 )
@@ -482,6 +483,8 @@ async def undo_answers(session: AsyncSession, garden: Garden, log_ids: Sequence[
     noted = [log_id for log_id in log_ids if logs[log_id].note]
     await session.execute(update(CareLog).where(CareLog.id.in_(noted)).values(action=LogAction.noted, quest_id=None))
     await session.execute(delete(CareLog).where(CareLog.id.in_(log_ids), CareLog.id.not_in(noted)))
+    if any(log.action is LogAction.picked for log in logs.values()):
+        await refuse_overdrawn(session, garden)
     logger.info(
         "[undo] logs=%s pots=%s quests=%s reopened=%s day=%s notes_kept=%s",
         list(log_ids), sorted({log.pot_id for log in logs.values()}), sorted(quests), reopened, today, noted,

@@ -6,9 +6,11 @@ from sqlalchemy import func, select
 from app.catalogue.service import get
 from app.kitchen.methods import METHODS
 from app.kitchen.models import LarderUse, PantryItem
-from app.models import LogAction
+from app.models import CareLog, LogAction
+from tests.test_harvests import grow, harvest
 from tests.test_journal import at, log
 from tests.test_larder import larder, planted
+from tests.test_undo import undo
 
 
 async def make(client, method: str, plant_key: str):
@@ -89,3 +91,28 @@ async def test_the_book_lists_every_method_unmade_with_its_source(client, garden
     assert list(pages) == [method.key for method in METHODS]
     assert all(page["batches"] == 0 and page["first_made"] is None and page["source"]["url"] for page in pages.values())
     assert pages["pesto"]["takes"][0] == "basil" and pages["pesto"]["amount"] == 2
+
+
+async def test_a_pick_the_kitchen_used_cannot_be_corrected_below_what_it_took(client, session, pot):
+    tomato = await planted(client, session, pot, "tomato")
+    await log(session, pot, LogAction.picked, at(date(2026, 7, 1)), tomato, amount=32)
+    log_id = await session.scalar(select(CareLog.id).where(CareLog.action == LogAction.picked))
+    assert (await make(client, "tomato-sauce", "tomato")).status_code == 201
+
+    refused = await client.patch(f"/api/picked/{log_id}", json={"count": 3})
+
+    assert refused.status_code == 409
+    assert "kitchen" in refused.json()["detail"]
+    assert (await larder(client))[0]["lines"][0]["count"] == 17
+    assert (await client.patch(f"/api/picked/{log_id}", json={"count": 15})).status_code == 204
+    assert (await larder(client))[0]["lines"][0]["count"] == 0
+
+
+async def test_a_pick_the_kitchen_used_cannot_be_undone_unless_enough_stays(client, session, pot):
+    basil = await grow(client, pot, "basil")
+    picks = [(await harvest(client, basil)).json()["log_id"] for _ in range(2)]
+    assert (await make(client, "dried-herbs", "basil")).status_code == 201
+
+    assert (await undo(client, picks[1])).status_code == 200
+    assert (await undo(client, picks[0])).status_code == 409
+    assert (await larder(client))[0]["lines"][0]["count"] == 0
