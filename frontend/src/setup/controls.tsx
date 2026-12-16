@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Sun } from '../api/types'
 import { MinusIcon, PlusIcon } from '../components/icons'
 import { play } from '../components/sound'
+import { raised } from '../components/ui'
 import { keysOf, SUN_LABELS } from '../labels'
 
 const legend = 'mb-1.5 text-[0.8125rem] font-bold text-ink-soft'
@@ -30,7 +31,7 @@ export function Chips<T extends string>({
 }) {
   return (
     <Group label={label}>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-0.5 rounded-[0.875rem] bg-ink/[0.05] p-1">
         {keysOf(options).map((option) => (
           <button
             key={option}
@@ -38,10 +39,9 @@ export function Chips<T extends string>({
             aria-pressed={option === value}
             disabled={disabled}
             className={
-              'pressable min-h-11 rounded-full px-3.5 text-sm font-bold ring-1 disabled:opacity-50 ' +
-              (option === value
-                ? 'bg-leaf text-white ring-leaf-deep/50 shadow-[inset_0_1px_0_rgb(255_255_255/0.25)]'
-                : 'bg-cream text-ink ring-line shadow-chip hover:bg-white')
+              'pressable min-h-10 flex-auto rounded-[0.625rem] px-3 text-sm font-bold disabled:opacity-50 ' +
+              'transition-[background-color,color,box-shadow] duration-150 ease-out ' +
+              (option === value ? `${raised} text-leaf-deep` : 'text-ink-soft hover:text-ink')
             }
             onClick={() => {
               if (option !== value) play('toggle')
@@ -56,8 +56,7 @@ export function Chips<T extends string>({
   )
 }
 
-const round =
-  'pressable grid size-11 place-items-center rounded-full bg-cream text-ink shadow-chip ring-1 ring-line disabled:opacity-40'
+const round = `pressable grid size-11 place-items-center rounded-full text-ink disabled:opacity-40 ${raised}`
 
 export function Stepper({
   label,

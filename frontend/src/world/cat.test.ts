@@ -141,8 +141,12 @@ const WILD: Habitat = {
   arches: [],
   hosts: new Map(),
   banks: [],
+  nests: [],
+  hotels: [],
+  logs: [],
+  feeders: [],
 }
-const SKY: Sky = { dark: 0, wet: 0, gust: 1, cold: false, season: 'summer' }
+const SKY: Sky = { dark: 0, wet: 0, gust: 1, cold: false, season: 'summer', month: 6 }
 
 // The cat and the flock stepped together, as the farm does, sharing their meetings.
 function together(seed: number) {

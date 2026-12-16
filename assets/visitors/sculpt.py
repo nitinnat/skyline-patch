@@ -161,6 +161,19 @@ def feet(width, z, forward, feather, horn, thickness=1, height=.21):
     return parts
 
 
+# A fledgling: a bird a few days out of the nest, fluffed up, short in the wing and stub-tailed, with the yellow gape at
+# the corners of its bill and a softer, speckled breast. Its script sets this before it sculpts its parents' bird.
+young = False
+
+
+def fledgling(paint):
+    def soft(p):
+        speckle = max(0, sin(97 * p.x + 13 * p.z) * sin(89 * p.y + 11 * p.x) * sin(83 * p.z)) ** .5
+        breast = min(1, max(0, (-.02 - p.y) * 9)) * min(1, max(0, (.17 - p.z) * 9))
+        return blend(blend(paint(p), (.84, .79, .7), .22), (.25, .2, .16), speckle * breast * .55)
+    return soft
+
+
 # The folded legs of a frog or toad sitting up: arms propping the chest, haunches tucked along the flanks and the long
 # feet on the ground beside them, with splayed toes. `reach` stretches the hind legs.
 def anuran_legs(width, skin, toes, reach=1):
@@ -187,6 +200,8 @@ def anuran_legs(width, skin, toes, reach=1):
 
 
 def bird_wings(origin, length, base, light, dark, barred=False, motif=None, rounded=False):
+    if young:
+        length *= .8
     for side, name in ((1, "RightWing"), (-1, "LeftWing")):
         x, y, z = origin
         x *= side
@@ -246,6 +261,11 @@ def insect_wings(hinge, outlines, glass, vein):
 
 
 def songbird(name, profile, paint, eye, bill, tail, legs, eye_ring=None):
+    if young:
+        profile = [(x, y, z, width * 1.08, depth * 1.08) for x, y, z, width, depth in profile]
+        paint = fledgling(paint)
+        start, tip, *rest = tail
+        tail = (start, tuple(a + (b - a) * .35 for a, b in zip(start, tip)), *rest)
     body = loft("Plumage", profile, 14, paint, 1)
     parts = [body]
     ink, catchlight = rgb("231e21"), rgb("fff3d9")
@@ -263,6 +283,10 @@ def songbird(name, profile, paint, eye, bill, tail, legs, eye_ring=None):
     parts.append(quill("Bill", (0, *start), (0, *tip), width, depth,
                        lambda p: shade(blend(color, ink, .16 if p.z < start[1] else 0), p, .017),
                        10, 4, .42))
+    if young:
+        gape = rgb("f2cf5a")
+        parts.extend(orb("Gape", (side * width * 1.1, start[0] - .006, start[1] - depth * .4), (.028, .03, .022), lambda _: gape, 8, 4)
+                     for side in (-1, 1))
     start, tip, spread, fork, tail_paint = tail
     for i in range(-2, 3):
         parts.append(quill("Tail feather", (i * spread * .5, *start),

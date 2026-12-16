@@ -9,14 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.clock import garden_today
 from app.deps import current_garden, get_now, get_session
 from app.catalogue.harvest import Harvest, ends_with_harvest, harvest_now, harvest_of
+from app.catalogue.schemas import Key
 from app.garden.deps import get_plant
-from app.garden.service import lock_pot, remove_plant
+from app.garden.service import catalogue_entry, lock_pot, remove_plant
 from app.ids import RowId
 from app.journal.almanac import AlmanacOut, read_almanac
 from app.journal.report_cards import PlantCardsOut, read_report_cards
 from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
 from app.journal.schemas import AmountIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, last_fed, noticed, stories
+from app.journal.sowing_calendar import SowingCalendarOut, read_sowing_calendar
+from app.kitchen.larder import refuse_overdrawn
 from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot
 from app.quests.actions import add_answer, add_log, countable
 from app.quests.sync import UNDER_GLASS
@@ -189,6 +192,7 @@ async def set_amount(
     if plant is None or not countable(*plant, log.created_at):
         raise HTTPException(409, "Only fruit picked one harvest at a time is counted.")
     log.amount = body.count
+    await refuse_overdrawn(session, garden)
     await session.commit()
     logger.info("[picked] log=%s count=%s", log_id, body.count)
 
@@ -204,3 +208,16 @@ async def mark_journal_seen(
     await session.execute(update(Plant).where(Plant.id == plant.id).values(journal_seen_on=today))
     await session.commit()
     logger.info("[journal] plant=%s day=%s seen", plant.id, today)
+
+
+@router.get("/almanac/sowing", response_model=SowingCalendarOut)
+async def sowing_calendar(
+    plan: Annotated[Key | None, Query(max_length=80)] = None,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> SowingCalendarOut:
+    planned = catalogue_entry(plan) if plan else None
+    if planned and not (planned.growth and planned.growth.germinate_days):
+        raise HTTPException(422, "The catalogue has no sowing timings for that plant.")
+    return await read_sowing_calendar(session, garden, now, planned)
