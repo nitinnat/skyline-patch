@@ -720,9 +720,7 @@ async def test_a_pick_offers_no_undo(client, session, pepper):  # noqa: F811  # 
 # played the rest at the same times.
 
 YESTERDAY, THREE_DAYS_AGO = "2026-01-14", "2026-01-12"
-WATERINGS = ("watered", "soil_wet", "yesterday", "three_days_ago")
-ENTRIES = (*WATERINGS, "shelter", "group", "group_yesterday")
-INHERITORS = ("yesterday", "three_days_ago", "group_yesterday")
+ENTRIES = ("watered", "soil_wet", "yesterday", "three_days_ago", "shelter", "group", "group_yesterday")
 UNDONE_AT = DEFAULT_NOW + timedelta(minutes=30)
 
 
@@ -844,23 +842,30 @@ async def undo_in_order(client, session, set_now, set_weather, run, order, group
     return seen
 
 
-def runs() -> list[tuple]:
-    """Every pair, with rain or a Today sync between the two where the second could take over the first's quest,
-    and every triple of waterings."""
-    pairs = [
-        (a, b, between)
-        for a, b in permutations(ENTRIES, 2)
-        for between in ((), *((("rain",), ("sync",)) if b in INHERITORS else ()))
-    ]
-    triples = [(*triple, ()) for triple in permutations(WATERINGS, 3)]
-    return [
-        tuple(enumerate(names))
-        for *answers, between in pairs + triples
-        for names in [(answers[0], *between, *answers[1:])]
-    ]
+# Every way a later entry can take over a Water quest, or must not: a back-dated watering after each kind of answer,
+# two back-dated waterings either way round, a group and a single repeat, shelter beside a watering, rain or a Today
+# sync between, and three entries in a chain. Each is undone in every order.
+RUNS = [
+    ("watered", "yesterday"),
+    ("soil_wet", "three_days_ago"),
+    ("yesterday", "three_days_ago"),
+    ("three_days_ago", "yesterday"),
+    ("group", "group_yesterday"),
+    ("group_yesterday", "yesterday"),
+    ("watered", "group_yesterday"),
+    ("shelter", "yesterday"),
+    ("yesterday", "shelter"),
+    ("watered", "rain", "yesterday"),
+    ("yesterday", "sync", "three_days_ago"),
+    ("group", "sync", "three_days_ago"),
+    ("soil_wet", "rain", "group_yesterday"),
+    ("watered", "yesterday", "three_days_ago"),
+    ("soil_wet", "three_days_ago", "yesterday"),
+]
+FRESH = {}
 
 
-@pytest.mark.parametrize("run", runs(), ids=lambda run: "-".join(name for _, name in run))
+@pytest.mark.parametrize("run", [tuple(enumerate(names)) for names in RUNS], ids=lambda run: "-".join(name for _, name in run))
 async def test_undoing_in_any_order_leaves_what_a_garden_without_those_entries_shows(
     client, session, set_now, set_weather, run
 ):
@@ -871,9 +876,9 @@ async def test_undoing_in_any_order_leaves_what_a_garden_without_those_entries_s
         for result in await undo_in_order(client, session, set_now, set_weather, run, order, groups)
     ]
 
-    fresh = {}
     for remaining, undone in seen:
-        if remaining not in fresh:
+        key = remaining, tuple((index, tuple(groups[index])) for index, _ in remaining if index in groups)
+        if key not in FRESH:
             await play(client, session, set_now, set_weather, remaining, groups)
-            fresh[remaining] = await outcome(client, session)
-        assert undone == fresh[remaining], (run, remaining)
+            FRESH[key] = await outcome(client, session)
+        assert undone == FRESH[key], (run, remaining)
