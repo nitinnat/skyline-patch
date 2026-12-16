@@ -149,6 +149,13 @@ export interface TodayPlant extends PlantLooks {
   variety: string | null
   stage: Stage
   profile_id: number
+  water_interval_days: number
+  min_temp_f: number
+  max_temp_f: number
+  max_wind_mph: number
+  scientific_name: string | null
+  // The catalogue's growth sources for it, none for a plant the catalogue does not know.
+  sources: string[]
   expected: string | null
   expected_footing: ExpectedFooting | null
   harvest: Harvest | null

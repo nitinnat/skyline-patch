@@ -357,13 +357,15 @@ export const demoToday: TodayOut = {
       planted_on: null,
       last_fed_on: null,
       plants: plants.map(({ pot_id, profile, ...plant }) => {
-        const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
+        const { id, display_name, ...looks } = profile
         const expected = expectations[plant.id] ?? null
         const harvest = harvests[looks.catalogue_key ?? ''] ?? null
         return {
           ...plant,
           ...looks,
           profile_id: id,
+          scientific_name: null,
+          sources: [],
           expected,
           expected_footing: expected ? ('times' as const) : null,
           harvest,
