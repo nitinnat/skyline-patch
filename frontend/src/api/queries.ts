@@ -15,6 +15,7 @@ export const keys = {
   recipeBook: ['recipe-book'],
   projects: ['projects'],
   almanac: ['almanac'],
+  firsts: ['firsts'],
   pantry: ['pantry'],
   plantCards: ['almanac', 'plants'],
   photos: (filter: PhotoFilter) => ['photos', filter],
@@ -56,6 +57,7 @@ export const useLarder = () => useQuery({ queryKey: keys.larder, queryFn: api.ge
 export const useRecipeBook = () => useQuery({ queryKey: keys.recipeBook, queryFn: api.getRecipeBook })
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: api.getProjects })
 export const useAlmanac = () => useQuery({ queryKey: keys.almanac, queryFn: api.getAlmanac })
+export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.getFirsts })
 export const usePantry = () => useQuery({ queryKey: keys.pantry, queryFn: api.getPantry })
 export const usePlantCards = () => useQuery({ queryKey: keys.plantCards, queryFn: api.getPlantCards })
 export const usePhotos = (filter: PhotoFilter) =>

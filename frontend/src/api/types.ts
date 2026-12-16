@@ -506,6 +506,24 @@ export interface Almanac {
   seasons: SeasonRecord[]
 }
 
+export interface PlantDay {
+  name: string
+  on: string
+}
+
+// The garden's firsts, from its own records. Frost and snow are the cold season's, which turns at midsummer;
+// `last_first_frost` is the season before's, given only where every day up to it was measured. The flower and harvest
+// are the calendar year's, and `bloom` the soonest flowering the growth outlooks expect, named as closely as they allow.
+export interface Firsts {
+  year: number
+  first_frost: string | null
+  first_snow: string | null
+  last_first_frost: string | null
+  first_flower: PlantDay | null
+  first_harvest: PlantDay | null
+  bloom: (PlantDay & { around: string }) | null
+}
+
 // A batch made in the kitchen from the larder (epic #565), in the order it was made: what it is called, the method it
 // was made by and what it is kept in, and the colour of what was picked for it.
 export interface PantryJar {

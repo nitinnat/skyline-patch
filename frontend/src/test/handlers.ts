@@ -4,6 +4,7 @@ import type {
   AccessOut,
   ClaimOut,
   Almanac,
+  Firsts,
   Asking,
   Area,
   CodeLeft,
@@ -1138,6 +1139,16 @@ export const demoPhotos: PhotosPage = {
   areas: [{ id: 1, name: 'Front yard' }],
 }
 
+export const demoFirsts: Firsts = {
+  year: 2026,
+  first_frost: '2026-11-02',
+  first_snow: null,
+  last_first_frost: '2025-10-27',
+  first_flower: { name: 'basil', on: '2026-05-20' },
+  first_harvest: { name: 'tomato', on: '2026-07-04' },
+  bloom: { name: 'rosemary', on: '2027-06-01', around: 'June 2027' },
+}
+
 const noTiming = { on: null, days: null, books: null, months: null, against: null }
 
 // A tomato sown in the greenhouse and set against the catalogue, a bought basil with only its own record, and a
@@ -1416,6 +1427,7 @@ export const handlers = [
   http.get('/api/projects', () => HttpResponse.json(demoProjects.filter(({ complete, claimed }) => !complete || claimed))),
   http.post('/api/projects/:key/claim', () => HttpResponse.json(demoClaim)),
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
+  http.get('/api/firsts', () => HttpResponse.json(demoFirsts)),
   http.get('/api/kitchen/pantry', () => HttpResponse.json([])),
   http.get('/api/almanac/plants', () => HttpResponse.json(demoPlantCards)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
