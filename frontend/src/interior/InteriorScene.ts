@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { FarmOut, WeatherNow } from '../api/types'
+import type { FarmOut, PantryJar, WeatherNow } from '../api/types'
 import { bridge, type FurnishMode, type ScreenBox, type ViewInset } from '../farm/bridge'
 import { isTap, TAP_SLOP } from '../farm/edit'
 import { disposeOwned, merged } from '../farm/farmModels'
@@ -12,6 +12,8 @@ import { opensLabel, potLabel, Reach, type Target } from '../farm/interact'
 import { playLevelBurst, type Stage, type Theatre } from '../world'
 import { lies } from '../world/frost'
 import { reducedMotion } from '../world/motion'
+import { pantryJars } from '../kitchen/pantry'
+import { PantryShelves } from '../kitchen/pantryShelves'
 import { type LightTone, lightTone, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
@@ -159,6 +161,8 @@ export class InteriorScene {
   private dressed: Opening[] = []
   private readonly grid: Grid
   private readonly furnishing: Furnishing
+  private readonly pantry: PantryShelves
+  private jars = pantryJars()
   private readonly placer: FurnishPlacer
   private arranging = false
   private readonly walker: HeroWalker<InteriorInteraction>
@@ -177,6 +181,8 @@ export class InteriorScene {
   private shotsKept: { shape: number; whole: ReturnType<typeof frameGround>; deep: ReturnType<typeof frameGround> }[] = []
   private time = 0
   private label = 0
+  // The jar a tap named, whose label floats over it for a while.
+  private named: { at: THREE.Vector3; until: number } | null = null
   private readonly raycaster = new THREE.Raycaster()
   private readonly pointer = new THREE.Vector2()
   private readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
@@ -229,6 +235,8 @@ export class InteriorScene {
     this.grid = gridOf(plan, this.fixtures.blocked, interior.hung)
     this.furnishing = new Furnishing(plan, this.finishes, this.glows)
     this.furnishing.set(this.placed)
+    this.pantry = new PantryShelves(plan, this.finishes)
+    this.pantry.set(this.placed, this.jars)
     this.placer = new FurnishPlacer(plan, this.finishes, this.glows, reducedMotion)
     this.plants = new IndoorPlants({
       plan,
@@ -238,7 +246,7 @@ export class InteriorScene {
       screenAt: (at) => this.screenAt(at),
     })
     this.plants.set(farm.indoor_pots, this.taken())
-    this.room.add(this.furnishing.group, this.placer.group, this.plants.group)
+    this.room.add(this.furnishing.group, this.pantry.group, this.placer.group, this.plants.group)
     this.lamps = this.fixtures.lamps.map(() => new THREE.PointLight(0xffc27a, 0, 7, 1.8))
     this.placeLights()
     const { width, depth } = extent(plan)
@@ -327,6 +335,18 @@ export class InteriorScene {
     return this.placed.filter(({ id }) => id !== this.placer.hidden)
   }
 
+  // The placed pieces drawn, and the pantry's jars on whichever of them are pantry shelves.
+  private showPlaced() {
+    const shown = this.shown()
+    this.furnishing.set(shown)
+    this.pantry.set(shown, this.jars)
+  }
+
+  setPantry(jars: PantryJar[]) {
+    this.jars = jars
+    this.pantry.set(this.shown(), jars)
+  }
+
   private roomNow(): Room {
     const { farm } = this
     return {
@@ -372,7 +392,7 @@ export class InteriorScene {
     }
     this.restock()
     this.placer.refresh(this.roomNow())
-    this.furnishing.set(this.shown())
+    this.showPlaced()
     this.plants.set(farm.indoor_pots, this.taken())
     this.walker.setGround(interiorGround(this.interior.plan, this.plants.blocked, this.stations()))
     this.reach.stale()
@@ -447,7 +467,7 @@ export class InteriorScene {
 
   setFurnishMode(mode: FurnishMode | null) {
     this.placer.set(mode, this.roomNow())
-    this.furnishing.set(this.shown())
+    this.showPlaced()
   }
 
   setArranging(on: boolean) {
@@ -462,7 +482,7 @@ export class InteriorScene {
     if (!this.arranging || !hit) return false
     const id = this.furnishing.pick(this.raycaster.ray)
     if (id === null || !this.placer.grab(id, this.roomNow())) return false
-    this.furnishing.set(this.shown())
+    this.showPlaced()
     return true
   }
 
@@ -524,6 +544,11 @@ export class InteriorScene {
     const hit = this.floorPoint(clientX, clientY)
     if (this.placer.placing) return hit && this.placer.follow({ x: hit.x, y: hit.z })
     if (this.arranging) return bridge.emit('piece-picked', this.furnishing.pick(this.raycaster.ray))
+    const jar = this.pantry.pick(this.raycaster.ray)
+    if (jar) {
+      this.named = { at: jar.at, until: this.time + LABEL_S }
+      bridge.emit('jar-picked', jar.jar)
+    }
     if (!hit) return
     const { at, pot } = this.meant(hit)
     if (pot && this.faces(pot.at)) return bridge.emit('open-pot', pot.pot.id)
@@ -571,7 +596,7 @@ export class InteriorScene {
   // indoor pot the tap landed on, if it landed on one.
   private meant(floor: THREE.Vector3): { at: Point; pot: PlacedPot | null } {
     const tileOf = ({ x, z }: THREE.Vector3) => ({ x: Math.floor(x), y: Math.floor(z) })
-    const [first] = this.raycaster.intersectObjects([this.walls, this.furnished, this.goods, this.furnishing.group, this.plants.group])
+    const [first] = this.raycaster.intersectObjects([this.walls, this.furnished, this.goods, this.furnishing.group, this.pantry.group, this.plants.group])
     if (!first || first.point.y <= FLOOR_TOP) return { at: tileOf(floor), pot: null }
     const { x, z } = first.point
     const apart = (from: { x: number; z: number }) => Math.hypot(from.x - x, from.z - z)
@@ -670,7 +695,7 @@ export class InteriorScene {
   tick(dt: number) {
     this.time += dt
     this.walker.tick(dt)
-    if (this.placer.tick(dt)) this.furnishing.set(this.shown())
+    if (this.placer.tick(dt)) this.showPlaced()
     this.plants.tick(dt)
     const before = this.look
     this.look = ease(before, this.target, dt)
@@ -688,6 +713,7 @@ export class InteriorScene {
       const { left, top: y0, width, height } = this.view
       bridge.emit('home-at', { x: left + ((top.x + 1) / 2) * width, y: y0 + ((1 - top.y) / 2) * height })
     }
+    if (this.named && this.time < this.named.until) bridge.emit('jar-at', this.pixel(seen.copy(this.named.at).project(this.stage.camera)))
   }
 
   private light(dt: number, sun: SunPhase | undefined, still: boolean) {
@@ -751,6 +777,7 @@ export class InteriorScene {
     this.walker.body.removeFromParent()
     this.placer.dispose()
     this.furnishing.dispose()
+    this.pantry.dispose()
     this.room.removeFromParent()
     disposeOwned(this.room)
     for (const material of [...Object.values(this.finishes), ...Object.values(this.glows), this.hedgeMaterial]) material.dispose()
@@ -842,6 +869,7 @@ export function startInterior(
     bridge.on('furnish-refused', (id) => scene.furnishRefused(id)),
     bridge.on('walk-out', () => scene.walkOut()),
     bridge.on('act', () => scene.act()),
+    bridge.on('set-pantry', (jars) => scene.setPantry(jars)),
   ]
   return () => {
     offs.forEach((off) => off())

@@ -33,6 +33,9 @@ const DOTS: Record<LogAction, string> = {
   planted_out: 'bg-leaf ring-leaf-soft!',
   noted: 'bg-ink/50',
   fed: 'bg-leaf-deep',
+  cutting: 'bg-leaf ring-leaf-soft!',
+  divided: 'bg-leaf ring-leaf-soft!',
+  seed_saved: 'bg-wood',
 }
 
 export const usePotHistory = (potId: number) =>
@@ -52,6 +55,7 @@ function PickedCount({ potId, entry }: { potId: number; entry: HistoryEntry }) {
       return Promise.all([
         invalidateHistory(client, potId),
         client.invalidateQueries({ queryKey: keys.harvests }),
+        client.invalidateQueries({ queryKey: keys.larder }),
         client.invalidateQueries({ queryKey: keys.wrapUp }),
         client.invalidateQueries({ queryKey: ['journal'] }),
       ])

@@ -1597,6 +1597,39 @@ test('holding a pot outside arranging switches arranging on and says how to move
   off()
 })
 
+test('a right-click or long press on the farm opens the plant picker there, and says when nothing can grow', async () => {
+  const user = renderFarm()
+  await screen.findByRole('navigation', { name: 'Game' })
+
+  act(() => bridge.emit('quick-add', { tile: { x: 3, y: 4 }, x: 200, y: 200, fits: false }))
+  expect(await screen.findByText('Nothing can grow there. Pick free grass or an empty yard square.')).toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Plant here' })).toBeNull()
+
+  act(() => bridge.emit('quick-add', { tile: { x: 12, y: 20 }, x: 200, y: 200, fits: true }))
+  const picker = await screen.findByRole('dialog', { name: 'Plant here' })
+  await user.click(await within(picker).findByRole('button', { name: 'Basil' }))
+
+  expect(await screen.findByText('Basil planted.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Plant here' })).toBeNull()
+})
+
+test('a pot moves to another yard from its sheet', async () => {
+  const moved = vi.fn()
+  server.use(
+    http.post('/api/pots/:id/area', async ({ params, request }) => {
+      moved(params.id, await request.json())
+      return HttpResponse.json(demoGarden.areas[0].pots[0])
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.selectOptions(sheet.getByRole('combobox', { name: 'Area' }), 'Balcony')
+
+  await waitFor(() => expect(moved).toHaveBeenCalledExactlyOnceWith(String(BASIL), { area_id: 2 }))
+})
+
 test('an answered quest tells the farm which pot it was for and what care it got', async () => {
   const answered = vi.fn()
   const off = bridge.on('quest-answered', answered)
@@ -1965,7 +1998,7 @@ test('a fruiting plant takes Picked and says how many: it counts the harvest, to
   expect(await harvest.findByText('7 picked, 4 harvests')).toBeInTheDocument()
   expect(picked).toHaveBeenCalledExactlyOnceWith('2', { lot: false, count: 7 })
   expect(harvest.queryByRole('form', { name: 'How many did you pick?' })).not.toBeInTheDocument()
-  expect(await screen.findByText('Tomato: 7 picked.')).toBeInTheDocument()
+  expect(await screen.findByText('Tomato: 7 picked. Added to the larder.')).toBeInTheDocument()
   expect(coins()).toHaveLength(0)
   expect(offered).not.toHaveBeenCalled()
   off()
@@ -1987,7 +2020,7 @@ test('Skip logs a pick without saying how many', async () => {
   await user.click(harvest.getByRole('button', { name: 'Skip' }))
 
   await waitFor(() => expect(sent).toHaveBeenCalledExactlyOnceWith({ lot: false }))
-  expect(await screen.findByText('Tomato: 4 picked.')).toBeInTheDocument()
+  expect(await screen.findByText('Tomato: 4 picked. Added to the larder.')).toBeInTheDocument()
 })
 
 test('a plant that gives no harvest has no harvest card', async () => {
@@ -2041,7 +2074,7 @@ test('one plant taken whole has only a confirm, which harvests the lot', async (
   await user.click(within(harvest.getByRole('group', { name: 'Harvested' })).getByRole('button', { name: 'Harvested' }))
 
   await waitFor(() => expect(sent).toHaveBeenCalledExactlyOnceWith({ lot: true }))
-  expect(await screen.findByText('Basil: the whole crop harvested.')).toBeInTheDocument()
+  expect(await screen.findByText('Basil: the whole crop harvested. Added to the larder.')).toBeInTheDocument()
 })
 
 test('a first fruit during a season preview plays on the pot but promises no postcard', async () => {

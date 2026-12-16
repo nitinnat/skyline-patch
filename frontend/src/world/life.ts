@@ -328,8 +328,8 @@ export function popMarker(marker: THREE.Object3D) {
   })
 }
 
-const SCALE: Record<Kind, number> = { butterfly: 0.21, moth: 0.17, bee: 0.09, bird: 0.25 }
-const RISE: Record<Kind, number> = { butterfly: 0.05, moth: 0, bee: 0, bird: 0.43 }
+const SCALE: Record<Kind, number> = { butterfly: 0.21, moth: 0.17, bee: 0.09, bird: 0.25, mammal: 0.3, amphibian: 0.28 }
+const RISE: Record<Kind, number> = { butterfly: 0.05, moth: 0, bee: 0, bird: 0.43, mammal: 0, amphibian: 0 }
 const turn = new THREE.Euler(0, 0, 0, 'YXZ')
 const FIREFLIES = 36
 const ABOUT_EVERY = 0.5
@@ -338,6 +338,8 @@ export interface LifeOptions {
   scale?: number
   winter?: boolean
   season?: Season
+  // The month of the year, from 1 for January, as the northern year counts it.
+  month?: number
   habitat?: Habitat
   hero?: Spot
   sound?: (name: 'flutter' | 'hum') => void
@@ -359,6 +361,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     scale = 1,
     winter = false,
     season = 'summer',
+    month = 7,
     hero = { x: Infinity, y: 0, z: Infinity },
     sound = () => {},
     meet = () => {},
@@ -378,6 +381,11 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     ponds: [],
     arches: [],
     hosts: new Map(),
+    nests: [],
+    hotels: [],
+    logs: [],
+    feeders: [],
+    banks: [],
   }
   const flock = createFlock(habitat, rng(hash(`${bounds.min.x},${bounds.min.z}`)))
   const models = loadVisitorFlock(object)
@@ -405,7 +413,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     flies.instanceMatrix.needsUpdate = true
   }
 
-  const sky: Sky = { dark: 0, wet: 0, gust: 1, cold: winter, season }
+  const sky: Sky = { dark: 0, wet: 0, gust: 1, cold: winter, season, month }
   const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
   let last = 0
   let hummed = -Infinity
