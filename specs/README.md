@@ -17,6 +17,48 @@ TLA+ models of the app's state machines, checked by TLC, and tied to the code by
 | [pairing](pairing/README.md) | the device pairing challenge, `backend/app/pairing/access.py` | `backend/tests/test_tla_pairing.py` |
 | [devices](devices/README.md) | a paired device's expiry and removal, `backend/app/pairing/access.py` and `backend/app/gate.py` | `backend/tests/test_tla_devices.py` |
 | [laptop](laptop/README.md) | the laptop's rights: the one-time link and the browsers it opens, `backend/app/pairing/access.py` and `backend/app/gate.py` | `backend/tests/test_tla_laptop.py` |
+| [projects](projects/README.md) | a Garden Project's claims, purse and landmark, `backend/app/projects/service.py` | `backend/tests/test_tla_projects.py` |
+| [picks](picks/README.md) | picks and feeds, their undo, and whose journal each is in, `backend/app/journal` and `backend/app/quests/actions.py` | `backend/tests/test_tla_picks.py` |
+| [wrap_up](wrap_up/README.md) | the evening wrap-up's daily showing, `backend/app/quests/wrap_up.py` and `frontend/src/farm/WrapUp.tsx` | `backend/tests/test_tla_wrap_up.py`, `frontend/src/farm/wrapUp.tla.test.ts` |
+| [backup](backup/README.md) | the nightly archives, their verification and its record, `bin/backup`, `bin/verify-backup` and `bin/schedule-backup` | `tests/backup/conformance.py` |
+| [larder](larder/README.md) | the larder never below nothing across batches, pick corrections and undos, `backend/app/kitchen` | `backend/tests/test_tla_larder.py` |
+| [broods](broods/README.md) | a butterfly's brood through dormancy and removal (PR #611) | follow-up, once #611 merges |
+| [hive](hive/README.md) | the beehive's honey days, counted once and capped (PR #624) | follow-up, once #624 merges |
+
+## Coverage
+
+Every stateful feature of `backend/app`, `frontend/src` and `bin/`, and the spec that checks it. "None" marks what is left to model, most valuable first among the rest.
+
+| Feature | Where | State that matters | Spec |
+|---|---|---|---|
+| Quests: open, answer, undo, expiry, pay once | `backend/app/quests/sync.py`, `actions.py` | each quest pays once; undo reopens without paying again | quests |
+| Coins: shop and furniture buys | `backend/app/farm/purchases.py`, `service.py`, `interior/service.py` | a buy delivered twice pays once; coins never negative | purchases, quests |
+| Garden Projects: claims, purse, landmark | `backend/app/projects/service.py`, `farm/landmarks.py` | purse once per project and season-year; landmark once | projects |
+| Picks, feeds and their undo; journal ownership | `backend/app/journal`, `quests/actions.py` | counts never negative; undo once on its day; entries owned across pot-up and replant | picks |
+| Evening wrap-up | `backend/app/quests/wrap_up.py`, `frontend/src/farm/WrapUp.tsx` | shown once a day, never while jobs are open | wrap_up |
+| Greenhouse sowings: sow, sprout, pot up, plant out | `backend/app/greenhouse/service.py` | a sowing moves one way once | sowings |
+| Raised beds' squares | `backend/app/beds/service.py` | a square holds one planting | beds |
+| Frost cloth on a bed | `frontend/src/beds/frostCover.ts` | cover and uncover follow the forecast | frost_cover |
+| Device pairing, expiry, removal; the laptop link | `backend/app/pairing/access.py`, `gate.py` | a challenge is used once; a removed device is out | pairing, devices, laptop |
+| Morning round | `frontend/src/farm/round.ts` | stops visited in order, once | round |
+| Reward moments | `frontend/src/farm/rewards.ts` | each moment shown once, in rank | rewards |
+| Placing and arranging pieces | `frontend/src/farm/placement.ts` | a piece is placed or put back, never lost | placement |
+| Scenes, phone sheets | `frontend/src/interior/scenes.ts`, `components/Sheet.tsx` | one scene at a time; snap points | scenes, sheet |
+| Nightly backup and verification | `bin/backup`, `bin/verify-backup`, `bin/schedule-backup` | a status pass means the newest archive restored | backup |
+| Larder and kitchen batches | `backend/app/kitchen`, `journal/router.py` | the larder never below nothing | larder |
+| Butterfly broods | `backend/app/farm/broods.py` (PR #611) | emerged broods kept; growing ones end with their plant | broods (model level) |
+| Beehive honey | `backend/app/hive/service.py` (PR #624) | each flying day counted once, capped | hive (model level) |
+| Restore and roll-back | `bin/restore` | the garden is the archive's or the one before, never a mix | none: rehearsed by `tests/backup/run.sh` |
+| Push notifications and their schedule | `backend/app/push` | a reminder sent once a day per device | none |
+| Plant stages and milestones | `backend/app/garden/router.py`, `journal/service.py` | a milestone celebrated once | none |
+| Land, home, greenhouse and landscaping upgrades | `backend/app/farm/service.py` | converge on what is owned, paid once | none: they converge on ownership, as purchases notes |
+| Visitors and sightings | `backend/app/farm/visitors.py`, `frontend/src/world` | a first sighting recorded once | none |
+| Farm controls and camera modes | `frontend/src/farm/farmState.ts`, `beat.ts`, `controls` | one mode at a time | none |
+| Bed and greenhouse sheets, furnishing | `frontend/src/beds/BedSheet.tsx`, `greenhouse/GreenhouseSheet.tsx`, `interior/useFurnish.tsx` | one sheet state at a time | none |
+
+## Follow-ups
+
+- Conformance tests for broods and hive once PRs #611 and #624 merge. TLC already finds what each PR as written lets through: for #611 a brood raised on a plant that went dormant and woke between two listings; for #624 a flying day stored late never counted.
 
 ## Running
 

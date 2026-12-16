@@ -23,8 +23,10 @@ export const keys = {
   yearBooks: ['year-book'],
   yearBook: (year: number) => ['year-book', year],
   onThisDay: (day: string) => ['on-this-day', day],
+  yearOnYear: (year: number, day: string) => ['year-on-year', year, day],
   pantry: ['pantry'],
   plantCards: ['almanac', 'plants'],
+  lessons: ['almanac', 'lessons'],
   photos: (filter: PhotoFilter) => ['photos', filter],
   history: (potId: number) => ['history', potId],
   journal: (plantId: number) => ['journal', plantId],
@@ -74,8 +76,12 @@ export const useYearBooks = () => useQuery({ queryKey: keys.yearBooks, queryFn: 
 export const useYearBook = (year: number) =>
   useQuery({ queryKey: keys.yearBook(year), queryFn: () => api.getYearBook(year) })
 export const useOnThisDay = (day: string) => useQuery({ queryKey: keys.onThisDay(day), queryFn: api.getOnThisDay })
+// `day` refetches a year under way each new day; a past year's lines never change.
+export const useYearOnYear = (year: number, day: string, enabled = true) =>
+  useQuery({ queryKey: keys.yearOnYear(year, day), queryFn: () => api.getYearOnYear(year), enabled })
 export const usePantry = () => useQuery({ queryKey: keys.pantry, queryFn: api.getPantry })
 export const usePlantCards = () => useQuery({ queryKey: keys.plantCards, queryFn: api.getPlantCards })
+export const useLessons = () => useQuery({ queryKey: keys.lessons, queryFn: api.getLessons })
 export const usePhotos = (filter: PhotoFilter) =>
   useInfiniteQuery({
     queryKey: keys.photos(filter),

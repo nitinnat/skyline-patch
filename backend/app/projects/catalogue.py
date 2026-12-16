@@ -10,13 +10,16 @@ class StepKind(StrEnum):
     harvest_plants = "harvest_plants"
     first_flowers = "first_flowers"
     visitors_met = "visitors_met"
+    jars_made = "jars_made"
+    methods_made = "methods_made"
     pieces_placed = "pieces_placed"
     frost_nights_sheltered = "frost_nights_sheltered"
     plants_logged = "plants_logged"
 
 
 # `category` narrows the plants harvested or logged, `body` the visitors met, `seasons` counts first flowers within one
-# year's run of those seasons, and `actions` are the care log entries that count a plant as logged.
+# year's run of those seasons, and `actions` are the care log entries that count a plant as logged. Jars made counts
+# every batch made in the kitchen, methods made each method once.
 @dataclass(frozen=True)
 class Step:
     kind: StepKind
@@ -123,6 +126,16 @@ PROJECTS = {
         Project(
             "early_starts", "Early Starts", "Sow two plants indoors before spring comes.", Season.winter, 60,
             (logged(2, "Plants sown", SOWN),),
+        ),
+        Project(
+            "shelf_of_summer", "A Shelf of Summer",
+            "Make five different jars, bottles or bunches in the kitchen this summer.", Season.summer, 60,
+            (Step(StepKind.methods_made, 5, "Methods made"),),
+        ),
+        Project(
+            "well_stocked", "Well Stocked", "Fill a pantry shelf with twelve batches made from your own harvest.", None,
+            150,
+            (Step(StepKind.jars_made, 12, "Batches made"),),
         ),
     )
 }
