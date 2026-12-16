@@ -589,6 +589,43 @@ export interface DueFirst {
   name: string | null
 }
 
+// The book of one calendar year, every line from the garden's own records: a section with nothing kept is null or
+// empty. Frosts are given only where every day they rest on was measured; `so_far` is the year still running.
+export interface YearBook {
+  year: number
+  so_far: boolean
+  firsts: {
+    sown: PlantDay | null
+    flower: PlantDay | null
+    harvest: PlantDay | null
+    last_spring_frost: string | null
+    first_autumn_frost: string | null
+    first_snow: string | null
+  }
+  harvest: { plants: number; harvests: number; picked: number | null; crops: YearCrop[] } | null
+  weather: {
+    days: number
+    rain_in: number
+    frost_nights: number
+    hottest: Reading
+    coldest: Reading
+    wettest: Reading | null
+  } | null
+  projects: { key: string; name: string; on: string }[]
+  visitors: { kind: string; on: string }[]
+}
+
+export interface YearCrop {
+  name: string
+  harvests: number
+  picked: number | null
+}
+
+export interface Reading {
+  on: string
+  value: number
+}
+
 // A batch made in the kitchen from the larder (epic #565), in the order it was made: what it is called, the method it
 // was made by and what it is kept in, and the colour of what was picked for it.
 export interface PantryJar {
@@ -969,7 +1006,7 @@ export interface Land {
   trail: [number, number][]
 }
 
-export type LandFuture = 'meadow' | 'pond'
+export type LandFuture = 'meadow' | 'pond' | 'woodland'
 
 export interface PlotFuture {
   plot_key: string
@@ -1019,10 +1056,29 @@ export interface Native {
   form: NativeForm
 }
 
+export type ShrubForm = 'serviceberry' | 'dogwood' | 'redbud' | 'elder' | 'beautyberry' | 'sumac'
+export type AutumnColour = 'red' | 'orange' | 'yellow' | 'purple'
+
+// A native shrub or small tree of a woodland edge. `autumn` is the colour its leaves turn, null where no source names it.
+export interface Shrub {
+  symbol: string
+  name: string
+  latin: string
+  bloom: number[]
+  colours: string[]
+  fruit: number[]
+  fruit_colour: string
+  autumn: AutumnColour | null
+  evergreen: boolean
+  sources: string[]
+  form: ShrubForm
+}
+
 export interface Restoration {
   region: NativeRegion | null
   natives: Native[]
   pond_edge: Native[]
+  shrubs: Shrub[]
   sow_now: boolean
   plots: PlotFuture[]
 }
@@ -1205,6 +1261,8 @@ export interface FarmOut extends Progress {
   pieces: Piece[]
   furniture: Furniture[]
   greenhouse: Greenhouse
+  // The cuttings rooting in jars on the kitchen sill, newest first.
+  rooting: PropagationLog[]
 }
 
 export type SowingPhase = 'sown' | 'sprouted' | 'ready'

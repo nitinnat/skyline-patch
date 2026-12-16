@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { keys, useRestoration } from '../api/queries'
-import type { Land, LandFuture, Native, NativeRegion, PlotFuture } from '../api/types'
+import type { Land, LandFuture, Native, NativeRegion, PlotFuture, Shrub } from '../api/types'
 import { CheckIcon, LandIcon, LeafIcon } from '../components/icons'
 import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
@@ -40,11 +40,20 @@ const FUTURES: { key: LandFuture | null; name: string; blurb: string }[] = [
     name: 'Dug pond',
     blurb: 'Dug beside the brook and fed from it, edged with plants native to pond sides in your region.',
   },
+  {
+    key: 'woodland',
+    name: 'Woodland edge',
+    blurb: 'Native shrubs and small trees grading out from the tree line. They flower, fruit and colour on real timing.',
+  },
   { key: null, name: 'Open grass', blurb: 'Kept as mown grass, ready for decorations.' },
 ]
 // Only the clearing has a brook to feed a pond.
 const POND_LAND = 'brook_clearing'
-const SUBTITLE: Record<LandFuture, [string, string]> = { meadow: ['Native meadow', 'mix'], pond: ['Dug pond', 'edge'] }
+const SUBTITLE: Record<LandFuture, [string, string]> = {
+  meadow: ['Native meadow', 'mix'],
+  pond: ['Dug pond', 'edge'],
+  woodland: ['Woodland edge', 'natives'],
+}
 
 function BloomStrip({ native }: { native: Native }) {
   const colour = tint(native.colours[0])
@@ -89,6 +98,59 @@ function Mix({ natives }: { natives: Native[] }) {
             </a>
           </span>
           <BloomStrip native={native} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const months = (list: number[]) => list.map(monthName).join(', ')
+
+// A shrub's year: its flowering months in its flower colour, and a berry in its fruit colour on each fruiting month.
+function YearStrip({ shrub }: { shrub: Shrub }) {
+  const flower = tint(shrub.colours[0])
+  const fruit = tint(shrub.fruit_colour)
+  return (
+    <span className="flex gap-0.5" role="img" aria-label={`Flowers ${months(shrub.bloom)}; fruit ${months(shrub.fruit)}`}>
+      {[...INITIALS].map((initial, k) => {
+        const on = shrub.bloom.includes(k + 1)
+        return (
+          <span
+            key={`${initial}${k}`}
+            className={`relative grid h-5 w-4 place-items-center rounded-[0.3rem] text-[0.5625rem] font-extrabold ${on ? 'text-ink/70' : 'bg-ink/[0.05] text-ink-soft/60'}`}
+            style={on ? { background: flower } : undefined}
+          >
+            {initial}
+            {shrub.fruit.includes(k + 1) && (
+              <span className="absolute -bottom-1 size-2 rounded-full ring-1 ring-cream" style={{ background: fruit }} />
+            )}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+function Shrubs({ shrubs }: { shrubs: Shrub[] }) {
+  return (
+    <ul className="grid gap-1.5">
+      {shrubs.map((shrub) => (
+        <li key={shrub.symbol} className="grid gap-2 rounded-card bg-cream/90 px-3 py-2.5 shadow-chip ring-1 ring-line">
+          <span className="flex items-baseline gap-2">
+            <span className="font-extrabold text-ink">{shrub.name}</span>
+            <span className="truncate text-xs text-ink-soft italic">{shrub.latin}</span>
+          </span>
+          <YearStrip shrub={shrub} />
+          <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-ink-soft">
+            <span>{shrub.evergreen ? 'Evergreen' : shrub.autumn ? `Turns ${shrub.autumn} in autumn` : 'Bare in winter'}</span>
+            <span className="ml-auto flex gap-3 font-bold">
+              {shrub.sources.map((href) => (
+                <a key={href} href={href} target="_blank" rel="noopener noreferrer" className="text-leaf-deep underline-offset-2 hover:underline">
+                  {new URL(href).hostname.replace(/^(www|plants\.ces)\./, '')}
+                </a>
+              ))}
+            </span>
+          </span>
         </li>
       ))}
     </ul>
@@ -196,7 +258,7 @@ export function PlotSheet({
         {plot && (
           <section aria-label="Its future" className="grid gap-2">
             <span className={label}>Its future</span>
-            <div role="radiogroup" aria-label="Its future" className={`grid gap-2 ${futures.length > 2 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+            <div role="radiogroup" aria-label="Its future" className={`grid gap-2 ${futures.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
               {futures.map((future) => {
                 const chosen = plot.future === future.key
                 return (
@@ -230,6 +292,18 @@ export function PlotSheet({
               </>
             ) : (
               <p className="text-sm text-ink-soft">Pond-edge natives cover gardens in the lower 48 states.</p>
+            )}
+          </section>
+        )}
+        {plot?.future === 'woodland' && restoration.data && (
+          <section aria-label="The woodland edge" className="grid gap-2">
+            {region ? (
+              <>
+                <span className={label}>{`${region.name} woodland-edge natives`}</span>
+                <Shrubs shrubs={restoration.data.shrubs} />
+              </>
+            ) : (
+              <p className="text-sm text-ink-soft">Woodland-edge natives cover gardens in the lower 48 states.</p>
             )}
           </section>
         )}

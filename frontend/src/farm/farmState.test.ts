@@ -52,6 +52,13 @@ test('the almanac on the window seat opens the Almanac tab of the album', () => 
   expect(run([{ type: 'interact', interaction: { kind: 'almanac' } }]).overlay).toEqual({ kind: 'album', tab: 'almanac' })
 })
 
+test('the seed tin on the bookshelf opens the tin, and stepping away closes it', () => {
+  const open = run([{ type: 'interact', interaction: { kind: 'seedTin' } }])
+
+  expect(open.overlay).toEqual({ kind: 'seedTin' })
+  expect(farmReducer(open, { type: 'interact', interaction: null }).overlay).toEqual({ kind: 'none' })
+})
+
 test('stepping off a door closes the shop or shed, never a sheet', () => {
   const offDoor = { type: 'interact', interaction: null } as const
 

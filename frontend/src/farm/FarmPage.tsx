@@ -49,6 +49,7 @@ import { withSighting } from './SeenForReal'
 import { SeasonTurnMoment, useSeasonTurn } from './SeasonTurn'
 import { ShedPanel } from './ShedPanel'
 import { GreenhouseSheet } from '../greenhouse/GreenhouseSheet'
+import { SeedTinSheet } from '../greenhouse/SeedTinSheet'
 import { LarderSheet } from '../kitchen/LarderSheet'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
@@ -58,6 +59,7 @@ import { RoundCard, RoundFinish, useRound } from './MorningRound'
 import { useFarmScene } from './useFarmScene'
 import { isOpen, todayJobs, useFolded } from './jobs'
 import { useFurnish } from '../interior/useFurnish'
+import { CuttingLabel } from '../kitchen/CuttingLabel'
 import { PantryJars } from '../kitchen/PantryJars'
 import { VisitorHint } from './VisitorHint'
 import { OutsideTag } from '../interior/OutsideTag'
@@ -176,6 +178,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         plots: restoration.plots,
         natives: restoration.natives,
         pondEdge: restoration.pond_edge,
+        shrubs: restoration.shrubs,
         today: gardenDay(timezone, new Date()),
       },
     [restoration, timezone],
@@ -803,6 +806,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           <LarderSheet onClose={() => dispatch({ type: 'close', kind: 'larder' })} onCover={setCover} />
         </ErrorBoundary>
       )}
+      {overlay.kind === 'seedTin' && (
+        <ErrorBoundary label="The seed tin" className={sheetFallback}>
+          <SeedTinSheet onClose={() => dispatch({ type: 'close', kind: 'seedTin' })} onCover={setCover} />
+        </ErrorBoundary>
+      )}
       {overlay.kind === 'hive' && (
         <ErrorBoundary label="The beehive" className={sheetFallback}>
           <HiveSheet onClose={() => dispatch({ type: 'close', kind: 'hive' })} onCover={setCover} />
@@ -892,6 +900,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {inside && !arranging && <OutsideTag />}
       <PantryJars />
+      <CuttingLabel />
       {scene.game === 'ready' && !sheeted && !arranging && <KeyHint />}
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
