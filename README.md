@@ -1,6 +1,42 @@
-# Garden Game
+# Skyline Patch
 
-A small cozy game that turns looking after real potted plants into daily quests. It runs on a laptop in Docker and is played in the laptop's browser or on phones on the same Wi-Fi.
+**A cozy 3D garden game where the quests are your real plants.**
+
+Skyline Patch turns looking after real potted plants into a daily game. You lay out your balconies and pots once. From then on the game reads the real forecast for your garden and hands you the day's jobs: water what is due, bring pots in before a frost, move them out of a gale. You do the job outside, tap it done, and earn coins to grow a small world around your garden: a cottage, a greenhouse, vegetable beds, hens, and the visitors that come with each season.
+
+It is self-hosted. It runs on a laptop in Docker and is played in the laptop's browser or on phones on the same Wi-Fi. Nothing about your garden leaves the house.
+
+![The garden on a frosty evening, with the day's jobs](docs/screenshots/hero.jpg)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/weather.jpg" alt="Weather and moon panel"/><br/><b>Real weather.</b> The forecast, the moon and the season come from the garden's real location and decide which plants need you today.</td>
+<td width="50%"><img src="docs/screenshots/shop.jpg" alt="Seasonal shop"/><br/><b>Grow the world.</b> Coins from real care buy seasonal decorations, cottage upgrades, beds and new areas to explore.</td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/screenshots/phone.jpg" width="300" alt="The game on a phone"/><br/><i>Installable on a phone's home screen, with optional frost and gale alerts.</i></p>
+
+## How it plays
+
+- **Today.** A short list of real jobs built from each plant's care profile, its pot and sun, its watering history and the forecast. "Start my round" walks you through them.
+- **Weather that matters.** Frost and wind warnings become shelter quests for exactly the plants that cannot take them, and "bring back out" quests once it is safe.
+- **A world that grows with you.** Levels unlock a greenhouse with seed trays, vegetable beds planted square by square, hens, a hive, a kitchen, a cottage to furnish, and visitors to sketch in a field journal.
+- **Photos and notes.** Log how a plant looks with a photo. Location and camera data are stripped before anything is stored.
+
+## Under the hood
+
+| | |
+|---|---|
+| Frontend | React 19, TypeScript, three.js, Vite, installable PWA |
+| Backend | FastAPI, async SQLAlchemy, Alembic, PostgreSQL 16 |
+| Weather | Open-Meteo forecast and history |
+| Security | Local certificate authority for phone HTTPS, one-time laptop links, QR pairing, hardened containers verified by `bin/check-stack` |
+| Operations | Built-image Docker Compose stack, verified backups, CI with lint, type checks, dependency audits, tests and bundle budgets |
+
+---
+
+The rest of this file is the owner's guide: running the game, pairing phones, backups and development.
 
 ## Run it
 
