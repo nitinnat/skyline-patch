@@ -146,7 +146,7 @@ const LOOKS: Record<(typeof SEASONS)[number], Look> = {
     crowns: [[0x44705a, 0x527e66, 0x678f78]],
     pine: [0x2c6050, 0x386e5e, 0x47806e],
     shade: 0x2c4a3c,
-    bare: 0.7,
+    bare: 1,
     bloom: 0.05,
     day: { sky: 0xbcd2f0, ground: 0x968c7c, sun: 0xffc285, fog: 0xdce6f0, hemi: 0.9, power: 2.7, env: 0.3 },
     night: { ...SUMMER.night, sky: 0x6a64b4, hemi: 0.72, power: 1 },
