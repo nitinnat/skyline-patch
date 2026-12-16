@@ -19,6 +19,7 @@ export const keys = {
   almanac: ['almanac'],
   hive: ['hive'],
   workshop: ['workshop'],
+  rack: ['workshop', 'rack'],
   restoration: ['restoration'],
   firsts: ['firsts'],
   yearBooks: ['year-book'],
@@ -74,6 +75,7 @@ export const useRestoration = () => useQuery({ queryKey: keys.restoration, query
 export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.getFirsts })
 export const useHive = () => useQuery({ queryKey: keys.hive, queryFn: api.getHive })
 export const useWorkshop = () => useQuery({ queryKey: keys.workshop, queryFn: api.getWorkshop })
+export const useRack = () => useQuery({ queryKey: keys.rack, queryFn: api.getRack })
 export const useYearBooks = () => useQuery({ queryKey: keys.yearBooks, queryFn: api.getYearBooks })
 export const useYearBook = (year: number) =>
   useQuery({ queryKey: keys.yearBook(year), queryFn: () => api.getYearBook(year) })

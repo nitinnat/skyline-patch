@@ -106,6 +106,7 @@ async function measure(width: number, height: number, level: number, sun: SunPha
     furniture: pantry ? pantried : full ? furnished : demoFarm.furniture,
     greenhouse: { ...demoFarm.greenhouse, trays: full ? fullTrays : [] },
     rooting: full ? ROOTING : [],
+    hung_bunches: full ? 12 : 0,
   }
   setPantry(pantry ? JARS : [])
   const scene = new InteriorScene(stage, canvas, INTERIORS[building], full ? { ...farm, decorations: crammed } : farm, SUMMER)

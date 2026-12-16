@@ -1249,6 +1249,10 @@ export interface FarmOut extends Progress {
   greenhouse: Greenhouse
   // The cuttings rooting in jars on the kitchen sill, newest first.
   rooting: PropagationLog[]
+  // Whether this season's wreath, made at the workshop, hangs on the cottage door, and how many bunches hang on the
+  // shed's drying rack, drying or tied.
+  door_wreath: boolean
+  hung_bunches: number
 }
 
 export type SowingPhase = 'sown' | 'sprouted' | 'ready'
@@ -1483,5 +1487,36 @@ export interface Workshop {
   basket: Bunch[]
   pressings: Pressing[]
   press_days: number
+  source: string
+}
+
+// The shed's drying rack: the basket's bunches that dry well hung, what hangs drying, and the wreaths and hanging bunches
+// made from them. `season` is a season's key, like "2026-autumn"; `wreath` is the current season's, on the cottage door.
+export type DriedKind = 'wreath' | 'bunch'
+
+export interface Drying {
+  id: number
+  bunch: Bunch
+  hung_on: string
+  ready_on: string
+  days_left: number
+  ready: boolean
+}
+
+export interface DriedPiece {
+  id: number
+  kind: DriedKind
+  season: string
+  made_on: string
+  flowers: string[]
+}
+
+export interface Rack {
+  dries: number[]
+  dryings: Drying[]
+  pieces: DriedPiece[]
+  wreath: DriedPiece | null
+  season: string
+  dry_days: number
   source: string
 }
