@@ -433,6 +433,15 @@ export interface LarderLine {
 
 export interface Larder {
   shelves: { category: Category; lines: LarderLine[] }[]
+  honey: HoneyLine[]
+}
+
+// The farm's own honey in the larder, a line per variety: jars the hive made, never picked in the real garden.
+export interface HoneyLine {
+  variety: HoneyVariety
+  count: number
+  first_collected: string
+  last_collected: string
 }
 
 // A method of the kitchen's recipe book: what it takes by larder key, how many of it one batch takes, and its source.
@@ -1091,7 +1100,8 @@ export interface FarmBed {
 }
 
 // A catalogue plant tried in the farm's trial bed, grown on the garden's own weather: never one of the garden's plants.
-// `stage` is null until it is up; `grown_days` of its `days` since it went in grew in full.
+// `stage` is null until it is up; `grown_days` of its `days` since it went in grew in full. `stress` is every stored day
+// since it went in past one of its catalogue limits, oldest first, and `stressed` today's first.
 export interface TrialPlanting extends Pick<Crop, 'name' | 'category' | 'model' | 'form' | 'look'> {
   id: number
   catalogue_key: string
@@ -1107,6 +1117,16 @@ export interface TrialPlanting extends Pick<Crop, 'name' | 'category' | 'model' 
   days: number
   grown_days: number
   expected: string | null
+  stress: TrialStress[]
+  stressed: Limit | null
+}
+
+// A day's low, high or strongest gust, `figure`, past the trial's limit, `bound`.
+export interface TrialStress {
+  on: string
+  limit: Limit
+  figure: number
+  bound: number
 }
 
 export interface Trial {
@@ -1352,8 +1372,21 @@ export interface Hive {
   flying_today: boolean
   flight_f: number
   source: string
+  blend: Partial<Record<HoneyVarietyKey, number>>
+  variety: HoneyVariety
+}
+
+export type HoneyVarietyKey = 'citrus_blossom' | 'herb' | 'wildflower'
+
+// A honey named for the blooms most of it came from, with its sourced note.
+export interface HoneyVariety {
+  key: HoneyVarietyKey
+  name: string
+  note: string
+  source: string
 }
 
 export interface HoneyCollected extends Hive {
   taken: number
+  taken_variety: HoneyVariety | null
 }
