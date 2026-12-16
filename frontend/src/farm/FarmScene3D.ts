@@ -67,6 +67,7 @@ import {
   BUILDINGS,
   decorationAt,
   decorationDrop,
+  benches,
   type Direction,
   findPath,
   freeForDecoration,
@@ -101,6 +102,7 @@ import { RoundMark } from './roundMark'
 import { heightOf, Sightline, sinkMarkers } from './sightline'
 import { tierFor } from './slim'
 import { chipYards } from './yardChip'
+import { seatOf } from './trail'
 import { footprint, type Size, turned, yawOf } from './turns'
 import { BedFlash } from '../beds/bedFlash'
 import { BedModels, bedGhost } from '../beds/bedModel'
@@ -355,6 +357,8 @@ export class FarmScene3D implements Surface {
   // What he comes to rest at: a building with an inside takes him in, anything else is the page's to open. On the way
   // to a far door the fade takes him in while he walks on.
   private interact(interaction: Interaction | null, walking = false) {
+    const bench = interaction?.kind === 'bench' && benches(this.farm).find(({ key }) => key === interaction.key)
+    if (bench) return this.walker.sit(seatOf(bench))
     const inside = interiorFor(interaction)
     if (!inside) return bridge.emit('interact', interaction)
     if (this.placing !== null || this.editing) return
@@ -1932,6 +1936,7 @@ export class FarmScene3D implements Surface {
       decorations.map(({ x, y, turns }) => [x, y, turns]),
       landscape,
       this.meadows,
+      this.farm.land.map(({ trail }) => trail),
     ])
     if (key === this.meadowKey) return
     this.meadowKey = key

@@ -330,6 +330,7 @@ class LandPlot(Base):
     bought_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     future: Mapped[str | None]
     sown_on: Mapped[date | None]
+    trail: Mapped[list[list[int]] | None] = mapped_column(JSONB)
 
 
 class LandscapeTile(Base):

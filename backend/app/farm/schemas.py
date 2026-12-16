@@ -188,6 +188,7 @@ class LandOut(BaseModel):
     gap: Tiles | None
     stake: tuple[int, int] | None
     features: list[tuple[int, int, str]]
+    trail: list[tuple[int, int]]
 
 
 class FarmOut(Progress):

@@ -69,3 +69,20 @@ test.each(Object.entries(STEP_S))('at a %s a planted foot stays where it was put
     expect(Math.abs(travelled - step)).toBeLessThan(step / 40)
   }
 })
+
+// The lookout bench's seat top, as `assets/landscaping/lookout_bench.py` builds it.
+const SEAT_TOP = 0.575
+
+test('sitting, his feet rest flat on the ground and his hips sit just over a lookout bench seat', async () => {
+  server.use(heroFiles())
+  const hero = await buildHero({ outfit: 'everyday', beard: true })
+  hero.object.scale.setScalar(HERO_SCALE)
+  hero.play('sit')
+  for (let k = 0; k < 60; k++) hero.update(1 / 60)
+  hero.object.updateMatrixWorld(true)
+  const world = (name: string, local = new THREE.Vector3()) => (hero.object.getObjectByName(name) ?? new THREE.Object3D()).localToWorld(local)
+
+  for (const foot of ['foot-1', 'foot1']) expect(Math.abs(world(foot, TOE.clone()).y), foot).toBeLessThan(0.04)
+  for (const thigh of ['thigh-1', 'thigh1']) expect(world(thigh).y - SEAT_TOP, thigh).toBeGreaterThan(0.03)
+  for (const thigh of ['thigh-1', 'thigh1']) expect(world(thigh).y - SEAT_TOP, thigh).toBeLessThan(0.16)
+})

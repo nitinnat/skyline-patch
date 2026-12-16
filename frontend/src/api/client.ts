@@ -199,6 +199,7 @@ export const api = {
   getRestoration: () => json<Restoration>('/restoration'),
   chooseFuture: (key: string, future: LandFuture | null) => send<PlotFuture>('PUT', `/restoration/${key}`, { future }),
   sowMeadow: (key: string) => json<PlotFuture>(`/restoration/${key}/sow`, { method: 'POST' }),
+  layTrail: (key: string, tiles: [number, number][]) => send<PlotFuture>('PUT', `/restoration/${key}/trail`, { tiles }),
   placeDecoration: (id: number, x: number, y: number, turns: number) =>
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y, turns }),
   landscape: (kind: string | null, spots: Pick<LandscapeTile, 'x' | 'y' | 'layer'>[]) =>

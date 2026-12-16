@@ -779,6 +779,7 @@ export interface Land {
   gap: Tiles | null
   stake: [number, number] | null
   features: Feature[]
+  trail: [number, number][]
 }
 
 export type LandFuture = 'meadow'

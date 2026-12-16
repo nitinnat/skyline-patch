@@ -597,6 +597,7 @@ export const demoLand: Land[] = [
     gap: { x: 38, y: 5, w: 2, h: 3 },
     stake: [37, 6],
     features: [],
+    trail: [],
   },
   {
     key: 'south_orchard',
@@ -614,6 +615,7 @@ export const demoLand: Land[] = [
       [9, 31, 'o'],
       [11, 35, 'o'],
     ],
+    trail: [],
   },
   {
     key: 'brook_clearing',
@@ -631,6 +633,7 @@ export const demoLand: Land[] = [
       [43, 35, 'k'],
       ...[44, 45, 46, 47, 48, 49, 50, 51].map((x): Feature => [x, 33, 'b']),
     ],
+    trail: [],
   },
 ]
 
