@@ -176,6 +176,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         plots: restoration.plots,
         natives: restoration.natives,
         pondEdge: restoration.pond_edge,
+        shrubs: restoration.shrubs,
         today: gardenDay(timezone, new Date()),
       },
     [restoration, timezone],
