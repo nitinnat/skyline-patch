@@ -197,6 +197,7 @@ async def test_claiming_pays_the_purse_once_through_a_project_quest(client, sess
     assert "[claim_project] garden=1 key=herb_shelf purse=200 year=None quest=1" in caplog.messages
     assert (await projects(client))["herb_shelf"]["claimed_on"] == TODAY.isoformat()
     assert "project" not in {quest["kind"] for quest in (await today(client))["quests"]}
+    assert (await session.scalars(select(OwnedDecoration.item_key))).all() == ["herb_drying_frame"]
 
 
 async def test_an_unfinished_project_cannot_be_claimed(client, session, garden, pot, plant):
