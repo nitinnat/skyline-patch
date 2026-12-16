@@ -572,7 +572,7 @@ test('a tap on any tile of the placed henhouse opens its card', () => {
   const housed: FarmOut = {
     ...farm,
     catalogue: [...farm.catalogue, henhouse],
-    decorations: [...farm.decorations, { id: 9, item_key: 'henhouse', x: 2, y: 6, turns: 0 }],
+    decorations: [...farm.decorations, { id: 9, item_key: 'henhouse', x: 2, y: 6, turns: 0, lit: true }],
   }
 
   expect(panelAt(housed, at(3, 6))).toEqual({ kind: 'henhouse' })
