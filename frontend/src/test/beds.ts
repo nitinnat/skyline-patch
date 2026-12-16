@@ -111,7 +111,7 @@ export function todayPot(farm: FarmOut, bed: FarmBed): TodayPot {
   return {
     id: pot.id, x: 0, y: 0, w: bed.w, h: bed.h, size: 'L', sheltered: false, rest_reason: null, next_water_on: null, planted_on: null, last_fed_on: null,
     plants: pot.plants.map((plant) => ({
-      ...plant, variety: null, profile_id: plant.id, expected: null, expected_footing: null, harvest: harvestOf(plant), harvest_now: harvestNow(plant), harvest_ends: true, harvest_months: null,
+      ...plant, variety: null, profile_id: plant.id, expected: null, expected_footing: null, harvest: harvestOf(plant), harvest_now: harvestNow(plant), harvest_ends: true, harvest_months: null, propagation: null,
     })),
   }
 }

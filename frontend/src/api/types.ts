@@ -28,6 +28,9 @@ export type LogAction =
   | 'planted_out'
   | 'noted'
   | 'fed'
+  | 'cutting'
+  | 'divided'
+  | 'seed_saved'
 export type CareAction = Exclude<
   LogAction,
   'stage_changed' | 'grew' | 'photo' | 'noticed' | 'picked' | 'sown' | 'sprouted' | 'potted_up' | 'planted_out' | 'noted'
@@ -143,6 +146,11 @@ export type Harvest = 'pick' | 'cut' | 'whole'
 // or seasons guessed from its latitude. Stalled has no date, because that guess puts it more than a year off.
 export type ExpectedFooting = 'times' | 'records' | 'seasons' | 'stalled'
 
+export type PropagationMethod = 'cutting' | 'division' | 'seed'
+
+// What extension sources say of each way to make more of the plant; a null method is one no source names for it.
+export type Propagation = Record<PropagationMethod, string | null> & { species: string; sources: string[] }
+
 export interface TodayPlant extends PlantLooks {
   id: number
   name: string
@@ -159,6 +167,7 @@ export interface TodayPlant extends PlantLooks {
   harvest_ends: boolean
   // The months a perennial crops in, as the northern hemisphere has them.
   harvest_months: number[] | null
+  propagation: Propagation | null
   // Whether the catalogue says it drops its leaves for winter.
   deciduous: boolean
 }

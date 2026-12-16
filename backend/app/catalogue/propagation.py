@@ -7,8 +7,6 @@ from pydantic import BaseModel, HttpUrl, TypeAdapter
 from app.catalogue.service import get
 
 Method = Literal["cutting", "division", "seed"]
-HYBRID_SEED = "Seed saved from an F1 hybrid does not come true: its plants are a new mix of the parents' traits."
-HYBRID_SOURCE = "https://extension.umn.edu/planting-and-growing-guides/saving-vegetable-seeds"
 
 
 class Propagation(BaseModel):
