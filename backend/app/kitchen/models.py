@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import ForeignKey, Index
+from sqlalchemy import DateTime, ForeignKey, Index
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -21,6 +21,7 @@ class LarderUse(Base):
 
 
 # A batch made in the kitchen by `method`, from the produce counted under `plant_key`, standing in the pantry for good.
+# `made_real_at` is when he logged that he also made it in his real kitchen, with the photo he took of it, if any.
 class PantryItem(Base):
     __tablename__ = "pantry_items"
     __table_args__ = (Index("ix_pantry_items_garden", "garden_id"),)
@@ -31,3 +32,5 @@ class PantryItem(Base):
     method: Mapped[str]
     plant_key: Mapped[str]
     made_on: Mapped[date]
+    made_real_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    photo_path: Mapped[str | None]

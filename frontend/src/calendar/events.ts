@@ -147,6 +147,7 @@ export function pastFirsts(firsts: Firsts | undefined, sightings: Sighting[], ti
     ...plantFirst('harvest', 'First harvest', firsts?.first_harvest),
     ...sightings.flatMap(({ kind, first_seen_at }): First[] => {
       const visitor = VISITORS.find(({ key }) => key === kind)
+      if (!first_seen_at) return []
       const on = gardenDay(timeZone, new Date(first_seen_at))
       return visitor && on.startsWith(year) ? [{ kind: 'visitor', title: 'First visit', on, detail: visitor.name }] : []
     }),

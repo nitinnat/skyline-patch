@@ -8,6 +8,7 @@ import { createTheatre } from '../world/stage'
 import { bridge, type FurnishMode, type PlaceMode, type SkyGap, type ViewInset } from './bridge'
 import { type StartState, startFarm, type Where } from './FarmScene3D'
 import { pointOf } from './grid'
+import type { Meadows } from './meadowPlot'
 
 export const FADE_MS = 420
 // How long a lost WebGL context has to come back before the page is told the scene is gone.
@@ -33,6 +34,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     weather?: WeatherNow
     ground?: Ground
     sightings?: string[]
+    meadows?: Meadows
     sheetPot?: number | null
     sheetToday?: boolean
     inset?: ViewInset
@@ -82,6 +84,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     if (kept.weather) bridge.emit('set-weather', kept.weather)
     if (kept.ground) bridge.emit('set-ground', kept.ground)
     if (kept.sightings) bridge.emit('set-sightings', kept.sightings)
+    if (kept.meadows) bridge.emit('set-meadows', kept.meadows)
     if (kept.sheetPot !== undefined) bridge.emit('sheet-pot', kept.sheetPot)
     if (kept.sheetToday !== undefined) bridge.emit('sheet-today', kept.sheetToday)
     if (kept.inset && !inside) bridge.emit('set-view-inset', kept.inset)
@@ -157,6 +160,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     bridge.on('set-weather', (now) => (kept.weather = now)),
     bridge.on('set-ground', (ground) => (kept.ground = ground)),
     bridge.on('set-sightings', (keys) => (kept.sightings = keys)),
+    bridge.on('set-meadows', (meadows) => (kept.meadows = meadows)),
     bridge.on('sheet-pot', (potId) => (kept.sheetPot = potId)),
     bridge.on('sheet-today', (open) => (kept.sheetToday = open)),
     bridge.on('set-view-inset', (inset) => (kept.inset = inset)),

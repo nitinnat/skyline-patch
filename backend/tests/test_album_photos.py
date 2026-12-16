@@ -21,7 +21,10 @@ async def photos(client, **params) -> dict:
 
 def shot(name: str, day: str, plant: dict | None, area: dict | None, stage: Stage | None = None) -> dict:
     url = f"/media/{photo(name)}"
-    return {"url": url, "thumb_url": f"{url}?thumb=1", "day": day, "plant": plant, "pot": None, "area": area, "stage": stage}
+    return {
+        "url": url, "thumb_url": f"{url}?thumb=1", "day": day, "plant": plant, "pot": None, "area": area, "stage": stage,
+        "batch": None,
+    }
 
 
 def shown(body: dict) -> list[dict]:

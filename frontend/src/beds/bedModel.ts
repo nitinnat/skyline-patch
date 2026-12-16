@@ -3,8 +3,10 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FarmBed, FarmOut, FarmPlant, Stage } from '../api/types'
+import { markBody } from '../farm/decorModels'
 import { geo, outlineOf, TINT } from '../farm/farmModels'
 import type { PlannedPot } from '../farm/farmPlan'
+import { type GroundsKit, groundsKit, stretched } from '../farm/groundsModels'
 import { shadowChild } from '../farm/slim'
 import { type Size, turned, yawOf } from '../farm/turns'
 import { buildMarker, buildPlant, foliageFor, shelterPlant } from '../world'
@@ -15,7 +17,7 @@ import type { PlantInput } from '../world/plants'
 import type { SeasonNow } from '../world/season'
 import { letGo } from '../world/shared'
 import { FrostCovers } from './frostCover'
-import { bedOfPot, type CropSpot, cropSpots } from './layout'
+import { bedOfPot, type CropSpot, type CropSpotOf, cropSpots } from './layout'
 
 await MeshoptSimplifier.ready
 
@@ -40,6 +42,9 @@ const INSIDE = 0.35
 export const BED_TRIANGLES = 60_000
 const FEWEST = 48
 const MOST = 1536
+const STAKE_IN = POST + 0.12
+// A real plant label is a foot high, which the farm's camera loses among the crops; the trial stake is drawn half again as big.
+const STAKE_SCALE = 1.5
 const HIT = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false })
 
@@ -147,7 +152,53 @@ function buildFrame(w: number, h: number) {
   return frame
 }
 
-export const bedFrame = (w: number, h: number) => geo(`vegetable-bed-${w}x${h}`, () => buildFrame(w, h))
+// The bed laid from its authored pieces: each course's boards and the cap rail stretched along their length to the
+// bed's size and overlapping at the corners as the built frame's do, a post inside each corner, a tile of soil to each
+// square turned its own way and held inside the boards, and the lattice's laths along the squares' edges.
+function authoredFrame(kit: GroundsKit, w: number, h: number) {
+  const random = rng(hash(`bed:${w}x${h}`))
+  const { t } = BOARD
+  const pick = (name: string) => kit(`${name}${Math.floor(random() * 3)}`)
+  const parts: THREE.BufferGeometry[] = []
+  for (const [course, name] of ['Low', 'High'].entries()) {
+    const [along, across] = course ? [w - 2 * t, h] : [w, h - 2 * t]
+    for (const side of [-1, 1]) {
+      parts.push(stretched(pick(`Board${name}`), along).translate(0, 0, (side * (h - t)) / 2))
+      parts.push(stretched(pick(`Board${name}`), across).rotateY(Math.PI / 2).translate((side * (w - t)) / 2, 0, 0))
+    }
+  }
+  const capAt = (size: number) => (size - CAP.w) / 2
+  for (const side of [-1, 1]) {
+    parts.push(stretched(kit(`Cap${(side + 1) / 2}`), w).translate(0, 0, side * capAt(h)))
+    parts.push(stretched(kit(`Cap${(1 - side) / 2}`), h - 2 * CAP.w).rotateY(Math.PI / 2).translate(side * capAt(w), 0, 0))
+  }
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) parts.push(kit('Post').clone().translate(sx * (w / 2 - t - POST / 2), 0, sz * (h / 2 - t - POST / 2)))
+  const inner = { w: w / 2 - t, h: h / 2 - t }
+  for (let i = 0; i < w; i++)
+    for (let j = 0; j < h; j++) {
+      const soil = pick('Soil').clone().rotateY((Math.floor(random() * 4) * Math.PI) / 2).translate(i + 0.5 - w / 2, 0, j + 0.5 - h / 2)
+      const position = soil.getAttribute('position')
+      for (let k = 0; k < position.count; k++) {
+        position.setX(k, THREE.MathUtils.clamp(position.getX(k), -inner.w, inner.w))
+        position.setZ(k, THREE.MathUtils.clamp(position.getZ(k), -inner.h, inner.h))
+      }
+      parts.push(soil)
+    }
+  for (let i = 1; i < w; i++) parts.push(stretched(kit('Lath'), 2 * inner.h).rotateY(Math.PI / 2).translate(i - w / 2, 0, 0))
+  for (let j = 1; j < h; j++) parts.push(stretched(kit('Lath'), 2 * inner.w).translate(0, 0, j - h / 2))
+  const frame = mergeGeometries(parts)
+  parts.forEach((part) => part.dispose())
+  return frame
+}
+
+export const builtFrame = (w: number, h: number) => geo(`vegetable-bed-${w}x${h}`, () => buildFrame(w, h))
+
+// The frame authored once its pieces have loaded, and built in code until then or when they cannot be had.
+export function bedFrame(w: number, h: number) {
+  const kit = groundsKit('beds')
+  return kit ? geo(`vegetable-bed-authored-${w}x${h}`, () => authoredFrame(kit, w, h)) : builtFrame(w, h)
+}
 
 // A bed's frame alone, for the preview carried while it is placed or moved.
 export function bedGhost({ w, h }: Size) {
@@ -313,6 +364,27 @@ export function bedShowcase(size: Size) {
   return group
 }
 
+// The trial bed's stake, pushed into the soil at its front left corner, inside the posts.
+function trialStake(geometry: THREE.BufferGeometry, { w, h }: Size) {
+  const stake = new THREE.Mesh(geometry, TINT)
+  stake.position.set(-w / 2 + STAKE_IN, SOIL_Y - 0.02, h / 2 - STAKE_IN)
+  stake.rotation.y = 0.35
+  stake.scale.setScalar(STAKE_SCALE)
+  stake.receiveShadow = true
+  shadowChild(stake, outlineOf(geometry))
+  stake.name = 'trial-stake'
+  return stake
+}
+
+type BedCrop = PlantInput & { id: number; stage: Stage; deciduous: boolean }
+
+// A trial bed's trials that are up, as plants at the stage the garden's weather has grown them to. Their ids are kept
+// apart from the garden's plants', which are never negative.
+export const trialCrops = (bed: FarmBed): { planting: CropSpotOf; plant: BedCrop }[] =>
+  (bed.trial?.plantings ?? []).flatMap(({ id, x, y, w, h, count, stage, catalogue_key, model, form, look }) =>
+    stage === null ? [] : [{ planting: { plant_id: -id, x, y, w, h, count }, plant: { id: -id, stage, deciduous: false, catalogue_key, model, form, look } }],
+  )
+
 // The farm's vegetable beds, each the model of its pot: frame, soil and lattice, and every planting as rows of its crop
 // at the stage it was last confirmed. A bed's crops are merged into one mesh per plant finish and atlas, so a bed is a
 // handful of draw calls however full. Bodies and crops are kept while the bed, the season and the model files its crops
@@ -365,14 +437,15 @@ export class BedModels {
   }
 
   private body(bed: FarmBed, plants: FarmPlant[], season: SeasonNow) {
-    const shown = bed.plantings.flatMap((planting) => {
-      const plant = plants.find(({ id }) => id === planting.plant_id)
-      if (!plant) return []
-      const foliage = foliageFor(plant, season)
-      return [{ planting, plant, foliage, file: plantModelFile(plant, plant.stage, foliage) ?? null }]
-    })
+    const shown = [...bed.plantings.map((planting) => ({ planting, plant: plants.find(({ id }) => id === planting.plant_id) })), ...trialCrops(bed)].flatMap(
+      ({ planting, plant }) => {
+        if (!plant) return []
+        const foliage = foliageFor(plant, season)
+        return [{ planting, plant, foliage, file: plantModelFile(plant, plant.stage, foliage) ?? null }]
+      },
+    )
     const share = shareOf(shown.reduce((sum, { planting }) => sum + planting.count, 0))
-    const key = JSON.stringify([bed.w, bed.h, share, shown])
+    const key = JSON.stringify([bed.w, bed.h, share, shown, bed.trial !== null])
     this.usedBodies.add(bed.pot_id)
     const kept = this.bodies.get(bed.pot_id)
     if (kept?.key === key) return kept.body
@@ -385,6 +458,8 @@ export class BedModels {
     frame.onBeforeRender = (_renderer, scene) => (this.moonlight.value = moonlightAt(Number(scene.userData.glow ?? 0)))
     body.add(frame)
     body.userData.frame = frame
+    const stake = bed.trial && markBody('trial_stake')
+    if (stake) body.add(trialStake(stake, bed))
     if (!this.warmed) body.add(this.speck(frame))
     const crops = new THREE.Group()
     crops.position.y = SOIL_Y
@@ -414,7 +489,7 @@ export class BedModels {
     return speck
   }
 
-  private crop(plant: FarmPlant, foliage: ReturnType<typeof foliageFor>, share: number) {
+  private crop(plant: BedCrop, foliage: ReturnType<typeof foliageFor>, share: number) {
     const key = JSON.stringify([plant.model, plant.form, plant.look, plant.stage, foliage, share, plantModelFile(plant, plant.stage, foliage)])
     this.usedCrops.add(key)
     let crop = this.crops.get(key)

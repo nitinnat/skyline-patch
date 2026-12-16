@@ -6,6 +6,7 @@ import { blockIn, blockOf, coldAdvice, findCrops, IDLE, keyStep, type Plan, plan
 const bed: FarmBed = {
   decoration_id: 1, pot_id: 2, area_id: 3, name: 'Vegetable bed', sun: 'S', w: 4, h: 4, max_w: 4, max_h: 4,
   plantings: [planting(10, 'lettuce', 1, 1)],
+  trial: null,
 }
 
 const run = (...events: Parameters<typeof planStep>[2][]) => events.reduce<Plan>((plan, event) => planStep(bed, plan, event), IDLE)

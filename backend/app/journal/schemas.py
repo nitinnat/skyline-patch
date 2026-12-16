@@ -3,8 +3,9 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from app.catalogue.propagation import Method
 from app.journal.tips import Symptom
-from app.models import Stage
+from app.models import FirstKind, Stage
 
 Outcome = Literal["better", "same", "worse"]
 MilestoneKind = Literal[
@@ -16,6 +17,11 @@ Celebrated = Literal["first_flower", "first_fruit", "first_harvest"]
 Amount = Annotated[int, Field(strict=True, ge=1, le=999)]
 
 
+class FirstSeenIn(BaseModel):
+    kind: FirstKind
+    year: Annotated[int, Field(ge=2000, le=2999)]
+
+
 class JournalPlant(BaseModel):
     id: int
     pot_id: int
@@ -25,6 +31,14 @@ class JournalPlant(BaseModel):
     stage: Stage
     yard: str
     since: date | None
+
+
+class Kin(BaseModel):
+    plant_id: int
+    name: str
+    method: Method
+    on: date
+    growing: bool
 
 
 class JournalPhoto(BaseModel):
@@ -97,3 +111,5 @@ class JournalOut(BaseModel):
     totals: CareTotals
     threads: list[CareThread]
     waterings: list[date]
+    parent: Kin | None
+    children: list[Kin]
