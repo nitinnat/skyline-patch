@@ -1137,19 +1137,23 @@ export class FarmScene3D implements Surface {
     if (c.shown > 0) bridge.emit('visitor-at', this.toClient(creatureAt.set(c.x, c.y + 0.3, c.z)))
   }
 
-  // Where each plot for sale's price tag sits on screen, just above its stake, told to the page every frame, or nowhere
-  // while the stake is off the canvas. Where each building's door and each yard are go with it, so the page keeps tags
-  // off them; a yard's outline runs from its fence out to its gate sign, a tile beyond.
+  // Where each plot's tag sits on screen, above the stake of one for sale or over the middle of one he owns, told to
+  // the page every frame, or nowhere while that spot is off the canvas. Where each building's door and each yard are
+  // go with it, so the page keeps tags off them; a yard's outline runs from its fence out to its gate sign, a tile
+  // beyond.
   private placeLandTags() {
     const doors = this.plan.buildings.map(({ x, z, d, door }) => this.toClient(doorAt.set(x + door, 0, z + d / 2)))
     bridge.emit('doors-at', doors)
     const yards = this.farm.layout.yards.map(({ x, y, w, h }) => ({ x: x - 1, y: y - 2, w: w + 2, h: h + 3 }))
     bridge.emit('yards-at', yards.map((yard) => screenOutline(yard, YARD_TOP, this.stage.camera, this.view)))
-    for (const [key, { stake }] of this.wild) {
-      const anchor = stake.getWorldPosition(landAt).setY(1.6)
+    const tell = (key: string, anchor: THREE.Vector3) => {
       const { x, y, z } = growthNdc.copy(anchor).project(this.stage.camera)
       const onCanvas = Math.abs(x) < 1 && Math.abs(y) < 1 && z < 1
       bridge.emit('land-at', { key, at: onCanvas ? this.toClient(anchor) : null })
+    }
+    for (const [key, { stake }] of this.wild) tell(key, stake.getWorldPosition(landAt).setY(1.6))
+    for (const { key, owned, rect } of this.farm.land) {
+      if (owned) tell(key, landAt.set(rect.x + rect.w / 2, 0.4, rect.y + rect.h / 2))
     }
   }
 

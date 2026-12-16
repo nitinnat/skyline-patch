@@ -18,6 +18,7 @@ export const keys = {
   gardenYear: ['projects', 'year'],
   almanac: ['almanac'],
   hive: ['hive'],
+  restoration: ['restoration'],
   firsts: ['firsts'],
   onThisDay: (day: string) => ['on-this-day', day],
   pantry: ['pantry'],
@@ -62,6 +63,7 @@ export const useRecipeBook = () => useQuery({ queryKey: keys.recipeBook, queryFn
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: api.getProjects })
 export const useGardenYear = () => useQuery({ queryKey: keys.gardenYear, queryFn: api.getGardenYear })
 export const useAlmanac = () => useQuery({ queryKey: keys.almanac, queryFn: api.getAlmanac })
+export const useRestoration = () => useQuery({ queryKey: keys.restoration, queryFn: api.getRestoration })
 export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.getFirsts })
 export const useHive = () => useQuery({ queryKey: keys.hive, queryFn: api.getHive })
 export const useOnThisDay = (day: string) => useQuery({ queryKey: keys.onThisDay(day), queryFn: api.getOnThisDay })

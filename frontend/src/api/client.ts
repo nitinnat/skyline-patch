@@ -33,6 +33,7 @@ import type {
   HistoryEntry,
   Journal,
   LandBought,
+  LandFuture,
   Landscaped,
   LandscapeTile,
   Larder,
@@ -46,6 +47,7 @@ import type {
   PhotoFilter,
   PhotosPage,
   PickedOut,
+  PlotFuture,
   PickIn,
   Place,
   Plant,
@@ -67,6 +69,7 @@ import type {
   PropagationMethod,
   PushOut,
   RecipeBook,
+  Restoration,
   Sighting,
   SowIn,
   SowingCalendar,
@@ -219,6 +222,9 @@ export const api = {
   buyItem: oncePerWish((item_key, request_id) => send<BuyOut>('POST', '/farm/buy', { item_key, request_id })),
   upgradeHome: (key: string) => send<UpgradeHomeOut>('POST', '/farm/home/upgrade', { key }),
   buyLand: (key: string) => json<LandBought>(`/farm/land/${key}`, { method: 'POST' }),
+  getRestoration: () => json<Restoration>('/restoration'),
+  chooseFuture: (key: string, future: LandFuture | null) => send<PlotFuture>('PUT', `/restoration/${key}`, { future }),
+  sowMeadow: (key: string) => json<PlotFuture>(`/restoration/${key}/sow`, { method: 'POST' }),
   placeDecoration: (id: number, x: number, y: number, turns: number) =>
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y, turns }),
   landscape: (kind: string | null, spots: Pick<LandscapeTile, 'x' | 'y' | 'layer'>[]) =>

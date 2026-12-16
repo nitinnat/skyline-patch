@@ -31,6 +31,7 @@ import { FarmEditor } from './FarmEditor'
 import { HiveSheet } from './HiveCard'
 import { LandCard, LandSheet } from './LandSheet'
 import { LandTags } from './LandTags'
+import { PlotSheet } from './PlotSheet'
 import { LevelUpCard } from './Level'
 import { gardenPlace, LocationPrompt, placeholderLocation, useLocationAsk } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
@@ -722,7 +723,12 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           />
         </ErrorBoundary>
       )}
-      {overlay.kind === 'land' && opened && (
+      {overlay.kind === 'land' && opened?.owned && (
+        <ErrorBoundary label="This land" className={sheetFallback}>
+          <PlotSheet land={opened} onClose={() => dispatch({ type: 'close', kind: 'land' })} onCover={setCover} />
+        </ErrorBoundary>
+      )}
+      {overlay.kind === 'land' && opened && !opened.owned && (
         <ErrorBoundary label="This land" className={sheetFallback}>
           <LandSheet
             farm={farm}
@@ -849,7 +855,14 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onDone={next}
         />
       )}
-      {!inside && !editing && <LandTags land={farm.land} level={farm.level} />}
+      {!inside && !editing && <LandTags
+          land={farm.land}
+          level={farm.level}
+          onOpen={(key) => {
+            play('open')
+            dispatch({ type: 'open', overlay: { kind: 'land', key } })
+          }}
+        />}
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {inside && !arranging && <OutsideTag />}
       <PantryJars />
