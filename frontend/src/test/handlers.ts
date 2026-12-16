@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import type {
   AccessOut,
+  ClaimOut,
   Asking,
   Area,
   CodeLeft,
@@ -9,6 +10,7 @@ import type {
   Furniture,
   Harvests,
   PhotosPage,
+  Project,
   LandBought,
   Landscaped,
   PickedOut,
@@ -1067,6 +1069,42 @@ export const demoPhotos: PhotosPage = {
   areas: [{ id: 1, name: 'Front yard' }],
 }
 
+const project = (key: string, name: string, steps: [string, number, number][], fields: Partial<Project> = {}): Project => ({
+  key,
+  name,
+  blurb: `${name}, a demo project.`,
+  season: null,
+  purse: 200,
+  steps: steps.map(([label, have, need]) => ({ label, have, need })),
+  complete: steps.every(([, have, need]) => have === need),
+  claimed: false,
+  claimed_on: null,
+  in_season: true,
+  ...fields,
+})
+
+// One project of each state: in progress, ready to claim, claimed, and seasonal between its seasons.
+export const demoProjects: Project[] = [
+  project('bird_table', 'Bird Table', [['Birds met', 3, 5]], { purse: 250 }),
+  project('herb_shelf', 'Herb Shelf', [['Herbs picked', 3, 3]]),
+  project('settled_in', 'Settled In', [['Pieces set out', 6, 6]], { purse: 150, claimed: true, claimed_on: '2026-04-02' }),
+  project('winter_keeper', 'Winter Keeper', [['Frost nights sheltered', 0, 5]], { season: 'winter', purse: 400, in_season: false }),
+]
+
+export const demoClaim: ClaimOut = {
+  coins_earned: 200,
+  coins: 320,
+  xp_earned: 200,
+  xp: 320,
+  level: 3,
+  level_xp: 20,
+  next_level_xp: 180,
+  leveled_up: true,
+  unlocked: [],
+  message: 'Herb Shelf done. +200 coins.',
+  project: { ...demoProjects[1], claimed: true, claimed_on: '2026-04-20' },
+}
+
 // Two years of harvests: a bed of radishes harvested whole and a pot of basil cleared the next year, among plants
 // still growing.
 export const demoHarvests: Harvests = {
@@ -1183,6 +1221,8 @@ export const handlers = [
   http.post('/api/season/seen', noContent),
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
+  http.get('/api/projects', () => HttpResponse.json(demoProjects)),
+  http.post('/api/projects/:key/claim', () => HttpResponse.json(demoClaim)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),

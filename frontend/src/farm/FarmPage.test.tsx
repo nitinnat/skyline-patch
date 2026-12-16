@@ -7,11 +7,12 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import App from '../App'
-import { demoBuy, demoFarm, demoGarden, demoToday, server } from '../test/handlers'
+import { demoBuy, demoFarm, demoGarden, demoProjects, demoToday, server } from '../test/handlers'
 import { modelFiles } from '../world/modelFiles'
 import { type Season, SEASONS, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
+import { readyToClaim } from './Projects'
 import { CONFIRM_MS } from './ShopPanel'
 import type { Interaction } from './grid'
 
@@ -1048,6 +1049,7 @@ test('a placement hides the location card and the dock, so the place banner stan
 })
 
 test('the album holds the level, field guide, postcards and collection behind one button', async () => {
+  server.use(http.get('/api/projects', () => HttpResponse.json(demoProjects.filter((project) => !readyToClaim(project)))))
   const { user } = await renderFarm()
 
   await user.click(screen.getByRole('button', { name: 'Album: level 2, 106 experience to level 3' }))
@@ -1057,6 +1059,15 @@ test('the album holds the level, field guide, postcards and collection behind on
   expect(album.getByRole('region', { name: 'New in the shop at level 3' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Field guide' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Overview' })).not.toBeInTheDocument()
+})
+
+test('a project ready to claim marks the album button, which then opens on Projects', async () => {
+  const { user } = await renderFarm()
+
+  await user.click(await screen.findByRole('button', { name: /^Album: .*, a project is ready to claim$/ }))
+
+  expect(panel('Album').getByRole('tab', { name: 'Projects' })).toHaveAttribute('aria-selected', 'true')
+  expect(await panel('Album').findByRole('button', { name: 'Claim 200 coins' })).toBeInTheDocument()
 })
 
 test('a Buy the coins do not cover says how many more are needed, points to Today, and Escape closes the shop', async () => {

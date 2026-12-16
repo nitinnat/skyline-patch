@@ -1,6 +1,6 @@
 import { Tabs } from '@base-ui/react/tabs'
-import { useState } from 'react'
-import type { FarmOut, Progress, Sighting } from '../api/types'
+import { useEffect, useRef, useState } from 'react'
+import type { ClaimOut, FarmOut, Progress, Sighting } from '../api/types'
 import { useEased } from '../components/CoinCounter'
 import { GuideIcon } from '../components/icons'
 import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
@@ -14,10 +14,12 @@ import { HarvestsPage } from './Harvests'
 import { LevelPage, levelRing, progressValue, Ring, toGo } from './Level'
 import { PhotosPage } from './Photos'
 import { PostcardAlbum } from './Postcards'
+import { ProjectsPage } from './Projects'
 
 const FILL_MS = 900
 
 export const ALBUM_TABS = {
+  projects: 'Projects',
   level: 'Level',
   guide: 'Field guide',
   postcards: 'Postcards',
@@ -26,17 +28,20 @@ export const ALBUM_TABS = {
   photos: 'Photos',
 }
 export type AlbumTab = keyof typeof ALBUM_TABS
-// Six tabs share a phone's width with the close button, so there the longest names are cut to fit.
+// Seven tabs share a phone's width with the close button, so there the longest names are cut, and the row scrolls.
 const SHORT_TABS: Partial<Record<AlbumTab, string>> = { guide: 'Guide', postcards: 'Cards' }
 
-// The one way into everything collected: the level ring rides around the book, and the level sits on its corner.
+// The one way into everything collected: the level ring rides around the book, the level sits on its corner, and a
+// dot on the other says a project is ready to claim.
 export function AlbumButton({
   progress,
   celebrating = false,
+  ready = false,
   onOpen,
 }: {
   progress: Progress
   celebrating?: boolean
+  ready?: boolean
   onOpen: () => void
 }) {
   const { level, fraction } = levelRing(useEased(progressValue(progress), FILL_MS))
@@ -45,7 +50,7 @@ export function AlbumButton({
     <button
       type="button"
       data-level
-      aria-label={`Album: level ${progress.level}, ${toGo(progress)} experience to level ${progress.level + 1}`}
+      aria-label={`Album: level ${progress.level}, ${toGo(progress)} experience to level ${progress.level + 1}${ready ? ', a project is ready to claim' : ''}`}
       className="glass pressable relative grid size-11 shrink-0 place-items-center rounded-full text-ink"
       onClick={onOpen}
     >
@@ -57,6 +62,13 @@ export function AlbumButton({
         />
       )}
       <Ring fraction={fraction} size={44} stroke={3.5} />
+      {ready && (
+        <span
+          aria-hidden
+          data-ready
+          className="absolute -top-0.5 -left-0.5 size-3 animate-pop rounded-full bg-coin ring-2 ring-cream motion-reduce:animate-none"
+        />
+      )}
       <GuideIcon size={20} />
       <span
         key={level}
@@ -74,7 +86,7 @@ export function AlbumButton({
 }
 
 const tab =
-  'pressable relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-[0.8rem] px-1 text-xs ' +
+  'pressable relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-[0.8rem] px-2 text-xs ' +
   'font-extrabold whitespace-nowrap text-ink-soft transition-colors duration-200 ease-out data-active:text-ink ' +
   'lg:text-[0.8125rem]'
 
@@ -86,6 +98,7 @@ export function AlbumSheet({
   season,
   postcards,
   onItem,
+  onClaimed,
   onClose,
   onCover,
 }: {
@@ -96,11 +109,16 @@ export function AlbumSheet({
   season: Season
   postcards: { canSnap: boolean; snapping: boolean; onSnap: () => void }
   onItem: (key: string) => void
+  onClaimed: (paid: ClaimOut, from: HTMLElement) => void
   onClose: () => void
   onCover?: (cover: Cover) => void
 }) {
   const [shown, setShown] = useState(open)
   const wide = useWide()
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    list.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [shown])
   return (
     <Tabs.Root
       value={shown}
@@ -117,7 +135,11 @@ export function AlbumSheet({
           </SheetIcon>
         }
         bar={
-          <Tabs.List className="relative flex rounded-[1rem] bg-ink/[0.06] p-1" data-base-ui-swipe-ignore="x">
+          <Tabs.List
+            ref={list}
+            className="relative flex overflow-x-auto overscroll-x-contain rounded-[1rem] bg-ink/[0.06] p-1 [scrollbar-width:none]"
+            data-base-ui-swipe-ignore="x"
+          >
             <Tabs.Indicator
               className={
                 'absolute top-1 bottom-1 left-0 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-[0.8rem] ' +
@@ -136,6 +158,9 @@ export function AlbumSheet({
         onClose={onClose}
         onCover={onCover}
       >
+        <Tabs.Panel value="projects" className="grid gap-4">
+          <ProjectsPage onClaimed={onClaimed} />
+        </Tabs.Panel>
         <Tabs.Panel value="level" className="grid gap-4">
           <LevelPage progress={farm} catalogue={farm.catalogue} pieces={farm.pieces} onItem={onItem} />
         </Tabs.Panel>

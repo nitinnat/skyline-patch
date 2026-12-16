@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import make_url, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import settings
@@ -514,3 +515,26 @@ def test_the_undo_migration_marks_done_quests_paid_and_refuses_to_downgrade_whil
     sql("UPDATE quests SET paid = false WHERE status = 'expired'")
     assert alembic("downgrade", BEFORE_UNDO).returncode == 0
     assert sql(VERSION) == [(BEFORE_UNDO,)]
+
+
+def test_0032_lets_a_project_quest_have_no_pot_claims_each_project_once_and_downgrade_refuses_while_one_exists(
+    scratch_database,
+):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+    sql(
+        "INSERT INTO quests (garden_id, day, kind, reason, reward_coins, status) VALUES "
+        "(1, '2026-01-15', 'project', 'Herb Shelf', 200, 'done')",
+        "INSERT INTO project_claims (garden_id, key, year, claimed_on) VALUES (1, 'herb_shelf', NULL, '2026-01-15')",
+    )
+    head = sql(VERSION)
+
+    with pytest.raises(IntegrityError):
+        sql("INSERT INTO project_claims (garden_id, key, year, claimed_on) VALUES (1, 'herb_shelf', NULL, '2026-01-16')")
+    refused = alembic("downgrade", "0031")
+
+    assert refused.returncode != 0 and "1 project quests have no pot" in refused.stderr
+    assert sql(VERSION) == head
+    sql("DELETE FROM quests")
+    assert alembic("downgrade", "0031").returncode == 0
+    assert sql(VERSION) == [("0031",)]
