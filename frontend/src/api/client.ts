@@ -3,6 +3,8 @@ import type {
   ActionOut,
   Almanac,
   Hive,
+  Coop,
+  EggsCollected,
   HoneyCollected,
   AnswerAllOut,
   Area,
@@ -227,6 +229,8 @@ export const api = {
   getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
   getHive: () => json<Hive>('/farm/hive'),
   collectHoney: () => json<HoneyCollected>('/farm/hive/collect', { method: 'POST' }),
+  getCoop: () => json<Coop>('/farm/henhouse'),
+  collectEggs: () => json<EggsCollected>('/farm/henhouse/collect', { method: 'POST' }),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getLessons: () => json<SeasonLessons>('/almanac/lessons'),
   getPhotos: (filter: PhotoFilter, offset: number) =>

@@ -20,6 +20,7 @@ export type Overlay =
   | { kind: 'larder' }
   | { kind: 'seedTin' }
   | { kind: 'hive' }
+  | { kind: 'henhouse' }
 
 export interface FarmState {
   mode: Mode

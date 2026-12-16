@@ -9,7 +9,7 @@ import { bookPages, YearBookPage } from './YearBook'
 const page = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <YearBookPage />
+      <YearBookPage timezone="UTC" />
     </QueryClientProvider>,
   )
 
@@ -89,4 +89,24 @@ test('a garden that has kept nothing yet has no books', async () => {
 
   expect(await screen.findByText('The first book is not started yet')).toBeInTheDocument()
   expect(screen.queryByRole('list', { name: 'Years' })).not.toBeInTheDocument()
+})
+
+test("the chosen year's book is set beside the year before it", async () => {
+  server.use(
+    http.get('/api/year-on-year/:year', ({ params }) =>
+      HttpResponse.json({
+        year: Number(params.year),
+        to_date: null,
+        lines: Number(params.year) === 2025 ? [{ kind: 'harvests', change: 12, name: null, on: null }] : [],
+      }),
+    ),
+  )
+  page()
+  await screen.findByRole('region', { name: 'Cover' })
+  expect(screen.queryByRole('region', { name: '2026 beside 2025' })).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: '2025' }))
+
+  await screen.findByRole('region', { name: '2025 beside 2024' })
+  expect(lines('2025 beside 2024')).toEqual(['12 more harvests than last year'])
 })
