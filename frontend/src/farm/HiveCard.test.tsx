@@ -3,12 +3,19 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
-import type { Hive } from '../api/types'
+import type { Hive, HoneyVariety } from '../api/types'
 import { demoFarm, server } from '../test/handlers'
 import { Collection } from './Collection'
 import { hivePlaced } from './HiveCard'
 
 vi.mock('../components/sound', () => ({ play: vi.fn() }))
+
+const CITRUS: HoneyVariety = {
+  key: 'citrus_blossom',
+  name: 'Citrus blossom honey',
+  note: 'Honey mostly from citrus flowers is sold as orange blossom honey.',
+  source: 'https://honey.com/about-honey/honey-varietals',
+}
 
 const HIVE: Hive = {
   honey: 2.4,
@@ -19,9 +26,11 @@ const HIVE: Hive = {
   flying_today: true,
   flight_f: 54,
   source: 'https://extension.umaine.edu/ipm/?p=15134',
+  blend: { citrus_blossom: 1.6, herb: 0.8 },
+  variety: CITRUS,
 }
 
-const placing = (x: number | null) => ({ ...demoFarm, decorations: [{ id: 1, item_key: 'beehive', x, y: x, turns: 0 }] })
+const placing = (x: number | null) => ({ ...demoFarm, decorations: [{ id: 1, item_key: 'beehive', x, y: x, turns: 0, lit: true }] })
 
 const shed = (x: number | null) =>
   render(
@@ -54,7 +63,7 @@ test('collecting takes the whole jars and leaves the rest to keep filling', asyn
     http.get('/api/farm/hive', () => HttpResponse.json(HIVE)),
     http.post('/api/farm/hive/collect', () => {
       collected()
-      return HttpResponse.json({ ...HIVE, honey: 0.4, jars: 2, taken: 2 })
+      return HttpResponse.json({ ...HIVE, honey: 0.4, jars: 2, blend: { citrus_blossom: 0.27, herb: 0.13 }, taken: 2, taken_variety: CITRUS })
     }),
   )
   shed(4)
@@ -62,7 +71,7 @@ test('collecting takes the whole jars and leaves the rest to keep filling', asyn
   await userEvent.click(await screen.findByRole('button', { name: 'Collect honey' }))
 
   expect(await screen.findByText('0.4 of 12 jars')).toBeInTheDocument()
-  expect(screen.getByText('2 jars taken so far')).toBeInTheDocument()
+  expect(screen.getByText('2 jars of citrus blossom honey to the larder')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Collect honey' })).toBeDisabled()
   expect(collected).toHaveBeenCalledOnce()
 })
@@ -73,4 +82,18 @@ test('a hive under a jar cannot be collected yet, and a quiet day says the bees 
 
   expect(await screen.findByText('The bees are keeping in today. Nothing of yours is in bloom yet.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Collect honey' })).toBeDisabled()
+})
+
+test('the honey in the hive is named for its blooms, banded by variety, and its note cites a source', async () => {
+  server.use(http.get('/api/farm/hive', () => HttpResponse.json({ ...HIVE, honey: 6, blend: { citrus_blossom: 3, herb: 1.5 } })))
+  shed(4)
+
+  expect(await screen.findByText('Citrus blossom honey in the hive')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'honey.com' })).toHaveAttribute('href', CITRUS.source)
+  const bands = screen.getByRole('meter', { name: 'Honey in the hive' }).querySelectorAll<HTMLElement>('[data-variety]')
+  expect([...bands].map((band) => [band.dataset.variety, band.style.width])).toEqual([
+    ['citrus_blossom', '25%'],
+    ['herb', '12.5%'],
+    ['wildflower', '12.5%'],
+  ])
 })

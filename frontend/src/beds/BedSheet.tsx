@@ -6,13 +6,14 @@ import { invalidateCoinsAndQuests, keys } from '../api/queries'
 import type { ColdCrop, Crop, FarmBed, Quest, TodayPlant, TodayPot } from '../api/types'
 import { type Cover, Sheet, useSheetRaise } from '../components/Sheet'
 import { play } from '../components/sound'
-import { ShelterIcon } from '../components/icons'
-import { arrowKeys, Button, controlClass, ErrorText, Pill, Segmented, tabStop } from '../components/ui'
+import { Button, controlClass, ErrorText, Pill, Segmented } from '../components/ui'
 import { useGardenMutation } from '../setup/useGardenMutation'
 import type { CareEvents } from '../garden/care'
 import { count } from '../labels'
 import { BedCareSheet, BedQuests, bedSize, PlantingCard, plantingsLabel } from './BedCare'
 import { CropMark } from './CropMark'
+import { CropPicker } from './CropPicker'
+import { PlanSheet } from './PlanSheet'
 import { type Grow, StartTrials, TrialBed, TrialPill } from './TrialBed'
 import {
   blockIn,
@@ -20,7 +21,6 @@ import {
   coldAdvice,
   composing,
   covers,
-  findCrops,
   IDLE,
   keyStep,
   type Plan,
@@ -35,12 +35,7 @@ import {
   spacingLabel,
 } from './squares'
 
-// The crops most square-foot beds start with, offered before any search.
-const FAVOURITES = ['tomato', 'lettuce', 'radish', 'carrot', 'basil', 'spinach', 'capsicum', 'french-beans', 'garden-pea', 'cucumber', 'zucchini', 'onion']
 const START_LABELS = { sow: 'Seeds', plant_out: 'Seedlings' }
-const SHOWN = 12
-
-const cropsKey = ['bed-crops']
 
 const squareOf = (target: EventTarget | null): Square | null => {
   const square = target instanceof Element ? target.closest<HTMLElement>('[data-square]') : null
@@ -198,10 +193,7 @@ function PlantForm({
   onPlanted: () => void
   onCancel: () => void
 } & Pick<CareEvents, 'onToast'>) {
-  const crops = useQuery({ queryKey: cropsKey, queryFn: api.bedCrops, staleTime: Infinity })
-  const [coldWhenOpened] = useState(cold)
   const client = useQueryClient()
-  const [query, setQuery] = useState('')
   const [start, setStart] = useState<keyof typeof START_LABELS>('sow')
   const [on, setOn] = useState(day)
   const raise = useSheetRaise()
@@ -214,16 +206,8 @@ function PlantForm({
       return invalidateCoinsAndQuests(client)
     },
   })
-  const all = crops.data ?? []
-  const favourites = FAVOURITES.flatMap((key) => all.filter((one) => one.key === key))
-  // The favourites are ordered by the outlook as it stood when the form opened, so an outlook that lands later never
-  // moves a tile under the finger.
-  const offered = query.trim()
-    ? findCrops(all, query).slice(0, SHOWN)
-    : [...favourites.filter(({ key }) => !coldWhenOpened.has(key)), ...favourites.filter(({ key }) => coldWhenOpened.has(key))]
   const problem = refusal(bed, block, crop)
   const advice = crop && coldAdvice(crop, cold.get(crop.key), day, { sheltered, greenhouse })
-  const chosen = offered.findIndex((one) => one.key === crop?.key)
   return (
     <section aria-label="Plant these squares" className="grid gap-2.5 rounded-card bg-cream p-3 shadow-chip ring-1 ring-line">
       <div className="flex min-h-9 items-center justify-between gap-2">
@@ -234,54 +218,7 @@ function PlantForm({
           Cancel
         </Button>
       </div>
-      <input
-        ref={search}
-        type="search"
-        aria-label="Find a vegetable"
-        className={controlClass}
-        value={query}
-        placeholder="Find a vegetable: okra, methi..."
-        onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || !query) return
-          event.preventDefault()
-          event.stopPropagation()
-          setQuery('')
-        }}
-      />
-      <div
-        role="radiogroup"
-        aria-label="Vegetable"
-        className="grid min-h-[12.125rem] grid-cols-3 content-start gap-1.5"
-        onKeyDown={arrowKeys('radio')}
-      >
-        {offered.map((one, at) => (
-          <button
-            key={one.key}
-            type="button"
-            role="radio"
-            aria-checked={crop?.key === one.key}
-            tabIndex={tabStop(chosen, at)}
-            aria-label={`${one.name}, ${spacingLabel(one)}${cold.has(one.key) ? ', the coming nights may be too cold' : ''}`}
-            className={
-              'pressable flex min-h-11 items-center gap-1.5 rounded-[0.7rem] px-1.5 text-left ring-1 ' +
-              (crop?.key === one.key ? 'bg-leaf/12 ring-2 ring-leaf' : 'bg-paper ring-line')
-            }
-            onClick={() => onCrop(one)}
-          >
-            <span className="relative size-8 shrink-0 overflow-hidden rounded-[0.4rem] bg-[#7a5638]">
-              <CropMark crop={one} className="absolute inset-0 size-full scale-[1.3]" />
-              {cold.has(one.key) && (
-                <span data-cold className="absolute top-0.5 right-0.5 grid size-3.5 place-items-center rounded-full bg-shield-soft text-shield">
-                  <ShelterIcon size={10} />
-                </span>
-              )}
-            </span>
-            <span className="line-clamp-2 min-w-0 text-[0.8125rem] leading-tight font-bold hyphens-auto wrap-anywhere">{one.name}</span>
-          </button>
-        ))}
-        {crops.isSuccess && !offered.length && <p className="col-span-3 py-2 text-sm text-ink-soft">No bed vegetable by that name.</p>}
-      </div>
+      <CropPicker crop={crop} cold={cold} search={search} onCrop={onCrop} />
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,9.5rem)] gap-2">
         <Segmented label="How it goes in" value={start} options={START_LABELS} onChange={setStart} />
         <input
@@ -390,6 +327,7 @@ export function BedSheet({
   const [plan, send] = useReducer((state: Plan, event: PlanEvent) => planStep(bed, state, event), IDLE)
   const [more, setMore] = useState(false)
   const [sizing, setSizing] = useState(false)
+  const [plotting, setPlotting] = useState(false)
   const [crop, setCrop] = useState<Crop>()
   const planted = bed.plantings.length > 0
   const planning = composing(plan)
@@ -469,19 +407,27 @@ export function BedSheet({
           />
         )}
         {viewing && <PlantingCard bed={bed} pot={pot} plant={viewing} onToast={onToast} />}
-        {!planning && planted && (
+        {!planning && (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" aria-expanded={sizing} onClick={() => setSizing(!sizing)}>
-              Resize
+            <Button size="sm" onClick={() => setPlotting(true)}>
+              Plan a season
             </Button>
-            <Button size="sm" onClick={() => setMore(true)}>
-              Journals, stages and history
-            </Button>
+            {planted && (
+              <>
+                <Button size="sm" aria-expanded={sizing} onClick={() => setSizing(!sizing)}>
+                  Resize
+                </Button>
+                <Button size="sm" onClick={() => setMore(true)}>
+                  Journals, stages and history
+                </Button>
+              </>
+            )}
           </div>
         )}
         {!planning && (sizing || !planted) && <BedSize bed={bed} plants={pot.plants} />}
         {!planning && !planted && <StartTrials bed={bed} />}
         {more && <BedCareSheet bed={bed} {...care} onClose={() => setMore(false)} />}
+        {plotting && <PlanSheet bed={bed} onToast={onToast} onClose={() => setPlotting(false)} />}
       </div>
     </Sheet>
   )

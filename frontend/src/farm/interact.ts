@@ -2,6 +2,7 @@ import type * as THREE from 'three'
 import type { FarmOut, FarmPot } from '../api/types'
 import { bedOfPot } from '../beds/layout'
 import { type Opens, tilesOf } from '../interior/plan'
+import { stickPiles } from '../wood/sticks'
 import { bridge } from './bridge'
 import { type Direction, houses, type Point, pointOf } from './grid'
 
@@ -49,6 +50,9 @@ export function opensLabel({ greenhouse }: FarmOut, opens: Opens) {
   if (opens.kind === 'shed') return 'Shed'
   if (opens.kind === 'larder') return 'Larder'
   if (opens.kind === 'almanac') return 'Almanac'
+  if (opens.kind === 'press') return 'Flower press'
+  if (opens.kind === 'seedTin') return 'Seed tin'
+  if (opens.kind === 'sketchbook') return 'Sketchbook'
   const tray = greenhouse.trays.find(({ id }) => id === opens.tray)
   return tray ? (listed(tray.sowings.map(({ name }) => name)) ?? 'Seed tray') : 'Greenhouse'
 }
@@ -57,6 +61,7 @@ export function opensLabel({ greenhouse }: FarmOut, opens: Opens) {
 // Each tile of a pot is its own target, so the tap lands on the tile he faces and never walks him along a wide one.
 export const farmTargets = (farm: FarmOut): Target<Point>[] => [
   ...farm.pots.flatMap((pot) => pot.tiles.map(pointOf).map((tile) => ({ tiles: [tile], label: potLabel(farm, pot), act: tile }))),
+  ...stickPiles(farm).map(({ tile }) => ({ tiles: [tile], label: 'Fallen sticks', act: tile })),
   ...houses(farm).map(({ door, ...body }) => ({
     tiles: [pointOf(door), ...tilesOf(body)],
     label: 'Go inside',

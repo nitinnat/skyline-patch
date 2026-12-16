@@ -3,7 +3,7 @@ import { tinted } from '../farm/farmModels'
 import type { Hung } from './furniture'
 import { type InteriorPlan, type Opening, roomOf, type Station } from './plan'
 import type { Fixtures, Glows } from './registry'
-import { almanacParts, authoredFittings, larderParts, roomParts } from './roomModels'
+import { authoredFittings, larderParts, roomParts, unsoldParts } from './roomModels'
 import { block, faceOf, type Finishes, onFace, sizeOn } from './shell'
 
 // The cottage inside: a living room round the hearth and a kitchen through an arch to the east, its front door in the
@@ -197,15 +197,15 @@ function windowSeat(group: THREE.Group, f: Finishes) {
   block(group, f.matte, 0xe3d4b5, [0.38, 0.34, 0.13], [6.75, 0.73, 0.16], 0.07).rotation.z = -0.1
 }
 
-// A shelf of books over the corner kept for the stairs, and the loft ladder there once the loft is built.
+// A shelf of books over the corner kept for the stairs, room left on it for the seed tin, and the loft ladder there
+// once the loft is built.
 function corner(group: THREE.Group, f: Finishes, loft: boolean) {
   block(group, f.matte, OAK, [1.2, 0.05, 0.26], [1.55, 2.05, 0.13], 0.01)
-  for (let k = 0, x = 1.02; x < 2.02; k++) {
+  for (let k = 0, x = 1.02; x < 1.4; k++) {
     const thick = 0.06 + hash(k + 3) * 0.05
     const tall = 0.24 + hash(k + 9) * 0.1
-    const lean = k === 7 ? 0.3 : 0
-    block(group, f.matte, BOOKS[k % BOOKS.length], [thick, tall, 0.19], [x + thick / 2, 2.08 + tall / 2, 0.12], 0.008).rotation.z = lean
-    x += thick + 0.008 + (k === 7 ? 0.1 : 0)
+    block(group, f.matte, BOOKS[k % BOOKS.length], [thick, tall, 0.19], [x + thick / 2, 2.08 + tall / 2, 0.12], 0.008)
+    x += thick + 0.008
   }
   if (!loft) return
   for (const dx of [-0.3, 0.3]) block(group, f.matte, OAK, [0.08, 3.25, 0.08], [0.5 + dx, 1.55, 0.55], 0.02).rotation.x = -0.32
@@ -242,6 +242,14 @@ export const LARDER: Station = { at: { x: 8, y: 1 }, by: [{ x: 8, y: 0 }], opens
 // where he stands to read it.
 export const ALMANAC: Station = { at: { x: 5, y: 1 }, by: [{ x: 5, y: 0 }], opens: { kind: 'almanac' } }
 
+// The field sketchbook open on the folded throw east of the almanac, and the floor before it where he stands to leaf
+// through it.
+export const SKETCHBOOK: Station = { at: { x: 6, y: 1 }, by: [{ x: 6, y: 0 }], opens: { kind: 'sketchbook' } }
+
+// The seed tin open on the bookshelf over the stairs corner, and the floor before the corner where he stands to look in
+// it.
+export const SEED_TIN: Station = { at: { x: 1, y: 1 }, by: [{ x: 1, y: 0 }], opens: { kind: 'seedTin' } }
+
 function station(parts: Map<string, THREE.BufferGeometry> | undefined, x: number, z: number, f: Finishes, glows: Glows) {
   const group = new THREE.Group()
   if (parts) group.add(...authoredFittings(parts, [''], f, glows))
@@ -250,16 +258,18 @@ function station(parts: Map<string, THREE.BufferGeometry> | undefined, x: number
 }
 
 // Everything built into the cottage at its home level: the hearth once the chimney is up (a stove before), the kitchen
-// and its larder, the window seat and the almanac on it, sconces, curtains and rugs, and the ladder up to the loft once
-// there is one. They are authored, and all but the larder and almanac built here in code only while the authored file
-// cannot be had.
+// and its larder, the window seat and the almanac and sketchbook on it, the seed tin on the bookshelf, sconces, curtains
+// and rugs, and the ladder up to the loft once there is one. They are authored, and all but the larder, almanac,
+// sketchbook and seed tin built here in code only while the authored file cannot be had.
 export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed: Opening[]): Fixtures {
   const group = new THREE.Group()
   const parts = roomParts('cottage')
   if (parts) group.add(...authoredFittings(parts, ['', level >= 3 ? 'Hearth' : 'Stove', ...(level >= 4 ? ['Ladder'] : [])], f, glows))
   else built(group, level, f, glows)
   group.add(station(larderParts(), LARDER.by[0].x + 0.5, LARDER.by[0].y + 0.5, f, glows))
-  group.add(station(almanacParts(), 5.9, 0.5, f, glows))
+  group.add(station(unsoldParts('almanac'), 5.9, 0.5, f, glows))
+  group.add(station(unsoldParts('sketchbook'), 6.3, 0.5, f, glows))
+  group.add(station(unsoldParts('seed_tin'), 1.65, 0.5, f, glows))
   for (const opening of COTTAGE.openings)
     if (opening.kind === 'window' && opening.side !== 'south' && !dressed.includes(opening)) curtains(group, f, opening)
   return {
@@ -272,6 +282,6 @@ export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed
       ...[2, 3, 4, 5, 6].map((x) => ({ x, y: 0 })),
       ...(level >= 4 ? [{ x: 0, y: 0 }, { x: 1, y: 0 }] : []),
     ],
-    stations: [LARDER, ALMANAC],
+    stations: [LARDER, ALMANAC, SKETCHBOOK, SEED_TIN],
   }
 }

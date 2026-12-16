@@ -45,6 +45,7 @@ export function weatherFor(choice: Choice, live: WeatherNow | undefined): Weathe
     wind_direction_deg: live?.wind_direction_deg ?? 225,
     is_day: live?.is_day ?? null,
     observed_at: live?.observed_at ?? null,
+    dry_days: live?.dry_days ?? null,
   }
 }
 

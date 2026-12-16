@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../.."
 . assets/tools-image.sh
 docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" "$image" sh -eu -c '
   if [ "$#" -eq 0 ]; then
-    set -- harvest_cairn herb_drying_frame skep_plinth perch_post keepers_lamp milestone pavilion_1 pavilion_2 pavilion_3 pavilion_4
+    set -- harvest_cairn herb_drying_frame skep_plinth perch_post keepers_lamp milestone meadow_stile seed_chest trial_board pavilion_1 pavilion_2 pavilion_3 pavilion_4
   fi
   out=frontend/public/models/decor
   mkdir -p "$out"

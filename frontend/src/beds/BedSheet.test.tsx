@@ -75,6 +75,19 @@ test('an empty bed shows a square for every square foot and asks for a tap or a 
   expect(screen.getByRole('region', { name: 'Bed size' })).toBeInTheDocument()
 })
 
+test('Plan a season opens the bed’s plan for a coming season', async () => {
+  server.use(
+    http.get('/api/plans', () => HttpResponse.json({ seasons: [{ key: '2026-spring', starts: '2026-03-01' }], items: [] })),
+  )
+  const { farm, bed } = emptyBed()
+  open(farm, bed)
+
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Plan a season' }))
+
+  expect(await screen.findByRole('dialog', { name: `Plan for ${bed.name}` })).toBeInTheDocument()
+  expect(await screen.findByText('Spring 2026')).toBeInTheDocument()
+})
+
 test('planted squares show their crop, one to a square with how many grow in it, and one over a sprawling crop’s block', () => {
   const farm = plantedBeds(demoFarm)
   open(farm, farm.beds[1])

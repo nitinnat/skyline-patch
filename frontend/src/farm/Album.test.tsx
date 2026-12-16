@@ -40,16 +40,16 @@ test('the album button ring pulses only while a level-up is being celebrated', (
   expect(container.querySelector('[data-pulse]')).not.toBeNull()
 })
 
-test('the album opens on the tab asked for, and its tabs hold projects, the level, field guide, postcards, collection, harvests, almanac, calendar and photos', async () => {
+test('the album opens on the tab asked for, and its tabs hold projects, the level, field guide, postcards, collection, harvests, almanac, calendar, photos and the year book', async () => {
   album('postcards')
   const sheet = within(screen.getByRole('dialog', { name: 'Album' }))
 
-  expect(sheet.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'))).toEqual(['Projects', 'Level', 'Field guide', 'Postcards', 'Collection', 'Harvests', 'Almanac', 'Calendar', 'Photos'])
+  expect(sheet.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'))).toEqual(['Projects', 'Level', 'Field guide', 'Postcards', 'Collection', 'Harvests', 'Almanac', 'Calendar', 'Photos', 'Year book'])
   expect(sheet.getByRole('tab', { name: 'Postcards' })).toHaveAttribute('aria-selected', 'true')
   expect(sheet.getByRole('button', { name: 'Take a postcard' })).toBeInTheDocument()
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Field guide' }))
-  expect(sheet.getByText('0 of 36')).toBeInTheDocument()
+  expect(sheet.getByText('0 of 43')).toBeInTheDocument()
   expect(sheet.queryByRole('button', { name: 'Take a postcard' })).not.toBeInTheDocument()
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Collection' }))

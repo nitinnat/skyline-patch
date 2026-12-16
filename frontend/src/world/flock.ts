@@ -1,3 +1,4 @@
+import { canAct, type Moment, type Outside } from './actConditions'
 import { type Act, createHabit, type Habit, type Meetings, type Place } from './behaviour'
 import { type Rand, rng } from './plants/kit'
 import type { HostSpot } from './hosts'
@@ -29,7 +30,8 @@ export interface Heard {
   laid: Creature | null
 }
 
-export type Kind = Body
+// The kinds the census sends out one by one; bats hunt on their own rules, and fireflies come as their own swarm.
+export type Kind = Exclude<Body, 'bat' | 'beetle'>
 export type Mode = 'away' | 'flying' | 'settled' | 'laying' | 'hover' | 'ground' | 'perched' | 'running' | 'leaving'
 
 export interface Creature {
@@ -71,6 +73,8 @@ export type WildAct =
   | 'dust'
   | 'stretch'
   | 'bathe'
+  | 'sing'
+  | 'cache'
   | 'bask'
   | 'flick'
   | 'dip'
@@ -95,6 +99,8 @@ export const ACTS: Record<Kind, readonly Act<WildAct>[]> = {
     { name: 'dust', weight: 1, cooldown: 40, seconds: [3, 5] },
     { name: 'stretch', weight: 1, cooldown: 15, seconds: [0.9, 1.3] },
     { name: 'bathe', weight: 3, cooldown: 6, seconds: [3, 5] },
+    { name: 'sing', weight: 3, cooldown: 4, seconds: [2.5, 4] },
+    { name: 'cache', weight: 2, cooldown: 10, seconds: [2, 3.5] },
   ],
   butterfly: [
     { name: 'still', weight: 2, cooldown: 0, seconds: [2, 4] },
@@ -172,11 +178,11 @@ export function spotsFor(visitor: Visitor, home: Habitat, month: number) {
 // Somewhere for a visitor to go: what drew it, its kind's usual places, or a plant its caterpillars eat.
 const somewhere = (visitor: Visitor, home: Habitat, month: number) => spotsFor(visitor, home, month).length > 0 || hosted(visitor, home) > 0
 
-const open = (body: Body, home: Habitat, sky: Sky) => {
+const open = (body: Kind, home: Habitat, sky: Sky) => {
   for (const visitor of VISITORS) if (visitor.body === body && welcome(visitor, home, sky) && somewhere(visitor, home, sky.month)) return true
   return false
 }
-const some = (body: Body, home: Habitat, sky: Sky, many: number) => (open(body, home, sky) ? Math.min(MOST[body], Math.floor(many)) : 0)
+const some = (body: Kind, home: Habitat, sky: Sky, many: number) => (open(body, home, sky) ? Math.min(MOST[body], Math.floor(many)) : 0)
 
 // Who is out for the light, the weather and the season, and how many: a garden with more in bloom, a bird bath, a
 // feeder, a pond, an arch or a bee hotel draws more of the creatures they bring, never more than MOST of each. At
@@ -265,9 +271,12 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
   let seen: Set<string> | null = null
   // Butterflies raised on his plants that have just come out, each to arrive from its plant as the next one does.
   const hatching: { index: number; at: Spot }[] = []
-  let month = 1
+  // The real hour and weather, which some acts wait for.
+  const moment: Moment = { month: 1, sinceRise: Infinity, sinceSet: Infinity }
+  const outside: Outside = { temperatureF: null, wet: false, dryDays: null }
+
   const visitor = (c: Creature) => VISITORS[c.visitor]
-  const flowers = (c: Creature) => spotsFor(visitor(c), home, month)
+  const flowers = (c: Creature) => spotsFor(visitor(c), home, moment.month)
   // A bird come to perch on a piece rather than to forage the ground.
   const posted = (c: Creature) => c.kind === 'bird' && flowers(c) !== home.ground
   const perches = (c: Creature) => (posted(c) ? flowers(c) : home.perches)
@@ -332,10 +341,11 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
     c.perk = 0
   }
 
-  // Once one habit is done it takes up the next from those `allowed` where it is, and only its plainest out of view.
+  // Once one habit is done it takes up the next from those `allowed` where it is and that the hour and weather allow,
+  // and only its plainest out of view.
   let inView = true
   const habits = (c: Creature, dt: number, allowed: (name: WildAct) => boolean) => {
-    if (c.habit.step(dt)) c.habit.pick((name) => inView && allowed(name))
+    if (c.habit.step(dt)) c.habit.pick((name) => inView && allowed(name) && canAct(visitor(c).key, name, moment, outside))
     return c.habit.act
   }
 
@@ -472,7 +482,7 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
   const layOn = (c: Creature, hero: Spot) => {
     const one = visitor(c)
     const hosts = hostSpots(one, home)
-    if (!hosts.length || (spotsFor(one, home, month).length && rand() * weight(one, home, month) >= one.rarity * hosted(one, home))) return null
+    if (!hosts.length || (spotsFor(one, home, moment.month).length && rand() * weight(one, home, moment.month) >= one.rarity * hosted(one, home))) return null
     return pick(hosts, hero, FLEE.butterfly) ?? hosts[0]
   }
 
@@ -614,7 +624,7 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
     const act = habits(c, dt, allowed)
     const t = c.habit.time
     const k = held(c.habit)
-    c.twist = act === 'preen' ? 0.6 * Math.sin(t * 1.6) * k : act === 'dust' ? 0.25 * Math.sin(t * 3) * k : 0
+    c.twist = act === 'preen' ? 0.6 * Math.sin(t * 1.6) * k : act === 'dust' ? 0.25 * Math.sin(t * 3) * k : act === 'cache' ? 0.35 * k : 0
     c.perk = act === 'dust' ? -0.12 * k : 0
     if (act === 'preen') {
       c.tilt = 0.1 + 0.25 * Math.max(0, Math.sin(t * 2.2))
@@ -629,6 +639,12 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
       c.tilt = -0.15 * up
       c.spread = FOLDED + (1 - FOLDED) * up
       c.flap = -0.25 + 0.75 * up
+    } else if (act === 'sing') {
+      c.tilt = (-0.35 + 0.03 * Math.sin(t * 31)) * k
+      c.flap = -0.25 + 0.08 * k * Math.sin(t * 9)
+    } else if (act === 'cache') {
+      c.tilt = (0.45 + 0.12 * Math.max(0, Math.sin(t * 14))) * k
+      c.flap = -0.25
     } else if (act === 'bathe') bathe(c)
     return act
   }
@@ -658,7 +674,7 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
     if (c.mode === 'perched') {
       c.tilt = 0
       const bath = flowers(c) === home.baths ? bathOf(c) : null
-      const act = birdHabit(c, dt, (name) => name === 'preen' || name === 'stretch' || (name === 'bathe' && !!bath && !meetings?.of(bath)))
+      const act = birdHabit(c, dt, (name) => name === 'preen' || name === 'stretch' || name === 'sing' || name === 'cache' || (name === 'bathe' && !!bath && !meetings?.of(bath)))
       if (act === 'bathe' && bath && !meeting) meetings?.start('bath', c, bath)
       if (act !== 'bathe' && meeting?.kind === 'bath') meetings?.end(meeting)
       if (c.wait > 0 || act === 'bathe') return
@@ -733,6 +749,8 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
 
   return {
     all,
+    moment,
+    outside,
     inhabit(next: Habitat) {
       home = sorted(next)
     },
@@ -756,7 +774,8 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
       heard.hum = false
       heard.met = null
       heard.laid = null
-      month = sky.month
+      moment.month = sky.month
+      outside.wet = sky.wet >= 0.05
       census(home, sky, wanted)
       for (const c of all) {
         const i = c.index

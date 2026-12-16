@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { privateUrl } from '../api/laptop'
 import { useOnThisDay, useYearOnYear } from '../api/queries'
 import type { Memory } from '../api/types'
 import { CameraIcon, FruitIcon, JournalIcon, LeafIcon, SnowIcon, StageIcon } from '../components/icons'
@@ -57,7 +58,7 @@ export function OnThisDay({ day }: { day: string }) {
           <li key={`${memory.day}-${memory.kind}-${memory.name}`} className="flex items-center gap-3">
             {memory.photo ? (
               <img
-                src={`${memory.photo}?thumb=1`}
+                src={privateUrl(`${memory.photo}?thumb=1`)}
                 alt={`${memory.name}, ${ago(memory.years_ago).toLowerCase()}`}
                 className="size-12 shrink-0 -rotate-2 rounded-[0.8rem] bg-paper object-cover p-0.5 shadow-card ring-1 ring-line"
               />

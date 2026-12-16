@@ -4,11 +4,20 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.catalogue.schemas import Form, Look
-from app.models import Category, Stage
+from app.models import Category, Limit, Stage
+from app.trials.verdict import Verdict
+
+
+class TrialStressOut(BaseModel):
+    on: date
+    limit: Limit
+    figure: float
+    bound: int
 
 
 class TrialPlantingOut(BaseModel):
-    """`stage` is None until the trial is up. `grown_days` of its `days` since it went in grew in full."""
+    """`stage` is None until the trial is up. `grown_days` of its `days` since it went in grew in full. `stress` is
+    every stored day since it went in past one of its limits, oldest first, and `stressed` today's first."""
 
     id: int
     catalogue_key: str
@@ -29,6 +38,27 @@ class TrialPlantingOut(BaseModel):
     days: int
     grown_days: int
     expected: str | None
+    stress: list[TrialStressOut]
+    stressed: Limit | None
+    verdict: Verdict | None
+    reasons: list[str]
+
+
+class TrialRecordOut(BaseModel):
+    """A trial he ended, kept as the farm's. `look` is None for a plant since gone from the catalogue."""
+
+    id: int
+    catalogue_key: str
+    name: str
+    model: str | None
+    form: Form | None
+    look: Look | None
+    count: int
+    sown_on: date | None
+    planted_out_on: date | None
+    ended_on: date
+    verdict: Verdict
+    reasons: list[str]
 
 
 class TrialOut(BaseModel):

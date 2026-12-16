@@ -9,6 +9,7 @@ from app.farm.layout import PATH_Y, POND, build_layout, can_place
 from app.models import LandPlot, OwnedDecoration
 from app.restoration.forms import FORMS
 from app.restoration.natives import NATIVES, POND_EDGE, REGIONS, mix_for, region_at, region_key
+from app.restoration.shrubs import SHRUBS, shrubs_for
 from app.restoration.trail import trail_fault, walked
 from tests.conftest import DEFAULT_NOW
 
@@ -81,7 +82,25 @@ def test_every_native_is_drawn_by_an_authored_model():
 
 
 def test_outside_the_lower_48_there_is_no_mix():
-    assert region_at(21.3, -157.8) is None and mix_for(None) == []
+    assert region_at(21.3, -157.8) is None and mix_for(None) == [] and shrubs_for(None) == []
+
+
+def test_every_shrub_is_sourced_with_real_flowering_and_fruiting_months():
+    assert len({shrub.symbol for shrub in SHRUBS}) == len(SHRUBS)
+    for shrub in SHRUBS:
+        assert shrub.sources[0] == f"https://www.wildflower.org/plants/result.php?id_plant={shrub.symbol}"
+        assert all(urlparse(source).scheme == "https" for source in shrub.sources), shrub.symbol
+        assert shrub.bloom and all(1 <= month <= 12 for month in shrub.bloom + shrub.fruit), shrub.symbol
+        assert shrub.fruit and shrub.colours and shrub.fruit_colour
+        assert shrub.regions and set(shrub.regions) <= set(REGIONS)
+        assert not (shrub.evergreen and shrub.autumn)
+
+
+def test_every_region_has_natives_for_a_woodland_edge_with_small_trees_and_shrubs():
+    for region in REGIONS.values():
+        forms = {shrub.form for shrub in shrubs_for(region)}
+        assert len(shrubs_for(region)) >= 4, region.key
+        assert forms & {"serviceberry", "dogwood", "redbud"} and forms - {"serviceberry", "dogwood", "redbud"}, region.key
 
 
 async def test_the_view_gives_his_region_mix_and_owned_plots(client, garden, meadow_land, set_now):
@@ -93,6 +112,8 @@ async def test_the_view_gives_his_region_mix_and_owned_plots(client, garden, mea
     assert {native["symbol"] for native in body["natives"]} == {native.symbol for native in mix_for(PLAINS)}
     assert all(native["form"] == FORMS[native["symbol"]] for native in body["natives"])
     assert {native["symbol"] for native in body["pond_edge"]} == {native.symbol for native in mix_for(PLAINS, pond=True)}
+    assert {shrub["symbol"] for shrub in body["shrubs"]} == {shrub.symbol for shrub in shrubs_for(PLAINS)}
+    assert all(shrub["sources"] and shrub["fruit"] and "regions" not in shrub for shrub in body["shrubs"])
     assert body["sow_now"] is True
     assert body["plots"] == [{"plot_key": "east_meadow", "future": None, "sown_on": None}]
 
@@ -124,6 +145,18 @@ async def test_leaving_it_as_grass_clears_the_sowing(client, session, garden, me
     response = await client.put("/api/restoration/east_meadow", json={"future": None})
     assert response.status_code == 200
     assert await plot_row(session) == (None, None)
+
+
+async def test_any_plot_can_become_a_woodland_edge_in_place_of_its_meadow(
+    client, session, garden, meadow_land, brook_land, set_now
+):
+    set_now(in_month(SOWING))
+    await client.put("/api/restoration/east_meadow", json={"future": "meadow"})
+    await client.post("/api/restoration/east_meadow/sow")
+    chosen = await client.put("/api/restoration/east_meadow", json={"future": "woodland"})
+    assert chosen.json() == {"plot_key": "east_meadow", "future": "woodland", "sown_on": None}
+    assert (await client.post("/api/restoration/east_meadow/sow")).status_code == 409
+    assert (await client.put("/api/restoration/brook_clearing", json={"future": "woodland"})).status_code == 200
 
 
 async def test_sowing_needs_a_meadow_chosen(client, garden, meadow_land, set_now):

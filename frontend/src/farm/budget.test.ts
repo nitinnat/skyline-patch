@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { afterEach, assert, beforeEach, expect, test, vi } from 'vitest'
-import type { CatalogueItem, FarmOut, LandscapeTile, WeatherNow } from '../api/types'
+import type { CatalogueItem, FarmOut, LandscapeTile, ShrubForm, WeatherNow } from '../api/types'
 import { countDraws, type DrawCount } from '../test/drawCount'
 import { demoFarm, demoLandFarm, demoWeatherNow, fullTrays, server, withGreenhouse } from '../test/handlers'
 import { serveModels } from '../test/models'
@@ -21,13 +21,14 @@ import { visitorAsset } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
 import { buildingModelReady, PAINTED } from './buildingModels'
 import { DECOR, loadDecorModels } from './decorModels'
-import { FarmScene3D } from './FarmScene3D'
+import { FarmScene3D, type Where } from './FarmScene3D'
 import { TINT } from './farmModels'
 import { builtFurniture, furnitureModel, isFurniture } from './furnitureModels'
 import { animatedModel } from './living'
 import { isLiving, livingModel } from './livingModels'
 import { builtSeasonal, isSeasonal, seasonalModel } from './seasonalModels'
 import { freeForDecoration } from './grid'
+import { footprint } from './turns'
 import { canLandscape } from './landscape'
 import { loadLandscapeModels } from './landscapeModels'
 import { plantedBeds } from '../test/beds'
@@ -42,12 +43,13 @@ import { dugPond, meadowFiles } from '../test/meadow'
 import { catFiles } from '../test/cat'
 import { heroFiles } from '../test/hero'
 import { loadCatModel } from '../world/catBody'
+import { loadHenModel } from './henBody'
 import { loadTreeModels } from './treeModels'
 import { loadYardModels, PAVED } from './yardModels'
 import { loadPotModels } from './potModels'
 import { tierFor } from './slim'
 import { authoredDetail, DETAIL_KINDS, loadMeadowModels, NATIVE_KINDS } from './meadowModels'
-import type { Meadows } from './meadowPlot'
+import { type Meadows, NO_MEADOWS } from './meadowPlot'
 
 beforeEach(() => serveModels())
 
@@ -73,7 +75,7 @@ function fullFarm(placed: (item: CatalogueItem) => boolean = () => true, base = 
     pot.plants = pot.plants.map((grown) => ({ ...grown, catalogue_key: AUTHORED[(i + 1) % AUTHORED.length] }))
   })
   farm.decorations = farm.catalogue
-    .map(({ key }, i) => ({ id: i + 1, item_key: key, turns: 0, ...free[Math.floor(((i + 0.5) * free.length) / farm.catalogue.length)] }))
+    .map(({ key }, i) => ({ id: i + 1, item_key: key, turns: 0, lit: true, ...free[Math.floor(((i + 0.5) * free.length) / farm.catalogue.length)] }))
     .filter((_, i) => placed(farm.catalogue[i]))
   for (const { item_key, x, y } of farm.decorations) assert(typeof x === 'number' && typeof y === 'number', `${item_key} has no free tile to stand on`)
   return farm
@@ -168,9 +170,13 @@ async function measure(
   view: 'home' | 'above' | 'nearest' | 'farthest' | 'whole' = 'home',
   react?: (scene: FarmScene3D) => void,
   sky: keyof typeof SKIES = 'storm',
+  where: Where | null = null,
 ) {
   server.use(http.get('*/models/visitors/:file', ({ params }) =>
     HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/visitors/${params.file}`)).buffer),
+  ))
+  server.use(http.get('*/models/hen/:file', ({ params }) =>
+    HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/hen/${params.file}`)).buffer),
   ))
   server.use(http.get('*/models/buildings/:file', ({ params }) =>
     HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/buildings/${params.file}`)).buffer),
@@ -191,6 +197,7 @@ async function measure(
     loadPotModels(),
     loadMeadowModels(),
     loadCatModel(),
+    loadHenModel(),
     ...VISITORS.map(({ key }) => visitorAsset(key)),
     ...['shed', 'shop', 'cottage', 'greenhouse'].map(buildingModelReady),
     ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
@@ -198,7 +205,7 @@ async function measure(
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
   const { stage, run } = stageAt(width, height, SKIES[sky].sun)
-  const scene = new FarmScene3D(stage, canvas, farm, { season, progress: 0.5, mix: only(season) })
+  const scene = new FarmScene3D(stage, canvas, farm, { season, progress: 0.5, mix: only(season) }, where)
   scenes.push(scene)
   stage.onTick((dt) => scene.tick(dt))
   scene.setWeather(SKIES[sky].weather)
@@ -323,6 +330,31 @@ const inBloom = (farm: FarmOut): Meadows => ({
   })),
   natives: everyForm,
   pondEdge: everyForm,
+  shrubs: [],
+  region: null,
+  today: '2026-07-15',
+})
+
+// Every plot but the pond a woodland edge of every shrub form, each hung with fruit, its heaviest look.
+const SHRUB_FORMS: ShrubForm[] = ['serviceberry', 'dogwood', 'redbud', 'elder', 'beautyberry', 'sumac']
+const inFruit = (farm: FarmOut): Meadows => ({
+  plots: farm.land.map(({ key }) => ({ plot_key: key, future: key === 'brook_clearing' ? 'pond' : 'woodland', sown_on: null })),
+  natives: [],
+  pondEdge: everyForm,
+  shrubs: SHRUB_FORMS.map((form) => ({
+    symbol: form,
+    name: form,
+    latin: form,
+    bloom: [4],
+    colours: ['white'],
+    fruit: [7],
+    fruit_colour: 'red',
+    autumn: 'red',
+    evergreen: false,
+    sources: ['https://www.wildflower.org/'],
+    form,
+  })),
+  region: null,
   today: '2026-07-15',
 })
 
@@ -350,6 +382,20 @@ test.each([
   drawsMore(after, before, /meadow-(coneflower|susan|lupine)/, 'the sown meadows')
   drawsMore(after, before, /meadow-(cardinal|iris|arrowhead)/, "the pond's edge")
   drawsMore(after, before, /mown-edge/, "the meadows' edges along their trails")
+  expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
+})
+
+test.each([
+  ['laptop', 'home', 1440, 900],
+  ['laptop', 'whole', 1440, 900],
+  ['phone', 'home', 390, 844],
+] as const)('with every plot a woodland edge of every shrub in fruit, and the pond dug, the farm stays inside the draw budget on a %s, %s view', async (_size, view, width, height) => {
+  const farm = fullFarm(undefined, dugPond(demoLandFarm))
+  const before = await measure(width, height, 'summer', farm, view)
+  const after = await measure(width, height, 'summer', farm, view, (scene) => scene.setMeadows(inFruit(farm)))
+  console.info(`[budget] woodland ${view} ${width}x${height}: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
+
+  drawsMore(after, before, /woodland-native_shrub/, 'the woodland edges')
   expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
 })
 
@@ -427,6 +473,42 @@ test.each([
 
   drawsMore(after, before, DECORATIONS, 'the furniture')
   expect(after.calls).toBeLessThanOrEqual(before.calls)
+})
+
+const SKY_WATCH: CatalogueItem = { key: 'sky_watch', name: 'Sky-watch blanket', price: 340, level: 1, walkable: false, w: 2, h: 1, season: null }
+
+test('the sky-watch blanket placed on the full farm is drawn, adds at most two draw calls and stays inside the budget', async () => {
+  const farm = fullFarm()
+  const watched = structuredClone({ ...farm, catalogue: [...farm.catalogue, SKY_WATCH] })
+  const at = watched.layout.rows
+    .flatMap((row, y) => [...row].map((_, x) => ({ x, y })))
+    .find((spot) => footprint(SKY_WATCH, spot).every((tile) => freeForDecoration(watched, tile)))
+  assert(at, 'the sky-watch blanket has room to lie')
+  watched.decorations.push({ id: 999, item_key: SKY_WATCH.key, turns: 0, lit: true, ...at })
+  const before = await measure(1440, 900, 'summer', farm, 'above')
+  const after = await measure(1440, 900, 'summer', watched, 'above')
+  console.info(`[budget] sky watch: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
+
+  drawsMore(after, before, /sky_watch/, 'the sky-watch blanket')
+  expect(after.calls - before.calls).toBeLessThanOrEqual(2)
+})
+
+const MOTH_SHEET: CatalogueItem = { key: 'moth_sheet', name: 'Moth sheet', price: 280, level: 1, walkable: false, w: 1, h: 1, season: null }
+
+test('the moth sheet placed on the full farm is drawn, adds at most three draw calls and stays inside the budget', async () => {
+  const farm = fullFarm()
+  const hung = structuredClone({ ...farm, catalogue: [...farm.catalogue, MOTH_SHEET] })
+  const at = hung.layout.rows
+    .flatMap((row, y) => [...row].map((_, x) => ({ x, y })))
+    .find((spot) => freeForDecoration(hung, spot))
+  assert(at, 'the moth sheet has room to hang')
+  hung.decorations.push({ id: 998, item_key: MOTH_SHEET.key, turns: 0, lit: true, ...at })
+  const before = await measure(1440, 900, 'summer', farm, 'above')
+  const after = await measure(1440, 900, 'summer', hung, 'above')
+  console.info(`[budget] moth sheet: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
+
+  drawsMore(after, before, /moth_sheet/, 'the moth sheet')
+  expect(after.calls - before.calls).toBeLessThanOrEqual(3)
 })
 
 test.each(SEASONS)("placing all three of %s's pieces, seen over the whole farm, adds no more than six draw calls", async (season) => {
@@ -576,5 +658,44 @@ test.each([
     expect(drawn.triangles).toBeLessThan(30_000)
     expect(cast.triangles).toBeLessThan(drawn.triangles / 3)
     expect(cast.calls).toBe(1)
+  }
+})
+
+test('three hunting bats over the established farm on a warm June night stay inside the draw budget', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-06-16T03:15:00Z'))
+  try {
+    const where = { latitude: 40, longitude: -90, timezone: 'UTC' }
+    const farm = fullFarm(undefined, demoLandFarm)
+    const before = await measure(1440, 900, 'summer', farm, 'above', (scene) => scene.setMeadows(NO_MEADOWS), 'clearNight')
+    const after = await measure(1440, 900, 'summer', farm, 'above', (scene) => scene.setMeadows({ ...NO_MEADOWS, region: 'midwest' }), 'clearNight', where)
+    console.info(`[budget] bats: ${before.calls} calls before, ${after.calls} with them out`)
+
+    expect(after.authored.filter((key) => key.endsWith('_bat'))).toEqual(['big_brown_bat', 'big_brown_bat', 'eastern_red_bat'])
+    expect(before.authored.filter((key) => key.endsWith('_bat'))).toEqual([])
+    drawsMore(after, before, /bats\//, 'the bats')
+    expect(after.calls - before.calls).toBeLessThanOrEqual(9)
+    expect(after.calls).toBeLessThanOrEqual(FARM_BUDGET.calls)
+    expect(after.triangles).toBeLessThanOrEqual(FARM_BUDGET.triangles)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a full swarm of fireflies over the established farm on a June evening adds one draw call', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-06-16T02:15:00Z'))
+  try {
+    const where = { latitude: 40, longitude: -90, timezone: 'UTC' }
+    const farm = fullFarm(undefined, demoLandFarm)
+    const before = await measure(1440, 900, 'summer', farm, 'above', (scene) => scene.setMeadows(NO_MEADOWS), 'clearNight', where)
+    const after = await measure(1440, 900, 'summer', farm, 'above', (scene) => scene.setMeadows({ ...NO_MEADOWS, region: 'midwest' }), 'clearNight', where)
+    console.info(`[budget] fireflies: ${before.calls} calls before, ${after.calls} with the swarm`)
+
+    expect([...after.tally.keys()].filter((key) => key.startsWith('view ') && key.includes('fireflies'))).toHaveLength(1)
+    expect(after.calls - before.calls).toBe(1)
+    expect(after.calls).toBeLessThanOrEqual(FARM_BUDGET.calls)
+  } finally {
+    vi.useRealTimers()
   }
 })

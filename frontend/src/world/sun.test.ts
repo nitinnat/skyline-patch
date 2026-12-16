@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { sunPhase } from './sun'
+import { dayLength, sunPhase, sunPosition, sunsetBefore } from './sun'
 
 const LAT = 40
 const LON = -100
@@ -62,5 +62,45 @@ describe('sunPhase', () => {
       Array.from({ length: 96 }, (_, k) => sunPhase(LAT, LON, new Date(Date.UTC(2026, 8, 10, 0, k * 15))).phase),
     )
     expect(phases).toEqual(new Set(['day', 'dusk', 'night']))
+  })
+})
+
+describe('sunsetBefore', () => {
+  test('finds the evening sunset, the sun setting through it', () => {
+    const now = new Date('2026-06-22T04:00:00Z')
+    const sunset = sunsetBefore(LAT, LON, now)
+    if (!sunset) throw new Error('no sunset found')
+    expect(now.getTime() - sunset.getTime()).toBeGreaterThan(60 * 60000)
+    expect(sunPosition(LAT, LON, new Date(sunset.getTime() - 60000)).elevation).toBeGreaterThan(-0.833)
+    expect(sunPosition(LAT, LON, new Date(sunset.getTime() + 60000)).elevation).toBeLessThan(-0.833)
+  })
+
+  test('is null by day and long after dark', () => {
+    expect(sunsetBefore(LAT, LON, new Date('2026-06-21T18:42:00Z'))).toBeNull()
+    expect(sunsetBefore(LAT, LON, new Date('2026-06-22T10:00:00Z'), 60)).toBeNull()
+  })
+})
+
+test('day length follows the latitude and the season, with 24 hours or none past the polar circles', () => {
+  expect(dayLength(40, new Date('2026-06-21T05:00:00Z'))).toBeCloseTo(15.0, 1)
+  expect(dayLength(40, new Date('2026-12-21T23:00:00Z'))).toBeCloseTo(9.3, 1)
+  expect(dayLength(-40, new Date('2026-12-21T12:00:00Z'))).toBeCloseTo(15.0, 1)
+  expect(dayLength(70, new Date('2026-06-21T12:00:00Z'))).toBe(24)
+  expect(dayLength(70, new Date('2026-12-21T12:00:00Z'))).toBe(0)
+})
+
+describe('sunsetBefore', () => {
+  test('finds the evening sunset, the sun setting through it', () => {
+    const now = new Date('2026-06-22T04:00:00Z')
+    const sunset = sunsetBefore(LAT, LON, now)
+    if (!sunset) throw new Error('no sunset found')
+    expect(now.getTime() - sunset.getTime()).toBeGreaterThan(60 * 60000)
+    expect(sunPosition(LAT, LON, new Date(sunset.getTime() - 60000)).elevation).toBeGreaterThan(-0.833)
+    expect(sunPosition(LAT, LON, new Date(sunset.getTime() + 60000)).elevation).toBeLessThan(-0.833)
+  })
+
+  test('is null by day and long after dark', () => {
+    expect(sunsetBefore(LAT, LON, new Date('2026-06-21T18:42:00Z'))).toBeNull()
+    expect(sunsetBefore(LAT, LON, new Date('2026-06-22T10:00:00Z'), 60)).toBeNull()
   })
 })

@@ -1,11 +1,14 @@
 import * as THREE from 'three'
 import type { WeatherNow } from '../api/types'
+import type { SoundName, SoundOptions } from '../audio'
 import { type Creature, creature } from '../world/flock'
 import { hash, type Rand, rng } from '../world/plants/kit'
 import { play, reducedMotion } from '../world/motion'
+import type { Season } from '../world/season'
 import { loadVisitorFlock } from '../world/visitorFlock'
 import type { Spot } from '../world/visitors'
 import { VISITORS } from '../world/visitors'
+import { hiveSeason, hiveSounds } from './animalSeasons'
 import type { PlannedDecoration } from './farmPlan'
 import { yawOf } from './turns'
 
@@ -130,25 +133,42 @@ export function createForagers(rand: Rand) {
   }
 }
 
-// The bees of every placed hive, drawn as the field guide's honeybee; nothing while reduced motion is asked for.
-export function addHiveBees(scene: THREE.Object3D, flying: () => boolean) {
+interface Hives {
+  season: Season
+  hero: THREE.Vector3
+  sound: (name: SoundName, options: SoundOptions) => void
+}
+
+// The bees of every placed hive, drawn as the field guide's honeybee and heard close by; nothing while reduced motion is
+// asked for. In winter the colony stays clustered inside, heard but not seen.
+export function addHiveBees(scene: THREE.Object3D, flying: () => boolean, { season, hero, sound }: Hives) {
   const object = new THREE.Group()
-  const foragers = createForagers(rng(hash('hive')))
+  const random = rng(hash('hive'))
+  const foragers = createForagers(random)
+  const state = hiveSeason(season)
+  const hear = hiveSounds(state, random)
   const models = loadVisitorFlock(object)
   const turn = new THREE.Euler(0, 0, 0, 'YXZ')
+  let hives: Spot[] = []
   let last = 0
   const stop = reducedMotion()
     ? () => {}
     : play((t) => {
-        foragers.step(Math.min(0.05, t - last), flying())
+        const dt = Math.min(0.05, t - last)
         last = t
+        const heard = hear(dt, hero, hives)
+        if (heard) sound(...heard)
+        foragers.step(dt, state === 'foraging' && flying())
         models.hide()
         for (const { bee } of foragers.all) if (bee.shown > 0) models.draw(bee, turn.set(0, bee.heading, 0), SIZE, 0)
         return true
       })
   scene.add(object)
   return {
-    inhabit: foragers.inhabit,
+    inhabit(placed: Spot[], flowers: Spot[]) {
+      hives = placed
+      foragers.inhabit(placed, flowers)
+    },
     dispose() {
       stop()
       scene.remove(object)
