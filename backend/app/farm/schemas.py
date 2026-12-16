@@ -13,6 +13,7 @@ from app.ids import RowId
 from app.interior.catalogue import Spot as PieceSpot
 from app.interior.grids import InteriorKey
 from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Room, Stage
+from app.quests.photos import photo_url
 from app.season import Season
 
 
@@ -267,7 +268,15 @@ class LandBought(BaseModel):
 
 class SightingOut(Out):
     kind: str
-    first_seen_at: datetime
+    first_seen_at: datetime | None
+    real_count: int
+    real_last_seen_on: date | None
+    real_photo_path: str | None = Field(exclude=True)
+
+    @computed_field
+    @property
+    def real_photo_url(self) -> str | None:
+        return self.real_photo_path and photo_url(self.real_photo_path)
 
 
 class BroodOut(Out):

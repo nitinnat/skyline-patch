@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useBroods } from '../api/queries'
 import type { FarmOut, Sighting } from '../api/types'
+import { Button } from '../components/ui'
 import { firstRaised } from '../world/broods'
 import { DIETS, genusOf } from '../world/hosts'
 import { type Body, drewIt, hint, type Visitor, VISITORS } from '../world/visitors'
 import { yardAt } from './edit'
+import { SeenForRealForm, SeenForRealMark } from './SeenForReal'
 import { useVisitorsAbout } from './VisitorHint'
 
 // After the sheet has slid up, so drawing the plates never stutters its opening. They load with three.js, which the
@@ -68,12 +70,14 @@ function Plate({
   visitor,
   plate,
   day,
+  real,
   raised,
   grown,
 }: {
   visitor: Visitor
   plate?: string
   day?: string
+  real?: Sighting
   raised?: string
   grown?: string[]
 }) {
@@ -86,9 +90,10 @@ function Plate({
       </div>
       <div className="grid gap-0.5 px-1 pb-1">
         <p className="font-display text-[1.0625rem] leading-tight font-semibold text-balance">{visitor.name}</p>
-        <p className="text-xs font-extrabold text-leaf-deep">Met {day}</p>
+        {day && <p className="text-xs font-extrabold text-leaf-deep">Met {day}</p>}
         {raised && <p className="text-xs font-extrabold text-leaf-deep">Raised here {raised}</p>}
-        <p className="text-xs text-ink-soft text-pretty">{drewIt(visitor)}</p>
+        {day && <p className="text-xs text-ink-soft text-pretty">{drewIt(visitor)}</p>}
+        {real && <SeenForRealMark sighting={real} />}
         <Diet visitor={visitor} grown={grown} />
       </div>
     </li>
@@ -152,11 +157,17 @@ export function FieldGuidePage({
       clearTimeout(timer)
     }
   }, [])
+  const [logging, setLogging] = useState(false)
+  const [logged, setLogged] = useState<string>()
   const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: timezone })
-  const met = new Map(sightings.map(({ kind, first_seen_at }) => [kind, date.format(new Date(first_seen_at))]))
+  const met = new Map(
+    sightings.flatMap(({ kind, first_seen_at }) => (first_seen_at ? [[kind, date.format(new Date(first_seen_at))]] : [])),
+  )
+  const real = new Map(sightings.filter(({ real_count }) => real_count > 0).map((sighting) => [sighting.kind, sighting]))
+  const found = (key: string) => met.has(key) || real.has(key)
+  const count = VISITORS.filter(({ key }) => found(key)).length
   const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
   const raised = new Map([...firstRaised(useBroods().data ?? [])].map(([kind, on]) => [kind, day.format(new Date(on))]))
-  const count = VISITORS.filter(({ key }) => met.has(key)).length
   const nearby = useVisitorsAbout().length
   const grown = gardenHosts(farm)
   return (
@@ -180,10 +191,30 @@ export function FieldGuidePage({
           Visitors come with the seasons, the weather and the hour, and more come as the garden fills out. Walk up to one,
           or tap it, to add it here.
         </p>
+        {logging ? (
+          <SeenForRealForm
+            timezone={timezone}
+            onClose={(saved) => {
+              setLogging(false)
+              setLogged(saved && VISITORS.find(({ key }) => key === saved.kind)?.name)
+            }}
+          />
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Button size="sm" onClick={() => setLogging(true)}>
+              Seen one for real?
+            </Button>
+            {logged && (
+              <p role="status" className="text-sm font-extrabold text-leaf-deep">
+                {logged} saved, seen for real.
+              </p>
+            )}
+          </div>
+        )}
       </div>
       {SHELVES.map(({ label, bodies, noun }) => {
         const shelf = VISITORS.filter(({ body }) => bodies.includes(body))
-        const unmet = shelf.filter(({ key }) => !met.has(key))
+        const unmet = shelf.filter(({ key }) => !found(key))
         return (
           <section key={label} aria-label={label} className="grid gap-2.5">
             <h3 className="flex items-baseline justify-between text-xs font-extrabold tracking-wide text-ink-soft uppercase">
@@ -194,12 +225,13 @@ export function FieldGuidePage({
             </h3>
             <ul className="grid grid-cols-2 gap-2.5">
               {shelf
-                .filter(({ key }) => met.has(key))
+                .filter(({ key }) => found(key))
                 .map((visitor) => (
                   <Plate
                     key={visitor.key}
                     visitor={visitor}
                     day={met.get(visitor.key)}
+                    real={real.get(visitor.key)}
                     raised={raised.get(visitor.key)}
                     plate={plates?.get(visitor.key)}
                     grown={grown.get(visitor.key)}

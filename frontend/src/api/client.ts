@@ -66,6 +66,7 @@ import type {
   PotPhotoOut,
   ProfilePatch,
   Project,
+  PropagationLog,
   PropagationMethod,
   PushOut,
   RecipeBook,
@@ -179,6 +180,7 @@ export const api = {
   feedPot: (potId: number, on?: string) => send<FedOut>('POST', `/pots/${potId}/fed`, { on }),
   propagate: (plantId: number, method: PropagationMethod, on?: string) =>
     send<FedOut>('POST', `/plants/${plantId}/propagated`, { method, on }),
+  getPropagations: () => json<PropagationLog[]>('/propagations'),
   addPotNote: (potId: number, note: string) => send<{ log_id: number }>('POST', `/pots/${potId}/note`, { note }),
   addPotPhoto: (potId: number, file: File) => upload(`/pots/${potId}/photo`, file),
   addPlantPhoto: (plantId: number, file: File) => upload(`/plants/${plantId}/photo`, file),
@@ -252,6 +254,12 @@ export const api = {
     send<{ plant_id: number; planted: number; left: number }>('POST', `/greenhouse/sowings/${plantId}/plant-out`, body),
   getSightings: () => json<Sighting[]>('/farm/sightings'),
   recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
+  seenForReal: ({ kind, seenOn, photo }: { kind: string; seenOn: string; photo?: File }) => {
+    const body = new FormData()
+    body.append('seen_on', seenOn)
+    if (photo) body.append('file', photo)
+    return json<Sighting>(`/farm/sightings/${kind}/real`, { method: 'POST', body })
+  },
   getBroods: () => json<Brood[]>('/farm/broods'),
   layBrood: (kind: string, plantId: number) => send<Brood[]>('POST', '/farm/broods', { kind, plant_id: plantId }),
   getAccess: async () => {

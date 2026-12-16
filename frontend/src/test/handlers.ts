@@ -362,6 +362,8 @@ export const basilPropagation: Propagation = {
   ],
 }
 
+export const unseen = { real_count: 0, real_last_seen_on: null, real_photo_url: null }
+
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
   day: '2026-06-15',
@@ -1467,6 +1469,7 @@ export const handlers = [
     HttpResponse.json({ log_ids: [demoAction.log_id], message: 'Undone. The quest is open again.' } satisfies UndoOut),
   ),
   http.get('/api/plants/:id/journal', () => HttpResponse.json(demoJournal)),
+  http.get('/api/propagations', () => HttpResponse.json([])),
   http.post('/api/plants/:id/journal/seen', noContent),
   http.post('/api/plants/:id/symptoms', () => HttpResponse.json(demoThread)),
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),
@@ -1516,7 +1519,7 @@ export const handlers = [
   http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
   http.get('/api/farm/broods', () => HttpResponse.json([] satisfies Brood[])),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
-    HttpResponse.json({ kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
+    HttpResponse.json({ ...unseen, kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),
   http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
   http.get('/api/outlook', () => HttpResponse.json(demoOutlook)),
