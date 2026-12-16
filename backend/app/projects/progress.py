@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.farm.visitors import Body
-from app.models import Category
+from app.models import Category, LogAction
 from app.projects.catalogue import Project, Step, StepKind
 from app.season import Season, season_on, season_start, season_year
 
@@ -20,6 +20,8 @@ class Facts:
     met: tuple[tuple[Body, date], ...] = ()
     placed: int = 0
     frost_nights: frozenset[date] = frozenset()
+    # Every care log a project counts, each season afresh; `grew` only into bloom.
+    logs: tuple[tuple[int, Category, LogAction, date], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,9 @@ def have(step: Step, facts: Facts, window: Window | None) -> int:
             return facts.placed
         case StepKind.frost_nights_sheltered:
             return sum(map(within, facts.frost_nights))
+        case StepKind.plants_logged:
+            return len({plant for plant, category, action, day in facts.logs
+                        if within(day) and action in step.actions and step.category in (None, category)})
 
 
 def status(project: Project, facts: Facts, today: date) -> Status:
