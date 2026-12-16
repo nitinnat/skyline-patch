@@ -1,4 +1,3 @@
-from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
@@ -8,7 +7,7 @@ from app.catalogue.schemas import Days
 from app.garden.growth_model import middle
 from app.models import Limit
 from app.trials.growth import TrialGrowth
-from app.weather.client import DayWeather
+from app.trials.stress import Stress
 
 # A limit gone past on this many days marks the trial as having struggled with it.
 STRUGGLED_DAYS = 3
@@ -51,18 +50,13 @@ class Judged:
     reasons: list[str]
 
 
-def breaches(entry: Entry, recorded: Mapping[date, DayWeather], went_in: date, today: date) -> list[Breach]:
-    """The stored days since the trial went in that went past each of its limits."""
-    days = [day for on, day in recorded.items() if went_in <= on < today]
-    found = {
-        Limit.cold: [day.temp_min_f for day in days if day.temp_min_f < entry.min_temp_f],
-        Limit.heat: [day.temp_max_f for day in days if day.temp_max_f > entry.max_temp_f],
-        Limit.wind: [day.wind_gust_mph for day in days if day.wind_gust_mph > entry.max_wind_mph],
-    }
+def breaches(stress: list[Stress]) -> list[Breach]:
+    """The trial's stress days gathered by the limit they went past."""
+    figures = {limit: [one.figure for one in stress if one.limit is limit] for limit in Limit}
     return [
-        Breach(limit, len(figures), min(figures) if limit is Limit.cold else max(figures))
-        for limit, figures in found.items()
-        if figures
+        Breach(limit, len(found), min(found) if limit is Limit.cold else max(found))
+        for limit, found in figures.items()
+        if found
     ]
 
 
@@ -112,10 +106,10 @@ def breach_line(entry: Entry, breach: Breach) -> str:
     return f"{counted(breach.days, 'day')} of gusts above its {entry.max_wind_mph} mph limit, up to {worst} mph"
 
 
-def judge(entry: Entry, grown: TrialGrowth, recorded: Mapping[date, DayWeather], went_in: date, today: date) -> Judged:
+def judge(entry: Entry, grown: TrialGrowth, stress: list[Stress], today: date) -> Judged:
     """A trial's verdict from its own facts: its milestones against the catalogue's typical days, how much of its
     weather was warm enough to grow in, and the stored days that went past its limits."""
-    found, reached = breaches(entry, recorded, went_in, today), milestones(entry, grown, today)
+    found, reached = breaches(stress), milestones(entry, grown, today)
     reasons = [f"{WHEN[m.name]} at {m.age} days old; typically {typical_days(m.typical)}" for m in reached]
     if grown.days:
         reasons.append(f"{grown.grown_days} of {counted(grown.days, 'day')} warm enough to grow in full")

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -6,9 +7,10 @@ from sqlalchemy import func, select
 from app.beds.rules import Start
 from app.catalogue import get
 from app.garden.climate import typical_means
-from app.models import CareLog, OwnedDecoration, Plant, Quest, Stage, WeatherDay
+from app.models import CareLog, Limit, OwnedDecoration, Plant, Quest, Stage, WeatherDay
 from app.trials.growth import trial_growth
 from app.trials.models import TrialPlanting
+from app.trials.stress import Stress, stresses
 from app.weather.client import DayWeather
 from tests.conftest import DEFAULT_NOW
 from tests.test_beds import SPOT, TODAY, bed_of, buy_bed, plant
@@ -67,6 +69,32 @@ def test_a_trial_sown_today_is_not_up_yet_but_seedlings_planted_out_are():
 
     assert (sown.stage, sown.days, sown.expected) == (None, 0, None) and sown.up_on > TODAY
     assert planted.stage is Stage.seedling and planted.up_on <= TODAY and planted.expected
+
+
+# Stress on the weather
+
+
+def test_each_stored_day_past_a_limit_since_the_trial_went_in_is_a_stress_with_its_figure():
+    okra = get("okra")
+    calm = DayWeather(SOWN, 60, 80, 0, 10)
+    recorded = {
+        SOWN - timedelta(days=1): replace(calm, day=SOWN - timedelta(days=1), temp_min_f=20),
+        SOWN: calm,
+        SOWN + timedelta(days=2): replace(calm, day=SOWN + timedelta(days=2), temp_min_f=38.4),
+        SOWN + timedelta(days=5): replace(calm, day=SOWN + timedelta(days=5), temp_max_f=108, wind_gust_mph=41),
+        SOWN + timedelta(days=6): replace(calm, day=SOWN + timedelta(days=6), temp_min_f=okra.min_temp_f),
+        TODAY + timedelta(days=1): replace(calm, day=TODAY + timedelta(days=1), temp_min_f=20),
+    }
+
+    assert stresses(okra, SOWN, TODAY, recorded) == [
+        Stress(SOWN + timedelta(days=2), Limit.cold, 38.4, okra.min_temp_f),
+        Stress(SOWN + timedelta(days=5), Limit.heat, 108, okra.max_temp_f),
+        Stress(SOWN + timedelta(days=5), Limit.wind, 41, okra.max_wind_mph),
+    ]
+
+
+def test_a_trial_on_calm_weather_has_no_stress():
+    assert stresses(get("okra"), SOWN, TODAY, days_of(60, 85)) == []
 
 
 # The trial bed
@@ -156,6 +184,23 @@ async def test_a_trial_grows_on_the_gardens_stored_weather(client, session, set_
     [okra] = (await bed_of(client, bed))["trial"]["plantings"]
 
     assert (okra["days"], okra["grown_days"], okra["stage"]) == (40, 0, "seedling")
+    assert len(okra["stress"]) == 40 and okra["stress"][0] == {
+        "on": TODAY.isoformat(), "limit": "cold", "figure": 30, "bound": get("okra").min_temp_f
+    }
+    assert okra["stressed"] is None
+
+
+async def test_a_trial_past_its_limit_today_is_stressed_and_stays_in_the_bed(client, session, garden, bed):
+    await start(client, bed)
+    await sow(client, bed, how="plant_out")
+    session.add(WeatherDay(garden_id=garden.id, day=TODAY, temp_min_f=60, temp_max_f=80, precip_in=0,
+                           wind_gust_mph=45, fetched_at=DEFAULT_NOW))
+    await session.commit()
+
+    [okra] = (await bed_of(client, bed))["trial"]["plantings"]
+
+    assert okra["stressed"] == "wind" and okra["stage"] == "seedling"
+    assert [one["limit"] for one in okra["stress"]] == ["wind"]
 
 
 async def test_a_trial_is_cleared_any_time_and_a_bed_on_trial_is_not_put_away(client, session, bed):

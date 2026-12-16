@@ -16,7 +16,8 @@ from app.garden.service import lock_pot
 from app.models import Garden
 from app.trials.models import TrialBed, TrialPlanting, TrialRecord
 from app.trials.schemas import TrialPlantingIn
-from app.trials.view import grown_and_judged, trial_weather
+from app.trials.verdict import judge
+from app.trials.view import trial_facts, trial_weather
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +125,8 @@ async def end_trial(session: AsyncSession, garden: Garden, decoration_id: int, t
         raise HTTPException(404, "Trial not found.")
     entry = trial_plant(planting.catalogue_key)
     today = garden_today(garden.timezone, now)
-    _, judged = grown_and_judged(garden, planting, entry, today, *await trial_weather(session, garden, today))
+    grown, stress = trial_facts(garden, planting, entry, today, *await trial_weather(session, garden, today))
+    judged = judge(entry, grown, stress, today)
     session.add(
         TrialRecord(
             garden_id=garden.id, catalogue_key=entry.key, name=entry.name, count=planting.count,

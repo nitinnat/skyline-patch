@@ -7,6 +7,7 @@ from app.catalogue import get
 from app.models import CareLog, Limit, Plant, WeatherDay
 from app.trials.growth import TrialGrowth, trial_growth
 from app.trials.models import TrialPlanting, TrialRecord
+from app.trials.stress import stresses
 from app.trials.verdict import Breach, Milestone, Verdict, breaches, judge, verdict
 from app.weather.client import DayWeather
 from tests.conftest import DEFAULT_NOW
@@ -23,7 +24,7 @@ def run(low: float, high: float, gust: float = 5, days: int = 90) -> dict[date, 
 
 def judged(recorded: dict[date, DayWeather], today: date = TODAY):
     grown = trial_growth(OKRA, Start(SOWN, None), today, recorded, None, False)
-    return grown, judge(OKRA, grown, recorded, SOWN, today)
+    return grown, judge(OKRA, grown, stresses(OKRA, SOWN, today, recorded), today)
 
 
 def growth(days: int, grown_days: int) -> TrialGrowth:
@@ -80,12 +81,12 @@ def test_a_cool_run_above_its_limits_grows_slowly_here():
     assert not any("below its" in reason for reason in found.reasons)
 
 
-def test_breaches_count_only_stored_days_since_it_went_in_and_before_today():
-    recorded = run(30, 120, 80, days=100)
+def test_breaches_gather_its_stress_days_by_limit_with_the_furthest_figure():
+    recorded = run(30, 120, 80, days=10) | {SOWN + timedelta(days=3): DayWeather(SOWN + timedelta(days=3), 21, 126, 0, 90)}
 
-    found = breaches(OKRA, recorded, SOWN + timedelta(days=10), SOWN + timedelta(days=20))
+    found = breaches(stresses(OKRA, SOWN, SOWN + timedelta(days=9), recorded))
 
-    assert [(breach.limit, breach.days) for breach in found] == [(Limit.cold, 10), (Limit.heat, 10), (Limit.wind, 10)]
+    assert found == [Breach(Limit.cold, 10, 21), Breach(Limit.heat, 10, 126), Breach(Limit.wind, 10, 90)]
 
 
 # Ending a trial
