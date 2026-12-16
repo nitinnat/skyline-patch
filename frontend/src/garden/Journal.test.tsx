@@ -112,6 +112,28 @@ test('tapping a photo opens the viewer on that photo', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Photos of Basil' })).not.toBeInTheDocument())
 })
 
+test('a pot with three or more photos plays them as a time-lapse', async () => {
+  serveJournal(journal)
+  const user = renderJournal()
+  const page = await sheet()
+
+  await user.click(await page.findByRole('button', { name: 'Play time-lapse' }))
+  const lapse = within(await screen.findByRole('dialog', { name: 'Time-lapse of Basil' }))
+  expect(lapse.getByRole('listitem', { current: true })).toHaveAccessibleName('Photo 1 of 4')
+  expect(lapse.getByRole('status')).toHaveTextContent('SeedlingMar 10, 2025')
+  await user.click(lapse.getByRole('button', { name: 'Close time-lapse' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Time-lapse of Basil' })).not.toBeInTheDocument())
+})
+
+test('two photos are not enough for a time-lapse', async () => {
+  serveJournal({ ...journal, photos: journal.photos.slice(0, 2) })
+  renderJournal()
+  const page = await sheet()
+
+  expect(await page.findByRole('button', { name: 'Photo from Apr 2, 2025' })).toBeInTheDocument()
+  expect(page.queryByRole('button', { name: 'Play time-lapse' })).not.toBeInTheDocument()
+})
+
 test('a photo added from the journal names the plant and shows in the strip straight away', async () => {
   const { replace } = serveJournal({ ...journal, photos: [], totals: { ...journal.totals, photos: 0 } })
   const sent = vi.fn()
@@ -200,4 +222,31 @@ test('the journal shows individual waterings on their garden dates', async () =>
     'WateredSunday, Jun 14',
     'WateredWednesday, Jun 10',
   ])
+})
+
+test('the family tree names the parent and the day it was taken, then this plant and what grew from it', async () => {
+  serveJournal({
+    ...journal,
+    parent: { plant_id: 1, name: 'Old basil', method: 'cutting', on: '2025-03-01', growing: false },
+    children: [
+      { plant_id: 8, name: 'Basil', method: 'division', on: '2025-06-02', growing: true },
+      { plant_id: 9, name: 'Basil', method: 'seed', on: '2025-09-10', growing: true },
+    ],
+  })
+  renderJournal()
+  const family = within(await (await sheet()).findByRole('region', { name: 'Family' }))
+
+  const parent = family.getByText('Old basil').closest('li')!
+  expect(within(parent).getByText('Cutting taken Mar 1, 2025 · no longer growing')).toBeInTheDocument()
+  const self = within(parent).getByText('This plant').closest('li')!
+  expect(within(self).getByText('Divided Jun 2, 2025')).toBeInTheDocument()
+  expect(within(self).getByText('Seed saved Sep 10, 2025')).toBeInTheDocument()
+})
+
+test('a plant with no linked family has no family tree', async () => {
+  serveJournal({ ...journal, parent: null, children: [] })
+  renderJournal()
+  await (await sheet()).findByText('First watering')
+
+  expect(screen.queryByRole('region', { name: 'Family' })).not.toBeInTheDocument()
 })

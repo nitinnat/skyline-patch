@@ -5,7 +5,8 @@ import { beforeAll, expect, test, vi } from 'vitest'
 import { merged } from '../farm/farmModels'
 import { server } from '../test/handlers'
 import { serveModels, withoutModels } from '../test/models'
-import { COTTAGE, furnishCottage } from './cottage'
+import { furnitureFiles } from '../test/furniture'
+import { ALMANAC, COTTAGE, furnishCottage } from './cottage'
 import type { Opening } from './plan'
 import { authoredFittings, loadRoomModels } from './roomModels'
 import { furnishShed, SHELF_SLOTS, slotAt } from './shed'
@@ -142,6 +143,20 @@ test.each([
 
   for (const x of xs) expect(shades.containsPoint(new THREE.Vector3(x, y, shades.getCenter(new THREE.Vector3()).z))).toBe(true)
   expect(shades.max.x - shades.min.x).toBeLessThan(xs[1] - xs[0] + 0.8)
+})
+
+test('the almanac lies open on the window seat at its station, read from the floor before it', async () => {
+  serveModels('models/interiors/', 'models/furniture/')
+  server.use(furnitureFiles())
+  await loadRoomModels()
+  const { group, stations } = furnish(2)
+  const seat = landing(group, 5.9, 2, 0.3)
+
+  expect(stations).toContainEqual(ALMANAC)
+  expect(ALMANAC.by).toEqual([{ x: 5, y: 0 }])
+  expect(seat).toBeGreaterThan(0.67)
+  expect(seat).toBeLessThan(0.8)
+  expect(landing(group, 5.9, 2, 0.75), 'the floor before the seat stays clear').toBeLessThan(0.1)
 })
 
 test('every stored piece in the shed stands on a clear shelf board', () => {

@@ -5,13 +5,13 @@ import { MEADOW, type WorldLook } from '../world/palette'
 import { at, blob, Builder, hash, leaf, type LeafSpec, orient, palmLeaf, rng, sphereGeo, stem, swaying, v3 } from '../world/plants/kit'
 import { freeForDecoration, laid, type Point, spotKey, within } from './grid'
 import { grassDetailed } from './groundDetail'
-import { authoredDetail, DETAIL_KINDS, type DetailKind } from './meadowModels'
+import { authoredDetail, DETAIL_KINDS, type DetailKind, type MeadowKind, NATIVE_KINDS, type NativeKind } from './meadowModels'
 import { slim, VIEW_ERROR } from './slim'
 
-export type { DetailKind }
+export type { DetailKind, MeadowKind }
 
 export interface Detail {
-  kind: DetailKind
+  kind: MeadowKind
   x: number
   z: number
   turn: number
@@ -29,7 +29,7 @@ const lattice = (x: number, y: number) => {
 }
 const smooth = (t: number) => t * t * (3 - 2 * t)
 
-function valueNoise(x: number, y: number) {
+export function valueNoise(x: number, y: number) {
   const ix = Math.floor(x)
   const iy = Math.floor(y)
   const u = smooth(x - ix)
@@ -38,6 +38,8 @@ function valueNoise(x: number, y: number) {
   const bottom = lattice(ix, iy + 1) + (lattice(ix + 1, iy + 1) - lattice(ix, iy + 1)) * u
   return top + (bottom - top) * v
 }
+
+export const openGround = (farm: FarmOut, at: Point) => freeForDecoration(farm, at) && !laid(farm).has(spotKey({ ...at, layer: 'ground' }))
 
 const drift = (x: number, y: number) => 0.78 * valueNoise(x / 6, y / 6) + 0.22 * valueNoise(x / 3 + 31, y / 3 + 17)
 
@@ -122,13 +124,13 @@ function roomAt(rows: string[], x: number, y: number) {
 }
 
 // The meadow's scattered detail on every free grass tile, seeded by the tile so it is the same after a reload and a
-// tile that is cleared and freed again grows back as it was.
-export function meadowPlan(farm: FarmOut): Detail[] {
+// tile that is cleared and freed again grows back as it was. Land sown as a native meadow grows its own.
+export function meadowPlan(farm: FarmOut, sown: Tiles[] = []): Detail[] {
   const { rows } = farm.layout
   const details: Detail[] = []
   rows.forEach((row, y) =>
     [...row].forEach((_, x) => {
-      if (!freeForDecoration(farm, { x, y }) || laid(farm).has(spotKey({ x, y, layer: 'ground' }))) return
+      if (!openGround(farm, { x, y }) || sown.some((rect) => within(rect, { x, y }))) return
       const density = DENSITY[roomAt(rows, x, y)]
       const random = rng(hash(`meadow:${x},${y}`))
       const add = (kind: DetailKind, cx: number, cz: number, spread: number, scale: number, turn = random() * Math.PI * 2) =>
@@ -340,17 +342,22 @@ const SIZES: Record<DetailKind, number> = {
 const LIFTS: Record<DetailKind, number> = { tuft: 1.4, clover: 0.5, pebble: 0, daisy: 1.4, buttercup: 1.4, bluebell: 1.4, tall: 1.6, shrub: 0 }
 const shaped = (kind: DetailKind, geometry: THREE.BufferGeometry) => (LIFTS[kind] ? domed(geometry, LIFTS[kind]) : geometry)
 
-const authored = new Map<DetailKind, THREE.BufferGeometry>()
+const authored = new Map<MeadowKind, THREE.BufferGeometry>()
 const built = new Map<DetailKind, THREE.BufferGeometry>()
-const once = (made: Map<DetailKind, THREE.BufferGeometry>, kind: DetailKind, make: () => THREE.BufferGeometry) => {
+const once = <K extends MeadowKind>(made: Map<K, THREE.BufferGeometry>, kind: K, make: () => THREE.BufferGeometry) => {
   let found = made.get(kind)
   if (!found) made.set(kind, (found = make()))
   return found
 }
 
-// The kind's authored model once its file has loaded, and its code build while it has none.
-const geometryOf = (kind: DetailKind) => {
+const isNative = (kind: MeadowKind): kind is NativeKind => NATIVE_KINDS.some((native) => native === kind)
+const NATIVE_SIZE = 0.36
+
+// The kind's authored model once its file has loaded, and its code build while it has none; a native wildflower has
+// only its authored model.
+const geometryOf = (kind: MeadowKind) => {
   const body = authoredDetail(kind)
+  if (isNative(kind)) return body && once(authored, kind, () => domed(body.clone(), 1.4))
   return body
     ? once(authored, kind, () => shaped(kind, body.clone()))
     : once(built, kind, () => slim(shaped(kind, GEOMETRIES[kind]()), VIEW_ERROR / SIZES[kind]))
@@ -379,19 +386,19 @@ const RUSSET = new THREE.Color(MEADOW.russet)
 export function buildMeadow(details: Detail[], look: WorldLook, sun = 1.35, parts: Tiles[] = []) {
   const group = new THREE.Group()
   const blooming = ({ kind, x, z }: Detail) =>
-    !FLOWERS.includes(kind) || lattice(Math.floor(x) + 101, Math.floor(z) + 57) < look.bloom
+    !FLOWERS.some((flower) => flower === kind) || lattice(Math.floor(x) + 101, Math.floor(z) + 57) < look.bloom
   // Through winter about half the lawn's tufts and clover die back to straw or russet, a few at a time.
   const lawn = (x: number, z: number) => {
     const fade = lattice(Math.floor(x * 3) + 13, Math.floor(z * 3) + 29)
     grassAt(x, z, look.grass, tint)
     return fade < 0.5 ? tint : tint.lerp(fade < 0.8 ? STRAW : RUSSET, 0.65 * look.mix.winter)
   }
-  const buried: Partial<Record<DetailKind, number>> = {
+  const buried: Partial<Record<MeadowKind, number>> = {
     tuft: 1 - 0.5 * look.mix.winter,
     clover: 1 - 0.5 * look.mix.winter,
     tall: 1 - 0.3 * look.mix.winter,
   }
-  const tinted: Partial<Record<DetailKind, (x: number, z: number) => THREE.Color>> = {
+  const tinted: Partial<Record<MeadowKind, (x: number, z: number) => THREE.Color>> = {
     tuft: lawn,
     clover: lawn,
     tall: (x, z) => grassAt(x + 50, z + 50, look.wild, tint),
@@ -399,14 +406,15 @@ export function buildMeadow(details: Detail[], look: WorldLook, sun = 1.35, part
   }
   const partOf = ({ x, z }: Detail) => parts.findIndex((part) => within(part, { x, y: z }))
   const meshes = [...parts.keys(), -1].flatMap((part) =>
-    DETAIL_KINDS.flatMap((kind) => {
+    [...DETAIL_KINDS, ...NATIVE_KINDS].flatMap((kind) => {
       const mine = details.filter((detail) => detail.kind === kind && partOf(detail) === part && blooming(detail))
-      if (!mine.length) return []
-      const mesh = new THREE.InstancedMesh(geometryOf(kind), MATERIAL, mine.length)
+      const geometry = geometryOf(kind)
+      if (!mine.length || !geometry) return []
+      const mesh = new THREE.InstancedMesh(geometry, MATERIAL, mine.length)
       mesh.name = `meadow-${kind}`
       mesh.receiveShadow = true
       mine.forEach(({ x, z, turn, scale }, i) => {
-        const height = scale * SIZES[kind] * (buried[kind] ?? 1)
+        const height = scale * (isNative(kind) ? NATIVE_SIZE : SIZES[kind] * (buried[kind] ?? 1))
         mesh.setMatrixAt(i, matrix.compose(where.set(x, 0, z), spin.setFromAxisAngle(UP, turn), size.setScalar(height)))
         const colour = tinted[kind]?.(x, z)
         if (colour) mesh.setColorAt(i, colour.multiplyScalar(sun))

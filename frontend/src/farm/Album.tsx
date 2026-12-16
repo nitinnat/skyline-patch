@@ -1,5 +1,5 @@
 import { Tabs } from '@base-ui/react/tabs'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { ClaimOut, FarmOut, Progress, Sighting } from '../api/types'
 import { useEased } from '../components/CoinCounter'
 import { GuideIcon } from '../components/icons'
@@ -8,14 +8,17 @@ import { play } from '../components/sound'
 import { useWide } from '../components/ui'
 import { keysOf } from '../labels'
 import type { Season } from '../world/season'
-import { AlmanacPage } from './Almanac'
 import { Collection } from './Collection'
 import { FieldGuidePage } from './FieldGuide'
-import { HarvestsPage } from './Harvests'
 import { LevelPage, levelRing, progressValue, Ring, toGo } from './Level'
-import { PhotosPage } from './Photos'
 import { PostcardAlbum } from './Postcards'
 import { ProjectsPage } from './Projects'
+
+// The record-keeping tabs load on first open, which keeps them out of the farm's own first download.
+const AlmanacPage = lazy(() => import('./Almanac').then(({ AlmanacPage }) => ({ default: AlmanacPage })))
+const CalendarPage = lazy(() => import('../calendar/CalendarPage').then(({ CalendarPage }) => ({ default: CalendarPage })))
+const HarvestsPage = lazy(() => import('./Harvests').then(({ HarvestsPage }) => ({ default: HarvestsPage })))
+const PhotosPage = lazy(() => import('./Photos').then(({ PhotosPage }) => ({ default: PhotosPage })))
 
 const FILL_MS = 900
 
@@ -27,10 +30,11 @@ export const ALBUM_TABS = {
   collection: 'Collection',
   harvests: 'Harvests',
   almanac: 'Almanac',
+  calendar: 'Calendar',
   photos: 'Photos',
 }
 export type AlbumTab = keyof typeof ALBUM_TABS
-// Eight tabs are wider than the sheet, so the row scrolls sideways and keeps the shown tab in view; on a phone the
+// Nine tabs are wider than the sheet, so the row scrolls sideways and keeps the shown tab in view; on a phone the
 // longest names are cut as well.
 const SHORT_TABS: Partial<Record<AlbumTab, string>> = { guide: 'Guide', postcards: 'Cards' }
 
@@ -97,6 +101,8 @@ export function AlbumSheet({
   open,
   farm,
   sightings,
+  latitude,
+  longitude,
   timezone,
   season,
   postcards,
@@ -108,6 +114,8 @@ export function AlbumSheet({
   open: AlbumTab
   farm: FarmOut
   sightings: Sighting[]
+  latitude: number
+  longitude: number
   timezone: string
   season: Season
   postcards: { canSnap: boolean; snapping: boolean; onSnap: () => void }
@@ -166,30 +174,35 @@ export function AlbumSheet({
         onClose={onClose}
         onCover={onCover}
       >
-        <Tabs.Panel value="projects" className="grid gap-4">
-          <ProjectsPage onClaimed={onClaimed} />
-        </Tabs.Panel>
-        <Tabs.Panel value="level" className="grid gap-4">
-          <LevelPage progress={farm} catalogue={farm.catalogue} pieces={farm.pieces} onItem={onItem} />
-        </Tabs.Panel>
-        <Tabs.Panel value="guide" className="grid gap-4">
-          <FieldGuidePage sightings={sightings} timezone={timezone} farm={farm} />
-        </Tabs.Panel>
-        <Tabs.Panel value="postcards" className="grid gap-4">
-          <PostcardAlbum {...postcards} />
-        </Tabs.Panel>
-        <Tabs.Panel value="collection">
-          <Collection farm={farm} now={season} />
-        </Tabs.Panel>
-        <Tabs.Panel value="harvests" className="grid gap-4">
-          <HarvestsPage />
-        </Tabs.Panel>
-        <Tabs.Panel value="almanac" className="grid gap-4">
-          <AlmanacPage />
-        </Tabs.Panel>
-        <Tabs.Panel value="photos" className="grid gap-4">
-          <PhotosPage />
-        </Tabs.Panel>
+        <Suspense>
+          <Tabs.Panel value="projects" className="grid gap-4">
+            <ProjectsPage onClaimed={onClaimed} />
+          </Tabs.Panel>
+          <Tabs.Panel value="level" className="grid gap-4">
+            <LevelPage progress={farm} catalogue={farm.catalogue} pieces={farm.pieces} onItem={onItem} />
+          </Tabs.Panel>
+          <Tabs.Panel value="guide" className="grid gap-4">
+            <FieldGuidePage sightings={sightings} timezone={timezone} farm={farm} />
+          </Tabs.Panel>
+          <Tabs.Panel value="postcards" className="grid gap-4">
+            <PostcardAlbum {...postcards} />
+          </Tabs.Panel>
+          <Tabs.Panel value="collection">
+            <Collection farm={farm} now={season} />
+          </Tabs.Panel>
+          <Tabs.Panel value="harvests" className="grid gap-4">
+            <HarvestsPage />
+          </Tabs.Panel>
+          <Tabs.Panel value="almanac" className="grid gap-4">
+            <AlmanacPage />
+          </Tabs.Panel>
+          <Tabs.Panel value="calendar" className="grid gap-4">
+            <CalendarPage latitude={latitude} longitude={longitude} timezone={timezone} sightings={sightings} />
+          </Tabs.Panel>
+          <Tabs.Panel value="photos" className="grid gap-4">
+            <PhotosPage />
+          </Tabs.Panel>
+        </Suspense>
       </Sheet>
     </Tabs.Root>
   )

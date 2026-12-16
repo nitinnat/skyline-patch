@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { plantedBeds } from '../test/beds'
 import type { Decoration, FarmOut, FarmPot } from '../api/types'
-import { demoFarm, demoLandFarm } from '../test/handlers'
+import { demoFarm, demoLand, demoLandFarm } from '../test/handlers'
 import {
   arrival,
   blockedTiles,
@@ -554,6 +554,18 @@ test('a tap on a building body or door names its panel; open ground names none',
   expect(panelAt(farm, SPAWN)).toBeNull()
 })
 
+test('a tap on the placed hive opens its card, and a hive still in the shed names nothing', () => {
+  const hive = { key: 'beehive', name: 'Beehive', price: 650, level: 10, walkable: false, w: 1, h: 1, season: null }
+  const hived = (x: number | null): FarmOut => ({
+    ...farm,
+    catalogue: [...farm.catalogue, hive],
+    decorations: [...farm.decorations, { id: 9, item_key: 'beehive', x, y: x === null ? null : 6, turns: 0 }],
+  })
+
+  expect(panelAt(hived(2), at(2, 6))).toEqual({ kind: 'hive' })
+  expect(panelAt(hived(null), at(2, 6))).toBeNull()
+})
+
 
 const meadow = (pots: FarmPot[]): FarmOut => ({ ...farm, layout: { ...farm.layout, rows: Array(7).fill('ggggggg') }, pots })
 
@@ -657,4 +669,40 @@ test('a vegetable bed is owned at the size it is set to, and moving it one tile 
   expect(freeForDecoration(farm, at)).toBe(false)
   expect(freeForDecoration(farm, at, bed.decoration_id)).toBe(true)
   expect(freeForDecoration(farm, at, farm.beds[1].decoration_id)).toBe(false)
+})
+
+// A meadow along the bottom row with a trail from the left to a bench at (3, 8), its back to (2, 8).
+const meadowed: FarmOut = {
+  ...farm,
+  decorations: [],
+  land: [
+    {
+      ...demoLand[0],
+      owned: true,
+      gap: null,
+      stake: null,
+      rect: { x: 1, y: 8, w: 7, h: 1 },
+      trail: [
+        [1, 8],
+        [2, 8],
+        [3, 8],
+      ],
+    },
+  ],
+}
+
+test('a lookout bench blocks its tile and nothing is placed on its trail', () => {
+  expect(route(SPAWN, at(3, 8), meadowed)).toBeNull()
+  expect(route(SPAWN, at(5, 8), meadowed)).not.toBeNull()
+  expect(freeForDecoration(meadowed, at(1, 8))).toBe(false)
+  expect(freeForDecoration(meadowed, at(5, 8))).toBe(true)
+})
+
+test('a tap on the bench walks him to the trail behind it, where he sits down', () => {
+  const blocked = blockedTiles(meadowed)
+  expect(tap(SPAWN, at(3, 8), meadowed)?.at(-1)).toEqual(at(2, 8))
+  expect(arrival(meadowed, blocked, at(2, 8), undefined, []).interaction).toEqual({ kind: 'bench', key: 'east_meadow' })
+  expect(arrival(meadowed, blocked, at(2, 8), 'right', []).interaction).toEqual({ kind: 'bench', key: 'east_meadow' })
+  expect(arrival(meadowed, blocked, at(2, 8), 'up', []).interaction).toBeNull()
+  expect(arrival(meadowed, blocked, at(1, 8), undefined, []).interaction).toBeNull()
 })

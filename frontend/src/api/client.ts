@@ -2,12 +2,15 @@ import type {
   AccessOut,
   ActionOut,
   Almanac,
+  Hive,
+  HoneyCollected,
   AnswerAllOut,
   Area,
   AreaCreate,
   AreaPatch,
   Asking,
   Batch,
+  Brood,
   CodeLeft,
   BuyOut,
   BuyPieceOut,
@@ -20,17 +23,23 @@ import type {
   Decoration,
   FarmOut,
   FedOut,
+  DueFirst,
+  Firsts,
   Furniture,
   Garden,
   GardenCreate,
   GardenPatch,
+  GardenYear,
   Harvests,
   HistoryEntry,
   Journal,
   LandBought,
+  LandFuture,
   Landscaped,
   LandscapeTile,
   Larder,
+  MadeBatch,
+  Memory,
   OnlinePlant,
   PantryJar,
   Opened,
@@ -40,6 +49,7 @@ import type {
   PhotoFilter,
   PhotosPage,
   PickedOut,
+  PlotFuture,
   PickIn,
   Place,
   Plant,
@@ -58,10 +68,13 @@ import type {
   PotPhotoOut,
   ProfilePatch,
   Project,
+  PropagationLog,
   PropagationMethod,
   PushOut,
   RecipeBook,
+  Restoration,
   SeasonLessons,
+  SeedPacket,
   Sighting,
   SowIn,
   SowingCalendar,
@@ -69,6 +82,7 @@ import type {
   SymptomOut,
   TodayOut,
   Town,
+  TrialPlantingIn,
   UndoOut,
   UpgradeHomeOut,
   WaterIn,
@@ -171,6 +185,8 @@ export const api = {
   feedPot: (potId: number, on?: string) => send<FedOut>('POST', `/pots/${potId}/fed`, { on }),
   propagate: (plantId: number, method: PropagationMethod, on?: string) =>
     send<FedOut>('POST', `/plants/${plantId}/propagated`, { method, on }),
+  getPropagations: () => json<PropagationLog[]>('/propagations'),
+  getSeedTin: () => json<SeedPacket[]>('/seed-tin'),
   addPotNote: (potId: number, note: string) => send<{ log_id: number }>('POST', `/pots/${potId}/note`, { note }),
   addPotPhoto: (potId: number, file: File) => upload(`/pots/${potId}/photo`, file),
   addPlantPhoto: (plantId: number, file: File) => upload(`/plants/${plantId}/photo`, file),
@@ -191,10 +207,21 @@ export const api = {
   getLarder: () => json<Larder>('/kitchen/larder'),
   getRecipeBook: () => json<RecipeBook>('/kitchen/book'),
   makeBatch: (method: string, plantKey: string) => send<Batch>('POST', '/kitchen/batches', { method, plant_key: plantKey }),
+  makeReal: (batchId: number, file?: File) => {
+    const body = new FormData()
+    if (file) body.append('file', file)
+    return json<MadeBatch>(`/kitchen/batches/${batchId}/real`, { method: 'POST', body })
+  },
   getProjects: () => json<Project[]>('/projects'),
+  getGardenYear: () => json<GardenYear>('/projects/year'),
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
   getAlmanac: () => json<Almanac>('/almanac'),
+  getFirsts: () => json<Firsts>('/firsts'),
+  markFirstSeen: ({ kind, year }: DueFirst) => request('/firsts/seen', jsonBody('POST', { kind, year })),
+  getOnThisDay: () => json<{ memories: Memory[] }>('/on-this-day'),
   getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
+  getHive: () => json<Hive>('/farm/hive'),
+  collectHoney: () => json<HoneyCollected>('/farm/hive/collect', { method: 'POST' }),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getLessons: () => json<SeasonLessons>('/almanac/lessons'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
@@ -210,6 +237,10 @@ export const api = {
   buyItem: oncePerWish((item_key, request_id) => send<BuyOut>('POST', '/farm/buy', { item_key, request_id })),
   upgradeHome: (key: string) => send<UpgradeHomeOut>('POST', '/farm/home/upgrade', { key }),
   buyLand: (key: string) => json<LandBought>(`/farm/land/${key}`, { method: 'POST' }),
+  getRestoration: () => json<Restoration>('/restoration'),
+  chooseFuture: (key: string, future: LandFuture | null) => send<PlotFuture>('PUT', `/restoration/${key}`, { future }),
+  sowMeadow: (key: string) => json<PlotFuture>(`/restoration/${key}/sow`, { method: 'POST' }),
+  layTrail: (key: string, tiles: [number, number][]) => send<PlotFuture>('PUT', `/restoration/${key}/trail`, { tiles }),
   placeDecoration: (id: number, x: number, y: number, turns: number) =>
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y, turns }),
   landscape: (kind: string | null, spots: Pick<LandscapeTile, 'x' | 'y' | 'layer'>[]) =>
@@ -217,6 +248,15 @@ export const api = {
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
   bedCrops: () => json<Crop[]>('/beds/crops'),
   plantBed: (id: number, body: PlantingIn) => send<FarmBed>('POST', `/beds/${id}/plantings`, body),
+  trialPlants: (q: string) => json<Crop[]>(`/trials/plants?${new URLSearchParams({ q })}`),
+  startTrials: async (id: number) => {
+    await request(`/trials/${id}`, { method: 'PUT' })
+  },
+  endTrials: (id: number) => remove(`/trials/${id}`),
+  sowTrial: async (id: number, body: TrialPlantingIn) => {
+    await request(`/trials/${id}/plantings`, jsonBody('POST', body))
+  },
+  clearTrial: (id: number, trialId: number) => remove(`/trials/${id}/plantings/${trialId}`),
   buyPiece: oncePerWish((item_key, request_id) =>
     send<BuyPieceOut>('POST', '/farm/furniture/buy', { item_key, request_id }),
   ),
@@ -236,6 +276,14 @@ export const api = {
     send<{ plant_id: number; planted: number; left: number }>('POST', `/greenhouse/sowings/${plantId}/plant-out`, body),
   getSightings: () => json<Sighting[]>('/farm/sightings'),
   recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
+  seenForReal: ({ kind, seenOn, photo }: { kind: string; seenOn: string; photo?: File }) => {
+    const body = new FormData()
+    body.append('seen_on', seenOn)
+    if (photo) body.append('file', photo)
+    return json<Sighting>(`/farm/sightings/${kind}/real`, { method: 'POST', body })
+  },
+  getBroods: () => json<Brood[]>('/farm/broods'),
+  layBrood: (kind: string, plantId: number) => send<Brood[]>('POST', '/farm/broods', { kind, plant_id: plantId }),
   getAccess: async () => {
     const asking = await json<Asking>('/pairing')
     keepReadPass(asking.read_pass)

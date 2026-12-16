@@ -58,7 +58,7 @@ test('each season looks clearly different from the others', () => {
     }
 })
 
-test('autumn turns broadleaves warm and varied while pines stay green; winter strips some bare', () => {
+test('autumn turns broadleaves warm and varied while pines stay green; winter strips every broadleaf bare', () => {
   const color = new THREE.Color()
   const spots = Array.from({ length: 40 }, (_, i) => ({ x: i * 1.37, z: (i % 7) * 2.11, pine: false }))
   const autumn = spots.map((spot) => treeLook(only('autumn'), spot, 0.1).crown(1, color).getHex())
@@ -68,9 +68,8 @@ test('autumn turns broadleaves warm and varied while pines stay green; winter st
   expect(warm.length).toBeGreaterThan(spots.length / 2)
   const pine = treeLook(only('autumn'), { x: 1, z: 1, pine: true }, 0).crown(1, color)
   expect(pine.g).toBeGreaterThan(pine.r)
-  const bare = spots.filter((spot) => treeLook(only('winter'), spot, 0).bare).length
-  expect(bare).toBeGreaterThan(spots.length * 0.4)
-  expect(bare).toBeLessThan(spots.length)
+  expect(spots.every((spot) => treeLook(only('winter'), spot, 0).bare)).toBe(true)
+  expect(treeLook(only('winter'), { x: 1, z: 1, pine: true }, 0).bare).toBe(false)
   expect(spots.filter((spot) => treeLook(only('spring'), spot, 0).blossom).length).toBeGreaterThan(5)
 })
 

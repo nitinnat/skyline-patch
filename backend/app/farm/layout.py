@@ -18,7 +18,7 @@ orchard corner on the left and a brook clearing reaching under the meadow. Bough
 grows so the border trees stand beyond it. Land for sale is wild ground in its own ring of trees, never part of the
 map's grass, with a gap in the trees where the gardener stands at its stake."""
 
-from collections.abc import Sequence, Set
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 
 BORDER = 2
@@ -38,13 +38,22 @@ LANE = 2
 EAST_W, SOUTH_D = 12, 10
 BROOK_W = EAST_W + 8
 Feature = tuple[int, int, str]
-# Scenery that comes with the land, in tiles from its corner: o an old fruit tree, b the brook, k its footbridge.
-# The brook runs on under the border trees to the edge of the map.
+Tile = tuple[int, int]
+# Scenery that comes with the land, in tiles from its corner: o an old fruit tree, b the brook, k its footbridge, d a
+# pond he digs. The brook runs on under the border trees to the edge of the map.
 ORCHARD: tuple[Feature, ...] = ((3, 5, "o"), (7, 3, "o"), (9, 7, "o"))
 BROOK = (
     *((13, y, "b") for y in (5, 6, 8, 9, 10, 11)),
     (13, 7, "k"),
     *((x, 5, "b") for x in range(14, BROOK_W + BORDER)),
+)
+# The pond lies above the brook in the clearing's far corner, fed from it through a short inlet, with grass all round
+# so nothing is cut off.
+POND_LAND = "brook_clearing"
+POND: tuple[Feature, ...] = (
+    *((x, 1, "d") for x in range(15, 18)),
+    *((x, y, "d") for x in range(14, 19) for y in (2, 3)),
+    (16, 4, "d"),
 )
 
 
@@ -65,13 +74,15 @@ class Building:
 @dataclass(frozen=True)
 class Land:
     """`rect` joins the clearing once bought. Until then `wild` is overgrown, and the gardener stands on `stake` at
-    the gap in the trees to buy it."""
+    the gap in the trees to buy it. A meadow on it can have a mown `trail` through it, its lookout bench on the last
+    tile."""
 
     rect: Rect
     wild: Rect
     gap: Rect | None
     stake: tuple[int, int] | None
     features: tuple[Feature, ...]
+    trail: tuple[Tile, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -93,8 +104,10 @@ def building(x: int, w: int) -> Building:
     return Building(Rect(x, BUILDING_Y, w, BUILDING_H), (x + w // 2, DOOR_Y))
 
 
-def lands(width: int, height: int, owned: Set[str]) -> dict[str, Land]:
-    """`width` and `height` are the map's before any land is bought."""
+def lands(
+    width: int, height: int, owned: Set[str], trails: Mapping[str, Sequence[Sequence[int]]], pond: bool
+) -> dict[str, Land]:
+    """`width` and `height` are the map's before any land is bought. A trail is kept in tiles from its land's corner."""
     east, south = width - BORDER, height - BORDER
     brook = east - (BROOK_W - EAST_W)
     orchard_gap, brook_gap = (BORDER + brook) // 2, (brook + east) // 2
@@ -103,7 +116,9 @@ def lands(width: int, height: int, owned: Set[str]) -> dict[str, Land]:
         key: str, rect: Rect, wild: Rect, gap: Rect, stake: tuple[int, int], features: tuple[Feature, ...] = ()
     ) -> Land:
         placed = tuple((rect.x + x, rect.y + y, kind) for x, y, kind in features)
-        return Land(rect, wild, None, None, placed) if key in owned else Land(rect, wild, gap, stake, placed)
+        if key not in owned:
+            return Land(rect, wild, gap, stake, placed)
+        return Land(rect, wild, None, None, placed, tuple((rect.x + x, rect.y + y) for x, y in trails.get(key, ())))
 
     return {
         "east_meadow": land(
@@ -127,13 +142,17 @@ def lands(width: int, height: int, owned: Set[str]) -> dict[str, Land]:
             Rect(brook + BORDER, height, BROOK_W - BORDER, SOUTH_D - BORDER),
             Rect(brook_gap - 1, south, 3, BORDER),
             (brook_gap, south - 1),
-            BROOK,
+            BROOK + (POND if pond else ()),
         ),
     }
 
 
 def build_layout(
-    areas: Sequence[tuple[int, int, int]], owned: Set[str] = frozenset(), greenhouse: bool = False
+    areas: Sequence[tuple[int, int, int]],
+    owned: Set[str] = frozenset(),
+    greenhouse: bool = False,
+    trails: Mapping[str, Sequence[Sequence[int]]] | None = None,
+    pond: bool = False,
 ) -> FarmLayout:
     yards = {}
     fence_x = FENCE_X
@@ -146,7 +165,7 @@ def build_layout(
     width = max(MIN_WIDTH, shop.rect.x + SHOP_W + 1 + BORDER)
     deepest = max((yard.h for yard in yards.values()), default=0)
     height = max(MIN_HEIGHT, YARD_Y + deepest + RING + 1 + OPEN_ROWS + BORDER)
-    land = lands(width, height, owned)
+    land = lands(width, height, owned, trails or {}, pond)
     clearing = [Rect(BORDER, BORDER, width - 2 * BORDER, height - 2 * BORDER)]
     clearing += [plot.rect for key, plot in land.items() if key in owned]
     width = max(rect.x + rect.w for rect in clearing) + BORDER
@@ -214,4 +233,5 @@ def can_place(layout: FarmLayout, x: int, y: int, taken: set[tuple[int, int]]) -
         and spot != layout.spawn
         and spot not in (layout.cottage.door, layout.shop.door, layout.shed.door)
         and spot not in {plot.stake for plot in layout.land.values()}
+        and not any(spot in plot.trail for plot in layout.land.values())
     )

@@ -6,6 +6,7 @@ import { CheckIcon, CoinIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { onDay } from '../garden/Journal'
+import { GardenYear } from './GardenYear'
 
 type State = 'going' | 'ready' | 'done' | 'resting'
 
@@ -131,6 +132,7 @@ export function ProjectsPage({ onClaimed }: { onClaimed: (paid: ClaimOut, from: 
         Goals your garden reaches as it grows. Each one moves with what really happens, with no hurry.
       </p>
       <ErrorText error={projects.error ?? claim.error} />
+      <GardenYear />
       <ul className="grid gap-2.5">
         {[...(projects.data ?? [])].sort((a, b) => resting(a) - resting(b)).map((project) => (
           <ProjectCard

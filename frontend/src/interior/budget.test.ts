@@ -54,6 +54,7 @@ const JARS: PantryJar[] = Array.from({ length: 60 }, (_, k) => ({
   plant_key: 'chilli',
   color: ['#d42a1e', '#4f9a3a', '#f2d23a'][k % 3],
   made_on: '2026-08-01',
+  made_real: false,
 }))
 // A shed with every shelf full, the heaviest decorations first.
 const HEAVIEST = ['gazebo', 'fountain', 'pergola', 'hammock_stand', 'porch_swing', 'pond', 'armillary', 'heron_statue', 'string_lights', 'bistro_set']

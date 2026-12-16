@@ -13,6 +13,7 @@ import type { CareEvents } from '../garden/care'
 import { count } from '../labels'
 import { BedCareSheet, BedQuests, bedSize, PlantingCard, plantingsLabel } from './BedCare'
 import { CropMark } from './CropMark'
+import { StartTrials, TrialBed, TrialPill } from './TrialBed'
 import {
   blockIn,
   type Block,
@@ -56,7 +57,7 @@ export function Squares({
   onEvent,
 }: {
   bed: FarmBed
-  plants: TodayPlant[]
+  plants: Pick<TodayPlant, 'id' | 'name' | 'model' | 'form' | 'look'>[]
   block: Block | null
   span: number
   viewing: number | null
@@ -409,10 +410,17 @@ export function BedSheet({
   const viewing = plan.kind === 'viewing' ? pot.plants.find(({ id }) => id === plan.plantId) : undefined
   const subtitle = (
     <div className="flex flex-wrap gap-1.5">
+      {bed.trial && <TrialPill />}
       <Pill className="bg-coin-soft text-wood">{bedSize(bed)}</Pill>
-      <Pill className="bg-leaf/12 text-leaf-deep">{plantingsLabel(bed)}</Pill>
+      <Pill className="bg-leaf/12 text-leaf-deep">{bed.trial ? count(bed.trial.plantings.length, 'trial') : plantingsLabel(bed)}</Pill>
     </div>
   )
+  if (bed.trial)
+    return (
+      <Sheet title={bed.name} subtitle={subtitle} snap hold={hold} onCover={onCover} onLift={onLift} onClose={onClose}>
+        <TrialBed bed={bed} trial={bed.trial} day={day} />
+      </Sheet>
+    )
   return (
     <Sheet title={bed.name} subtitle={subtitle} snap hold={hold} onCover={onCover} onLift={onLift} onClose={onClose}>
       {/* On a phone, Chrome's scroll anchoring moved the planting form under the finger as a tap began, so the tap
@@ -470,6 +478,7 @@ export function BedSheet({
           </div>
         )}
         {!planning && (sizing || !planted) && <BedSize bed={bed} plants={pot.plants} />}
+        {!planning && !planted && <StartTrials bed={bed} />}
         {more && <BedCareSheet bed={bed} {...care} onClose={() => setMore(false)} />}
       </div>
     </Sheet>

@@ -1,8 +1,8 @@
-export type Move = 'idle' | 'walk'
-export type Action = 'water' | 'wave'
+export type Move = 'idle' | 'walk' | 'sit'
+export type Action = 'water' | 'wave' | 'pet'
 export type Pose = Move | Action
 
-export const ACTION_SECONDS: Record<Action, number> = { water: 2.6, wave: 1.8 }
+export const ACTION_SECONDS: Record<Action, number> = { water: 2.6, wave: 1.8, pet: 2.6 }
 export const FADE_SECONDS = 0.25
 
 export interface AnimState {
@@ -37,9 +37,11 @@ export function setMoving(state: AnimState, moving: boolean) {
 export const startAction = (state: AnimState, action: Action) =>
   retarget(state, { ...state, action, actionLeft: ACTION_SECONDS[action] })
 
+const isMove = (pose: Pose): pose is Move => pose === 'idle' || pose === 'walk' || pose === 'sit'
+
 // A move ends any action still playing: he stops pouring the moment he walks off or is told to stand.
 export const play = (state: AnimState, pose: Pose) =>
-  pose === 'idle' || pose === 'walk' ? retarget(state, { ...state, base: pose, action: null, actionLeft: 0 }) : startAction(state, pose)
+  isMove(pose) ? retarget(state, { ...state, base: pose, action: null, actionLeft: 0 }) : startAction(state, pose)
 
 export function advance(state: AnimState, dt: number): AnimState {
   const blend = Math.min(1, state.blend + dt / FADE_SECONDS)
@@ -188,6 +190,11 @@ function leg(stride: Gait, speed: number, cycle: number, hips: number) {
   return { swing, knee, pitch }
 }
 
+// Sitting, his thighs run forward a little below level onto the seat and his shins drop straight to the ground, so his
+// hips come down by as much as his knees are now below where they stood.
+const SIT_THIGH = 1.35
+const SIT_HIPS = SHIN + ANKLE + THIGH * Math.cos(SIT_THIGH) - HIP
+
 // How far into a wave his elbow is out and his hand starts to rock.
 const WAVE_UP = 0.4
 
@@ -241,6 +248,21 @@ export function poseAt(pose: Pose, t: number, { cycle, speed, since }: Clip = ST
       elbowR: 0.6 - 0.15 * swing,
     }
   }
+  if (pose === 'sit')
+    return {
+      ...rest,
+      ...look,
+      hips: SIT_HIPS + sway,
+      bodyX: -0.05,
+      legL: -SIT_THIGH,
+      legR: -SIT_THIGH + 0.06,
+      kneeL: SIT_THIGH + 0.04,
+      kneeR: SIT_THIGH - 0.1,
+      armLX: -0.3,
+      armRX: -0.36,
+      elbowL: 0.5,
+      elbowR: 0.55,
+    }
   if (pose === 'water') return { ...rest, ...look, bodyX: 0.08, neckX: 0.3, armLX: -0.9, canX: 1 + Math.sin(t * 3) * 0.06, elbowL: 0.4 }
   if (pose === 'wave') {
     // The hand comes up beside his shoulder first, the elbow down and the palm turning to whoever he greets; then the
@@ -262,10 +284,29 @@ export function poseAt(pose: Pose, t: number, { cycle, speed, since }: Clip = ST
       elbowR: 0.14 + 0.1 * up,
     }
   }
+  if (pose === 'pet') {
+    // Down on his haunches, leaning in, he rubs the cat's belly with his free hand.
+    const rub = Math.sin(since * 8) * smooth(0.3, 0.6, since)
+    return {
+      ...rest,
+      neckX: 0.4,
+      neckY: 0,
+      neckZ: 0,
+      bodyX: 0.45,
+      hips: -0.22,
+      legL: -0.9,
+      legR: -0.9,
+      kneeL: 1.6,
+      kneeR: 1.6,
+      armRX: -0.65 + 0.1 * rub,
+      armRZ: 0.1,
+      elbowR: 0.3 + 0.08 * rub,
+    }
+  }
   return { ...rest, ...look }
 }
 
-const POSES: Pose[] = ['idle', 'walk', 'water', 'wave']
+const POSES: Pose[] = ['idle', 'walk', 'sit', 'water', 'wave', 'pet']
 const JOINTS = [
   'bodyY',
   'bodyX',

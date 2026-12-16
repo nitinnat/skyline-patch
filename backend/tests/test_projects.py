@@ -9,9 +9,12 @@ from app.models import (
     Category, Garden, Limit, LogAction, OwnedDecoration, Plant, Quest, QuestKind, QuestStatus, Sighting, Stage,
 )
 from app.projects.catalogue import PROJECTS, Step, StepKind
-from app.projects.progress import Facts, have, last_run, status
+from app.farm.landmarks import raise_pavilion
+from app.projects.models import ProjectClaim
+from app.projects.progress import Facts, have, last_run, seasons_kept, status
 from app.season import Season
 from tests.conftest import DEFAULT_NOW
+from tests.test_farm_api import spots
 from tests.test_journal import at, log
 from tests.test_today import today
 
@@ -232,14 +235,15 @@ async def test_seasonal_progress_reads_this_winters_sowings_and_picks(client, se
     assert (listed["spring_blossom"]["in_season"], listed["spring_blossom"]["complete"]) == (False, False)
 
 
-async def test_a_seasonal_project_pays_its_purse_and_leaves_no_landmark(client, session, garden, pot, plant):
+async def test_a_seasonal_project_pays_its_purse_and_lays_the_pavilions_footings(client, session, garden, pot, plant):
     await herbs(session, pot, plant, 2)
 
     response = await client.post("/api/projects/windowsill_herbs/claim")
 
     assert response.status_code == 200, response.text
     assert response.json()["coins_earned"] == 60
-    assert (await session.scalars(select(OwnedDecoration.item_key))).all() == []
+    assert response.json()["message"] == "Windowsill Herbs done. +60 coins. The pavilion's footings are down."
+    assert await spots(session) == [("pavilion_1", None, None)]
 
 
 async def test_claiming_a_starter_project_puts_its_landmark_in_the_shed(client, session, garden, pot, plant):
@@ -249,3 +253,67 @@ async def test_claiming_a_starter_project_puts_its_landmark_in_the_shed(client, 
 
     assert response.status_code == 200, response.text
     assert (await session.scalars(select(OwnedDecoration.item_key))).all() == ["herb_drying_frame"]
+
+
+def test_the_garden_year_keeps_each_seasons_first_claim_and_never_loses_one():
+    claims = {
+        ("seed_tray", 2024): date(2024, 4, 2),
+        ("moving_on", 2025): date(2025, 3, 30),
+        ("first_fruits", None): date(2024, 3, 1),
+        ("windowsill_herbs", 2025): date(2026, 1, 10),
+        ("seed_tray", 2025): date(2025, 4, 20),
+    }
+
+    assert seasons_kept(claims) == {Season.spring: date(2024, 4, 2), Season.winter: date(2026, 1, 10)}
+    assert seasons_kept({}) == {}
+
+
+async def test_the_garden_year_lists_the_four_seasons_and_the_pavilions_stage(client, session, garden):
+    assert (await client.get("/api/projects/year")).json() == {
+        "stage": 0, "seasons": [{"season": season, "kept_on": None} for season in Season],
+    }
+    session.add_all([
+        ProjectClaim(garden_id=garden.id, key="seed_tray", year=2025, claimed_on=date(2025, 4, 2)),
+        ProjectClaim(garden_id=garden.id, key="last_of_the_harvest", year=2025, claimed_on=date(2025, 10, 9)),
+        ProjectClaim(garden_id=garden.id, key="herb_shelf", year=None, claimed_on=date(2025, 6, 1)),
+    ])
+    await session.commit()
+
+    response = await client.get("/api/projects/year")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "stage": 2,
+        "seasons": [
+            {"season": "spring", "kept_on": "2025-04-02"}, {"season": "summer", "kept_on": None},
+            {"season": "autumn", "kept_on": "2025-10-09"}, {"season": "winter", "kept_on": None},
+        ],
+    }
+
+
+async def test_a_new_seasons_claim_raises_the_pavilion_and_another_in_a_kept_season_does_not(client, session, garden, pot,
+                                                                                           plant):
+    session.add(ProjectClaim(garden_id=garden.id, key="summer_basket", year=2025, claimed_on=date(2025, 7, 2)))
+    await session.commit()
+    await herbs(session, pot, plant, 2)
+
+    raised = await client.post("/api/projects/windowsill_herbs/claim")
+
+    assert raised.json()["message"].endswith(" The pavilion's frame is up.")
+    assert await spots(session) == [("pavilion_2", None, None)]
+    session.add(ProjectClaim(garden_id=garden.id, key="early_starts", year=2025, claimed_on=date(2026, 1, 2)))
+    await session.commit()
+    assert not await raise_pavilion(session, garden, 2)
+
+
+async def test_the_pavilion_rises_in_place_on_the_spot_it_was_set_out_on(session, garden):
+    assert await raise_pavilion(session, garden, 1)
+    pavilion = await session.scalar(select(OwnedDecoration))
+    pavilion.x, pavilion.y = 4, 6
+    await session.commit()
+
+    assert await raise_pavilion(session, garden, 4)
+    await session.commit()
+
+    assert await spots(session) == [("pavilion_4", 4, 6)]
+    assert await session.scalar(select(Garden.coins)) == 0

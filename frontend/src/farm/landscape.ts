@@ -1,5 +1,5 @@
 import type { FarmOut, LandscapeLayer, Material } from '../api/types'
-import { freeForDecoration, laid, type Point, spotKey } from './grid'
+import { freeForDecoration, laid, type Point, spotKey, within } from './grid'
 
 export type Spot = Point & { layer: LandscapeLayer }
 export type Group = Material['layer']
@@ -40,10 +40,33 @@ export function canLandscape(farm: FarmOut, spot: Spot) {
   )
 }
 
+// A meadow's mown trail is drawn with the landscaping stroke, one drag from where it starts to where its bench stands.
+export const TRAIL = 'mown_trail'
+
+// Open grass on land he owns, where a trail can be mown in place of the one there now.
+function mowable(farm: FarmOut, spots: Spot[]) {
+  const unmown = { ...farm, land: farm.land.map((land) => ({ ...land, trail: [] })) }
+  return spots.filter((spot) => farm.land.some(({ owned, rect }) => owned && within(rect, spot)) && freeForDecoration(unmown, spot))
+}
+
 // The spots a stroke of `tool` would change: those it may go on and that do not have it already. Grass changes only
 // what is laid.
 export const changes = (farm: FarmOut, tool: Tool, spots: Spot[]) =>
-  spots.filter((spot) => (tool.kind ? canLandscape(farm, spot) : true) && laidOn(farm, spot) !== tool.kind)
+  tool.kind === TRAIL
+    ? mowable(farm, spots)
+    : spots.filter((spot) => (tool.kind ? canLandscape(farm, spot) : true) && laidOn(farm, spot) !== tool.kind)
+
+// A drag's tiles in the order it crossed them as a trail of steps, each from the one before: a diagonal step goes
+// across first, then down.
+export function trailOf(spots: Point[]): [number, number][] {
+  const trail: Point[] = []
+  for (const spot of spots) {
+    const last = trail.at(-1)
+    if (last && last.x !== spot.x && last.y !== spot.y) trail.push({ x: spot.x, y: last.y })
+    trail.push(spot)
+  }
+  return trail.map(({ x, y }) => [x, y])
+}
 
 export const priceOf = (farm: FarmOut, kind: string | null) =>
   farm.landscaping.find(({ key }) => key === kind)?.price ?? 0
@@ -78,6 +101,7 @@ export const SWATCH: Record<string, number> = {
   stone_path: 0x9f998d,
   edging: 0xa39f92,
   hedge: 0x3f7d40,
+  [TRAIL]: 0xa9cf78,
   box_shrub: 0x4e8a46,
   flowering_shrub: 0xf2a7c3,
   conifer: 0x2f7d55,
