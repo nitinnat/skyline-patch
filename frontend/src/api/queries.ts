@@ -16,6 +16,7 @@ export const keys = {
   projects: ['projects'],
   almanac: ['almanac'],
   plantCards: ['almanac', 'plants'],
+  lessons: ['almanac', 'lessons'],
   photos: (filter: PhotoFilter) => ['photos', filter],
   history: (potId: number) => ['history', potId],
   journal: (plantId: number) => ['journal', plantId],
@@ -56,6 +57,7 @@ export const useRecipeBook = () => useQuery({ queryKey: keys.recipeBook, queryFn
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: api.getProjects })
 export const useAlmanac = () => useQuery({ queryKey: keys.almanac, queryFn: api.getAlmanac })
 export const usePlantCards = () => useQuery({ queryKey: keys.plantCards, queryFn: api.getPlantCards })
+export const useLessons = () => useQuery({ queryKey: keys.lessons, queryFn: api.getLessons })
 export const usePhotos = (filter: PhotoFilter) =>
   useInfiniteQuery({
     queryKey: keys.photos(filter),

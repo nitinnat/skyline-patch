@@ -1018,6 +1018,20 @@ export interface SowingRow {
   sources: string[]
 }
 
+// One finding from his last season, with the counts it rests on.
+export interface Lesson {
+  kind: 'places' | 'pace' | 'timing' | 'looked' | 'weather'
+  finding: string
+  numbers: string[]
+  source: string | null
+}
+
+export interface SeasonLessons {
+  season: Season
+  start: string
+  lessons: Lesson[]
+}
+
 export interface SowingCalendar {
   season: number
   spring: FrostLine

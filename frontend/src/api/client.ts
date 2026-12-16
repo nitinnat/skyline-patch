@@ -58,6 +58,7 @@ import type {
   Project,
   PushOut,
   RecipeBook,
+  SeasonLessons,
   Sighting,
   SowIn,
   SowingCalendar,
@@ -187,6 +188,7 @@ export const api = {
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
   getAlmanac: () => json<Almanac>('/almanac'),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
+  getLessons: () => json<SeasonLessons>('/almanac/lessons'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
   getPostcards: () => json<Postcard[]>('/postcards'),
