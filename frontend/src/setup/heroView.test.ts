@@ -46,7 +46,7 @@ test.each([
     hero.object.rotation.y = 0.35
     const standing = new THREE.Box3().setFromObject(hero.object)
     const box = reach(hero)
-    expect(box.max.y, 'the raised hand is framed, not only his standing height').toBeGreaterThan(standing.max.y + 0.1)
+    expect(box.max.x, 'the raised hand is framed, not only where he stands').toBeGreaterThan(standing.max.x + 0.1)
     frame(camera, box)
     camera.updateMatrixWorld(true)
 

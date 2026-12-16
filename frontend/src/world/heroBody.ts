@@ -32,19 +32,11 @@ const BONES = [
 ] as const
 
 const HIPS = 0.8
-// From his hip joints to the soles of his feet.
-const LEG = 0.77
 // How far out from straight down his arms hang in the bind pose.
 const ARMS_OUT = Math.atan2(0.072, 0.234)
-// The idle sway lifts him; a walk's bounce is his legs' own, so no more than this of it is added.
-const SWAY = 0.008
-const FLAT = 0.7
-// The poses swing a leg as far as the short-legged figure built in code needs; his long legs take less of it.
-const STRIDE = 0.72
 const SPOUT = new THREE.Vector3(0, -0.009, 0.2)
 // How far the hand that carries the can turns its fingers in to close them on the handle.
 const GRIP = 1.35
-const GONE = 1e-4
 
 const FILE = 'models/hero/hero.glb'
 const PARTS = ['Head', 'Beard', 'Can', 'Everyday', 'Weekend', 'Gardening'] as const
@@ -120,7 +112,7 @@ export interface Figure {
   // The mesh the face fill light follows, and where his face is.
   face: THREE.Mesh
   faceAt: THREE.Vector3
-  pose(joints: Joints, waving: boolean): void
+  pose(joints: Joints): void
   blink(shut: boolean): void
   // Where the can pours from, in the world.
   spout(into: THREE.Vector3): THREE.Vector3
@@ -146,10 +138,15 @@ export function sculptedFigure(model: Model, outfit: Outfit, beard: boolean): Fi
   // The skeleton's bone texture is his alone, and goes when he is taken out of his scene.
   root.addEventListener('removed', () => mesh.skeleton.dispose())
 
-  const [hips, neck, head, eyes, fingers, can] = ['hips', 'neck', 'head', 'eyes', 'fingers-1', 'can'].map(bone)
-  const limbs = ([[-1, 'legL', 'kneeL', 'elbowL'], [1, 'legR', 'kneeR', 'elbowR']] as const).map(([side, leg, knee, elbow]) => ({
+  const [hips, neck, head, eyes, fingers, can, hand] = ['hips', 'neck', 'head', 'eyes', 'fingers-1', 'can', 'hand1'].map(bone)
+  fingers.rotation.z = GRIP
+  // His free forearm and hand turn about their own length before they bend.
+  bone('forearm1').rotation.order = 'ZYX'
+  hand.rotation.order = 'ZYX'
+  const limbs = ([[-1, 'legL', 'kneeL', 'footL', 'elbowL'], [1, 'legR', 'kneeR', 'footR', 'elbowR']] as const).map(([side, leg, knee, pitch, elbow]) => ({
     leg,
     knee,
+    pitch,
     elbow,
     arm: bone(`arm${side}`),
     forearm: bone(`forearm${side}`),
@@ -162,26 +159,25 @@ export function sculptedFigure(model: Model, outfit: Outfit, beard: boolean): Fi
     root,
     face: mesh,
     faceAt: new THREE.Vector3(0, 1.37, 0),
-    pose(j, waving) {
-      // He stands on whichever leg is straighter, so his hips ride as low as that leg's swing takes them.
-      const standing = (j.kneeL < j.kneeR ? j.legL : j.legR) * STRIDE
-      hips.position.y = HIPS + Math.min(j.bodyY, SWAY) - LEG * (1 - Math.cos(standing))
+    pose(j) {
+      hips.position.y = HIPS + j.hips
       hips.rotation.x = j.bodyX
       neck.rotation.set(j.neckX * 0.4, j.neckY * 0.4, j.neckZ * 0.4)
       head.rotation.set(j.neckX * 0.6, j.neckY * 0.6, j.neckZ * 0.6)
-      for (const { leg, knee, elbow, forearm, thigh, shin, foot } of limbs) {
-        const swing = j[leg] * STRIDE
-        thigh.rotation.x = swing - j.bodyX
+      for (const { leg, knee, pitch, elbow, forearm, thigh, shin, foot } of limbs) {
+        thigh.rotation.x = j[leg] - j.bodyX
         shin.rotation.x = j[knee]
-        foot.rotation.x = -(swing + j[knee]) * FLAT
+        // The sole stays level but for the foot's own pitch.
+        foot.rotation.x = j[pitch] - j[leg] - j[knee]
         forearm.rotation.x = -j[elbow]
       }
       limbs[0].arm.rotation.set(j.armLX, 0, j.armLZ + ARMS_OUT)
-      limbs[1].arm.rotation.set(j.armRX, 0, 0.1 - ARMS_OUT)
+      limbs[1].arm.rotation.set(j.armRX, 0, 0.1 - ARMS_OUT + j.armRZ)
+      limbs[1].forearm.rotation.y = j.palmR / 2
+      limbs[1].forearm.rotation.z = j.foreRZ
+      hand.rotation.set(0, j.palmR / 2, j.wristR)
       // The can hangs plumb from his hand however his arm swings, and tips by its own angle alone.
       can.rotation.x = j.canX - j.bodyX - j.armLX + j.elbowL
-      can.scale.setScalar(waving ? GONE : 1)
-      fingers.rotation.z = waving ? 0 : GRIP
     },
     blink(shut) {
       eyes.scale.y = shut ? 0.1 : 1

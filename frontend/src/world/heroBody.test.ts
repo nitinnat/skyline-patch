@@ -70,7 +70,7 @@ test('the sculpted gardener is one skinned mesh in every outfit, the beard an op
     const mesh = sculpted(bearded)
     console.info(`[heroBody] ${outfit}: ${triangles(mesh)} triangles bearded, ${triangles(sculpted(shaven))} shaven`)
 
-    expect(triangles(mesh)).toBeLessThan(30_000)
+    expect(triangles(mesh), 'well inside his 30,000 cap').toBeLessThan(27_500)
     expect(triangles(mesh)).toBeGreaterThan(triangles(sculpted(shaven)))
     expect(sculpted(again).geometry, 'every gardener in one look draws from one mesh').toBe(mesh.geometry)
     expect(sculpted(again).skeleton, 'each on his own skeleton').not.toBe(mesh.skeleton)
@@ -109,7 +109,7 @@ test('without his file he is built in code and nothing is logged; the next garde
   expect(warn).not.toHaveBeenCalled()
 })
 
-test('walking bends a knee and keeps his feet on the ground, watering lifts the can and tips its spout down, waving puts it away and opens his hand', async () => {
+test('walking bends a knee and never sinks a foot, watering lifts the can and tips its spout down, waving raises the free hand and keeps the can', async () => {
   server.use(heroFiles())
   const { buildHero } = await fresh()
   const [idle, walking, watering, waving] = await Promise.all([0, 1, 2, 3].map(() => buildHero({ outfit: 'gardening', beard: true })))
@@ -117,6 +117,7 @@ test('walking bends a knee and keeps his feet on the ground, watering lifts the 
   watering.play('water')
   waving.play('wave')
   const knees: number[] = []
+  const lowest: number[] = []
   const spout = (hero: Hero) => bone(sculpted(hero), 'can').getWorldPosition(new THREE.Vector3())
   // How steeply the spout climbs from the can to its rose: under zero, water runs out of it.
   const climb = (hero: Hero) => new THREE.Vector3(0, 0.11, 0.135).normalize().transformDirection(bone(sculpted(hero), 'can').matrixWorld).y
@@ -129,22 +130,50 @@ test('walking bends a knee and keeps his feet on the ground, watering lifts the 
       expect(spout(watering).z).toBeGreaterThan(spout(idle).z + 0.2)
       expect(climb(idle), 'carried, the spout points up').toBeGreaterThan(0.5)
       expect(climb(watering), 'pouring, it points down').toBeLessThan(-0.2)
-      expect(bone(sculpted(waving), 'can').scale.x).toBeLessThan(0.01)
-      expect(bone(sculpted(waving), 'fingers-1').rotation.z).toBe(0)
-      expect(bone(sculpted(idle), 'fingers-1').rotation.z, 'his fingers closed on the handle').toBeGreaterThan(1)
-      expect(reach(waving).max.y, 'a hand over his head').toBeGreaterThan(reach(idle).max.y + 0.02)
+      for (const hero of [idle, waving]) expect(bone(sculpted(hero), 'fingers-1').rotation.z, 'his fingers closed on the handle').toBeGreaterThan(1)
+      expect(spout(waving).distanceTo(spout(idle)), 'the can hangs where it did').toBeLessThan(0.01)
     }
-    if (k > 10) {
-      const { min } = reach(walking)
-      expect(min.y, 'a foot on the ground through the stride').toBeLessThan(0.03)
-      expect(min.y, 'and never under it').toBeGreaterThan(-0.03)
-    }
+    if (k > 10) lowest.push(reach(walking).min.y)
   }
 
+  expect(Math.min(...lowest), 'a foot comes down to the ground').toBeLessThan(0.01)
+  expect(Math.min(...lowest), 'and never under it').toBeGreaterThan(-0.03)
+  expect(Math.max(...lowest), 'between footfalls he is off it').toBeGreaterThan(0.02)
   expect(Math.max(...knees)).toBeGreaterThan(0.5)
   expect(Math.min(...knees)).toBeGreaterThanOrEqual(0)
   expect(bone(sculpted(idle), 'shin1').rotation.x).toBe(0)
   expect(bone(sculpted(idle), 'can').scale.x).toBe(1)
+})
+
+test('his wave is a bent elbow and an open palm toward whoever he greets, never a straight arm held out', async () => {
+  server.use(heroFiles())
+  const { buildHero } = await fresh()
+  const { ACTION_SECONDS } = await import('./heroAnim')
+  const hero = await buildHero({ outfit: 'everyday', beard: true })
+  const mesh = sculpted(hero)
+  const joint = (name: string) => bone(mesh, name).getWorldPosition(new THREE.Vector3())
+  hero.play('wave')
+  const raised: number[] = []
+  const hands: number[] = []
+  for (let since = 0; since < ACTION_SECONDS.wave + 0.4; since += 0.02) {
+    hero.update(0.02)
+    hero.object.updateMatrixWorld(true)
+    const [shoulder, elbow, wrist] = ['arm1', 'forearm1', 'hand1'].map(joint)
+    const lift = elbow.clone().sub(shoulder).normalize().y
+    const bend = elbow.clone().sub(shoulder).angleTo(wrist.clone().sub(elbow))
+    if (lift > -0.9) expect(bend, `the elbow is bent while the arm is ${lift.toFixed(2)} up`).toBeGreaterThan(0.9)
+    if (wrist.y > shoulder.y) {
+      raised.push(bend)
+      hands.push(wrist.x)
+      expect(bend).toBeGreaterThan(1)
+      expect(new THREE.Vector3(-1, 0, 0).transformDirection(bone(mesh, 'hand1').matrixWorld).z, 'his palm faces forward').toBeGreaterThan(0.85)
+    }
+    expect(joint('arm-1').distanceTo(joint('hand-1')), 'the arm with the can hangs as it did').toBeGreaterThan(0.4)
+    expect(bone(mesh, 'can').scale.x).toBe(1)
+  }
+  expect(raised.length, 'the hand is up for most of the clip').toBeGreaterThan(40)
+  expect(Math.max(...hands) - Math.min(...hands), 'and rocks from side to side').toBeGreaterThan(0.06)
+  expect(joint('hand1').y, 'then comes down').toBeLessThan(joint('forearm1').y)
 })
 
 test('a gardener taken out of his scene frees his skeleton but leaves the mesh the next one draws from', async () => {

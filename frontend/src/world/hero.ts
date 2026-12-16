@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { advance, type AnimState, blendPose, initialAnim, play, type Pose, weights } from './heroAnim'
+import { ACTION_SECONDS, advance, type AnimState, blendPose, gait, initialAnim, play, type Pose, STROLL, weights } from './heroAnim'
 import { type Figure, loadHeroModel, sculptedFigure } from './heroBody'
 import { decodeParts, type Manifest } from './heroParts'
 import { modelFiles } from './modelFiles'
@@ -214,7 +214,7 @@ function builtFigure(key: Outfit, beard: boolean, { geometries, anchors }: Parts
     root,
     face,
     faceAt: new THREE.Vector3(0, 1.13, 0),
-    pose(j, waving) {
+    pose(j) {
       body.position.y = j.bodyY
       body.rotation.x = j.bodyX
       neck.rotation.set(j.neckX, j.neckY, j.neckZ)
@@ -223,8 +223,9 @@ function builtFigure(key: Outfit, beard: boolean, { geometries, anchors }: Parts
       arms[0].shoulder.rotation.x = j.armLX
       arms[0].shoulder.rotation.z = j.armLZ
       arms[1].shoulder.rotation.x = j.armRX
+      // With no elbow to bend, his free arm goes up over his head to wave.
+      arms[1].shoulder.rotation.z = 0.1 + j.armRZ * 1.2 + j.foreRZ
       can.rotation.x = j.canX
-      can.visible = !waving
     },
     blink(shut) {
       for (const eye of eyeGroups) eye.scale.y = shut ? 0.1 : 1
@@ -245,7 +246,8 @@ export interface HeroOptions {
 export interface Hero {
   object: THREE.Object3D
   play(pose: Pose): void
-  update(dt: number): void
+  // `pace` is the ground he covers a second as he walks, in the world's lengths: a stroll's when it is not given.
+  update(dt: number, pace?: number): void
 }
 
 // The sculpted gardener, or the one built in code when his file could not be had.
@@ -264,6 +266,7 @@ export async function buildHero({ outfit, beard }: HeroOptions): Promise<Hero> {
   }
   let state: AnimState = initialAnim()
   let t = 0
+  let cycle = 0
   let blinkAt = 1 + Math.random() * 3
   const drops: { mesh: THREE.Mesh; v: THREE.Vector3 }[] = []
   const spout = new THREE.Vector3()
@@ -273,15 +276,17 @@ export async function buildHero({ outfit, beard }: HeroOptions): Promise<Hero> {
     play(pose: Pose) {
       state = play(state, pose)
     },
-    update(dt: number) {
+    update(dt: number, pace?: number) {
       t += dt
       const scale = root.getWorldScale(size).x
+      const speed = pace === undefined ? STROLL : pace / scale
+      cycle = (cycle + (dt * gait(speed).cadence) / 2) % 1
       fill.position.copy(viewer).setY(Math.max(viewer.y, faceAt.y)).sub(faceAt).setLength(0.8).add(faceAt)
       fill.distance = 2 * scale
       fill.intensity = FILL * dark * scale * scale
       state = advance(state, dt)
       const mix = weights(state)
-      figure.pose(blendPose(mix, t), (mix.wave ?? 0) > 0)
+      figure.pose(blendPose(mix, t, { cycle, speed, since: state.action ? ACTION_SECONDS[state.action] - state.actionLeft : 0 }))
 
       const since = t - blinkAt
       if (since > 0.13) blinkAt = t + 2.5 + Math.random() * 3
