@@ -3,6 +3,7 @@ import type { FarmOut } from '../api/types'
 import { CheckIcon, DecorationIcon } from '../components/icons'
 import { play } from '../components/sound'
 import type { Season } from '../world/season'
+import { Landmarks } from './Landmarks'
 import { celebrate, collection, SEASON_NAMES, uncelebrated } from './seasonal'
 
 export function Collection({ farm, now }: { farm: FarmOut; now: Season }) {
@@ -15,6 +16,7 @@ export function Collection({ farm, now }: { farm: FarmOut; now: Season }) {
   }, [fresh])
   return (
     <div className="grid gap-3">
+      <Landmarks farm={farm} />
       <p className="text-sm font-semibold text-ink-soft">
         Three pieces for each season. The shop's shelf changes with the seasons, and every piece comes back each year.
       </p>

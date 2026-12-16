@@ -612,6 +612,11 @@ export interface CatalogueItem {
   season: Season | null
 }
 
+// A Garden Project's reward piece: earned by claiming the project and never sold.
+export interface Landmark extends CatalogueItem {
+  project: string
+}
+
 export interface HomeUpgrade {
   key: string
   name: string
@@ -767,6 +772,7 @@ export interface FarmOut extends Progress {
   pots: FarmPot[]
   indoor_pots: IndoorPot[]
   catalogue: CatalogueItem[]
+  landmarks: Landmark[]
   decorations: Decoration[]
   beds: FarmBed[]
   home_level: number
