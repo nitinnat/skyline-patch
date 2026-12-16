@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { expect, test } from 'vitest'
 import { eyeFor, FOV, HORIZON } from '../farm/follow'
 import { lightFor, moonward, sunward } from './light'
+import { opposite } from './moon'
 import { lightTone, SUMMER_LIGHT } from './palette'
 import { only } from './season'
 import { createSky, MOON_SIZE, place, skyFor, SUN_SIZE } from './sky'
@@ -80,11 +81,30 @@ test('the moon rises in the east, stands due north at midnight and sets in the w
   expect(Math.abs(summer.x)).toBeLessThan(0.1)
   for (const moon of [evening, dawn, midnight, summer]) expect(moon.shine).toBe(1)
   for (const sun of [EVENING, MIDNIGHT, NIGHT]) {
-    expect(moonward(sun)[2], 'its shadows fall towards the view').toBeLessThan(0)
-    expect(Math.sign(moonward(sun)[0])).toBe(Math.sign(Math.round(skyFor(sun, CLEAR).moon.x * 1e6)))
+    expect(moonward(opposite(sun))[2], 'its shadows fall towards the view').toBeLessThan(0)
+    expect(Math.sign(moonward(opposite(sun))[0])).toBe(Math.sign(Math.round(skyFor(sun, CLEAR).moon.x * 1e6)))
   }
   expect(skyFor(EVENING, CLEAR).sun.shine).toBe(0)
   expect(skyFor(EVENING, OVERCAST).moon.shine).toBeLessThan(0.2)
+})
+
+test('the moon in the sky is the real one: up only when it has risen, higher as it climbs, and in its own phase', () => {
+  const high = skyFor(MIDNIGHT, CLEAR, SUMMER_LIGHT, { elevation: 50, azimuth: 160, lit: 0.6, phase: 0.3 })
+  const low = skyFor(MIDNIGHT, CLEAR, SUMMER_LIGHT, { elevation: 8, azimuth: 160, lit: 0.6, phase: 0.3 })
+  const down = skyFor(MIDNIGHT, CLEAR, SUMMER_LIGHT, { elevation: -5, azimuth: 160, lit: 0.6, phase: 0.3 })
+
+  expect(high.moon.shine).toBe(1)
+  expect(high.moon.y).toBeGreaterThan(low.moon.y)
+  expect(down.moon.shine).toBe(0)
+  expect(high.phase).toBe(0.3)
+  expect(skyFor(MIDNIGHT, CLEAR).phase).toBe(0.5)
+})
+
+test('the sky draws the real moon it is ticked with', () => {
+  const sky = createSky(SUMMER_LIGHT)
+  sky.tick(0, MIDNIGHT, CLEAR, 0, true, { elevation: 30, azimuth: 120, lit: 0.1, phase: 0.9 })
+  expect(sky.backdrop.material.uniforms.uMoonPhase.value).toBe(0.9)
+  sky.dispose()
 })
 
 test.each(Array.from({ length: 12 }, (_, k) => k + 1))('in month %i the moon shows all through a clear night', (month) => {

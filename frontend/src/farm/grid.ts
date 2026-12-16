@@ -10,6 +10,7 @@ export type Interaction =
   | { kind: 'home' }
   | { kind: 'land'; key: string }
   | { kind: 'greenhouse'; tray?: number }
+  | { kind: 'larder' }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
 
 const WALKABLE = 'gpyk'

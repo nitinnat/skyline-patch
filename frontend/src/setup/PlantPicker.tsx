@@ -4,7 +4,7 @@ import { api, ApiError } from '../api/client'
 import { invalidateGarden, useGarden } from '../api/queries'
 import type { CataloguePlant, Light, Plant, PlantSource, PotSize, Stage } from '../api/types'
 import { Sheet } from '../components/Sheet'
-import { Button, ErrorText } from '../components/ui'
+import { Button, ErrorText, SearchField } from '../components/ui'
 import { count, LIGHT_LABELS, roomFor, SIZE_LABELS, STAGE_LABELS } from '../labels'
 import { MinusIcon, PlusIcon, SearchIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
@@ -68,8 +68,9 @@ function Row({
         type="button"
         disabled={disabled}
         className={
-          'pressable flex min-h-16 w-full items-center gap-3 rounded-card p-1.5 pr-3 text-left ring-1 disabled:opacity-50 ' +
-          (chosen ? 'bg-leaf-soft ring-leaf/50' : 'bg-cream shadow-chip ring-line hover:bg-white')
+          'pressable flex min-h-16 w-full items-center gap-3 rounded-card p-1.5 pr-3 text-left disabled:opacity-50 ' +
+          'transition-colors duration-150 ease-out ' +
+          (chosen ? 'bg-leaf-soft' : 'hover:bg-ink/[0.04]')
         }
         onClick={onPick}
       >
@@ -250,23 +251,13 @@ export function PlantPicker({
 
   return (
     <Sheet title={title} subtitle={subtitle} close="Cancel" onClose={onClose}>
-      <label className="relative grid">
-        <span className="sr-only">Search plants</span>
-        <SearchIcon
-          size={20}
-          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-soft"
-        />
-        <input
-          type="search"
-          placeholder="Tulsi, tomato, money plant..."
-          autoComplete="off"
-          enterKeyHint="search"
-          maxLength={100}
-          value={term}
-          onChange={(event) => setTerm(event.target.value)}
-          className="min-h-13 w-full rounded-full bg-cream pr-4 pl-11 text-base font-semibold ring-1 ring-line outline-none placeholder:font-normal placeholder:text-ink-soft/60 focus:ring-2 focus:ring-leaf/60"
-        />
-      </label>
+      <SearchField
+        label="Search plants"
+        placeholder="Tulsi, tomato, money plant..."
+        maxLength={100}
+        value={term}
+        onChange={(event) => setTerm(event.target.value)}
+      />
       {several && (
         <>
           <Chips label="Stage" options={STAGE_LABELS} value={stage} disabled={busy} onChange={setStage} />
@@ -281,7 +272,7 @@ export function PlantPicker({
         recent.length > 0 && (
           <section className="grid gap-2">
             <h4 className="text-lg font-semibold">Recently added</h4>
-            <ul aria-label="Recently added" className="grid gap-2">
+            <ul aria-label="Recently added" className="-mx-1.5 grid gap-0.5">
               {recent.map(row)}
             </ul>
           </section>
@@ -291,7 +282,7 @@ export function PlantPicker({
           {found.isFetching && !found.data && <p role="status">Searching...</p>}
           <ErrorText error={found.error} />
           {found.data && !results.length && <p>Nothing in the catalogue matches "{q}".</p>}
-          <ul aria-label="Plants" className="grid gap-2">
+          <ul aria-label="Plants" className="-mx-1.5 grid gap-0.5">
             {results.map(row)}
           </ul>
           {!several && found.data && online !== q && (
@@ -318,7 +309,7 @@ export function PlantPicker({
                   <>
                     <h4 className="text-lg font-semibold">Found online</h4>
                     <p className="text-sm">Pick the right one. Its care numbers will be estimates you can check.</p>
-                    <ul aria-label="Found online" className="grid gap-2">
+                    <ul aria-label="Found online" className="-mx-1.5 grid gap-0.5">
                       {lookup.data.map(({ common_name, scientific_name, inat_id }) => (
                         <Row
                           key={inat_id}

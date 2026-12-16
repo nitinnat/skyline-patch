@@ -7,7 +7,9 @@ from typing import Literal
 
 from app.farm.catalogue import BEDS, CATALOGUE, GREENHOUSE, HOME, LAND, Item, Plot, Upgrade
 from app.interior.catalogue import FURNITURE, Piece
-from app.models import PotSize, QuestKind, Stage, Sun
+from app.models import Limit, PotSize, QuestKind, Stage, Sun
+from app.projects.catalogue import PROJECTS, Project, StepKind
+from app.projects.progress import Facts, last_run, status
 from app.quests.economy import MAX_FACTOR, SOIL_WET_NUDGE, level_progress
 from app.quests.rules import PlantFacts, PotFacts, QuestDraft, generate_quests
 from app.season import Season, season_on
@@ -32,6 +34,12 @@ WANTED = Counter({ware.key: 1 for ware in WARES}) | Counter(
     fence=12, stepping_stone=14, flower_bed=6, signpost=2, barrel=2, lantern=3, bench=2, trellis_arch=2,
     garden_chair=2, dining_chair=4, kitchen_stool=2,
 )
+# The simulation grows no fruit or flowers, sows nothing and meets no visitors, so the projects that count them are
+# claimed on the day a first spring and summer typically finish them, or the seasonal ones this many days into each run
+# of their season. The others count the pieces bought and the frosty nights sheltered, as the game does.
+CLAIM_DAYS = {"bird_table": 30, "herb_shelf": 45, "pollinator_patch": 100, "first_fruits": 120}
+SEASON_CLAIM_DAY = 45
+COUNTED = {StepKind.pieces_placed, StepKind.frost_nights_sheltered}
 # name: water interval in days, coldest and hottest temperature in F, strongest gust in mph
 PROFILES = {
     "Basil": (2, 50, 95, 30),
@@ -91,6 +99,7 @@ class Day:
     home: int
     put_by: int
     bought: tuple[str, ...]
+    claimed: tuple[str, ...]
     waiting: bool
 
 
@@ -147,6 +156,22 @@ def answer(pot: PotFacts, quest: QuestDraft, pattern: Pattern, today: date) -> P
             return replace(pot, sheltered=False, sheltered_spans=(*pot.sheltered_spans[:-1], (start, today)))
         case QuestKind.look_in:
             return replace(pot, plants=tuple(replace(plant, last_looked_on=today) for plant in pot.plants))
+
+
+def done(project: Project, n: int, today: date, facts: Facts) -> bool:
+    if project.key in CLAIM_DAYS:
+        return n + 1 >= CLAIM_DAYS[project.key]
+    if all(step.kind in COUNTED for step in project.steps):
+        return status(project, facts, today).complete
+    run = last_run(project.season, today, LATITUDE)[0]
+    return today - timedelta(days=n) <= run <= today - timedelta(days=SEASON_CLAIM_DAY)
+
+
+def finished(n: int, today: date, placed: int, sheltered: set[date]) -> list[tuple[str, int | None]]:
+    facts = Facts(LATITUDE, placed=placed, frost_nights=frozenset(sheltered))
+    return [
+        (key, status(project, facts, today).year) for key, project in PROJECTS.items() if done(project, n, today, facts)
+    ]
 
 
 def season_of(ware: Ware) -> Season | None:
@@ -219,6 +244,8 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
     )
     coins = xp = put_by = 0
     played = []
+    sheltered: set[date] = set()
+    claims: set[tuple[str, int | None]] = set()
     for n in range(days):
         today = start + timedelta(days=n)
         window = {day: weather[day] for day in weather if -PAST_DAYS <= (day - today).days <= FORECAST_DAYS}
@@ -227,6 +254,12 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
             if rng.random() < ANSWER_RATE:
                 pots[quest.pot_id] = answer(pots[quest.pot_id], quest, pattern, today)
                 earned += quest.reward_coins
+                if quest.kind is QuestKind.protect and quest.cause is Limit.cold:
+                    sheltered.add(today)
+        placed = sum(WANTED[item.key] - wanted[item.key] for item in CATALOGUE)
+        claimed = [claim for claim in finished(n, today, placed, sheltered) if claim not in claims]
+        claims.update(claimed)
+        earned += sum(PROJECTS[key].purse for key, _ in claimed)
         coins += earned
         xp += earned
         level = level_progress(xp)[0]
@@ -259,6 +292,7 @@ def simulate(pattern: Pattern, seed: int = 1, start: date = START, days: int = D
                 home=sum(upgrade not in goals for upgrade in HOME),
                 put_by=put_by,
                 bought=keys,
+                claimed=tuple(key for key, _ in claimed),
                 waiting=bool(shelf := on_shelf(level, season, wanted)) or for_sale(level, goals, shelf) is not None,
             )
         )

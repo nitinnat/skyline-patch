@@ -7,11 +7,12 @@ import { ChevronIcon, JournalIcon, NoteIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet } from '../components/Sheet'
 import { play } from '../components/sound'
-import { Button, ErrorText, Pill } from '../components/ui'
+import { Button, controlClass, ErrorText, Pill } from '../components/ui'
 import { nextWaterDay } from '../farm/comingUp'
 import { LIGHT_LABELS, plantNames } from '../labels'
 import { reducedMotion } from '../world/motion'
 import type { SeasonNow } from '../world/season'
+import { CareFacts } from './CareFacts'
 import { type Answer, type CareEvents, HarvestCard, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { Feeding } from './Feeding'
 import { History, useWateredToday } from './History'
@@ -84,10 +85,7 @@ export function NoteField({
               value={value}
               onChange={(event) => onChange(event.target.value)}
               placeholder="Yellow lower leaves, new buds..."
-              className={
-                'w-full resize-none rounded-[0.875rem] bg-cream px-3.5 py-3 font-semibold text-ink ring-1 ring-line ' +
-                'outline-none placeholder:font-normal placeholder:text-ink-soft/60 focus:ring-2 focus:ring-leaf/60'
-              }
+              className={`${controlClass} resize-none py-3`}
             />
           </label>
           <Button
@@ -159,6 +157,7 @@ function PotCare({
               <div key={plant.id} className="grid gap-2">
                 <StageSelect potId={pot.id} plant={plant} offer={season && { season: season.season, day }} />
                 <Expected plant={plant} />
+                <CareFacts plant={plant} title={pot.plants.length > 1 ? `About ${plant.name}` : 'About this plant'} />
               </div>
             ))}
           </section>

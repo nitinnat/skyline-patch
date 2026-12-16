@@ -70,6 +70,7 @@ const sheet = (choice: 'live' | 'storm', onCover?: () => void, onChoose: (choice
       today={today}
       now={weatherFor(choice, demoWeatherNow)}
       live={demoWeatherNow}
+      timezone="America/Chicago"
       choice={choice}
       season={seasonOn('2026-04-10', 40)}
       onChoose={onChoose}

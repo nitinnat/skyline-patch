@@ -149,6 +149,13 @@ export interface TodayPlant extends PlantLooks {
   variety: string | null
   stage: Stage
   profile_id: number
+  water_interval_days: number
+  min_temp_f: number
+  max_temp_f: number
+  max_wind_mph: number
+  scientific_name: string | null
+  // The catalogue's growth sources for it, none for a plant the catalogue does not know.
+  sources: string[]
   expected: string | null
   expected_footing: ExpectedFooting | null
   harvest: Harvest | null
@@ -305,6 +312,30 @@ export interface AnswerAllOut extends Paid {
   answered: { quest_id: number; pot_id: number; result: ActionOut }[]
 }
 
+export interface ProjectStep {
+  label: string
+  have: number
+  need: number
+}
+
+// `in_season` is false for a seasonal project between its seasons; `claimed_on` is when its latest run was claimed.
+export interface Project {
+  key: string
+  name: string
+  blurb: string
+  season: Season | null
+  purse: number
+  steps: ProjectStep[]
+  complete: boolean
+  claimed: boolean
+  claimed_on: string | null
+  in_season: boolean
+}
+
+export interface ClaimOut extends Paid {
+  project: Project
+}
+
 export interface GrewPlant {
   plant_id: number
   name: string
@@ -373,6 +404,46 @@ export interface Harvests {
   years: YearHarvests[]
 }
 
+// Everything picked, counted by the plant it came from, less what the kitchen has taken. `unit` agrees with `count`.
+export interface LarderLine {
+  plant_key: string
+  name: string
+  unit: string
+  count: number
+  first_picked: string
+  last_picked: string
+  plant: HarvestedPlant
+}
+
+export interface Larder {
+  shelves: { category: Category; lines: LarderLine[] }[]
+}
+
+// A method of the kitchen's recipe book: what it takes by larder key, how many of it one batch takes, and its source.
+export interface RecipePage {
+  key: string
+  name: string
+  kind: 'dry' | 'pickle' | 'preserve' | 'freeze' | 'infuse' | 'ferment'
+  vessel: 'jar' | 'bottle' | 'crock' | 'bunch'
+  produce: string
+  takes: string[]
+  amount: number
+  source: { title: string; url: string }
+  batches: number
+  first_made: string | null
+}
+
+export interface RecipeBook {
+  methods: RecipePage[]
+}
+
+export interface Batch {
+  id: number
+  method: string
+  plant_key: string
+  made_on: string
+}
+
 // `settled`: every day it rests on was measured and its half of the year is over; `so_far`: that half is not over;
 // `gaps`: the half is over but some of its days were never measured.
 export interface Frost {
@@ -424,6 +495,43 @@ export interface Almanac {
   hottest: AlmanacWeek | null
   coldest: AlmanacWeek | null
   seasons: SeasonRecord[]
+}
+
+// A first flower or harvest against the catalogue: its day range from sowing where the sowing day is known, else
+// its months. `later` is only as sure as the log, which comes on or after the day itself.
+export interface PlantTiming {
+  on: string | null
+  days: number | null
+  books: [number, number] | null
+  months: number[] | null
+  against: 'earlier' | 'within' | 'later' | 'in_season' | 'out_of_season' | null
+}
+
+// `every_days` is the usual gap between watering days, named once the month holds three of them.
+export interface WateringMonth {
+  start: string
+  waterings: number
+  every_days: number | null
+}
+
+// `day` is how many days since sowing a plant that still grows is today.
+export interface PlantCard {
+  plant: HarvestedPlant
+  place: string
+  removed: Removal | null
+  sown_on: string | null
+  day: number | null
+  flowers: PlantTiming
+  harvest: PlantTiming
+  watering: WateringMonth[]
+  harvests: number
+  picked: number | null
+  frosts_sheltered: number
+  sources: string[]
+}
+
+export interface PlantCards {
+  plants: PlantCard[]
 }
 
 export type PostcardKind = 'season' | 'manual' | 'moment'

@@ -181,13 +181,15 @@ def season(months: list[int], today: date) -> tuple[date, date] | None:
     return min((run for run in runs if run[1] >= today), default=None)
 
 
-def by_season(growth: Growth, today: date, south: bool) -> Outlook | None:
-    def shifted(months: list[int] | None) -> list[int] | None:
-        if months is None or not south:
-            return months
-        return [(month + 5) % 12 + 1 for month in months]
+def in_hemisphere(months: list[int] | None, south: bool) -> list[int] | None:
+    """The catalogue's northern months, moved six on for a garden in the south."""
+    if months is None or not south:
+        return months
+    return [(month + 5) % 12 + 1 for month in months]
 
-    flowering, harvesting = shifted(growth.flower_months), shifted(growth.harvest_months)
+
+def by_season(growth: Growth, today: date, south: bool) -> Outlook | None:
+    flowering, harvesting = in_hemisphere(growth.flower_months, south), in_hemisphere(growth.harvest_months, south)
     flowers = season(flowering, today) if flowering else None
     harvest = season(harvesting, today) if harvesting else None
     all_year = harvesting is not None and len(set(harvesting)) == 12
