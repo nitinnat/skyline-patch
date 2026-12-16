@@ -13,7 +13,7 @@ from app.beds.store import Bed, bed_areas, bed_out, live_plantings, load_beds
 from app.catalogue import Entry
 from app.clock import garden_today
 from app.farm.catalogue import ITEMS
-from app.farm.service import decoration_tiles, fits, landscape_plants, load_layout, lock_farm
+from app.farm.service import decoration_tiles, fits, ground_pot_tiles, landscape_plants, load_layout, lock_farm
 from app.garden.footprints import Footprint
 from app.garden.service import lock_pot
 from app.models import Area, AreaKind, Garden, Plant, Pot
@@ -106,7 +106,11 @@ async def fit_bed(session: AsyncSession, garden: Garden, area: Area) -> bool:
     resized = Bed(bed.decoration, bed.pot_id, area)
     if resized.footprint is not None:
         await lock_farm(session, garden)
-        taken = await decoration_tiles(session, garden, bed.decoration.id) | await landscape_plants(session, garden)
+        taken = (
+            await decoration_tiles(session, garden, bed.decoration.id)
+            | await landscape_plants(session, garden)
+            | await ground_pot_tiles(session, garden)
+        )
         x, y, turns = bed.decoration.x, bed.decoration.y, bed.decoration.turns
         if not fits(await load_layout(session, garden), resized.item, x, y, turns, taken):
             raise HTTPException(409, "There is no room for the bed to grow where it stands.")

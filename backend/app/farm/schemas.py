@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, computed_field
 
 from app.beds.schemas import BedOut
 from app.catalogue import get as catalogue_entry
-from app.garden.schemas import Out, PlantLook, Progress
+from app.garden.schemas import Out, PlantCreate, PlantLook, Progress
 from app.greenhouse.schemas import GreenhouseOut
 from app.interior.catalogue import Spot as PieceSpot
 from app.interior.grids import InteriorKey
@@ -242,6 +242,13 @@ class UpgradeIn(BaseModel):
 class UpgradeHomeOut(BaseModel):
     coins: int
     home_level: int
+
+
+class PlantAtIn(BaseModel):
+    x: int = Field(ge=0, le=500)
+    y: int = Field(ge=0, le=500)
+    size: PotSize
+    plant: PlantCreate
 
 
 class PlaceIn(BaseModel):

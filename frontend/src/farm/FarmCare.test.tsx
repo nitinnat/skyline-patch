@@ -1597,6 +1597,39 @@ test('holding a pot outside arranging switches arranging on and says how to move
   off()
 })
 
+test('a right-click or long press on the farm opens the plant picker there, and says when nothing can grow', async () => {
+  const user = renderFarm()
+  await screen.findByRole('navigation', { name: 'Game' })
+
+  act(() => bridge.emit('quick-add', { tile: { x: 3, y: 4 }, x: 200, y: 200, fits: false }))
+  expect(await screen.findByText('Nothing can grow there. Pick free grass or an empty yard square.')).toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Plant here' })).toBeNull()
+
+  act(() => bridge.emit('quick-add', { tile: { x: 12, y: 20 }, x: 200, y: 200, fits: true }))
+  const picker = await screen.findByRole('dialog', { name: 'Plant here' })
+  await user.click(await within(picker).findByRole('button', { name: 'Basil' }))
+
+  expect(await screen.findByText('Basil planted.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+  expect(screen.queryByRole('dialog', { name: 'Plant here' })).toBeNull()
+})
+
+test('a pot moves to another yard from its sheet', async () => {
+  const moved = vi.fn()
+  server.use(
+    http.post('/api/pots/:id/area', async ({ params, request }) => {
+      moved(params.id, await request.json())
+      return HttpResponse.json(demoGarden.areas[0].pots[0])
+    }),
+  )
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.selectOptions(sheet.getByRole('combobox', { name: 'Area' }), 'Balcony')
+
+  await waitFor(() => expect(moved).toHaveBeenCalledExactlyOnceWith(String(BASIL), { area_id: 2 }))
+})
+
 test('an answered quest tells the farm which pot it was for and what care it got', async () => {
   const answered = vi.fn()
   const off = bridge.on('quest-answered', answered)

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.service import fit_bed, keep_bed, keep_bed_pot
 from app.deps import current_garden, get_http, get_now, get_session
+from app.farm.ground import move_to_area, require_ground_move
 from app.farm.service import reconcile_decorations
 from app.garden.deps import get_area, get_plant, get_pot
 from app.garden.footprints import Footprint, place_all
@@ -31,6 +32,7 @@ from app.garden.schemas import (
     PlantingsCreate,
     PotCreate,
     PotOut,
+    PotArea,
     PotPatch,
     ROOM_RULE,
     in_its_room,
@@ -47,7 +49,7 @@ from app.garden.service import (
     remove_pots,
     require_free,
 )
-from app.models import Area, CareLog, Garden, LogAction, Plant, Pot
+from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot
 from app.outside import OPEN_METEO, Lookups, SearchText
 from app.profiles.service import get_or_create_profile
 from app.towns.lookup import PLACEHOLDER, Town, get_towns, nearest_town
@@ -138,6 +140,11 @@ def town(
     return nearest_town(lat, lon, towns)
 
 
+def require_yard(area: Area) -> None:
+    if area.kind is AreaKind.ground:
+        raise HTTPException(409, "Plant on the open ground from the farm itself.")
+
+
 @router.post("/areas", response_model=AreaOut, status_code=201)
 async def create_area(
     body: AreaCreate, garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
@@ -160,11 +167,15 @@ async def update_area(
 ) -> Area:
     footprints = await lock_area(session, area)
     changes = body.changes()
+    if area.kind is AreaKind.ground and changes.keys() - {"name", "sun", "rain_reaches"}:
+        raise HTTPException(422, "The open ground has no size or kind to change.")
     for field, value in changes.items():
         setattr(area, field, value)
     if not in_its_room(area.kind, area.room):
         raise HTTPException(422, ROOM_RULE)
-    inside = all(footprint.inside(area.width_ft, area.depth_ft) for footprint in footprints.values())
+    inside = area.kind is AreaKind.ground or all(
+        footprint.inside(area.width_ft, area.depth_ft) for footprint in footprints.values()
+    )
     if not await fit_bed(session, garden, area) and not inside:
         raise HTTPException(409, "Move or remove the pots outside the new size first.")
     await reconcile_decorations(session, garden)
@@ -199,6 +210,7 @@ async def create_pot(
 ) -> Pot:
     """A pot made with its first plant is one write, so a failure leaves neither behind. The online lookup runs before
     the area lock; the plant's profile is written after it, as batch planting does."""
+    require_yard(area)
     source = await plant_source(body.plant, http, now) if body.plant else None
     taken = await lock_area(session, area)
     pot = Pot(area_id=area.id, created_at=now, plants=[], **body.model_dump(exclude={"plant"}))
@@ -215,6 +227,7 @@ async def create_pot(
 async def update_pot(
     body: PotPatch,
     pot: Pot = Depends(get_pot),
+    garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> Pot:
@@ -229,7 +242,11 @@ async def update_pot(
     moved = changes.get("sheltered", pot.sheltered) != pot.sheltered
     for field, value in changes.items():
         setattr(pot, field, value)
-    require_free(Footprint(pot.x, pot.y, pot.w, pot.h), area, others.values())
+    spot = Footprint(pot.x, pot.y, pot.w, pot.h)
+    if area.kind is AreaKind.ground:
+        await require_ground_move(session, garden, spot, others.values())
+    else:
+        require_free(spot, area, others.values())
     if moved:
         # The watering rules rebuild the days a pot spent inside from these rows: one for each change of the flag.
         action = LogAction.sheltered if pot.sheltered else LogAction.unsheltered
@@ -246,6 +263,7 @@ async def create_plantings(
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> list[Pot]:
+    require_yard(area)
     entries = [catalogue_entry(item.catalogue_key) for item in body.items]
     taken = await lock_area(session, area)
     sizes = [(item.w, item.h) for item in body.items for _ in range(item.count)]
@@ -271,6 +289,18 @@ async def create_plantings(
     await commit_pot(session)
     logger.info("[plantings] area=%s pots=%s", area.id, [(pot.id, pot.x, pot.y, pot.w, pot.h) for pot in pots])
     return pots
+
+
+@router.post("/pots/{pot_id}/area", response_model=PotOut)
+async def change_pot_area(
+    body: PotArea,
+    pot: Pot = Depends(get_pot),
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+) -> Pot:
+    await move_to_area(session, garden, pot, body.area_id)
+    await commit_pot(session)
+    return pot
 
 
 @router.delete("/pots/{pot_id}", status_code=204)
