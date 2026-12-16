@@ -39,7 +39,9 @@ import { FARM_BUDGET } from './budget'
 import {
   cellIn,
   fitsYard,
+  groundYard,
   homeOf,
+  plantable,
   potRect,
   type Rect,
   rectFrom,
@@ -914,6 +916,10 @@ export class FarmScene3D implements Surface {
     return hit && { x: Math.floor(hit.x), y: Math.floor(hit.z) }
   }
 
+  plantable(tile: Point) {
+    return plantable(this.farm, this.walker.tile, tile, this.footing)
+  }
+
   buildingUnder(clientX: number, clientY: number) {
     return this.stage.pick(clientX, clientY, this.buildings) !== null
   }
@@ -1509,7 +1515,7 @@ export class FarmScene3D implements Surface {
   private liftPot(potId: number, clientX: number, clientY: number) {
     const pot = this.farm.pots.find(({ id }) => id === potId)
     const model = this.models.get(potId)
-    const yard = pot && yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y })
+    const yard = pot && (yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y }) ?? groundYard(this.farm))
     const point = this.floorPoint(clientX, clientY)
     if (!pot || !model || !yard || !point) return false
     this.settling.delete(potId)
@@ -1958,7 +1964,7 @@ export class FarmScene3D implements Surface {
     if (lifted) {
       const pot = this.farm.pots.find(({ id }) => id === lifted.potId)
       const model = this.models.get(lifted.potId)
-      const yard = pot && yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y })
+      const yard = pot && (yardAt(this.farm, { x: pot.tile_x, y: pot.tile_y }) ?? groundYard(this.farm))
       const before = lifted.yard
       const same =
         pot && yard && sameBox(yard, before) && yard.area_id === before.area_id && sameBox(potRect(yard, pot), lifted.start)

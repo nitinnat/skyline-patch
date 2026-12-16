@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import { invalidateGarden, invalidateHistory } from '../api/queries'
+import { invalidateGarden, invalidateHistory, useFarm, useToday } from '../api/queries'
 import type { Quest, Stage, TodayPlant, TodayPot } from '../api/types'
 import { ShelterIcon, StageIcon } from '../components/icons'
-import { ErrorText, Segmented, Toggle } from '../components/ui'
+import { ErrorText, Segmented, Select, Toggle } from '../components/ui'
 import { milestones } from '../farm/milestones'
 import { STAGE_LABELS } from '../labels'
 import { type Offer, StageOffer } from './StageOffer'
@@ -72,5 +72,30 @@ export function ShelterSwitch({ pot, quests, bed = false }: { pot: TodayPot; que
       />
       <ErrorText error={shelter.error} />
     </>
+  )
+}
+
+const OUTDOORS = ['balcony', 'bed', 'ground']
+
+// Which yard, or the open ground, a pot belongs to outdoors: moving it takes the first free squares of that yard, or
+// the free grass nearest where it stood. A vegetable bed and pots indoors stay where they are.
+export function AreaSelect({ pot }: { pot: TodayPot }) {
+  const areas = useToday().data?.areas ?? []
+  const beds = useFarm().data?.beds.map(({ area_id }) => area_id) ?? []
+  const move = usePotChange(pot.id, (areaId: string) => api.movePotTo(pot.id, Number(areaId)))
+  const outdoor = areas.filter(({ id, kind }) => OUTDOORS.includes(kind) && !beds.includes(id))
+  const home = outdoor.find(({ pots }) => pots.some(({ id }) => id === pot.id))
+  if (!home || outdoor.length < 2) return null
+  return (
+    <div className="grid gap-1.5">
+      <Select
+        label="Area"
+        value={move.isPending ? move.variables : String(home.id)}
+        options={Object.fromEntries(outdoor.map(({ id, name }) => [String(id), name]))}
+        disabled={move.isPending}
+        onChange={move.mutate}
+      />
+      <ErrorText error={move.error} />
+    </div>
   )
 }
