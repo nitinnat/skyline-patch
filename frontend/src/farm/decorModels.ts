@@ -55,21 +55,24 @@ export const DECOR = [
   'pergola',
   'fountain',
   'gazebo',
+  'porch_swing',
+  'hammock_stand',
 ] as const
 export const LANDMARKS = ['harvest_cairn', 'herb_drying_frame', 'skep_plinth', 'perch_post', 'keepers_lamp', 'milestone'] as const
 export const PAVILION = ['pavilion_1', 'pavilion_2', 'pavilion_3', 'pavilion_4'] as const
 // The farm's working pieces, authored with no code-built piece of their own, as the landmarks are.
 export const WORKING = ['beehive'] as const
 
-// A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the `Sway` of leaves
-// and flowers that move in the wind, the `Ember` of a fire that brightens as the evening comes, each part named from
-// `Flame`, a tongue of that fire licking about its own foot, each part named from `Hang`, a chime or feeder that
-// swings whole from the middle of the top of its bounds, where its hook must be, each named from `Rock`, a hammock that
-// rocks to and fro about the middle of its top, and each named from `Scatter`, a loose leaf that lifts about its own foot
-// when walked through. Glass named from `Light` is lamp glass bright enough to throw a pool of light round the piece at
-// night, and glass named from `Lamp` or `Light` with the number of a hanging part swings with it. `Water` is a pond's
-// surface, `Throat` a frog's throat that puffs when it croaks, and `Dial` the gnomon's shadow, a unit long towards +z
-// from its foot, which the sun turns and stretches. Every geometry is shared by every placed copy and kept for the page.
+// A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the leaves and flowers
+// that bend in the wind, each part named from `Sway` about its own foot, so a spray high on a tall piece stays on it,
+// the `Ember` of a fire that brightens as the evening comes, each part named from `Flame`, a tongue of that fire
+// licking about its own foot, each part named from `Hang`, a chime or feeder that swings whole from the middle of the
+// top of its bounds, where its hook must be, each named from `Rock`, a hammock or swing seat that rocks to and fro about
+// the middle of its top, and each named from `Scatter`, a loose leaf that lifts about its own foot when walked through.
+// Glass named from `Light` is lamp glass bright enough to throw a pool of light round the piece at night, and glass
+// named from `Lamp` or `Light` with the number of a hanging part swings with it. `Water` is a pond's surface, `Throat`
+// a frog's throat that puffs when it croaks, and `Dial` the gnomon's shadow, a unit long towards +z from its foot,
+// which the sun turns and stretches. Every geometry is shared by every placed copy and kept for the page.
 const pieces = partsLoader<string>('models/decor', 'decorModels')
 const living = new Map<string, Baked>()
 
@@ -123,7 +126,7 @@ function middleOf(source: THREE.BufferGeometry, rise: number) {
 }
 
 // The authored piece `key` as the living decorations draw it, or undefined while it has none. Leaves and flowers bend
-// about the foot of their layer, a hanging part swings from the middle of its top, and a loose leaf lifts from its own
+// about the foot of their part, a hanging part swings from the middle of its top, and a loose leaf lifts from its own
 // foot. A piece with a fire or a `Light` casts a pool of light round it at night.
 export function authoredLiving(key: string): Baked | undefined {
   const parts = pieces.parts(key)
@@ -131,12 +134,12 @@ export function authoredLiving(key: string): Baked | undefined {
   if (!parts || !body) return undefined
   let found = living.get(key)
   if (!found) {
-    const footed = (name: string, code: number) => {
-      const source = parts.get(name)
-      if (!source) return []
-      const foot = boxOf(source).min.y
-      return [layer(source, code, (x, z) => [x, foot, z])]
-    }
+    const footed = (prefix: string, code: number) =>
+      [...parts].flatMap(([name, source]) => {
+        if (!name.startsWith(prefix)) return []
+        const foot = boxOf(source).min.y
+        return [layer(source, code, (x, z) => [x, foot, z])]
+      })
     const merged = (list: THREE.BufferGeometry[]) => (list.length > 1 ? mergeGeometries(list) : list[0])
     const joined = (list: THREE.BufferGeometry[]) => (list.length ? keep(merged(list)) : null)
     const whole = (prefix: string, code: number, rise: number) =>

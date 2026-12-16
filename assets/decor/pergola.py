@@ -6,8 +6,8 @@ from kit import IRON, Piece, lit, mix, rgb, species
 
 # A cedar pergola on four posts set on stone pads, each post braced to the beams that run along x, rafters with
 # curved ends laid across them and slim battens on top. Two climbing roses twine up opposite posts and ramble over
-# the top, trailing strands down between the rafters. Their leaves stay still: `Sway` bends about its layer's foot on
-# the ground, which would throw leaves this high off the frame.
+# the top, trailing strands down between the rafters. Their leaves and flowers sway in small sprays, each its own
+# `Sway` part that bends about its own foot, so leaves high on the frame stay on it.
 WOOD = rgb(0xa2734a)
 LIGHT = rgb(0xb08356)
 STONE = rgb(0xa39a88)
@@ -47,36 +47,49 @@ for x in (-.9, .9):
         pergola.nail((x, HEIGHT + .3, z + .05 * (1 if z > 0 else -1)), (0, 0, 1 if z > 0 else -1), .01, IRON)
 
 
-def leaf(at, spread=.5):
+sprays = 0
+
+
+def leaf(at, spray, spread=.5):
     a = pick.uniform(0, tau)
-    pergola.leaf(at, Vector((cos(a) * spread, pick.uniform(-.2, .6), sin(a) * spread)), pick.uniform(.085, .12), *LEAF,
+    pergola.leaf(at, Vector((cos(a) * spread, pick.uniform(-.2, .6), sin(a) * spread)), pick.uniform(.085, .12), *LEAF, part=spray,
                  outline=species.CHERRY, spokes=3, rings=1, width=.9, droop=.25)
 
 
-def rose(at):
+def rose(at, spray):
     petal = ROSES[pick.random() < .35]
     facing = Vector((pick.uniform(-.4, .4), 1, pick.uniform(-.4, .4)))
     size = pick.uniform(.03, .042)
-    pergola.blob(at, (size, size * .75, size), lit(petal[0], .95), sides=6, rings=2, lumps=.2)
-    pergola.flower(at + Vector((0, size * .5, 0)), facing, size * 1.4, petal, HEART, petals=6, cup=.35, detail=1)
+    pergola.blob(at, (size, size * .75, size), lit(petal[0], .95), sides=6, rings=2, lumps=.2, part=spray)
+    pergola.flower(at + Vector((0, size * .5, 0)), facing, size * 1.4, petal, HEART, part=spray, petals=6, cup=.35, detail=1)
 
 
-# A rose's cane through `points`, with leaves along it and flowers here and there.
+# A rose's cane through `points`, with leaves along it and flowers here and there, in a spray to every stretch of cane
+# about as long as the rafters are apart.
 def climber(points, leaves, roses):
+    global sprays
     points = [Vector(p) for p in points]
     pergola.tube(points, [.013] + [.011] * (len(points) - 2) + [.006], STEM, sides=4, flat=Vector((1, 0, 0)) if abs(points[1].x - points[0].x) < .2
                  else Vector((0, 0, 1)))
     along = []
     for a, b in zip(points, points[1:]):
         along += [a.lerp(b, t / 4) for t in range(4)]
+    first = sprays
+    sprays += (len(along) + 5) // 6
+
+    def spray(i):
+        return f"Sway{first + i // 6 + 1}"
+
     for k in range(leaves):
-        at = along[int(k * len(along) / leaves)] + Vector((pick.uniform(-.03, .03), 0, pick.uniform(-.03, .03)))
-        leaf(at)
+        i = int(k * len(along) / leaves)
+        at = along[i] + Vector((pick.uniform(-.03, .03), 0, pick.uniform(-.03, .03)))
+        leaf(at, spray(i))
         if k % 3 == 0:
             size = pick.uniform(.06, .1)
             pergola.blob(at + Vector((0, .02, 0)), (size, size * .6, size), mix(LEAF[0], LEAF[1], pick.uniform(0, .4)), sides=6, rings=2, lumps=.3)
     for k in range(roses):
-        rose(along[int((k + .5) * len(along) / roses)] + Vector((pick.uniform(-.04, .04), .01, pick.uniform(-.04, .04))))
+        i = int((k + .5) * len(along) / roses)
+        rose(along[i] + Vector((pick.uniform(-.04, .04), .01, pick.uniform(-.04, .04))), spray(i))
 
 
 def spiral(x, z, turns):

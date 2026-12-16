@@ -6,6 +6,7 @@ import { modelThumb } from '../components/plantThumbs'
 import { cottage } from '../farm/cottage'
 import { decoration, loadDecorModels } from '../farm/decorModels'
 import { disposeOwned, Glow } from '../farm/farmModels'
+import { loadGroundsModels } from '../farm/groundsModels'
 import { greenhouseLamps, greenhouseModel } from '../greenhouse/exterior'
 import { isAnimated, LivingDecorations } from '../farm/living'
 import { pieceModel } from './furnitureModels'
@@ -13,9 +14,9 @@ import type { ThumbKind } from './PieceThumb'
 import { loadFurnitureModels, pieceParts } from './roomModels'
 import { createFinishes } from './shell'
 
-// The Shop's cards picture its authored pieces, indoors and out, and the crops its beds are sown with, so they are
-// drawn once those have loaded or could not be.
-await Promise.all([loadDecorModels(), loadFurnitureModels(), showcaseReady()])
+// The Shop's cards picture its authored pieces, indoors and out, and the beds' frames and the crops they are sown with,
+// so they are drawn once those have loaded or could not be.
+await Promise.all([loadDecorModels(), loadFurnitureModels(), loadGroundsModels(), showcaseReady()])
 
 const finishes = createFinishes()
 const glows = {
