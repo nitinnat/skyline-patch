@@ -18,6 +18,7 @@ import type { SeasonNow } from '../world/season'
 import { letGo } from '../world/shared'
 import { FrostCovers } from './frostCover'
 import { bedOfPot, type CropSpot, type CropSpotOf, cropSpots } from './layout'
+import { pose, poseOf, type StressPose } from './stressPose'
 
 await MeshoptSimplifier.ready
 
@@ -376,13 +377,15 @@ function trialStake(geometry: THREE.BufferGeometry, { w, h }: Size) {
   return stake
 }
 
-type BedCrop = PlantInput & { id: number; stage: Stage; deciduous: boolean }
+type BedCrop = PlantInput & { id: number; stage: Stage; deciduous: boolean; pose?: StressPose | null }
 
-// A trial bed's trials that are up, as plants at the stage the garden's weather has grown them to. Their ids are kept
-// apart from the garden's plants', which are never negative.
+// A trial bed's trials that are up, as plants at the stage the garden's weather has grown them to, posed for today's
+// stress if its weather is past their limits. Their ids are kept apart from the garden's plants', which are never negative.
 export const trialCrops = (bed: FarmBed): { planting: CropSpotOf; plant: BedCrop }[] =>
-  (bed.trial?.plantings ?? []).flatMap(({ id, x, y, w, h, count, stage, catalogue_key, model, form, look }) =>
-    stage === null ? [] : [{ planting: { plant_id: -id, x, y, w, h, count }, plant: { id: -id, stage, deciduous: false, catalogue_key, model, form, look } }],
+  (bed.trial?.plantings ?? []).flatMap(({ id, x, y, w, h, count, stage, stressed, catalogue_key, model, form, look }) =>
+    stage === null
+      ? []
+      : [{ planting: { plant_id: -id, x, y, w, h, count }, plant: { id: -id, stage, deciduous: false, catalogue_key, model, form, look, pose: poseOf(stressed) } }],
   )
 
 // The farm's vegetable beds, each the model of its pot: frame, soil and lattice, and every planting as rows of its crop
@@ -490,11 +493,12 @@ export class BedModels {
   }
 
   private crop(plant: BedCrop, foliage: ReturnType<typeof foliageFor>, share: number) {
-    const key = JSON.stringify([plant.model, plant.form, plant.look, plant.stage, foliage, share, plantModelFile(plant, plant.stage, foliage)])
+    const key = JSON.stringify([plant.model, plant.form, plant.look, plant.stage, foliage, share, plantModelFile(plant, plant.stage, foliage), plant.pose])
     this.usedCrops.add(key)
     let crop = this.crops.get(key)
     if (!crop) {
       crop = buildCrop(plant, plant.stage, foliage, share)
+      if (plant.pose) pose(crop.parts.values(), plant.pose)
       this.crops.set(key, crop)
     }
     return crop
