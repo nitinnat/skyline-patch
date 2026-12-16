@@ -1,4 +1,5 @@
-import { DIETS, type HostSpot } from './hosts'
+import { DIETS, FOODS, type HostSpot } from './hosts'
+import { migrates } from './migration'
 import type { Season } from './season'
 
 export type Body = 'butterfly' | 'bee' | 'bird' | 'moth' | 'mammal' | 'amphibian'
@@ -42,6 +43,12 @@ export interface Visitor {
   // The only months it is out, within its seasons.
   months?: number[]
   haunts?: Haunt[]
+  // Birds that feed hovering at flowers.
+  hovers?: boolean
+  // Birds that keep up off the ground, on posts and in fruiting shrubs.
+  aloft?: boolean
+  // Birds that only ever fly over, high up.
+  overhead?: boolean
   // Where its habits here come from.
   source?: string
 }
@@ -429,6 +436,61 @@ export const VISITORS: Visitor[] = [
     rain: true,
     source: 'https://animaldiversity.org/accounts/Lithobates_clamitans/',
   },
+  // The migrants, here only while their wave passes over his latitude; `migration.ts` has their windows and sources.
+  {
+    key: 'ruby_throated_hummingbird',
+    name: 'Ruby-throated hummingbird',
+    body: 'bird',
+    seasons: WARM,
+    lure: 'blooms',
+    rarity: 0.8,
+    size: 0.55,
+    hovers: true,
+    source: 'https://www.audubon.org/field-guide/bird/ruby-throated-hummingbird',
+  },
+  {
+    key: 'yellow_rumped_warbler',
+    name: 'Yellow-rumped warbler',
+    body: 'bird',
+    seasons: ['spring', 'autumn'],
+    lure: null,
+    rarity: 1,
+    size: 0.8,
+    aloft: true,
+    source: 'https://www.audubon.org/field-guide/bird/yellow-rumped-warbler',
+  },
+  {
+    key: 'white_throated_sparrow',
+    name: 'White-throated sparrow',
+    body: 'bird',
+    seasons: ['spring', 'autumn'],
+    lure: 'cover',
+    rarity: 1,
+    size: 0.92,
+    source: 'https://www.audubon.org/field-guide/bird/white-throated-sparrow',
+  },
+  {
+    key: 'cedar_waxwing',
+    name: 'Cedar waxwing',
+    body: 'bird',
+    seasons: WARM,
+    lure: null,
+    rarity: 0.8,
+    size: 0.95,
+    aloft: true,
+    source: 'https://www.audubon.org/field-guide/bird/cedar-waxwing',
+  },
+  {
+    key: 'canada_goose',
+    name: 'Canada goose',
+    body: 'bird',
+    seasons: ['winter', 'spring', 'autumn'],
+    lure: null,
+    rarity: 1,
+    size: 1,
+    overhead: true,
+    source: 'https://www.audubon.org/field-guide/bird/canada-goose',
+  },
 ]
 
 // Where creatures go and what is on the farm to draw them. `blooms` are his own flowering pots and flower beds; the
@@ -465,6 +527,8 @@ export interface Sky {
   cold: boolean
   season: Season
   month: number
+  // How strongly each migrant is passing over the farm today, by key; one not named is not.
+  waves?: Partial<Record<string, number>>
 }
 
 const LURED: Record<Lure, Exclude<keyof Habitat, 'hosts'>> = {
@@ -503,6 +567,19 @@ export function hosted({ key }: Visitor, habitat: Habitat) {
 export const hostSpots = ({ key }: Visitor, habitat: Habitat) =>
   (DIETS[key]?.hosts ?? []).flatMap(({ genus }) => habitat.hosts.get(genus) ?? [])
 
+// The pots holding a fruit a migrant feeds on, kept for each habitat so a bird choosing its next pot allocates nothing.
+const feeding = new WeakMap<Habitat, Map<string, HostSpot[]>>()
+export function foodSpots({ key }: Visitor, habitat: Habitat) {
+  let kept = feeding.get(habitat)
+  if (!kept) feeding.set(habitat, (kept = new Map()))
+  let spots = kept.get(key)
+  if (!spots) kept.set(key, (spots = (FOODS[key]?.hosts ?? []).flatMap(({ genus }) => habitat.hosts.get(genus) ?? [])))
+  return spots
+}
+
+// How strongly a visitor is about today: a migrant by its wave over the farm, any other fully.
+export const passing = ({ key }: Visitor, sky: Sky) => (migrates(key) ? (sky.waves?.[key] ?? 0) : 1)
+
 // From this much dark on, the day birds have gone to roost and the night birds are out; from DUSK on, the animals of
 // the evening.
 export const NIGHT = 0.5
@@ -514,12 +591,13 @@ export const insect = (body: Body) => body === 'butterfly' || body === 'bee' || 
 
 const awake = ({ night, dusk }: Visitor, dark: number) => (dusk ? dark >= DUSK : !!night === dark >= NIGHT)
 
-// A visitor may come in its seasons and months, in weather it accepts and cold it can be out in, once what draws it,
-// or a piece it seeks out this month, is on the farm. Birds and animals come in their own hours; whether it is the hour for insects is the census's to say. A plant
+// A visitor may come in its seasons and months, or a migrant while its wave passes over, in weather it accepts and cold
+// it can be out in, once what draws it, or a piece it seeks out this month, is on the farm. Birds and animals come in their own hours; whether it is the hour for insects is the census's to say. A plant
 // its caterpillars eat draws it as a lure does.
 export const welcome = (visitor: Visitor, habitat: Habitat, sky: Sky) =>
-  visitor.seasons.includes(sky.season) &&
-  (!visitor.months || visitor.months.includes(sky.month)) &&
+  (migrates(visitor.key)
+    ? passing(visitor, sky) > 0
+    : visitor.seasons.includes(sky.season) && (!visitor.months || visitor.months.includes(sky.month))) &&
   (sky.wet < 0.05 || !!visitor.rain) &&
   (!sky.cold || visitor.body === 'bird' || visitor.body === 'mammal' || !!visitor.hardy) &&
   (insect(visitor.body) || awake(visitor, sky.dark)) &&
@@ -564,13 +642,18 @@ const ANYWHERE: Record<Body, string> = {
 }
 
 // "Near a light": where a visitor is to be found.
-export const whereOf = ({ lure, body }: Visitor) => (lure ? WHERE[lure] : ANYWHERE[body])
+export const whereOf = ({ lure, body, aloft, overhead }: Visitor) =>
+  overhead ? 'flying high overhead' : lure ? WHERE[lure] : aloft ? 'up on posts and fruiting shrubs' : ANYWHERE[body]
 
 // "Summer nights, near a light": when and where to look for a visitor not yet in the guide.
 export function hint(visitor: Visitor) {
   const { seasons, rain } = visitor
   const time = visitor.dusk ? 'evenings' : nocturnal(visitor) ? 'nights' : 'days'
-  const when = seasons.length === 4 ? `Any ${time.slice(0, -1)} of the year` : `${RUN[seasons.join()] ?? capital(seasons[0])} ${time}`
+  const when = migrates(visitor.key)
+    ? 'Passing through in spring and autumn'
+    : seasons.length === 4
+      ? `Any ${time.slice(0, -1)} of the year`
+      : `${RUN[seasons.join()] ?? capital(seasons[0])} ${time}`
   return `${when}, ${whereOf(visitor)}${rain ? ', rain or shine' : ''}`
 }
 
@@ -620,7 +703,16 @@ function through(months: number[]) {
 
 // What drew a visitor in, for its page in the guide, and the pieces it seeks out and when: "Forages on your open grass.
 // Nests in your nest box, April to July."
-export function drewIt({ lure, body, night, haunts = [] }: Visitor) {
-  const drew = lure ? DREW[lure] : night && body === 'bird' ? 'Hunts over your open grass after dark.' : WANDERED[body]
-  return [drew, ...haunts.map(({ lure, months }) => `${HAUNTED[lure]}, ${through(months)}.`)].join(' ')
+export function drewIt({ key, lure, body, night, aloft, overhead, haunts = [] }: Visitor) {
+  const drew = overhead
+    ? 'Flew over in a high V.'
+    : lure
+      ? DREW[lure]
+      : aloft
+        ? 'Perched up off your ground.'
+        : night && body === 'bird'
+          ? 'Hunts over your open grass after dark.'
+          : WANDERED[body]
+  const food = FOODS[key]
+  return [drew, ...(food ? [`Feeds on ${food.eats}.`] : []), ...haunts.map(({ lure, months }) => `${HAUNTED[lure]}, ${through(months)}.`)].join(' ')
 }

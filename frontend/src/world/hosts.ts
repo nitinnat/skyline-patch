@@ -85,6 +85,30 @@ export const DIETS: Partial<Record<string, Diet>> = {
   rosy_maple_moth: { eats: 'maples', hosts: [{ genus: 'Acer', source: UMASS_ROSY_MAPLE }] },
 }
 
+const AUDUBON_WAXWING = 'https://www.audubon.org/field-guide/bird/cedar-waxwing'
+const AUDUBON_YELLOW_RUMP = 'https://www.audubon.org/field-guide/bird/yellow-rumped-warbler'
+
+// The fruit a migrant feeds on in his pots, by genus: waxwings on juniper, dogwood and cherries, and yellow-rumped
+// warblers on bayberry, wax myrtle and juniper berries (bayberry and wax myrtle are filed under Myrica or Morella).
+export const FOODS: Partial<Record<string, Diet>> = {
+  cedar_waxwing: {
+    eats: 'juniper, dogwood and cherry fruit',
+    hosts: [
+      { genus: 'Juniperus', source: AUDUBON_WAXWING },
+      { genus: 'Cornus', source: AUDUBON_WAXWING },
+      { genus: 'Prunus', source: AUDUBON_WAXWING },
+    ],
+  },
+  yellow_rumped_warbler: {
+    eats: 'bayberry, wax myrtle and juniper berries',
+    hosts: [
+      { genus: 'Myrica', source: AUDUBON_YELLOW_RUMP },
+      { genus: 'Morella', source: AUDUBON_YELLOW_RUMP },
+      { genus: 'Juniperus', source: AUDUBON_YELLOW_RUMP },
+    ],
+  },
+}
+
 // A pot where caterpillars of some visitor could feed, and the plant there.
 export interface HostSpot extends Spot {
   plant: string

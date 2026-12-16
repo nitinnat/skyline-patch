@@ -32,7 +32,7 @@ import { onPlantModel } from '../world/plantModels'
 import { type Flourish, playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
-import { monthOf, type SeasonNow } from '../world/season'
+import { farmDay, monthOf, type SeasonNow } from '../world/season'
 import { letGo } from '../world/shared'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { CLEAR, windEast } from '../world/weatherModel'
@@ -356,6 +356,8 @@ export class FarmScene3D implements Surface {
     private readonly canvas: HTMLCanvasElement,
     farm: FarmOut,
     private readonly season: SeasonNow,
+    // The garden's latitude and today's date there, for the migrants passing over; none in the tests' scenes.
+    private readonly passage?: { latitude: number; day: string },
   ) {
     this.look = worldLook(season.mix)
     this.sky = createSky(lightTone(season.mix))
@@ -630,7 +632,7 @@ export class FarmScene3D implements Surface {
   setWeather(now: WeatherNow) {
     this.weatherNow = now
     this.weather?.set(now)
-    this.life?.feel(now.temperature_f, now.dry_days)
+    this.life?.feel(now.temperature_f, now.dry_days, now.yesterday_wind_deg)
   }
 
   setGround(ground: Ground) {
@@ -1154,12 +1156,12 @@ export class FarmScene3D implements Surface {
   private placeVisitor() {
     const meeting = this.meeting
     if (!meeting) return
-    const c = this.life?.creatures[meeting.slot]
-    if (!c || this.time > meeting.until) {
+    if (!this.life || this.time > meeting.until) {
       this.meeting = null
       return
     }
-    if (c.shown > 0) bridge.emit('visitor-at', this.toClient(creatureAt.set(c.x, c.y + 0.3, c.z)))
+    const at = this.life.where(meeting.slot)
+    if (at) bridge.emit('visitor-at', this.toClient(creatureAt.set(at.x, at.y + 0.3, at.z)))
   }
 
   // Where each plot's tag sits on screen, above the stake of one for sale or over the middle of one he owns, told to
@@ -2139,6 +2141,7 @@ export class FarmScene3D implements Surface {
       winter: this.season.mix.winter > 0.5,
       season: this.season.season,
       month: monthOf(this.season),
+      ...this.passage,
       hero: this.walker.body.position,
       sound: (name) => sfx.play(name),
       meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),
@@ -2146,7 +2149,7 @@ export class FarmScene3D implements Surface {
       laid: ({ key }, { plant, plantId }) => bridge.emit('visitor-laid', { key, plant, plantId }),
       sight: sightOf(this.stage.camera),
     })
-    this.life.feel(this.weatherNow?.temperature_f ?? null, this.weatherNow?.dry_days ?? null)
+    this.life.feel(this.weatherNow?.temperature_f ?? null, this.weatherNow?.dry_days ?? null, this.weatherNow?.yesterday_wind_deg ?? null)
     this.bees?.dispose()
     this.bees = addHiveBees(
       scene,
@@ -2347,7 +2350,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
   const { canvas } = theatre
   canvas.style.cursor = 'grab'
   const stage = theatre.stage(where, { tone: lightTone(season.mix) })
-  const scene = new FarmScene3D(stage, canvas, farm, season)
+  const scene = new FarmScene3D(stage, canvas, farm, season, { latitude: where.latitude, day: farmDay(where.timezone) })
   const input = createInput(scene, editing)
   scene.onLost = input.lost
   if (editing) scene.setEditMode(true)

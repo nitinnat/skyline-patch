@@ -257,6 +257,8 @@ export interface WeatherNow {
   is_day: boolean | null
   observed_at: string | null
   dry_days: number | null
+  // Yesterday's dominant wind direction, in degrees it blew from.
+  yesterday_wind_deg: number | null
 }
 
 export type Limit = 'cold' | 'heat' | 'wind'

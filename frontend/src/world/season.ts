@@ -52,6 +52,16 @@ export function previewSeason(search = window.location.search) {
   return isSeason(forced) ? forced : null
 }
 
+// The day each previewed season shows, from the middle of its months as the northern year counts them.
+const MIDDLE: Record<Season, string> = { spring: '04-15', summer: '07-15', autumn: '10-15', winter: '01-15' }
+
+// The calendar day the farm lives, YYYY-MM-DD: today at the garden, or in a season preview the middle of that season.
+export function farmDay(timeZone: string, now = new Date(), search = window.location.search) {
+  const forced = previewSeason(search)
+  const day = gardenDay(timeZone, now)
+  return forced ? `${day.slice(0, 4)}-${MIDDLE[forced]}` : day
+}
+
 // A typical afternoon in each season, in °F, for the preview's weather.
 export const PREVIEW_TEMPERATURE: Record<Season, number> = { spring: 64, summer: 84, autumn: 58, winter: 30 }
 

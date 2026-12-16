@@ -12,7 +12,7 @@ from app.models import Garden
 from app.outside import OPEN_METEO, Lookups
 from app.weather.client import fetch_timezone
 from app.weather.conditions import Condition, condition_for
-from app.weather.service import current_weather, dry_days
+from app.weather.service import current_weather, dry_days, yesterday_wind
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -29,6 +29,7 @@ class WeatherNow(BaseModel):
     is_day: bool | None = None
     observed_at: datetime | None = None
     dry_days: int | None = None
+    yesterday_wind_deg: float | None = None
 
 
 class TimezoneOut(BaseModel):
@@ -44,8 +45,9 @@ async def weather_now(
 ) -> WeatherNow:
     current = await current_weather(garden, now, http)
     dry = await dry_days(session, garden, now)
+    wind = await yesterday_wind(session, garden, now)
     if current is None:
-        return WeatherNow(condition=Condition.unknown, dry_days=dry)
+        return WeatherNow(condition=Condition.unknown, dry_days=dry, yesterday_wind_deg=wind)
     return WeatherNow(
         condition=condition_for(current.weather_code),
         temperature_f=current.temperature_2m,
@@ -56,6 +58,7 @@ async def weather_now(
         is_day=current.is_day,
         observed_at=current.time,
         dry_days=dry,
+        yesterday_wind_deg=wind,
     )
 
 

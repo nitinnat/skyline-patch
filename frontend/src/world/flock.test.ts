@@ -3,6 +3,7 @@ import { createMeetings } from './behaviour'
 import { ACTS, census, chilly, type Creature, createFlock, FLEE, type Habitat, type Heard, MEET, REST, type Sky, type Spot, STAY, type WildAct } from './flock'
 import { hostsOf } from './hosts'
 import { rng } from './plants/kit'
+import { migrates } from './migration'
 import { VISITORS } from './visitors'
 
 const grid = (y: number, from: number, to: number, step: number) =>
@@ -466,4 +467,53 @@ test('birds sing only when the real hour and season hold, and then from a perch'
   expect(dawn.length).toBeGreaterThan(0)
   expect(dawn.every((one) => one.endsWith('perched'))).toBe(true)
   expect(sung(5)).toEqual([])
+})
+
+const SPRING_WAVE: Sky = { ...DAY, season: 'spring', month: 4 }
+const passingNow = (key: string, strength = 1.5): Sky => ({ ...SPRING_WAVE, waves: { [key]: strength } })
+
+// Steps a flock a frame at a time for `seconds`, telling `look` every creature out at every frame.
+function watch(flock: ReturnType<typeof createFlock>, seconds: number, sky: Sky, look: (c: Creature) => void) {
+  const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
+  for (let t = 0; t < seconds; t += 1 / 30) {
+    flock.step(1 / 30, sky, FAR, heard)
+    for (const c of flock.all) if (c.mode !== 'away') look(c)
+  }
+}
+
+test('a hummingbird in its wave hovers at a flower in bloom, just above it, and never lands', () => {
+  const flock = createFlock(habitat, rng(3))
+  let hovered = 0
+  watch(flock, 1500, passingNow('ruby_throated_hummingbird'), (c) => {
+    if (VISITORS[c.visitor].key !== 'ruby_throated_hummingbird') return
+    expect(['flying', 'hover', 'leaving']).toContain(c.mode)
+    if (c.mode !== 'hover') return
+    hovered++
+    const bloom = habitat.blooms.find((spot) => Math.hypot(spot.x - c.x, spot.z - c.z) < 0.15)
+    expect(bloom).toBeDefined()
+    expect(c.y - (bloom?.y ?? 0)).toBeGreaterThan(0.08)
+  })
+  expect(hovered).toBeGreaterThan(0)
+})
+
+test('waxwings perch at the pots whose fruit they eat, and keep to the posts without them', () => {
+  const juniper = hostsOf([{ id: 4, name: 'Eastern red cedar', scientific_name: 'Juniperus virginiana', stage: 'growing', at: { x: 3, y: 0.7, z: 9 } }])
+  const tops = new Set<string>()
+  watch(createFlock({ ...habitat, hosts: juniper }, rng(4)), 1500, passingNow('cedar_waxwing'), (c) => {
+    if (VISITORS[c.visitor].key === 'cedar_waxwing' && c.mode === 'perched') tops.add(`${c.x.toFixed(2)},${c.z.toFixed(2)}`)
+  })
+  expect([...tops]).toEqual(['3.00,9.00'])
+  let posted = 0
+  watch(createFlock(habitat, rng(4)), 1500, passingNow('cedar_waxwing'), (c) => {
+    if (VISITORS[c.visitor].key !== 'cedar_waxwing') return
+    expect(c.mode).not.toBe('ground')
+    if (c.mode === 'perched') posted++
+  })
+  expect(posted).toBeGreaterThan(0)
+})
+
+test('geese in their wave only fly over, and no migrant lands outside its wave', () => {
+  const geese: Sky = { ...SPRING_WAVE, waves: { canada_goose: 1.5 } }
+  watch(createFlock(habitat, rng(5)), 200, geese, (c) => expect(VISITORS[c.visitor].key).not.toBe('canada_goose'))
+  watch(createFlock(habitat, rng(5)), 200, SPRING_WAVE, (c) => expect(migrates(VISITORS[c.visitor].key)).toBe(false))
 })

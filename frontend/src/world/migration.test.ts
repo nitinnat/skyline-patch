@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { bandAt, inWave, MIGRANTS, nextWave, WAVES, within } from './migration'
+import { bandAt, inWave, MIGRANTS, migrates, nextWave, WAVES, wavesOn, within } from './migration'
 
 const LATITUDE = { south: 30, middle: 38, north: 44 } as const
 const SOUTH_WIND = 180
@@ -114,4 +114,13 @@ test('the next wave is the one now or ahead, never one already past', () => {
   })
   expect(nextWave('ruby_throated_hummingbird', LATITUDE.south, '2027-05-01')).toMatchObject({ start: '2028-03-01' })
   expect(nextWave('cedar_waxwing', LATITUDE.middle, '2027-05-01')).toBeNull()
+})
+
+test('the waves on a day name every migrant with its strength, and only the migrants migrate', () => {
+  const waves = wavesOn(44, '2026-10-20', 0)
+  expect(Object.keys(waves)).toEqual([...MIGRANTS])
+  expect(waves.cedar_waxwing).toBe(inWave('cedar_waxwing', 44, '2026-10-20', 0))
+  expect(waves.ruby_throated_hummingbird).toBe(0)
+  expect(MIGRANTS.every(migrates)).toBe(true)
+  expect(migrates('american_robin')).toBe(false)
 })

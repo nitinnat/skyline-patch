@@ -46,6 +46,7 @@ export function weatherFor(choice: Choice, live: WeatherNow | undefined): Weathe
     is_day: live?.is_day ?? null,
     observed_at: live?.observed_at ?? null,
     dry_days: live?.dry_days ?? null,
+    yesterday_wind_deg: live?.yesterday_wind_deg ?? null,
   }
 }
 
