@@ -36,6 +36,19 @@ test('arriving at a pot asks its quests, and answering them walks him on to the 
   expect(run([{ type: 'sync', quests: answered(2, 3) }], one)).toMatchObject({ phase: 'walking', toward: [7, 9] })
 })
 
+test('an answer undone during the round puts its quest back ahead, and its pot back among the pots to walk to', () => {
+  const asking = run([start, { type: 'arrived', potId: 7 }])
+  const walking = run([{ type: 'sync', quests: answered(1) }], asking)
+  expect(walking).toMatchObject({ phase: 'walking', toward: [8, 9] })
+
+  const undone = run([{ type: 'sync', quests: today }], walking)
+  expect(undone).toMatchObject({ phase: 'walking', toward: [8, 9, 7], done: [] })
+  expect(run([{ type: 'arrived', potId: 7 }], undone)).toMatchObject({ phase: 'asking', potId: 7 })
+
+  const elsewhere = run([{ type: 'arrived', potId: 8 }, { type: 'sync', quests: answered(2) }], walking)
+  expect(elsewhere).toMatchObject({ phase: 'asking', potId: 8, done: [2] })
+})
+
 test('every quest answered finishes the round with what it paid', () => {
   const round = run([
     start,

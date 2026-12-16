@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { afterEach, assert, expect, test, vi } from 'vitest'
 import type { FarmOut, Stage as Growth } from '../api/types'
 import { sfx } from '../audio'
-import { demoFarm, demoGarden, demoLandFarm, server } from '../test/handlers'
+import { demoFarm, demoGarden, demoLandFarm, server, withGreenhouse } from '../test/handlers'
 import { serveModels } from '../test/models'
 import { serveTrees } from '../test/trees'
 import { drawnFreed, freedUnder } from '../test/resources'
@@ -20,6 +20,9 @@ import { FarmScene3D, startFarm } from './FarmScene3D'
 import { disposeOwned, TREE } from './farmModels'
 import { BUILDINGS, blockedTiles, findPath, placeable, type Point, pointOf, visitRoute } from './grid'
 import { FACING, fadesIn } from './heroWalker'
+import { potLabel } from './interact'
+import { tendAt } from './tendAt'
+import { touching } from './visits'
 import { screenOf } from './follow'
 import { FADE_MS } from './world'
 import { now, runMotion } from '../world/motion'
@@ -729,6 +732,54 @@ test("a round's stop names its pot, rings it once he is there, and ending the ro
   run(scene, 30)
   expect(arrived).toEqual([second.id])
   expect(ring()?.visible).toBe(false)
+})
+
+const TRAY = 301
+const trayFarm = () => withGreenhouse(structuredClone(demoFarm), [{ id: TRAY, slot: 0, sowings: [] }])
+
+test("a round's stop for a seed tray walks him from the last pot to the greenhouse door and rings it, with no hint left over", () => {
+  const farm = trayFarm()
+  const { scene, stage } = mount(farm)
+  const arrived: number[] = []
+  offs.push(bridge.on('round-at', (potId) => arrived.push(potId)))
+  const heard = reachOf()
+  const ring = () => stage.scene.getObjectByName('round-mark')
+
+  scene.stopAt([first.id])
+  run(scene, 30)
+  scene.stopAt([TRAY])
+  run(scene, 30)
+
+  expect(arrived).toEqual([first.id, TRAY])
+  const [x, y] = farm.layout.greenhouse?.door ?? [0, 0]
+  expect(Math.abs(scene['walker'].tile.x - x) + Math.abs(scene['walker'].tile.y - y)).toBe(1)
+  expect(ring()?.visible).toBe(true)
+  expect([ring()?.position.x, ring()?.position.z]).toEqual([x + 0.5, y + 0.5])
+  expect(heard.at(-1)).toBeNull()
+})
+
+test('at every stop of a round the ring and the hint are on the pot the round asks about, and he stands at it', () => {
+  const farm = trayFarm()
+  const { scene, stage } = mount(farm)
+  const arrived: number[] = []
+  offs.push(bridge.on('round-at', (potId) => arrived.push(potId)))
+  const heard = reachOf()
+  const ring = () => stage.scene.getObjectByName('round-mark')
+
+  for (const potId of [...farm.pots.map(({ id }) => id), TRAY]) {
+    scene.stopAt([potId])
+    run(scene, 30)
+    const at = tendAt(farm, potId)
+    assert(at)
+    const { spot } = at
+    expect(arrived.at(-1)).toBe(potId)
+    expect(touching(scene['walker'].tile, spot)).toBeDefined()
+    expect([ring()?.position.x, ring()?.position.z]).toEqual([spot.tile_x + spot.w / 2, spot.tile_y + spot.h / 2])
+    const pot = farm.pots.find(({ id }) => id === potId)
+    const hint = heard.at(-1)
+    if (hint) expect(pot && hint.label).toBe(pot && potLabel(farm, pot))
+  }
+  expect(arrived).toHaveLength(farm.pots.length + 1)
 })
 
 test('tapping the ground cancels the queued visits', () => {

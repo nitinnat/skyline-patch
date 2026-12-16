@@ -133,18 +133,18 @@ export function visitRoute(
   farm: FarmOut,
   blocked: Set<string>,
   from: Point,
-  pot: FarmPot,
+  pot: Pick<FarmPot, 'tiles' | 'tile_y' | 'h'>,
   ground: Set<string> | null = null,
 ): Point[] | null {
-  const scored = pot.tiles.flatMap((tile) =>
-    neighbours(pointOf(tile)).flatMap((beside) => {
+  const tiles = pot.tiles.map(pointOf)
+  const scored = tiles.flatMap((tile) =>
+    neighbours(tile).flatMap((beside) => {
       const path = findPath(farm, blocked, from, beside)
       const extra = beside.y < pot.tile_y ? BEHIND_STEPS : beside.y < pot.tile_y + pot.h ? SIDE_STEPS : 0
       return path ? [{ path, cost: path.length + extra }] : []
     }),
   )
   const route = scored.sort((a, b) => a.cost - b.cost).at(0)?.path ?? null
-  const tiles = pot.tiles.map(pointOf)
   return route || !ground || tiles.some((tile) => ground.has(key(tile))) ? route : toward(farm, blocked, from, tiles)
 }
 

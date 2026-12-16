@@ -83,16 +83,19 @@ Arrived(p) ==
     /\ Saw /\ UNCHANGED went
     /\ act' = [type |-> "arrived", pot |-> p]
 
-\* The day's quests came back from the server, some done and some gone. Only those still ahead matter.
-\* A walk keeps the pots it was offered until he arrives, so the scene is not re-routed mid-step.
+\* The day's quests came back from the server, some done and some gone. Those still ahead settle, and one done in the
+\* round that comes back open, its answer undone, goes back ahead. A walk keeps the pots it was offered until he
+\* arrives, so the scene is not re-routed mid-step; an undone quest's pot joins them.
 Sync(finished, gone) ==
     /\ Active
-    /\ finished \cap gone = {} /\ (finished \cup gone) \cap Ahead # {}
-    /\ LET d == done \cup (finished \cap Ahead)
+    /\ finished \cap gone = {}
+    /\ LET back == done \ (finished \cup gone)
+           d == (done \ back) \cup (finished \cap Ahead)
            s == skipped \cup (gone \cap Ahead)
-       IN IF phase = "asking" THEN Onward(quests, d, s, pot)
-          ELSE IF quests \ (d \cup s) # {} THEN Walk(quests, d, s, toward, next)
-          ELSE Finish(quests, d, s)
+       IN /\ (finished \cup gone) \cap Ahead # {} \/ back # {}
+          /\ IF phase = "asking" THEN Onward(quests, d, s, pot)
+             ELSE IF quests \ (d \cup s) # {} THEN Walk(quests, d, s, toward \cup PotsOf(back), next)
+             ELSE Finish(quests, d, s)
     /\ Saw /\ went' = went \cup (gone \cap Ahead)
     /\ act' = [type |-> "sync", done |-> finished, gone |-> gone]
 
@@ -154,8 +157,10 @@ Tally == phase = "finished"
 \* End round always ends it: if he is never forever kept from leaving, an active round reaches the tally.
 EndRoundTerminates == WF_vars(Leave) => (Active ~> Tally)
 
-\* Without End round too: if he keeps arriving where he is headed and at worst skips what he is asked, it finishes.
-WalkingRoundTerminates == WF_vars(ArriveWhereHeaded) /\ WF_vars(Skip) => (Active ~> Tally)
+\* Without End round too: if he keeps arriving where he is headed, at worst skips what he is asked, and in the end
+\* stops undoing answers, it finishes.
+Undoing == Active /\ Active' /\ ~(done \subseteq done')
+WalkingRoundTerminates == WF_vars(ArriveWhereHeaded) /\ WF_vars(Skip) /\ <>[][~Undoing]_vars => (Active ~> Tally)
 
 \* The tally never sticks: once shown and closed the round can start again.
 TallyCloses == WF_vars(Closed) => (Tally ~> phase = "off")
