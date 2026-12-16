@@ -6,6 +6,7 @@ import type {
   Bunch,
   GatherKind,
   Pressing,
+  PressedFrame,
   Workshop,
   Coop,
   EggsCollected,
@@ -239,6 +240,7 @@ export const api = {
   press: (bunch_id: number) => json<Pressing>('/workshop/press', jsonBody('POST', { bunch_id })),
   getCoop: () => json<Coop>('/farm/henhouse'),
   collectEggs: () => json<EggsCollected>('/farm/henhouse/collect', { method: 'POST' }),
+  frame: (pressing_ids: number[]) => json<PressedFrame>('/workshop/frames', jsonBody('POST', { pressing_ids })),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getLessons: () => json<SeasonLessons>('/almanac/lessons'),
   getPhotos: (filter: PhotoFilter, offset: number) =>

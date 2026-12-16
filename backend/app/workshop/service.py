@@ -9,10 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.farm.catalogue import PLOTS
+from app.interior.catalogue import PRESSED_FRAME
+from app.interior.models import OwnedFurniture
 from app.models import Area, AreaKind, Garden, LandPlot, Plant, Pot, Stage
 from app.restoration.natives import mix_for, region_at
 from app.workshop.meadow import in_bloom
-from app.workshop.models import Bunch, Pressing
+from app.workshop.models import Bunch, Frame, Pressing
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +69,26 @@ def pressing_out(pressing: Pressing, bunch: Bunch, plant: Plant | None, today: d
             "ready": today >= pressing.ready_on}
 
 
+async def bunches(session: AsyncSession, garden: Garden) -> tuple[list[tuple[Bunch, Pressing | None]], dict[int, Plant]]:
+    """Every bunch he has gathered with its pressing, if pressed, and the plants they were gathered from."""
+    rows = await session.execute(
+        select(Bunch, Pressing)
+        .outerjoin(Pressing, Pressing.bunch_id == Bunch.id)
+        .where(Bunch.garden_id == garden.id)
+        .order_by(Bunch.gathered_on, Bunch.id)
+    )
+    pairs = list(rows.tuples())
+    ids = {bunch.plant_id for bunch, _ in pairs if bunch.plant_id is not None}
+    plants = await session.scalars(select(Plant).where(Plant.id.in_(ids)).options(selectinload(Plant.care_profile)))
+    return pairs, {plant.id: plant for plant in plants}
+
+
+def frame_out(frame: Frame, pairs: list[tuple[Bunch, Pressing | None]], plants: dict[int, Plant]) -> dict[str, Any]:
+    return {"id": frame.id, "furniture_id": frame.furniture_id, "made_on": frame.made_on,
+            "flowers": [bunch_out(bunch, plants.get(bunch.plant_id)) for bunch, pressing in pairs
+                        if pressing is not None and pressing.frame_id == frame.id]}
+
+
 async def workshop_view(session: AsyncSession, garden: Garden, today: date) -> dict[str, Any]:
     taken = await gathered_today(session, garden, today)
     sources = [
@@ -78,25 +100,17 @@ async def workshop_view(session: AsyncSession, garden: Garden, today: date) -> d
          "plant": None, "gathered": ("plot", plot.id) in taken}
         for plot in await blooming_meadows(session, garden, today)
     ]
-    rows = await session.execute(
-        select(Bunch, Pressing)
-        .outerjoin(Pressing, Pressing.bunch_id == Bunch.id)
-        .where(Bunch.garden_id == garden.id)
-        .order_by(Bunch.gathered_on, Bunch.id)
-    )
-    pairs = rows.all()
-    ids = {bunch.plant_id for bunch, _ in pairs if bunch.plant_id is not None}
-    plants = {
-        plant.id: plant
-        for plant in await session.scalars(select(Plant).where(Plant.id.in_(ids)).options(selectinload(Plant.care_profile)))
-    }
+    pairs, plants = await bunches(session, garden)
+    frames = await session.scalars(select(Frame).where(Frame.garden_id == garden.id).order_by(Frame.id))
     return {
         "sources": sources,
         "basket": [bunch_out(bunch, plants.get(bunch.plant_id)) for bunch, pressing in pairs if pressing is None],
         "pressings": [
             pressing_out(pressing, bunch, plants.get(bunch.plant_id), today)
-            for bunch, pressing in sorted(((b, p) for b, p in pairs if p is not None), key=lambda pair: pair[1].id)
+            for bunch, pressing in sorted(((b, p) for b, p in pairs if p is not None and p.frame_id is None),
+                                          key=lambda pair: pair[1].id)
         ],
+        "frames": [frame_out(frame, pairs, plants) for frame in frames],
         "press_days": PRESS_DAYS,
         "source": PRESS_SOURCE,
     }
@@ -154,3 +168,26 @@ async def press(session: AsyncSession, garden: Garden, bunch_id: int, today: dat
     ) if bunch.plant_id else None
     logger.info("[press] garden=%s bunch=%s ready_on=%s", garden.id, bunch.id, pressing.ready_on)
     return pressing_out(pressing, bunch, plant, today)
+
+
+async def make_frame(session: AsyncSession, garden: Garden, pressing_ids: list[int], today: date) -> dict[str, Any]:
+    """Mounts finished pressings in a new frame, a wall piece that goes to the shed."""
+    pressings = (await session.scalars(
+        select(Pressing).where(Pressing.id.in_(pressing_ids), Pressing.garden_id == garden.id).with_for_update()
+    )).all()
+    if len(pressings) != len(pressing_ids):
+        raise HTTPException(404, "No such pressing.")
+    if any(pressing.frame_id is not None for pressing in pressings):
+        raise HTTPException(409, "That pressing is already framed.")
+    if any(today < pressing.ready_on for pressing in pressings):
+        raise HTTPException(409, "That pressing is not dry yet.")
+    furniture = OwnedFurniture(garden_id=garden.id, item_key=PRESSED_FRAME.key)
+    session.add(furniture)
+    await session.flush()
+    frame = Frame(garden_id=garden.id, furniture_id=furniture.id, made_on=today)
+    session.add(frame)
+    await session.flush()
+    for pressing in pressings:
+        pressing.frame_id = frame.id
+    logger.info("[make_frame] garden=%s frame=%s furniture=%s pressings=%s", garden.id, frame.id, furniture.id, pressing_ids)
+    return frame_out(frame, *await bunches(session, garden))

@@ -162,6 +162,7 @@ class PieceOut(Out):
     spot: PieceSpot
     w: int
     h: int
+    made: bool
 
 
 class FurnitureOut(Out):
