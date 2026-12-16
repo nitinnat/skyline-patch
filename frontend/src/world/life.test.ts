@@ -154,7 +154,7 @@ test.each([
   const scene = new THREE.Scene()
   const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))
   const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
-    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [] },
+    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [], hosts: new Map() },
   })
   if (!found) await modelsSettled()
   for (let t = 0.1; t < 3; t += 0.1) after(t)
@@ -174,7 +174,7 @@ test('wildlife draws its creatures on the motion runner and leaves nothing behin
   const scene = new THREE.Scene()
   const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))
   const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
-    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [] },
+    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [], hosts: new Map() },
   })
   await modelsSettled()
   for (let t = 0.1; t < 3; t += 0.1) after(t)
@@ -190,7 +190,7 @@ test('on a day too cold for insects only the birds come out', async () => {
   const scene = new THREE.Scene()
   const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))
   const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
-    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [] },
+    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [], hosts: new Map() },
   })
   life.feel(41)
   await modelsSettled()
@@ -204,7 +204,7 @@ test('wildlife tells who is about that the guide does not hold yet, only when th
   const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))
   const about = vi.fn()
   const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
-    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [] },
+    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [], hosts: new Map() },
     about,
   })
   for (let t = 0.1; t < 3; t += 0.1) after(t)

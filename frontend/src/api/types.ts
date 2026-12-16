@@ -573,6 +573,7 @@ export interface FarmPlant extends PlantLooks {
   name: string
   stage: Stage
   deciduous: boolean
+  scientific_name: string | null
 }
 
 export interface LastCare {
