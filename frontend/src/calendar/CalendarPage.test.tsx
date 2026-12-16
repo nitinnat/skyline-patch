@@ -2,14 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { expect, test } from 'vitest'
-import { server } from '../test/handlers'
+import type { Sighting } from '../api/types'
+import { server, unseen } from '../test/handlers'
 import { VISITORS } from '../world/visitors'
 import { CalendarPage } from './CalendarPage'
 
 const NOW = new Date('2026-12-16T18:00:00Z')
 const [robin] = VISITORS
 
-const page = (sightings = [{ kind: robin.key, first_seen_at: '2026-03-10T15:00:00Z' }]) =>
+const page = (sightings: Sighting[] = [{ ...unseen, kind: robin.key, first_seen_at: '2026-03-10T15:00:00Z' }]) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <CalendarPage latitude={40} longitude={-100} timezone="America/Chicago" sightings={sightings} now={NOW} />
