@@ -11,7 +11,7 @@ const piece = (key: string) => {
 }
 const shelf = (id: number, x: number): Placed => ({ id, piece: piece('pantry_shelf'), at: { x, y: 0, turns: 0 } })
 const jars = (count: number, vessel: PantryJar['vessel'] = 'jar'): PantryJar[] =>
-  Array.from({ length: count }, (_, k) => ({ id: k + 1, name: `Batch ${k + 1}`, method: 'pickled-peppers', vessel, plant_key: 'chilli', color: '#d42a1e', made_on: '2026-08-01' }))
+  Array.from({ length: count }, (_, k) => ({ id: k + 1, name: `Batch ${k + 1}`, method: 'pickled-peppers', vessel, plant_key: 'chilli', color: '#d42a1e', made_on: '2026-08-01', made_real: false }))
 
 test('jars fill the shelf bought first from its top shelf down, left to right, then the next', () => {
   const shelved = shelve([shelf(9, 10), { id: 3, piece: piece('armchair'), at: { x: 0, y: 0, turns: 0 } }, shelf(4, 8)], jars(SHELF_HOLDS + 2))
