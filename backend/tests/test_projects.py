@@ -219,7 +219,7 @@ def test_projects_without_a_season_run_once_and_cap_their_count_at_the_target():
 def test_the_starter_seasonal_and_kitchen_projects_each_have_a_purse_of_60_to_400():
     seasons = Counter(project.season for project in PROJECTS.values())
 
-    assert seasons == {None: 11, Season.spring: 3, Season.summer: 4, Season.autumn: 3, Season.winter: 3}
+    assert seasons == {None: 13, Season.spring: 3, Season.summer: 4, Season.autumn: 3, Season.winter: 3}
     assert all(60 <= project.purse <= 400 and len(key) <= 40 for key, project in PROJECTS.items())
 
 
