@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
+import { keepReadPass } from '../api/laptop'
 import { keys } from '../api/queries'
 import type { Brood, FarmOut, Sighting } from '../api/types'
 import { demoFarm, server, unseen } from '../test/handlers'
@@ -15,6 +16,8 @@ const SIGHTINGS: Sighting[] = [
   { ...unseen, kind: 'monarch', first_seen_at: '2026-07-04T15:00:00Z' },
   { ...unseen, kind: 'northern_cardinal', first_seen_at: '2026-01-16T03:30:00Z' },
 ]
+
+afterEach(() => keepReadPass(undefined))
 
 const NO_FARM = { pots: [], layout: demoFarm.layout }
 
@@ -139,6 +142,17 @@ test('a kind seen only in his real garden has its plate with the seen-for-real m
   expect(within(card).getByRole('img', { name: 'Your photo' })).toHaveAttribute('src', `${SEEN.real_photo_url}?thumb=1`)
   expect(page.getByText('3 of 36')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('6 more butterflies to find')).toBeInTheDocument()
+})
+
+test("on the laptop the seen-for-real photo and its link carry the read pass", () => {
+  keepReadPass('99.abc')
+  const page = guide(NO_FARM, [...SIGHTINGS, SEEN])
+
+  const plate = page.getByText('Cabbage white').closest('li')
+  if (!plate) throw new Error('no cabbage white card')
+  const photo = within(plate).getByRole('img', { name: 'Your photo' })
+  expect(photo).toHaveAttribute('src', `${SEEN.real_photo_url}?thumb=1&pass=99.abc`)
+  expect(photo.closest('a')).toHaveAttribute('href', `${SEEN.real_photo_url}?pass=99.abc`)
 })
 
 test('a visitor met on the farm and seen for real keeps both records, the farm meeting first', () => {

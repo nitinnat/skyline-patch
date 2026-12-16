@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { partsLoader } from '../farm/buildingModels'
+import { loadRootingModels } from '../kitchen/rootingJars'
 import { loadVesselModels } from '../kitchen/vesselModels'
 import type { Glows } from './registry'
 import type { Finishes } from './shell'
@@ -53,6 +54,9 @@ const kitchen = partsLoader<'larder'>('models/kitchen', 'kitchenModels')
 // The shed's pressing bench and flower press, authored by `assets/workshop/rebuild.sh` under `models/workshop`.
 const workshop = partsLoader<'press'>('models/workshop', 'workshopModels')
 
+// The pieces authored with the furniture but never sold: the almanac on its reading slope, the seed tin on its shelf.
+const UNSOLD = ['almanac', 'seed_tin'] as const
+
 // Settles once every authored piece of furniture has loaded or could not be. The Shop's Cottage cards wait for it.
 export const loadFurnitureModels = () => Promise.all([...FURNITURE].map(pieces.ready)).then(() => undefined)
 
@@ -63,9 +67,10 @@ export const loadRoomModels = () =>
     ...AUTHORED.map(rooms.ready),
     kitchen.ready('larder'),
     workshop.ready('press'),
-    pieces.ready('almanac'),
+    ...UNSOLD.map(pieces.ready),
     loadFurnitureModels(),
     loadVesselModels(),
+    loadRootingModels(),
   ]).then(() => undefined)
 
 // The authored fittings of the room `key`, or undefined while it has none, which it then asks for again so the next
@@ -97,10 +102,10 @@ export function pressParts() {
   return parts
 }
 
-// The same for the almanac on its reading slope, authored with the furniture but never sold.
-export function almanacParts() {
-  const parts = pieces.parts('almanac')
-  if (!parts) void pieces.ready('almanac')
+// The same for a piece authored with the furniture but never sold.
+export function unsoldParts(key: (typeof UNSOLD)[number]) {
+  const parts = pieces.parts(key)
+  if (!parts) void pieces.ready(key)
   return parts
 }
 

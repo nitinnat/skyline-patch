@@ -6,7 +6,7 @@ import type { PantryJar, WeatherNow } from '../api/types'
 import { buildingModelReady } from '../farm/buildingModels'
 import { countDraws } from '../test/drawCount'
 import { furnitureFiles } from '../test/furniture'
-import { demoFarm, demoWeatherNow, fullTrays, server } from '../test/handlers'
+import { demoFarm, demoToday, demoWeatherNow, fullTrays, server } from '../test/handlers'
 import { heroFiles } from '../test/hero'
 import { serveModels } from '../test/models'
 import type { Stage } from '../world'
@@ -21,6 +21,7 @@ import { INTERIORS } from './registry'
 import { loadRoomModels } from './roomModels'
 import { SHELF_SLOTS } from './shed'
 import { setPantry } from '../kitchen/pantry'
+import { SLOTS } from '../kitchen/rootingJars'
 
 const SUMMER = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
 
@@ -56,6 +57,9 @@ const JARS: PantryJar[] = Array.from({ length: 60 }, (_, k) => ({
   made_on: '2026-08-01',
   made_real: false,
 }))
+// A cutting rooting in a jar in every place on the kitchen sill.
+const [basil] = demoToday.areas[0].pots[0].plants
+const ROOTING = SLOTS.map((_, k) => ({ log_id: k + 1, method: 'cutting' as const, on: '2026-06-10', plant: { ...basil, growing: true } }))
 // A shed with every shelf full, the heaviest decorations first.
 const HEAVIEST = ['gazebo', 'fountain', 'pergola', 'hammock_stand', 'porch_swing', 'pond', 'armillary', 'heron_statue', 'string_lights', 'bistro_set']
 const crammed = Array.from({ length: SHELF_SLOTS }, (_, k) => ({ id: 200 + k, item_key: HEAVIEST[k % HEAVIEST.length], x: null, y: null, turns: 0 }))
@@ -101,6 +105,7 @@ async function measure(width: number, height: number, level: number, sun: SunPha
     home_level: level,
     furniture: pantry ? pantried : full ? furnished : demoFarm.furniture,
     greenhouse: { ...demoFarm.greenhouse, trays: full ? fullTrays : [] },
+    rooting: full ? ROOTING : [],
   }
   setPantry(pantry ? JARS : [])
   const scene = new InteriorScene(stage, canvas, INTERIORS[building], full ? { ...farm, decorations: crammed } : farm, SUMMER)

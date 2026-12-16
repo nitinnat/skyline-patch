@@ -15,6 +15,7 @@ export type Interaction =
   | { kind: 'bench'; key: string }
   | { kind: 'hive' }
   | { kind: 'almanac' }
+  | { kind: 'seedTin' }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
 
 const WALKABLE = 'gpyk'
