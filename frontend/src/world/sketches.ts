@@ -1,3 +1,4 @@
+import { TIMED_ACTS } from './actConditions'
 import type { Creature, Mode, WildAct } from './flock'
 import type { Body } from './visitors'
 
@@ -8,10 +9,12 @@ export interface Sketchable {
   act: SketchAct
   caption: string
   source: string
+  // When to look, for an act that keeps a real hour or weather.
+  hint?: string
 }
 
 const HOLDS = new Set<Mode>(['perched', 'ground', 'hover', 'settled', 'laying'])
-const HABITS = new Set<WildAct>(['preen', 'stretch', 'dust', 'bathe', 'bask', 'flick', 'dip', 'rest', 'sitUp', 'groom', 'dig', 'binky', 'croak', 'snap'])
+const HABITS = new Set<WildAct>(['preen', 'stretch', 'dust', 'bathe', 'sing', 'cache', 'bask', 'flick', 'dip', 'rest', 'sitUp', 'groom', 'dig', 'binky', 'croak', 'snap'])
 const holds = (mode: Mode): mode is Extract<SketchAct, Mode> => HOLDS.has(mode)
 const habit = (act: WildAct): act is Extract<SketchAct, WildAct> => HABITS.has(act)
 
@@ -31,6 +34,8 @@ export const ACT_LABELS: Record<SketchAct, string> = {
   stretch: 'stretching a wing',
   dust: 'dust bathing',
   bathe: 'bathing',
+  sing: 'singing at dawn',
+  cache: 'caching food',
   bask: 'basking',
   flick: 'flicking its wings',
   dip: 'dipping into a flower',
@@ -57,6 +62,8 @@ const ACT_POSES: Partial<Record<SketchAct, Partial<PlatePose>>> = {
   stretch: { tilt: -0.15, spread: 1, flap: 0.5 },
   dust: { tilt: 0.3, twist: 0.25, spread: 0.85, flap: 0.25 },
   bathe: { tilt: 0.4, spread: 0.75, flap: 0.5 },
+  sing: { tilt: -0.35 },
+  cache: { tilt: 0.5, twist: 0.35 },
   settled: { flap: 1.25 },
   bask: { flap: 0.06 },
   flick: { flap: 0.75 },
@@ -223,5 +230,11 @@ export const SKETCHES: Record<string, Sketchable[]> = {
   ],
 }
 
-export const sketchesOf = (key: string) => SKETCHES[key] ?? []
+// The acts in the table and those that keep a real hour or weather, the timed act's own condition and source taking
+// the place of the table's where both name it.
+export function sketchesOf(key: string): Sketchable[] {
+  const timed = TIMED_ACTS.filter(({ visitors, act }) => visitors.includes(key) && act !== 'still')
+  const plain = (SKETCHES[key] ?? []).filter(({ act }) => !timed.some((row) => row.act === act))
+  return [...plain, ...timed.flatMap(({ act, caption, source, hint }) => (habit(act) ? [{ act, caption, source, hint }] : []))]
+}
 export const sketchable = (key: string, act: SketchAct) => sketchesOf(key).some((entry) => entry.act === act)

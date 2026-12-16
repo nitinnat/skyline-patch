@@ -51,7 +51,7 @@ export function SketchStrip({
   const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: timezone })
   return (
     <ul aria-label="Sketches" className="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1">
-      {entries.map(({ act, caption, source }) => {
+      {entries.map(({ act, caption, source, hint }) => {
         const sketch = kept.get(act)
         return (
           <li key={act} className="grid w-40 shrink-0 snap-start content-start gap-1.5 rounded-[0.9rem] bg-[#f7f1e4] p-2 ring-1 ring-line">
@@ -81,7 +81,10 @@ export function SketchStrip({
                 </p>
               </>
             ) : (
-              <p className="text-xs font-extrabold text-ink-soft">Not yet seen</p>
+              <p className="text-xs text-pretty text-ink-soft">
+                <span className="font-extrabold">Not yet seen</span>
+                {hint && `. ${hint}.`}
+              </p>
             )}
           </li>
         )

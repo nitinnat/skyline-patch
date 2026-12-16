@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from enum import StrEnum
 
 from fastapi import HTTPException
-from sqlalchemy import ForeignKey, Index, delete, select, text
+from sqlalchemy import DateTime, ForeignKey, Index, delete, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -40,6 +40,7 @@ class Brood(Base):
     kind: Mapped[str]
     plant_id: Mapped[int | None] = mapped_column(ForeignKey("plants.id", ondelete="SET NULL"))
     laid_on: Mapped[date]
+    laid_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     emerged_on: Mapped[date | None]
 
 
@@ -146,16 +147,16 @@ async def _held(session: AsyncSession, garden: Garden):
     ).all()
 
 
-# The days each plant went dormant, by its stage log, earliest first.
-async def _dormant_days(session: AsyncSession, garden: Garden) -> dict[int, list[date]]:
-    days: dict[int, list[date]] = {}
+# When each plant went dormant, by its stage log, earliest first.
+async def _dormancies(session: AsyncSession, garden: Garden) -> dict[int, list[datetime]]:
+    times: dict[int, list[datetime]] = {}
     for plant_id, at in await session.execute(
         select(CareLog.plant_id, CareLog.created_at)
         .where(CareLog.garden_id == garden.id, CareLog.action == LogAction.stage_changed, CareLog.note == Stage.dormant.value)
         .order_by(CareLog.created_at)
     ):
-        days.setdefault(plant_id, []).append(garden_today(garden.timezone, at))
-    return days
+        times.setdefault(plant_id, []).append(at)
+    return times
 
 
 async def list_broods(session: AsyncSession, garden: Garden, now: datetime) -> list[Seen]:
@@ -166,13 +167,13 @@ async def list_broods(session: AsyncSession, garden: Garden, now: datetime) -> l
     rows = await _held(session, garden)
     growing = [brood.laid_on for brood, _, _ in rows if brood.emerged_on is None]
     temps = await stored_days(session, garden, min(growing), today) if growing else {}
-    dormant = await _dormant_days(session, garden) if growing else {}
+    dormant = await _dormancies(session, garden) if growing else {}
     seen: list[Seen] = []
     ended: list[int] = []
     for brood, plant, pot_id in rows:
         if brood.emerged_on is None:
             if plant is not None:
-                slept = next((day for day in dormant.get(plant.id, []) if day >= brood.laid_on), None)
+                slept = next((garden_today(garden.timezone, at) for at in dormant.get(plant.id, []) if at >= brood.laid_at), None)
                 removed = garden_today(garden.timezone, plant.removed_at) if plant.removed_at else None
                 stopped = min((day for day in (slept, removed) if day is not None), default=None)
                 phase, brood.emerged_on = phase_on(brood.kind, brood.laid_on, stopped or today, temps)
@@ -209,7 +210,7 @@ async def lay_brood(session: AsyncSession, garden: Garden, kind: str, plant_id: 
         raise HTTPException(422, "Its caterpillars do not eat this plant now.")
     await session.execute(
         insert(Brood)
-        .values(garden_id=garden.id, kind=kind, plant_id=plant_id, laid_on=garden_today(garden.timezone, now))
+        .values(garden_id=garden.id, kind=kind, plant_id=plant_id, laid_on=garden_today(garden.timezone, now), laid_at=now)
         .on_conflict_do_nothing(index_elements=["plant_id", "kind"], index_where=text("emerged_on IS NULL"))
     )
     logger.info("[lay_brood] garden=%s kind=%s plant=%s", garden.id, kind, plant_id)

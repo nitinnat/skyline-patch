@@ -10,10 +10,11 @@ import { FACING, HeroWalker } from '../farm/heroWalker'
 import { fireLit } from '../farm/home'
 import { opensLabel, potLabel, Reach, type Target } from '../farm/interact'
 import { playLevelBurst, type Stage, type Theatre } from '../world'
-import { lies } from '../world/frost'
+import { frostFor, type Ground as Underfoot, lies, setFrost } from '../world/frost'
 import { reducedMotion } from '../world/motion'
 import { pantryJars } from '../kitchen/pantry'
 import { PantryShelves } from '../kitchen/pantryShelves'
+import { RootingJars } from '../kitchen/rootingJars'
 import { type LightTone, lightTone, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
@@ -142,7 +143,7 @@ export class InteriorScene {
   private readonly overhead = { ...CALM }
   private readonly hedgeMaterial = new THREE.MeshBasicMaterial()
   private readonly hedgeTones: Tones
-  private snowLies = false
+  private underfoot: Underfoot = 'mild'
   private readonly rainMaterial = new THREE.MeshBasicMaterial({ map: rainOnGlass(), transparent: true, opacity: 0, depthWrite: false })
   private readonly snowMaterial = new THREE.MeshBasicMaterial({ map: snowPast(), transparent: true, opacity: 0, depthWrite: false })
   private readonly room = new THREE.Group()
@@ -163,6 +164,7 @@ export class InteriorScene {
   private readonly furnishing: Furnishing
   private readonly pantry: PantryShelves
   private jars = pantryJars()
+  private readonly rooting = new RootingJars(this.finishes)
   private readonly placer: FurnishPlacer
   private arranging = false
   private readonly walker: HeroWalker<InteriorInteraction>
@@ -237,6 +239,7 @@ export class InteriorScene {
     this.furnishing.set(this.placed)
     this.pantry = new PantryShelves(plan, this.finishes)
     this.pantry.set(this.placed, this.jars)
+    this.rooting.set(this.cuttings())
     this.placer = new FurnishPlacer(plan, this.finishes, this.glows, reducedMotion)
     this.plants = new IndoorPlants({
       plan,
@@ -246,7 +249,7 @@ export class InteriorScene {
       screenAt: (at) => this.screenAt(at),
     })
     this.plants.set(farm.indoor_pots, this.taken())
-    this.room.add(this.furnishing.group, this.pantry.group, this.placer.group, this.plants.group)
+    this.room.add(this.furnishing.group, this.pantry.group, this.rooting.group, this.placer.group, this.plants.group)
     this.lamps = this.fixtures.lamps.map(() => new THREE.PointLight(0xffc27a, 0, 7, 1.8))
     this.placeLights()
     const { width, depth } = extent(plan)
@@ -342,6 +345,11 @@ export class InteriorScene {
     this.pantry.set(shown, this.jars)
   }
 
+  // The cuttings rooting on the sill, which only the cottage's kitchen has.
+  private cuttings() {
+    return this.interior.plan.key === 'cottage' ? this.farm.rooting : []
+  }
+
   setPantry(jars: PantryJar[]) {
     this.jars = jars
     this.pantry.set(this.shown(), jars)
@@ -393,6 +401,7 @@ export class InteriorScene {
     this.restock()
     this.placer.refresh(this.roomNow())
     this.showPlaced()
+    this.rooting.set(this.cuttings())
     this.plants.set(farm.indoor_pots, this.taken())
     this.walker.setGround(interiorGround(this.interior.plan, this.plants.blocked, this.stations()))
     this.reach.stale()
@@ -504,8 +513,8 @@ export class InteriorScene {
     this.temperature = now.temperature_f
   }
 
-  lie(snow: boolean) {
-    this.snowLies = snow
+  setGround(ground: Underfoot) {
+    this.underfoot = ground
   }
 
   // The camera fits the room to the view as it was first covered after the canvas took its size, and keeps that frame
@@ -548,6 +557,11 @@ export class InteriorScene {
     if (jar) {
       this.named = { at: jar.at, until: this.time + LABEL_S }
       bridge.emit('jar-picked', jar.jar)
+    }
+    const cutting = this.rooting.pick(this.raycaster.ray)
+    if (cutting) {
+      this.named = { at: cutting.at, until: this.time + LABEL_S }
+      bridge.emit('cutting-picked', cutting.cutting)
     }
     if (!hit) return
     const { at, pot } = this.meant(hit)
@@ -596,7 +610,7 @@ export class InteriorScene {
   // indoor pot the tap landed on, if it landed on one.
   private meant(floor: THREE.Vector3): { at: Point; pot: PlacedPot | null } {
     const tileOf = ({ x, z }: THREE.Vector3) => ({ x: Math.floor(x), y: Math.floor(z) })
-    const [first] = this.raycaster.intersectObjects([this.walls, this.furnished, this.goods, this.furnishing.group, this.pantry.group, this.plants.group])
+    const [first] = this.raycaster.intersectObjects([this.walls, this.furnished, this.goods, this.furnishing.group, this.pantry.group, this.rooting.group, this.plants.group])
     if (!first || first.point.y <= FLOOR_TOP) return { at: tileOf(floor), pot: null }
     const { x, z } = first.point
     const apart = (from: { x: number; z: number }) => Math.hypot(from.x - x, from.z - z)
@@ -733,9 +747,12 @@ export class InteriorScene {
     this.overhead.cloud = this.look.cloud
     this.overhead.fog = this.look.fog
     this.overhead.gloom = this.look.storm * 0.6
-    this.sky.tick(dt, sun, this.overhead, windEast(this.look), still, this.stage.scene.userData.moon)
+    this.sky.tick(dt, sun, this.overhead, windEast(this.look), still, this.stage.scene.userData.moon, this.stage.scene.userData.occasion)
     const hedgeColor = mixed(this.hedgeMaterial.color, this.hedgeTones, sun)
-    hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), (this.snowLies ? 1 : this.look.snow) * 0.75)
+    const lying = lies(this.underfoot) ? 1 : this.look.snow
+    hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), lying * 0.75)
+    const [rime, glint] = frostFor(this.underfoot, glow)
+    setFrost(Math.max(rime, lying), glint)
     this.rainMaterial.opacity = Math.min(1, this.look.rain * 1.1)
     this.snowMaterial.opacity = this.look.snow
     if (still) return
@@ -778,10 +795,12 @@ export class InteriorScene {
     this.placer.dispose()
     this.furnishing.dispose()
     this.pantry.dispose()
+    this.rooting.dispose()
     this.room.removeFromParent()
     disposeOwned(this.room)
     for (const material of [...Object.values(this.finishes), ...Object.values(this.glows), this.hedgeMaterial]) material.dispose()
     this.sky.dispose()
+    setFrost(0, 0)
     for (const material of [this.rainMaterial, this.snowMaterial]) {
       material.map?.dispose()
       material.dispose()
@@ -856,7 +875,7 @@ export function startInterior(
       scene.setFarm(next)
     }),
     bridge.on('set-weather', (now) => scene.setWeather(now)),
-    bridge.on('set-ground', (ground) => scene.lie(lies(ground))),
+    bridge.on('set-ground', (ground) => scene.setGround(ground)),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
     bridge.on('quest-answered', ({ potId, kind, care }) => scene.plants.visit(potId, kind, care)),
     bridge.on('quests-answered', ({ potIds, kind, care }) => potIds.forEach((potId) => scene.plants.visit(potId, kind, care))),

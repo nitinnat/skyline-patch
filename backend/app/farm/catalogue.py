@@ -33,6 +33,7 @@ CATALOGUE = (
     Item("bird_bath", "Bird bath", 450, 9, False),
     Item("beehive", "Beehive", 650, 10, False),
     Item("trellis_arch", "Trellis arch", 400, 12, True),
+    Item("henhouse", "Henhouse", 900, 12, False, 3, 2),
     Item("sundial", "Sundial", 600, 16, False),
     Item("lamp_post", "Lamp post", 500, 20, False),
     Item("pond", "Pond", 700, 24, False, 2, 2),
@@ -66,6 +67,7 @@ CATALOGUE = (
     Item("pergola", "Pergola", 1200, 40, True, 2, 2),
     Item("fountain", "Fountain", 1400, 45, False, 2, 2),
     Item("gazebo", "Gazebo", 1900, 50, False, 3, 3),
+    Item("sky_watch", "Sky-watch blanket", 340, 1, False, 2, 1),
     Item("blossom_planter", "Blossom planter", 200, 1, False, season=Season.spring),
     Item("birdhouse", "Birdhouse", 240, 1, False, season=Season.spring),
     Item("bulb_basket", "Basket of bulbs", 160, 1, False, season=Season.spring),
@@ -103,6 +105,9 @@ LANDMARKS = (
     Landmark("perch_post", "Perch post", 0, 0, False, project="bird_table"),
     Landmark("keepers_lamp", "Keeper's lamp stone", 0, 0, False, project="winter_keeper"),
     Landmark("milestone", "Settler's milestone", 0, 0, False, project="settled_in"),
+    Landmark("meadow_stile", "Meadow stile", 0, 0, False, project="wild_acre"),
+    Landmark("seed_chest", "Seed chest", 0, 0, False, project="seed_keeper"),
+    Landmark("trial_board", "Trial board", 0, 0, False, project="tested_first"),
 )
 LANDMARK_FOR = {landmark.project: landmark for landmark in LANDMARKS}
 # The Garden Year's pavilion: one piece, built up a stage for each season with a seasonal project claimed.

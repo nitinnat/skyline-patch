@@ -257,6 +257,7 @@ export interface WeatherNow {
   wind_direction_deg: number | null
   is_day: boolean | null
   observed_at: string | null
+  dry_days: number | null
 }
 
 export type Limit = 'cold' | 'heat' | 'wind'
@@ -429,11 +430,12 @@ export interface LarderLine {
   count: number
   first_picked: string
   last_picked: string
-  plant: HarvestedPlant
+  plant: HarvestedPlant | null
 }
 
+// The farm's own shelf holds what its animals give, such as the eggs collected from the henhouse.
 export interface Larder {
-  shelves: { category: Category; lines: LarderLine[] }[]
+  shelves: { category: Category | 'farm'; lines: LarderLine[] }[]
   honey: HoneyLine[]
 }
 
@@ -588,6 +590,43 @@ export interface DueFirst {
   year: number
   on: string
   name: string | null
+}
+
+// The book of one calendar year, every line from the garden's own records: a section with nothing kept is null or
+// empty. Frosts are given only where every day they rest on was measured; `so_far` is the year still running.
+export interface YearBook {
+  year: number
+  so_far: boolean
+  firsts: {
+    sown: PlantDay | null
+    flower: PlantDay | null
+    harvest: PlantDay | null
+    last_spring_frost: string | null
+    first_autumn_frost: string | null
+    first_snow: string | null
+  }
+  harvest: { plants: number; harvests: number; picked: number | null; crops: YearCrop[] } | null
+  weather: {
+    days: number
+    rain_in: number
+    frost_nights: number
+    hottest: Reading
+    coldest: Reading
+    wettest: Reading | null
+  } | null
+  projects: { key: string; name: string; on: string }[]
+  visitors: { kind: string; on: string }[]
+}
+
+export interface YearCrop {
+  name: string
+  harvests: number
+  picked: number | null
+}
+
+export interface Reading {
+  on: string
+  value: number
 }
 
 // A batch made in the kitchen from the larder (epic #565), in the order it was made: what it is called, the method it
@@ -1220,6 +1259,8 @@ export interface FarmOut extends Progress {
   pieces: Piece[]
   furniture: Furniture[]
   greenhouse: Greenhouse
+  // The cuttings rooting in jars on the kitchen sill, newest first.
+  rooting: PropagationLog[]
 }
 
 export type SowingPhase = 'sown' | 'sprouted' | 'ready'
@@ -1418,4 +1459,21 @@ export interface HoneyVariety {
 export interface HoneyCollected extends Hive {
   taken: number
   taken_variety: HoneyVariety | null
+}
+
+// The placed henhouse: the eggs in its nest boxes, the eggs collected into the larder, and today's real day length with
+// the eggs a day of it gives.
+export interface Coop {
+  eggs: number
+  holds: number
+  collected: number
+  hens: number
+  daylight: number
+  daily: number
+  steady_hours: number
+  source: string
+}
+
+export interface EggsCollected extends Coop {
+  taken: number
 }

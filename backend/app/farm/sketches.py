@@ -31,6 +31,8 @@ class Act(StrEnum):
     stretch = "stretch"
     dust = "dust"
     bathe = "bathe"
+    sing = "sing"
+    cache = "cache"
     bask = "bask"
     flick = "flick"
     dip = "dip"
