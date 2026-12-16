@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
+from app.farm.sketches import Act
 from app.farm.visitors import Body
 from app.models import Category, LogAction
 from app.season import Season
@@ -17,11 +18,13 @@ class StepKind(StrEnum):
     plants_logged = "plants_logged"
     meadow_sown = "meadow_sown"
     trials_finished = "trials_finished"
+    behaviours_sketched = "behaviours_sketched"
 
 
 # `category` narrows the plants harvested or logged, `body` the visitors met, `seasons` counts first flowers within one
 # year's run of those seasons, and `actions` are the care log entries that count a plant as logged. Jars made counts
-# every batch made in the kitchen, methods made each method once.
+# every batch made in the kitchen, methods made each method once. `acts` narrows the sketches counted, and `wet` counts
+# only those kept on a day with measurable rain.
 @dataclass(frozen=True)
 class Step:
     kind: StepKind
@@ -31,6 +34,8 @@ class Step:
     body: Body | None = None
     seasons: tuple[Season, ...] = ()
     actions: tuple[LogAction, ...] = ()
+    acts: tuple[Act, ...] = ()
+    wet: bool = False
 
 
 # A project with a season counts only what happened in that season, comes back each year, and is claimed once a
@@ -151,6 +156,14 @@ PROJECTS = {
             "well_stocked", "Well Stocked", "Fill a pantry shelf with twelve batches made from your own harvest.", None,
             150,
             (Step(StepKind.jars_made, 12, "Batches made"),),
+        ),
+        Project(
+            "morning_person", "Morning Person", "Sketch five songbirds singing at dawn.", None, 200,
+            (Step(StepKind.behaviours_sketched, 5, "Dawn songs sketched", acts=(Act.sing,)),),
+        ),
+        Project(
+            "wet_weather", "Wet Weather", "Sketch three things the visitors do on a day of rain.", None, 150,
+            (Step(StepKind.behaviours_sketched, 3, "Acts sketched on a rainy day", wet=True),),
         ),
     )
 }
