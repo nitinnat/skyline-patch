@@ -527,6 +527,19 @@ export interface PlantDay {
   on: string
 }
 
+// What his own records hold for today's date in an earlier year: a plant's best moment of that day, or the first frost
+// of that autumn. `photo` is the plant's photo from that day, where one was taken.
+export interface Memory {
+  kind: 'first_harvest' | 'first_flower' | 'picked' | 'planted_out' | 'sown' | 'photo' | 'first_frost'
+  day: string
+  years_ago: number
+  name: string | null
+  place: string | null
+  picked: number | null
+  low_f: number | null
+  photo: string | null
+}
+
 // The garden's firsts, from its own records. Frost and snow are the cold season's, which turns at midsummer;
 // `last_first_frost` is the season before's, given only where every day up to it was measured. The flower and harvest
 // are the calendar year's, and `bloom` the soonest flowering the growth outlooks expect, named as closely as they allow.
