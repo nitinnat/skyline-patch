@@ -31,7 +31,7 @@ export function Workbench({ farm }: { farm: Pick<FarmOut, 'made' | 'wood'> }) {
         </p>
       )}
       <div className="grid gap-1.5">
-        {farm.made.map((piece) => (
+        {farm.made.filter((piece) => piece.bundles).map((piece) => (
           <div key={piece.key} className="flex items-center gap-3 rounded-[0.8rem] bg-white/60 p-1.5 pr-2">
             <span className="grid size-10 place-items-center rounded-[0.7rem] bg-radial-[at_50%_40%] from-white to-floor">
               <DecorationIcon item={piece.key} size={28} />

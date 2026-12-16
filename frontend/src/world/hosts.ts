@@ -24,6 +24,10 @@ const ILLINOIS_MOURNING_CLOAK = 'https://extension.illinois.edu/blogs/good-growi
 const NCSU_TIGER_SWALLOWTAIL = 'https://extensiongardener.ces.ncsu.edu/2023/11/our-state-butterfly-needs-native-trees/'
 const MARYLAND_LUNA = 'https://news.maryland.gov/dnr/?p=33784'
 const CLEMSON_LUNA = 'https://hgic.clemson.edu/factsheet/luna-moth/'
+const BAMONA_IO = 'https://www.butterfliesandmoths.org/species/Automeris-io'
+const BAMONA_POLYPHEMUS = 'https://www.butterfliesandmoths.org/species/Antheraea-polyphemus'
+const BAMONA_FIVE_SPOTTED = 'https://www.butterfliesandmoths.org/species/Manduca-quinquemaculata'
+const MDC_ISABELLA = 'https://mdc.mo.gov/discover-nature/field-guide/isabella-tiger-moth-woolly-bear-woolly-worm'
 const UMASS_ROSY_MAPLE = 'https://www.umass.edu/agriculture-food-environment/landscape/publications-resources/insect-mite-guide/dryocampa-rubicunda'
 
 export const DIETS: Partial<Record<string, Diet>> = {
@@ -83,6 +87,22 @@ export const DIETS: Partial<Record<string, Diet>> = {
     ],
   },
   rosy_maple_moth: { eats: 'maples', hosts: [{ genus: 'Acer', source: UMASS_ROSY_MAPLE }] },
+  io_moth: {
+    eats: 'willows, redbud, currants, blackberries and pears',
+    hosts: ['Salix', 'Cercis', 'Ribes', 'Rubus', 'Pyrus'].map((genus) => ({ genus, source: BAMONA_IO })),
+  },
+  polyphemus_moth: {
+    eats: 'oaks, willows, maples and birches',
+    hosts: ['Quercus', 'Salix', 'Acer', 'Betula'].map((genus) => ({ genus, source: BAMONA_POLYPHEMUS })),
+  },
+  five_spotted_hawk_moth: {
+    eats: 'tomato, potato, tobacco and their nightshade kin',
+    hosts: ['Solanum', 'Nicotiana'].map((genus) => ({ genus, source: BAMONA_FIVE_SPOTTED })),
+  },
+  isabella_tiger_moth: {
+    eats: 'maples, elms, sunflowers and clovers',
+    hosts: ['Acer', 'Ulmus', 'Helianthus', 'Trifolium'].map((genus) => ({ genus, source: MDC_ISABELLA })),
+  },
 }
 
 // A pot where caterpillars of some visitor could feed, and the plant there.

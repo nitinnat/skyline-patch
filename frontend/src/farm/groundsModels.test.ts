@@ -97,6 +97,23 @@ test("the cottage door's wreath, mat and planter and the fences' fairy lights ar
   expect(freed, 'the authored pieces are kept for the next build').not.toHaveBeenCalled()
 })
 
+test("with this season's wreath made at the workshop, the cottage door wears it in place of the season's", async () => {
+  await loadGroundsModels()
+  const plan = planFarm(demoFarm)
+  const kit = kitOf('door')
+  const { group, dispose } = buildHomestead(plan, { ...demoFarm, door_wreath: true }, new Glow(), 'winter')
+  const meshes: THREE.Mesh[] = []
+  group.traverse((part) => part instanceof THREE.Mesh && meshes.push(part))
+  const made = meshes.find((mesh) => mesh.geometry === kit('WreathDried'))
+
+  expect(made).toBeDefined()
+  expect(meshes.some((mesh) => mesh.geometry === kit('WreathWinter'))).toBe(false)
+  const box = new THREE.Box3().setFromObject(made ?? group)
+  expect(box.getCenter(new THREE.Vector3()).x).toBeCloseTo(doorOf(plan)?.x ?? 0, 1)
+  expect(box.min.y).toBeGreaterThan(0.8)
+  dispose()
+})
+
 test('the plot\'s sale rope, posts, pennants and stake are one authored mesh standing on its gap and stake tiles', async () => {
   await loadGroundsModels()
   const [wild] = planFarm(demoFarm).wilds

@@ -18,10 +18,13 @@ export type Overlay =
   | { kind: 'location' }
   | { kind: 'greenhouse'; tray?: number }
   | { kind: 'larder' }
+  | { kind: 'press' }
   | { kind: 'seedTin' }
+  | { kind: 'sketchbook' }
   | { kind: 'hive' }
   | { kind: 'henhouse' }
   | { kind: 'wood' }
+  | { kind: 'mothSheet' }
 
 export interface FarmState {
   mode: Mode
@@ -59,7 +62,9 @@ export function farmReducer(state: FarmState, action: FarmAction): FarmState {
       if (next?.kind === 'home') return { mode, overlay: { kind: 'shop', tab: 'home' } }
       if (next?.kind === 'almanac') return { mode, overlay: { kind: 'album', tab: 'almanac' } }
       if (next) return { mode, overlay: next }
-      return ['shop', 'shed', 'land', 'greenhouse', 'larder', 'seedTin'].includes(overlay.kind) ? { mode, overlay: NONE } : state
+      return ['shop', 'shed', 'land', 'greenhouse', 'larder', 'seedTin', 'sketchbook', 'press'].includes(overlay.kind)
+        ? { mode, overlay: NONE }
+        : state
     }
     case 'edit':
       return { mode: ARRANGING, overlay: NONE }

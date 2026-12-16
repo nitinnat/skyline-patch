@@ -4,7 +4,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.farm.catalogue import MADE
+from app.farm.catalogue import WOODEN
 from app.models import Garden, OwnedDecoration, WeatherDay
 from app.quests.economy import WINDY_MPH
 from app.weather.service import measured_here
@@ -29,10 +29,10 @@ async def bundles(session: AsyncSession, garden: Garden) -> int:
     gathered = await session.scalar(select(func.count()).where(GaleWood.garden_id == garden.id))
     made = await session.execute(
         select(OwnedDecoration.item_key, func.count())
-        .where(OwnedDecoration.garden_id == garden.id, OwnedDecoration.item_key.in_([piece.key for piece in MADE]))
+        .where(OwnedDecoration.garden_id == garden.id, OwnedDecoration.item_key.in_([piece.key for piece in WOODEN]))
         .group_by(OwnedDecoration.item_key)
     )
-    cost = {piece.key: piece.bundles for piece in MADE}
+    cost = {piece.key: piece.bundles for piece in WOODEN}
     return gathered - sum(cost[key] * count for key, count in made)
 
 

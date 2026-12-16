@@ -1282,7 +1282,7 @@ test('a new layout in autumn frees the old leaves and sheds new ones', () => {
 
 const withPond = () => {
   const farm = structuredClone(demoFarm)
-  farm.decorations.push({ id: 50, item_key: 'pond', x: null, y: null, turns: 0 })
+  farm.decorations.push({ id: 50, item_key: 'pond', x: null, y: null, turns: 0, lit: true })
   return farm
 }
 
@@ -1359,7 +1359,7 @@ test('a tap moves the ghost to that spot and says whether it fits there; it neve
 
 test('a gazebo follows the finger centred on it, for every size, and its footprint stays on the farm', () => {
   const farm = structuredClone(demoFarm)
-  farm.decorations.push({ id: 60, item_key: 'gazebo', x: null, y: null, turns: 0 })
+  farm.decorations.push({ id: 60, item_key: 'gazebo', x: null, y: null, turns: 0, lit: true })
   const { scene } = mount(farm)
   const aim = listen('place-aim')
   scene.setPlaceMode({ id: 60, at: null, turns: 0 })
@@ -1447,7 +1447,7 @@ test('a bought piece starts clear of the gardener, never under him or behind his
 
 test('a turn keeps the ghost where it is and says again whether it fits', () => {
   const farm = structuredClone(demoFarm)
-  farm.decorations.push({ id: 60, item_key: 'hammock', x: null, y: null, turns: 0 })
+  farm.decorations.push({ id: 60, item_key: 'hammock', x: null, y: null, turns: 0, lit: true })
   const { scene } = mount(farm)
   const aim = listen('place-aim')
   const besideTheBench = { x: 8, y: 15 }
@@ -1536,7 +1536,7 @@ const carryBench = (to: { x: number; y: number }) => {
 
 test('a decoration whose sheet is open is kept in view by its turned footprint', () => {
   const farm = structuredClone(demoFarm)
-  farm.decorations.push({ id: 60, item_key: 'hammock', x: 12, y: 15, turns: 1 })
+  farm.decorations.push({ id: 60, item_key: 'hammock', x: 12, y: 15, turns: 1, lit: true })
   const { scene } = mount(farm)
   const framed = vi.spyOn(FarmCamera.prototype, 'noteSheet')
 
