@@ -47,8 +47,9 @@ def region_at(latitude: float, longitude: float) -> Region | None:
     return REGIONS.get(key) if key else None
 
 
-def mix_for(region: Region | None) -> list[Native]:
-    return [native for native in NATIVES if region and region.key in native.regions]
+def mix_for(region: Region | None, pond: bool = False) -> list[Native]:
+    """The region's meadow mix, or with `pond` the plants for a pond's edge."""
+    return [native for native in (POND_EDGE if pond else NATIVES) if region and region.key in native.regions]
 
 
 REGIONS = {
@@ -411,5 +412,109 @@ NATIVES = (
         ('white', 'pink', 'green', 'purple'),
         ('california',),
         'https://www.wildflower.org/plants/result.php?id_plant=ASFA',
+    ),
+)
+
+# Native plants of pond and stream edges, marshes and wet meadows, with bloom months and colours as the Lady Bird
+# Johnson Wildflower Center gives them, each native to its regions there.
+POND_EDGE = (
+    Native(
+        'POCO14',
+        'Pickerelweed',
+        'Pontederia cordata',
+        (6, 7, 8, 9),
+        ('blue', 'purple'),
+        ('northeast', 'southeast', 'midwest'),
+        'https://www.wildflower.org/plants/result.php?id_plant=POCO14',
+    ),
+    Native(
+        'IRVE2',
+        'Harlequin blueflag',
+        'Iris versicolor',
+        (5, 6, 7, 8),
+        ('blue', 'purple'),
+        ('northeast', 'midwest'),
+        'https://www.wildflower.org/plants/result.php?id_plant=IRVE2',
+    ),
+    Native(
+        'IRVI',
+        'Virginia iris',
+        'Iris virginica',
+        (5,),
+        ('blue', 'white'),
+        ('southeast', 'midwest'),
+        'https://www.wildflower.org/plants/result.php?id_plant=IRVI',
+    ),
+    Native(
+        'IRMI',
+        'Rocky Mountain iris',
+        'Iris missouriensis',
+        (5, 6),
+        ('purple',),
+        ('great_plains', 'mountain_west', 'southwest', 'pacific_northwest', 'california'),
+        'https://www.wildflower.org/plants/result.php?id_plant=IRMI',
+    ),
+    Native(
+        'LOCA2',
+        'Cardinal flower',
+        'Lobelia cardinalis',
+        (5, 6, 7, 8, 9, 10),
+        ('red',),
+        ('northeast', 'southeast', 'midwest', 'great_plains', 'southwest', 'california'),
+        'https://www.wildflower.org/plants/result.php?id_plant=LOCA2',
+    ),
+    Native(
+        'LOSI',
+        'Great blue lobelia',
+        'Lobelia siphilitica',
+        (7, 8, 9, 10),
+        ('blue', 'purple'),
+        ('northeast', 'southeast', 'midwest', 'great_plains'),
+        'https://www.wildflower.org/plants/result.php?id_plant=LOSI',
+    ),
+    Native(
+        'SALA2',
+        'Broadleaf arrowhead',
+        'Sagittaria latifolia',
+        (7, 8, 9),
+        ('white',),
+        ('northeast', 'southeast', 'midwest', 'great_plains', 'mountain_west', 'southwest', 'pacific_northwest', 'california'),
+        'https://www.wildflower.org/plants/result.php?id_plant=SALA2',
+    ),
+    Native(
+        'CAPA5',
+        'Yellow marsh marigold',
+        'Caltha palustris',
+        (4, 5),
+        ('yellow',),
+        ('northeast', 'midwest', 'pacific_northwest'),
+        'https://www.wildflower.org/plants/result.php?id_plant=CAPA5',
+    ),
+    Native(
+        'ASIN',
+        'Swamp milkweed',
+        'Asclepias incarnata',
+        (6, 7, 8, 9, 10),
+        ('pink', 'purple'),
+        ('northeast', 'southeast', 'midwest', 'great_plains', 'mountain_west'),
+        'https://www.wildflower.org/plants/result.php?id_plant=ASIN',
+    ),
+    Native(
+        'VEHA2',
+        'Swamp verbena',
+        'Verbena hastata',
+        (6, 7, 8, 9),
+        ('blue', 'purple'),
+        ('northeast', 'southeast', 'midwest', 'great_plains', 'mountain_west', 'southwest', 'pacific_northwest', 'california'),
+        'https://www.wildflower.org/plants/result.php?id_plant=VEHA2',
+    ),
+    Native(
+        'ANCA10',
+        'Yerba mansa',
+        'Anemopsis californica',
+        (3, 4, 5, 6, 7, 8, 9),
+        ('white',),
+        ('southwest', 'california'),
+        'https://www.wildflower.org/plants/result.php?id_plant=ANCA10',
     ),
 )

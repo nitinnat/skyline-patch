@@ -80,3 +80,23 @@ def cup(plant, top, facing, count, size, color, edge, heart, depth=.7):
         along = (a * cos(angle) + b * sin(angle) + facing * depth).normalized()
         plant.fan(top, along, along.cross(facing).normalized(), size, broad, (.45, 0, 1.15), mix(color, edge, .3), cup=-.2, up=facing)
     plant.fan(top + facing * size * .15, a, b, size * .2, ring(6, .85), (0, 0, 1.1), heart, cup=-1, up=facing)
+
+
+# Sword leaves fanned upright from the foot, as irises and pond-edge rushes stand: `count` long flat blades leaning out
+# a little, the inner ones tallest.
+def swords(plant, count, length, width=.14, lean=.12, color=LEAF):
+    pick = plant.random
+    for k in range(count):
+        inner = 1 - k / max(count - 1, 1)
+        out = heading(k * GOLDEN + pick.uniform(-.2, .2))
+        tone = plant.tone(color, .06)
+        plant.blade(out * .03, out, length * (.75 + .3 * inner) * pick.uniform(.92, 1.06), width, lean + .25 * (1 - inner),
+                    tone, lit(tone, 1.14), twist=pick.uniform(-.3, .3))
+
+
+# A lobelia's stems: a rosette of lance leaves and leafy stems each ending in a spike of lipped tubular flowers.
+def lobelia(plant, flower, tops):
+    basal(plant, 6, .38, width=.17)
+    for top in tops:
+        top = stem(plant, top, Vector((.02, 0, 0)), leaves=2)
+        spike(plant, Vector(top) * .5, top, 13, flower, size=.12, open_=.85)

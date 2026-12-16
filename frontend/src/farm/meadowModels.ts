@@ -7,8 +7,8 @@ import { paintGrassDetailSoon } from './groundDetail'
 export const DETAIL_KINDS = ['tuft', 'clover', 'pebble', 'daisy', 'buttercup', 'bluebell', 'tall', 'shrub'] as const
 export type DetailKind = (typeof DETAIL_KINDS)[number]
 
-// A sown meadow's native wildflowers by the form each is drawn in, the young rosette of its first season and the
-// seed head it stands as once over. These have no build in code: a kind whose file could not be had is not drawn.
+// A sown meadow's and a pond edge's natives by the form each is drawn in, the young rosette of a meadow's first season,
+// the seed head each stands as once over and the reeds a pond-edge plant is out of flower. These have no build in code: a kind whose file could not be had is not drawn.
 export const NATIVE_KINDS = [
   'coneflower',
   'susan',
@@ -25,9 +25,17 @@ export const NATIVE_KINDS = [
   'columbine',
   'flax',
   'yarrow',
+  'pickerelweed',
+  'iris',
+  'cardinal',
+  'lobelia',
+  'arrowhead',
+  'marigold',
+  'yerbamansa',
   'rosette',
   'seedhead',
-] as const satisfies readonly (NativeForm | 'rosette' | 'seedhead')[]
+  'reeds',
+] as const satisfies readonly (NativeForm | 'rosette' | 'seedhead' | 'reeds')[]
 export type NativeKind = (typeof NATIVE_KINDS)[number]
 export type MeadowKind = DetailKind | NativeKind
 
