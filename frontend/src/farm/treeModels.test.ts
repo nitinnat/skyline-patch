@@ -19,12 +19,14 @@ const CAPS: [RegExp, number][] = [
   [/^fruit_tree\/\d-\w+-light$/, 320],
   [/^fruit_tree\/\d-bare$/, 460],
   [/^fruit_tree\//, 1740],
+  [/^native_shrub\/\d-\w+-light$/, 700],
+  [/^native_shrub\//, 1800],
 ]
 
 test('every variant of every tree loads in each of its looks, full and light, under its triangle cap', async () => {
   const models = await loadTreeModels()
 
-  expect(treeKeys()).toHaveLength((3 * 4 + 3 + 2 * 4) * 2)
+  expect(treeKeys()).toHaveLength((3 * 4 + 3 + 2 * 4 + 6 * 4) * 2)
   expect([...(models?.keys() ?? [])].sort()).toEqual(treeKeys().sort())
   for (const [key, geometry] of models ?? []) {
     const triangles = (geometry.index?.count ?? 0) / 3

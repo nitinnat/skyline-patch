@@ -22,13 +22,16 @@ vi.mock('three', async (actual) => ({
   },
 }))
 
-// Where each corner of the model's parts falls in the picture, from -1 to 1 across and up it.
-function framed({ model, camera }: (typeof shots)[number]) {
+// Where each corner of the model's parts below `below` falls in the picture, from -1 to 1 across and up it.
+function framed({ model, camera }: (typeof shots)[number], below: number) {
   const corners: THREE.Vector3[] = []
   model.traverse((part) => {
     if (!(part instanceof THREE.Mesh)) return
     const position = part.geometry.getAttribute('position')
-    for (let i = 0; i < position.count; i++) corners.push(new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(part.matrixWorld).project(camera))
+    for (let i = 0; i < position.count; i++) {
+      const corner = new THREE.Vector3().fromBufferAttribute(position, i)
+      if (corner.y <= below) corners.push(corner.applyMatrix4(part.matrixWorld).project(camera))
+    }
   })
   return corners
 }
@@ -46,7 +49,8 @@ test.each([...FURNITURE])("the Shop's Cottage card of the %s pictures its author
 
   expect(drawn.length).toBeGreaterThan(0)
   expect(drawn.every((geometry) => parts.has(geometry))).toBe(true)
-  const reach = Math.max(...framed(shot).map(({ x, y }) => Math.max(Math.abs(x), Math.abs(y))))
+  // The stove is framed by its firebox and kettle, its flue running on up out of the picture.
+  const reach = Math.max(...framed(shot, key === 'wood_stove' ? 1.15 : Infinity).map(({ x, y }) => Math.max(Math.abs(x), Math.abs(y))))
   expect(reach).toBeGreaterThan(0.7)
   expect(reach).toBeLessThanOrEqual(0.8)
 })

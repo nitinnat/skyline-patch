@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { afterEach, assert, beforeEach, expect, test, vi } from 'vitest'
-import type { CatalogueItem, FarmOut, LandscapeTile, WeatherNow } from '../api/types'
+import type { CatalogueItem, FarmOut, LandscapeTile, ShrubForm, WeatherNow } from '../api/types'
 import { countDraws, type DrawCount } from '../test/drawCount'
 import { demoFarm, demoLandFarm, demoWeatherNow, fullTrays, server, withGreenhouse } from '../test/handlers'
 import { serveModels } from '../test/models'
@@ -323,6 +323,29 @@ const inBloom = (farm: FarmOut): Meadows => ({
   })),
   natives: everyForm,
   pondEdge: everyForm,
+  shrubs: [],
+  today: '2026-07-15',
+})
+
+// Every plot but the pond a woodland edge of every shrub form, each hung with fruit, its heaviest look.
+const SHRUB_FORMS: ShrubForm[] = ['serviceberry', 'dogwood', 'redbud', 'elder', 'beautyberry', 'sumac']
+const inFruit = (farm: FarmOut): Meadows => ({
+  plots: farm.land.map(({ key }) => ({ plot_key: key, future: key === 'brook_clearing' ? 'pond' : 'woodland', sown_on: null })),
+  natives: [],
+  pondEdge: everyForm,
+  shrubs: SHRUB_FORMS.map((form) => ({
+    symbol: form,
+    name: form,
+    latin: form,
+    bloom: [4],
+    colours: ['white'],
+    fruit: [7],
+    fruit_colour: 'red',
+    autumn: 'red',
+    evergreen: false,
+    sources: ['https://www.wildflower.org/'],
+    form,
+  })),
   today: '2026-07-15',
 })
 
@@ -350,6 +373,20 @@ test.each([
   drawsMore(after, before, /meadow-(coneflower|susan|lupine)/, 'the sown meadows')
   drawsMore(after, before, /meadow-(cardinal|iris|arrowhead)/, "the pond's edge")
   drawsMore(after, before, /mown-edge/, "the meadows' edges along their trails")
+  expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
+})
+
+test.each([
+  ['laptop', 'home', 1440, 900],
+  ['laptop', 'whole', 1440, 900],
+  ['phone', 'home', 390, 844],
+] as const)('with every plot a woodland edge of every shrub in fruit, and the pond dug, the farm stays inside the draw budget on a %s, %s view', async (_size, view, width, height) => {
+  const farm = fullFarm(undefined, dugPond(demoLandFarm))
+  const before = await measure(width, height, 'summer', farm, view)
+  const after = await measure(width, height, 'summer', farm, view, (scene) => scene.setMeadows(inFruit(farm)))
+  console.info(`[budget] woodland ${view} ${width}x${height}: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
+
+  drawsMore(after, before, /woodland-native_shrub/, 'the woodland edges')
   expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
 })
 

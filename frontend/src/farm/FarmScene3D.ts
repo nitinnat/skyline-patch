@@ -2144,10 +2144,14 @@ export class FarmScene3D implements Surface {
     })
     this.life.feel(this.weatherNow?.temperature_f ?? null)
     this.bees?.dispose()
-    this.bees = addHiveBees(scene, () => {
-      const { userData } = this.stage.scene
-      return this.weatherNow !== null && beeWeather(this.weatherNow, Number(userData.precip ?? 0), Number(userData.glow ?? 0))
-    })
+    this.bees = addHiveBees(
+      scene,
+      () => {
+        const { userData } = this.stage.scene
+        return this.weatherNow !== null && beeWeather(this.weatherNow, Number(userData.precip ?? 0), Number(userData.glow ?? 0))
+      },
+      { season: this.season.season, hero: this.walker.body.position, sound: (name, options) => sfx.play(name, options) },
+    )
     if (this.known) this.life.know(this.known)
     this.placeBroods()
     this.homestead?.dispose()

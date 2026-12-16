@@ -32,6 +32,15 @@ export const FURNITURE = new Set([
   'kitchen_stool',
   'wall_shelf',
   'pantry_shelf',
+  'writing_desk',
+  'velvet_curtains',
+  'wool_rug',
+  'wood_stove',
+  'botanical_prints',
+  'tall_clock',
+  'daybed',
+  'upright_piano',
+  'quilted_bed',
 ])
 
 // A room's fittings as its file names them: `Body`, `Gloss`, `Lamp` and `Ember` for what stands at every home level,

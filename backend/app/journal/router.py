@@ -2,7 +2,7 @@ import logging
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,7 @@ from app.garden.service import catalogue_entry, lock_pot, remove_plant
 from app.ids import RowId
 from app.journal.almanac import AlmanacOut, read_almanac
 from app.journal.firsts import FirstsOut, read_firsts
+from app.journal.lessons import LessonsOut, read_lessons
 from app.journal.on_this_day import OnThisDayOut, read_on_this_day
 from app.journal.report_cards import PlantCardsOut, read_report_cards
 from app.journal.propagation import family
@@ -23,6 +24,7 @@ from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photo
 from app.journal.schemas import AmountIn, FirstSeenIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, last_fed, noticed, stories
 from app.journal.sowing_calendar import SowingCalendarOut, read_sowing_calendar
+from app.journal.year_on_year import YearOnYearOut, read_year_on_year
 from app.kitchen.larder import refuse_overdrawn
 from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot, YearFirst
 from app.quests.actions import add_answer, add_log, countable
@@ -112,6 +114,16 @@ async def on_this_day(
     return await read_on_this_day(session, garden, now)
 
 
+@router.get("/year-on-year/{year}", response_model=YearOnYearOut)
+async def year_on_year(
+    year: Annotated[int, Path(ge=2000, le=2200)],
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> YearOnYearOut:
+    return await read_year_on_year(session, garden, year, garden_today(garden.timezone, now))
+
+
 @router.get("/almanac/plants", response_model=PlantCardsOut)
 async def report_cards(
     garden: Garden = Depends(current_garden),
@@ -119,6 +131,15 @@ async def report_cards(
     now: datetime = Depends(get_now),
 ) -> PlantCardsOut:
     return await read_report_cards(session, garden, now)
+
+
+@router.get("/almanac/lessons", response_model=LessonsOut)
+async def lessons(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> LessonsOut:
+    return await read_lessons(session, garden, now)
 
 
 @router.get("/harvests", response_model=HarvestsOut)
