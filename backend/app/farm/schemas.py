@@ -93,6 +93,10 @@ class ItemOut(Out):
     season: Season | None
 
 
+class LandmarkOut(ItemOut):
+    project: str
+
+
 class UpgradeOut(Out):
     key: str
     name: str
@@ -194,6 +198,7 @@ class FarmOut(Progress):
     pots: list[FarmPot]
     indoor_pots: list[IndoorPot]
     catalogue: list[ItemOut]
+    landmarks: list[LandmarkOut]
     decorations: list[DecorationOut]
     beds: list[BedOut]
     home_level: int
