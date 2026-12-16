@@ -21,7 +21,7 @@ D = date(2026, 1, 15)
 TOMORROW = D + timedelta(days=1)
 BASIL = {"id": 1, "name": "basil", "variety": None, "stage": "growing", "category": "leafy_herb", "profile_id": 1,
          "expected": None, "expected_footing": None, "harvest": None, "harvest_now": None, "harvest_ends": False,
-         "harvest_months": None, "deciduous": False, **HERB_LOOK}
+         "harvest_months": None, "deciduous": False, "propagation": None, **HERB_LOOK}
 WATER = {"id": 1, "kind": "water", "pot_id": 1, "plant_id": 1, "title": "Water the basil",
          "reason": "No watering logged yet. Check the soil first.", "reward_coins": 10, "status": "open",
          "paid": False, "check_back": False, "cause": None, "forecast": None}
