@@ -14,7 +14,8 @@ import { only, SEASONS, type Season } from '../world/season'
 import type { SunPhase } from '../world/sun'
 import * as wildlife from '../world/flock'
 import { VISITORS } from '../world/visitors'
-import { plantModelReady, textureDecoder } from '../world/plantModels'
+import { textureDecoder } from '../world/modelFiles'
+import { plantModelReady } from '../world/plantModels'
 import { foliageFor } from '../world/plants'
 import { visitorAsset } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
@@ -34,6 +35,8 @@ import { treeFiles } from '../test/trees'
 import { decorFiles } from '../test/decor'
 import { landscapingFiles } from '../test/landscaping'
 import { yardFiles } from '../test/yards'
+import { groundsFiles } from '../test/grounds'
+import { loadGroundsModels } from './groundsModels'
 import { potFiles } from '../test/pots'
 import { meadowFiles } from '../test/meadow'
 import { catFiles } from '../test/cat'
@@ -43,7 +46,8 @@ import { loadTreeModels } from './treeModels'
 import { loadYardModels, PAVED } from './yardModels'
 import { loadPotModels } from './potModels'
 import { tierFor } from './slim'
-import { authoredDetail, DETAIL_KINDS, loadMeadowModels } from './meadowModels'
+import { authoredDetail, DETAIL_KINDS, loadMeadowModels, NATIVE_KINDS } from './meadowModels'
+import type { Meadows } from './meadowPlot'
 
 beforeEach(() => serveModels())
 
@@ -175,7 +179,7 @@ async function measure(
     const file = `public${new URL(request.url).pathname}`
     return existsSync(file) ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(file)).buffer) : new HttpResponse(null, { status: 404 })
   }))
-  server.use(heroFiles(), treeFiles(), decorFiles(), yardFiles(), catFiles(), potFiles(), meadowFiles(), landscapingFiles())
+  server.use(heroFiles(), treeFiles(), decorFiles(), yardFiles(), groundsFiles(), catFiles(), potFiles(), meadowFiles(), landscapingFiles())
   const plants = farm.pots.flatMap(({ plants }) => plants)
   await Promise.all([
     loadHeroModel(),
@@ -183,6 +187,7 @@ async function measure(
     loadDecorModels(),
     loadLandscapeModels(),
     loadYardModels(),
+    loadGroundsModels(),
     loadPotModels(),
     loadMeadowModels(),
     loadCatModel(),
@@ -301,6 +306,31 @@ test.each([
 
   expect(visitors).toBeGreaterThan(4)
   expect(calls <= FARM_BUDGET.calls && triangles <= FARM_BUDGET.triangles, `${calls} calls and ${triangles} triangles`).toBe(true)
+})
+
+// Every plot sown as a meadow two summers ago, its natives every form there is and every one of them in flower.
+const inBloom = (farm: FarmOut): Meadows => ({
+  plots: farm.land.map(({ key }) => ({ plot_key: key, future: 'meadow', sown_on: '2025-04-20' })),
+  natives: NATIVE_KINDS.flatMap((form) =>
+    form === 'rosette' || form === 'seedhead'
+      ? []
+      : [{ symbol: form, name: form, latin: form, bloom: [7], colours: [], source: 'https://www.wildflower.org/', form }],
+  ),
+  today: '2026-07-15',
+})
+
+test.each([
+  ['laptop', 'home', 1440, 900],
+  ['laptop', 'whole', 1440, 900],
+  ['phone', 'home', 390, 844],
+] as const)('with every plot a native meadow in full bloom the farm stays inside the draw budget on a %s, %s view', async (_size, view, width, height) => {
+  const farm = fullFarm(undefined, demoLandFarm)
+  const before = await measure(width, height, 'summer', farm, view)
+  const after = await measure(width, height, 'summer', farm, view, (scene) => scene.setMeadows(inBloom(farm)))
+  console.info(`[budget] meadows ${view} ${width}x${height}: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
+
+  drawsMore(after, before, /meadow-(coneflower|susan|lupine)/, 'the sown meadows')
+  expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
 })
 
 test('five plants reacting to their care at once stay inside the draw budget', async () => {

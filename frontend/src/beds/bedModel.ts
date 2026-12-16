@@ -6,6 +6,7 @@ import type { FarmBed, FarmOut, FarmPlant, Stage } from '../api/types'
 import { markBody } from '../farm/decorModels'
 import { geo, outlineOf, TINT } from '../farm/farmModels'
 import type { PlannedPot } from '../farm/farmPlan'
+import { type GroundsKit, groundsKit, stretched } from '../farm/groundsModels'
 import { shadowChild } from '../farm/slim'
 import { type Size, turned, yawOf } from '../farm/turns'
 import { buildMarker, buildPlant, foliageFor, shelterPlant } from '../world'
@@ -151,7 +152,53 @@ function buildFrame(w: number, h: number) {
   return frame
 }
 
-export const bedFrame = (w: number, h: number) => geo(`vegetable-bed-${w}x${h}`, () => buildFrame(w, h))
+// The bed laid from its authored pieces: each course's boards and the cap rail stretched along their length to the
+// bed's size and overlapping at the corners as the built frame's do, a post inside each corner, a tile of soil to each
+// square turned its own way and held inside the boards, and the lattice's laths along the squares' edges.
+function authoredFrame(kit: GroundsKit, w: number, h: number) {
+  const random = rng(hash(`bed:${w}x${h}`))
+  const { t } = BOARD
+  const pick = (name: string) => kit(`${name}${Math.floor(random() * 3)}`)
+  const parts: THREE.BufferGeometry[] = []
+  for (const [course, name] of ['Low', 'High'].entries()) {
+    const [along, across] = course ? [w - 2 * t, h] : [w, h - 2 * t]
+    for (const side of [-1, 1]) {
+      parts.push(stretched(pick(`Board${name}`), along).translate(0, 0, (side * (h - t)) / 2))
+      parts.push(stretched(pick(`Board${name}`), across).rotateY(Math.PI / 2).translate((side * (w - t)) / 2, 0, 0))
+    }
+  }
+  const capAt = (size: number) => (size - CAP.w) / 2
+  for (const side of [-1, 1]) {
+    parts.push(stretched(kit(`Cap${(side + 1) / 2}`), w).translate(0, 0, side * capAt(h)))
+    parts.push(stretched(kit(`Cap${(1 - side) / 2}`), h - 2 * CAP.w).rotateY(Math.PI / 2).translate(side * capAt(w), 0, 0))
+  }
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) parts.push(kit('Post').clone().translate(sx * (w / 2 - t - POST / 2), 0, sz * (h / 2 - t - POST / 2)))
+  const inner = { w: w / 2 - t, h: h / 2 - t }
+  for (let i = 0; i < w; i++)
+    for (let j = 0; j < h; j++) {
+      const soil = pick('Soil').clone().rotateY((Math.floor(random() * 4) * Math.PI) / 2).translate(i + 0.5 - w / 2, 0, j + 0.5 - h / 2)
+      const position = soil.getAttribute('position')
+      for (let k = 0; k < position.count; k++) {
+        position.setX(k, THREE.MathUtils.clamp(position.getX(k), -inner.w, inner.w))
+        position.setZ(k, THREE.MathUtils.clamp(position.getZ(k), -inner.h, inner.h))
+      }
+      parts.push(soil)
+    }
+  for (let i = 1; i < w; i++) parts.push(stretched(kit('Lath'), 2 * inner.h).rotateY(Math.PI / 2).translate(i - w / 2, 0, 0))
+  for (let j = 1; j < h; j++) parts.push(stretched(kit('Lath'), 2 * inner.w).translate(0, 0, j - h / 2))
+  const frame = mergeGeometries(parts)
+  parts.forEach((part) => part.dispose())
+  return frame
+}
+
+export const builtFrame = (w: number, h: number) => geo(`vegetable-bed-${w}x${h}`, () => buildFrame(w, h))
+
+// The frame authored once its pieces have loaded, and built in code until then or when they cannot be had.
+export function bedFrame(w: number, h: number) {
+  const kit = groundsKit('beds')
+  return kit ? geo(`vegetable-bed-authored-${w}x${h}`, () => authoredFrame(kit, w, h)) : builtFrame(w, h)
+}
 
 // A bed's frame alone, for the preview carried while it is placed or moved.
 export function bedGhost({ w, h }: Size) {

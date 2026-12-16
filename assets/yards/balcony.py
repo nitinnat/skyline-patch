@@ -259,5 +259,38 @@ kit.layer = "KerbGap"
 nub(3)
 nub(0)
 
+# The garden fence round a bed yard: a split cedar post with a weathered cap, and the span to the next post of two
+# split rails, each a little out of true and sagging, nailed at both ends.
+CEDAR = rgb(0x9a6a44)
+SILVER = rgb(0x8f8170)
+kit.layer = "FencePost"
+post((0, 0, 0), .8, .052, mix(CEDAR, SILVER, .3))
+
+
+def split_rail(y, seed):
+    half, tall = .026, .034
+    profile = [(-half, y - tall), (-half - .004, y + tall * .4), (-half * .3, y + tall), (half * .7, y + tall * .9), (half, y), (half * .5, y - tall)]
+    stations = [-.5, -.25, 0, .25, .5]
+    color = mix(CEDAR, SILVER, pick.uniform(.25, .45))
+    ring = len(profile)
+    vertices, colors, faces = [], [], []
+    for s, x in enumerate(stations):
+        wobble = pick.uniform(-.004, .004) if 0 < s < len(stations) - 1 else 0
+        for k, (z, py) in enumerate(profile):
+            vertices.append(Vector((x, py - .012 * (1 - (2 * x) ** 2), z + wobble)))
+            colors.append(lit(grain(color, x, z, seed), .8 + 2 * (py - y + tall)))
+        if s:
+            for k in range(ring):
+                a, b = (s - 1) * ring + k, (s - 1) * ring + (k + 1) % ring
+                faces.append((a, b, b + ring, a + ring))
+    kit.surface(vertices, faces, colors, weather=True)
+    for x in (-.47, .47):
+        kit.nail((x, y, half + .004), (0, 0, 1), .007, IRON)
+
+
+kit.layer = "FenceRail"
+split_rail(.3, 1)
+split_rail(.58, 4)
+
 kit.layer = None
 kit.export()

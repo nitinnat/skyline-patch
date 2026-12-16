@@ -2,24 +2,29 @@ import type { FarmOut } from '../api/types'
 import type { FarmPlan } from './farmPlan'
 import { HERO_TALL, TILT } from './follow'
 import { blockedTiles, pointOf, reachable } from './grid'
-import { variantOf } from './woods'
+import { LEAN, variantOf } from './woods'
 
-// Each authored variant's crown as the camera sees it, per unit of the tree's scale: its reach from the trunk and the
-// height of its top, in its fullest look.
-const BROADLEAF = [
-  { reach: 1.5, top: 4 },
-  { reach: 1.1, top: 4.5 },
-  { reach: 1.6, top: 3.6 },
-]
-const CONIFER = [
-  { reach: 1.1, top: 3.6 },
-  { reach: 1.2, top: 3 },
-  { reach: 1, top: 4.3 },
-]
-const FRUIT = { reach: 1.4, top: 2.8 }
+// Each authored variant's crown, per unit of the tree's scale: its reach from the trunk and the height of its top, the
+// most of any of its looks, full or light (assets/trees prints both as it builds).
+export const CROWNS = {
+  broadleaf: [
+    { reach: 1.4, top: 3.7 },
+    { reach: 1.25, top: 4.35 },
+    { reach: 1.5, top: 3 },
+  ],
+  conifer: [
+    { reach: 1.25, top: 3.8 },
+    { reach: 1.25, top: 3.1 },
+    { reach: 1.1, top: 4.45 },
+  ],
+  fruit_tree: [
+    { reach: 1.55, top: 2.4 },
+    { reach: 1.45, top: 2.35 },
+  ],
+}
 // The height up to which the gardener must show: his shoulders.
 const SHOULDERS = HERO_TALL * 0.75
-// A tree is stretched up to this much past its scale, wider and taller (woods.ts).
+// A tree is stretched up to this much past its scale, wider and taller, and leans up to LEAN (woods.ts).
 const STRETCH = 1.1
 
 // The tiles where a tree on the map or in the woods round it would hide the gardener from the camera, which looks
@@ -28,10 +33,11 @@ export function shadedTiles({ trees, woods, scenery }: Pick<FarmPlan, 'trees' | 
   const shaded = new Set<string>()
   const crowns = [
     ...[...trees, ...woods].map((tree) => {
-      const kind = tree.pine ? CONIFER : BROADLEAF
-      return { x: tree.x, z: tree.z, ...kind[variantOf(tree, kind.length)], scale: tree.scale * STRETCH }
+      const kind = tree.pine ? CROWNS.conifer : CROWNS.broadleaf
+      const { reach, top } = kind[variantOf(tree, kind.length)]
+      return { x: tree.x, z: tree.z, reach: reach + top * Math.sin(LEAN), top, scale: tree.scale * STRETCH }
     }),
-    ...scenery.o.map(({ x, y }) => ({ x: x + 0.5, z: y + 0.5, ...FRUIT, scale: 1 })),
+    ...scenery.o.map(({ x, y }) => ({ x: x + 0.5, z: y + 0.5, ...CROWNS.fruit_tree[variantOf({ x, z: y }, 2)], scale: 1 })),
   ]
   for (const { x, z, reach, top, scale } of crowns) {
     const [r, tall] = [reach * scale, top * scale]

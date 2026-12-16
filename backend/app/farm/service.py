@@ -2,12 +2,12 @@ import logging
 import time
 from collections import defaultdict
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select, true, update
+from sqlalchemy import func, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -484,17 +484,61 @@ async def list_sightings(session: AsyncSession, garden: Garden) -> list[Sighting
     return list(sightings)
 
 
-async def record_sighting(session: AsyncSession, garden: Garden, kind: str, now: datetime) -> Sighting:
-    """The first meeting is the one kept: meeting a visitor again, or saving the same meeting twice, changes nothing."""
+def require_visitor(kind: str) -> None:
     if kind not in VISITORS:
         raise HTTPException(404, "Visitor not found.")
-    inserted = await session.scalar(
-        insert(Sighting)
-        .values(garden_id=garden.id, kind=kind, first_seen_at=now)
-        .on_conflict_do_nothing()
-        .returning(Sighting.kind)
-    )
-    logger.info("[record_sighting] garden=%s kind=%s new=%s", garden.id, kind, inserted is not None)
+
+
+async def _sighting(session: AsyncSession, garden: Garden, kind: str) -> Sighting:
     return (
-        await session.scalars(select(Sighting).where(Sighting.garden_id == garden.id, Sighting.kind == kind))
+        await session.scalars(
+            select(Sighting)
+            .where(Sighting.garden_id == garden.id, Sighting.kind == kind)
+            .execution_options(populate_existing=True)
+        )
     ).one()
+
+
+async def record_sighting(session: AsyncSession, garden: Garden, kind: str, now: datetime) -> Sighting:
+    """The first meeting is the one kept: meeting a visitor again, or saving the same meeting twice, changes nothing."""
+    require_visitor(kind)
+    new = insert(Sighting).values(garden_id=garden.id, kind=kind, first_seen_at=now)
+    met = await session.scalar(
+        new.on_conflict_do_update(
+            index_elements=[Sighting.garden_id, Sighting.kind],
+            set_={"first_seen_at": func.coalesce(Sighting.first_seen_at, new.excluded.first_seen_at)},
+        ).returning(Sighting.first_seen_at)
+    )
+    logger.info("[record_sighting] garden=%s kind=%s new=%s", garden.id, kind, met == now)
+    return await _sighting(session, garden, kind)
+
+
+async def log_real_sighting(
+    session: AsyncSession, garden: Garden, kind: str, seen_on: date, photo_path: str | None, now: datetime
+) -> tuple[Sighting, str | None]:
+    """One more of this kind seen in his real garden, on a day up to today. It never counts as the farm meeting it. A
+    new photo takes the place of the one before, whose file name comes back for removal once this commits."""
+    if seen_on > garden_today(garden.timezone, now):
+        raise HTTPException(422, "A sighting can't be after today.")
+    before = await session.scalar(
+        select(Sighting.real_photo_path).where(Sighting.garden_id == garden.id, Sighting.kind == kind)
+    )
+    new = insert(Sighting).values(
+        garden_id=garden.id, kind=kind, real_count=1, real_last_seen_on=seen_on, real_photo_path=photo_path
+    )
+    await session.execute(
+        new.on_conflict_do_update(
+            index_elements=[Sighting.garden_id, Sighting.kind],
+            set_={
+                "real_count": Sighting.real_count + 1,
+                "real_last_seen_on": func.greatest(Sighting.real_last_seen_on, seen_on),
+                "real_photo_path": func.coalesce(new.excluded.real_photo_path, Sighting.real_photo_path),
+            },
+        )
+    )
+    sighting = await _sighting(session, garden, kind)
+    logger.info(
+        "[log_real_sighting] garden=%s kind=%s count=%s last=%s photo=%s",
+        garden.id, kind, sighting.real_count, sighting.real_last_seen_on, photo_path is not None,
+    )
+    return sighting, before if photo_path and before else None

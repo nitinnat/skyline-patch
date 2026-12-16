@@ -2,6 +2,8 @@ import type {
   AccessOut,
   ActionOut,
   Almanac,
+  Hive,
+  HoneyCollected,
   AnswerAllOut,
   Area,
   AreaCreate,
@@ -21,6 +23,7 @@ import type {
   Decoration,
   FarmOut,
   FedOut,
+  DueFirst,
   Firsts,
   Furniture,
   Garden,
@@ -31,6 +34,7 @@ import type {
   HistoryEntry,
   Journal,
   LandBought,
+  LandFuture,
   Landscaped,
   LandscapeTile,
   Larder,
@@ -44,6 +48,7 @@ import type {
   PhotoFilter,
   PhotosPage,
   PickedOut,
+  PlotFuture,
   PickIn,
   Place,
   Plant,
@@ -62,9 +67,12 @@ import type {
   PotPhotoOut,
   ProfilePatch,
   Project,
+  PropagationLog,
   PropagationMethod,
   PushOut,
   RecipeBook,
+  Restoration,
+  SeedPacket,
   Sighting,
   SowIn,
   SowingCalendar,
@@ -175,6 +183,8 @@ export const api = {
   feedPot: (potId: number, on?: string) => send<FedOut>('POST', `/pots/${potId}/fed`, { on }),
   propagate: (plantId: number, method: PropagationMethod, on?: string) =>
     send<FedOut>('POST', `/plants/${plantId}/propagated`, { method, on }),
+  getPropagations: () => json<PropagationLog[]>('/propagations'),
+  getSeedTin: () => json<SeedPacket[]>('/seed-tin'),
   addPotNote: (potId: number, note: string) => send<{ log_id: number }>('POST', `/pots/${potId}/note`, { note }),
   addPotPhoto: (potId: number, file: File) => upload(`/pots/${potId}/photo`, file),
   addPlantPhoto: (plantId: number, file: File) => upload(`/plants/${plantId}/photo`, file),
@@ -200,8 +210,11 @@ export const api = {
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
   getAlmanac: () => json<Almanac>('/almanac'),
   getFirsts: () => json<Firsts>('/firsts'),
+  markFirstSeen: ({ kind, year }: DueFirst) => request('/firsts/seen', jsonBody('POST', { kind, year })),
   getOnThisDay: () => json<{ memories: Memory[] }>('/on-this-day'),
   getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
+  getHive: () => json<Hive>('/farm/hive'),
+  collectHoney: () => json<HoneyCollected>('/farm/hive/collect', { method: 'POST' }),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
@@ -216,6 +229,9 @@ export const api = {
   buyItem: oncePerWish((item_key, request_id) => send<BuyOut>('POST', '/farm/buy', { item_key, request_id })),
   upgradeHome: (key: string) => send<UpgradeHomeOut>('POST', '/farm/home/upgrade', { key }),
   buyLand: (key: string) => json<LandBought>(`/farm/land/${key}`, { method: 'POST' }),
+  getRestoration: () => json<Restoration>('/restoration'),
+  chooseFuture: (key: string, future: LandFuture | null) => send<PlotFuture>('PUT', `/restoration/${key}`, { future }),
+  sowMeadow: (key: string) => json<PlotFuture>(`/restoration/${key}/sow`, { method: 'POST' }),
   placeDecoration: (id: number, x: number, y: number, turns: number) =>
     send<Decoration>('POST', `/farm/decorations/${id}/place`, { x, y, turns }),
   landscape: (kind: string | null, spots: Pick<LandscapeTile, 'x' | 'y' | 'layer'>[]) =>
@@ -251,6 +267,12 @@ export const api = {
     send<{ plant_id: number; planted: number; left: number }>('POST', `/greenhouse/sowings/${plantId}/plant-out`, body),
   getSightings: () => json<Sighting[]>('/farm/sightings'),
   recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
+  seenForReal: ({ kind, seenOn, photo }: { kind: string; seenOn: string; photo?: File }) => {
+    const body = new FormData()
+    body.append('seen_on', seenOn)
+    if (photo) body.append('file', photo)
+    return json<Sighting>(`/farm/sightings/${kind}/real`, { method: 'POST', body })
+  },
   getBroods: () => json<Brood[]>('/farm/broods'),
   layBrood: (kind: string, plantId: number) => send<Brood[]>('POST', '/farm/broods', { kind, plant_id: plantId }),
   getAccess: async () => {

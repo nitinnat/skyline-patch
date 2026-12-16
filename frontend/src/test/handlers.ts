@@ -29,6 +29,7 @@ import type {
   UpgradeHomeOut,
   BuyPieceOut,
   Postcard,
+  Restoration,
   ActionOut,
   BuyOut,
   CareProfile,
@@ -360,6 +361,8 @@ export const basilPropagation: Propagation = {
     'https://www.rhs.org.uk/propagation/propagating-herbs',
   ],
 }
+
+export const unseen = { real_count: 0, real_last_seen_on: null, real_photo_url: null }
 
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
@@ -1160,6 +1163,7 @@ export const demoFirsts: Firsts = {
   first_flower: { name: 'basil', on: '2026-05-20' },
   first_harvest: { name: 'tomato', on: '2026-07-04' },
   bloom: { name: 'rosemary', on: '2027-06-01', around: 'June 2027' },
+  due: [],
 }
 
 const noTiming = { on: null, days: null, books: null, months: null, against: null }
@@ -1263,6 +1267,38 @@ export const demoClaim: ClaimOut = {
 }
 
 // A year and a half of measured days: a settled 2025 frost year and a 2026 still running.
+export const demoRestoration: Restoration = {
+  region: {
+    key: 'great_plains',
+    name: 'Great Plains',
+    sow: [4, 5],
+    summary: 'Seed native prairie plants in April and early May, when a long wet spell is most likely.',
+    source: 'https://bookstore.ksre.ksu.edu/download/establishing-and-managing-native-prairie-plants-in-small-areas_MF3233',
+  },
+  natives: [
+    {
+      symbol: 'DAPU5',
+      name: 'Purple prairie clover',
+      latin: 'Dalea purpurea',
+      bloom: [6, 7, 8, 9],
+      colours: ['purple'],
+      source: 'https://www.wildflower.org/plants/result.php?id_plant=DAPU5',
+      form: 'blazingstar',
+    },
+    {
+      symbol: 'RACO3',
+      name: 'Mexican hat',
+      latin: 'Ratibida columnifera',
+      bloom: [5, 6, 7, 8, 9, 10],
+      colours: ['orange', 'yellow', 'brown'],
+      source: 'https://www.wildflower.org/plants/result.php?id_plant=RACO3',
+      form: 'blanket',
+    },
+  ],
+  sow_now: false,
+  plots: [],
+}
+
 export const demoAlmanac: Almanac = {
   measured_days: 420,
   since: '2025-02-10',
@@ -1431,6 +1467,8 @@ export const handlers = [
     HttpResponse.json({ log_ids: [demoAction.log_id], message: 'Undone. The quest is open again.' } satisfies UndoOut),
   ),
   http.get('/api/plants/:id/journal', () => HttpResponse.json(demoJournal)),
+  http.get('/api/propagations', () => HttpResponse.json([])),
+  http.get('/api/seed-tin', () => HttpResponse.json([])),
   http.post('/api/plants/:id/journal/seen', noContent),
   http.post('/api/plants/:id/symptoms', () => HttpResponse.json(demoThread)),
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),
@@ -1440,6 +1478,7 @@ export const handlers = [
   http.get('/api/wrap-up', () => HttpResponse.json(demoWrapUp)),
   http.post('/api/wrap-up/seen', noContent),
   http.post('/api/season/seen', noContent),
+  http.post('/api/firsts/seen', noContent),
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
   http.get('/api/kitchen/larder', () => HttpResponse.json(demoLarder)),
@@ -1451,6 +1490,7 @@ export const handlers = [
   http.post('/api/projects/:key/claim', () => HttpResponse.json(demoClaim)),
   http.get('/api/projects/year', () => HttpResponse.json(demoGardenYear)),
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
+  http.get('/api/restoration', () => HttpResponse.json(demoRestoration)),
   http.get('/api/firsts', () => HttpResponse.json(demoFirsts)),
   http.get('/api/on-this-day', () => HttpResponse.json({ memories: [] })),
   http.get('/api/kitchen/pantry', () => HttpResponse.json([])),
@@ -1479,7 +1519,7 @@ export const handlers = [
   http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
   http.get('/api/farm/broods', () => HttpResponse.json([] satisfies Brood[])),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
-    HttpResponse.json({ kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
+    HttpResponse.json({ ...unseen, kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),
   http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
   http.get('/api/outlook', () => HttpResponse.json(demoOutlook)),
