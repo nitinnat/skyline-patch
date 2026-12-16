@@ -305,6 +305,30 @@ export interface AnswerAllOut extends Paid {
   answered: { quest_id: number; pot_id: number; result: ActionOut }[]
 }
 
+export interface ProjectStep {
+  label: string
+  have: number
+  need: number
+}
+
+// `in_season` is false for a seasonal project between its seasons; `claimed_on` is when its latest run was claimed.
+export interface Project {
+  key: string
+  name: string
+  blurb: string
+  season: Season | null
+  purse: number
+  steps: ProjectStep[]
+  complete: boolean
+  claimed: boolean
+  claimed_on: string | null
+  in_season: boolean
+}
+
+export interface ClaimOut extends Paid {
+  project: Project
+}
+
 export interface GrewPlant {
   plant_id: number
   name: string

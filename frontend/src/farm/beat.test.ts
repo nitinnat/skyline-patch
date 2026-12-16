@@ -23,6 +23,13 @@ test('paid coins wait for the visit, then fly from the pot it watered', () => {
   expect(run([{ type: 'landed', potId: 7, at: pot }], waiting)).toEqual([{ id: 1, phase: 'flying', from: pot }])
 })
 
+test('a claimed project has no pot to visit, so its coins fly at once and leave waiting answers waiting', () => {
+  const beats = run([paid(1, 7), { type: 'claimed', id: 2, from: button }])
+
+  expect(beats).toEqual([...run([paid(1, 7)]), { id: 2, phase: 'flying', from: button }])
+  expect(holding(beats)).toBe(true)
+})
+
 test('a pot off screen sends its coins from the answer that paid them', () => {
   expect(run([paid(1, 7), { type: 'landed', potId: 7, at: null }])).toEqual([
     { id: 1, phase: 'flying', from: button },
