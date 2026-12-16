@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import ColumnElement, CompoundSelect, Row, and_, func, literal_column, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.clock import garden_today
 from app.garden.growth import GROWTH
@@ -139,14 +140,23 @@ def tell(
     )
 
 
-# A log is a plant's when it names the plant, or names no plant and was made on its pot since the plant arrived: a
-# removed plant's history stays with it, and a plant moved to another pot keeps the entries that name it.
+# A log is a plant's when it names the plant, or names no plant and was made on its pot while the plant was in it:
+# from its arrival there, its last move in or else when it was added, until it was removed (specs/picks). A removed
+# plant's history stays with it, and a plant moved to another pot keeps the entries that name it.
+Moved = aliased(CareLog)
+MOVED_IN = (
+    select(func.max(Moved.created_at))
+    .where(Moved.plant_id == Plant.id, Moved.action.in_((LogAction.potted_up, LogAction.planted_out)))
+    .correlate(Plant)
+    .scalar_subquery()
+)
 NAMED = CareLog.plant_id == Plant.id
 ON_ITS_POT = and_(
     CareLog.plant_id.is_(None),
     CareLog.pot_id == Plant.pot_id,
     # Not an OR with the missing date, so that the arrival bounds the index scan.
-    CareLog.created_at >= func.coalesce(Plant.created_at, literal_column("'-infinity'")),
+    CareLog.created_at >= func.coalesce(MOVED_IN, Plant.created_at, literal_column("'-infinity'")),
+    CareLog.created_at < func.coalesce(Plant.removed_at, literal_column("'infinity'")),
 )
 
 

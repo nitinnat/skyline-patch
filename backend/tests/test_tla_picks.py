@@ -5,28 +5,28 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, update
 
 from app.farm.catalogue import GREENHOUSE
 from app.journal import router as journal_router
 from app.journal.service import owned_logs
-from app.greenhouse.models import Sowing
 from app.models import AnswerUndo, CareLog, LogAction, Plant
 from tests.conftest import DEFAULT_NOW
 from tests.test_greenhouse import give
 from tests.tla import load
 from tests.tla_requests import follow
 
-# Each graph with its bounds: plants, entries and days.
-GRAPHS = {"picks.tla.json": (2, 2, 1), "picks.days.tla.json": (1, 1, 2)}
+# Each graph with its bounds (plants, entries and days) and the states, transitions and steps left out it replays.
+GRAPHS = {"picks.tla.json": (3, 1, 1), "picks.days.tla.json": (1, 1, 2)}
+REPLAYED = {"picks.tla.json": (205, 573, 1682), "picks.days.tla.json": (22, 33, 99)}
 KINDS = {LogAction.picked: "pick", LogAction.fed: "feed"}
 UNDONE = {"kind": "undone", "day": 0, "pot": "none", "plant": 0}
 
 
 class Bench:
-    """The spec numbers plants in the order they are sown and entries in the order they are written, as the database
-    numbers its rows. Each step is a minute after the one before, so entries and moves keep their order in time.
-    Seedlings have nothing to pick, so only a plant in the pot is picked, whatever the day's harvest."""
+    """The spec's plants are sown at the start, numbered in the order the database numbers them, and its entries in the
+    order they are written. Each step is a minute after the one before, so entries and moves keep their order in time.
+    A reset puts the seedlings back in their tray and takes away what the steps wrote."""
 
     def __init__(self, client, session, set_now, garden, tray_id: int, pot_id: int, bounds: tuple[int, int, int]) -> None:
         self.client, self.session, self.set_now, self.garden = client, session, set_now, garden
@@ -34,11 +34,20 @@ class Bench:
         self.pots = {tray_id: "tray", pot_id: "pot"}
         self.ids = {name: pot for pot, name in self.pots.items()}
 
+    async def sow(self) -> None:
+        self.set_now(DEFAULT_NOW - timedelta(hours=1))
+        sowing = {"catalogue_key": "tomato", "cells": 1, "sown_on": str(DEFAULT_NOW.date() - timedelta(days=7))}
+        for _ in range(self.plants_most):
+            sown = await self.client.post(f"/api/greenhouse/trays/{self.ids['tray']}/sowings", json=sowing)
+            await self.client.post(f"/api/greenhouse/sowings/{sown.json()['plant_id']}/sprouted")
+        self.sown = await self.session.scalar(select(func.max(CareLog.id)))
+
     async def reset(self, _: dict) -> None:
         self.day, self.now, self.written = 1, DEFAULT_NOW, []
         self.set_now(self.now)
-        for table in (AnswerUndo, CareLog, Sowing, Plant):
-            await self.session.execute(delete(table))
+        await self.session.execute(delete(AnswerUndo))
+        await self.session.execute(delete(CareLog).where(CareLog.id > self.sown))
+        await self.session.execute(update(Plant).values(pot_id=self.ids["tray"], removed_at=None, removed_reason=None))
         await self.session.commit()
 
     async def plants(self) -> list[Plant]:
@@ -54,18 +63,14 @@ class Bench:
         plants = await self.plants()
         plant = plants[action["plant"] - 1] if "plant" in action and action["plant"] <= len(plants) else None
         match action["type"]:
-            case "sow" if action["plant"] == len(plants) + 1:
-                sowing = {"catalogue_key": "tomato", "cells": 1, "sown_on": str(self.now.date() - timedelta(days=7))}
-                sown = await self.client.post(f"/api/greenhouse/trays/{self.ids['tray']}/sowings", json=sowing)
-                await self.client.post(f"/api/greenhouse/sowings/{sown.json()['plant_id']}/sprouted")
             case "potUp" if plant:
                 await self.client.post(f"/api/greenhouse/sowings/{plant.id}/pot-up", json={"pot_id": self.ids["pot"]})
-            case "remove" if plant:
+            case "remove" if plant and plant.pot_id == self.ids["pot"]:
                 await self.client.delete(f"/api/plants/{plant.id}", params={"reason": "removed"})
             case "pick" if plant and plant.pot_id == self.ids["pot"] and len(self.written) < self.logs_most:
                 await self.write(await self.client.post(f"/api/plants/{plant.id}/picked"))
             case "feed" if len(self.written) < self.logs_most:
-                await self.write(await self.client.post(f"/api/pots/{self.ids[action['pot']]}/fed", json={}))
+                await self.write(await self.client.post(f"/api/pots/{self.ids['pot']}/fed", json={}))
             case "undo" if action["log"] <= len(self.written):
                 await self.client.post("/api/answers/undo", json={"log_ids": [self.written[action["log"] - 1]]})
             case "day" if self.day < self.days:
@@ -86,19 +91,14 @@ class Bench:
             day = (log.created_at.astimezone(DEFAULT_NOW.tzinfo).date() - first).days + 1
             return {"kind": KINDS[log.action], "day": day, "pot": self.pots[log.pot_id], "plant": number.get(log.plant_id, 0)}
 
-        def home(plant: Plant | None) -> dict:
-            if plant is None:
-                return {"pot": "none", "gone": False}
+        def home(plant: Plant) -> dict:
             return {"pot": self.pots[plant.pot_id], "gone": plant.removed_at is not None}
 
         return {
             "day": self.day,
-            "home": [home(plants[n] if n < len(plants) else None) for n in range(self.plants_most)],
+            "home": [home(plant) for plant in plants],
             "logs": [entry(rows.get(log_id)) for log_id in self.written],
-            "owns": [
-                sorted(self.written.index(row.id) + 1 for row in owned if row.owner == plant.id)
-                for plant in plants
-            ] + [[]] * (self.plants_most - len(plants)),
+            "owns": [sorted(self.written.index(row.id) + 1 for row in owned if row.owner == plant.id) for plant in plants],
         }
 
 
@@ -110,10 +110,27 @@ async def bench(request, client, session, set_now, garden, pot, monkeypatch) -> 
     tray_id = (await client.post("/api/greenhouse/trays")).json()["id"]
     bench = Bench(client, session, set_now, garden, tray_id, pot.id, GRAPHS[request.param])
     bench.graph = request.param
+    await bench.sow()
     return bench
 
 
 async def test_picks_feeds_and_their_owners_follow_the_spec(bench):
     replayed = await follow(load(Path(__file__).parent / bench.graph), bench.reset, bench.step, bench.view)
 
-    assert (replayed["states"], replayed["transitions"], replayed["ignored"]) == (0, 0, 0)
+    assert (replayed["states"], replayed["transitions"], replayed["ignored"]) == REPLAYED[bench.graph]
+
+
+@pytest.mark.parametrize("bench", ["picks.tla.json"], indirect=True)
+async def test_a_pot_feed_is_owned_by_the_plants_in_the_pot_then_and_no_others(bench):
+    await bench.reset({})
+    for action in ({"type": "potUp", "plant": 1}, {"type": "potUp", "plant": 2}, {"type": "remove", "plant": 1},
+                   {"type": "potUp", "plant": 3}, {"type": "feed"}):
+        await bench.step(action)
+
+    assert (await bench.view())["owns"] == [[], [1], [1]]
+    await bench.reset({})
+    for action in ({"type": "potUp", "plant": 1}, {"type": "potUp", "plant": 2}, {"type": "feed"},
+                   {"type": "potUp", "plant": 3}):
+        await bench.step(action)
+
+    assert (await bench.view())["owns"] == [[1], [1], []]

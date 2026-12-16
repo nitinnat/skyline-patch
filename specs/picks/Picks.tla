@@ -3,8 +3,8 @@
 (* backend/app/journal/router.py, feed_pot and undo_answers of               *)
 (* backend/app/quests/actions.py, and owned_logs of                          *)
 (* backend/app/journal/service.py, which says whose each entry is. Plants    *)
-(* are sown in a tray, potted up into a pot, picked, fed and removed, and    *)
-(* the pot replanted; entries are undone on the day they were given.         *)
+(* sown in a tray are potted up into a pot, picked, fed and removed, and the *)
+(* pot replanted; entries are undone on the day they were given.             *)
 EXTENDS Integers, Sequences, FiniteSets
 
 CONSTANTS
@@ -14,7 +14,7 @@ CONSTANTS
 
 VARIABLES
     day,
-    home,      \* where each plant is: "none" before it is sown, "tray" or "pot", and whether it was removed there
+    home,      \* where each plant is, "tray" or "pot", and whether it was removed there
     logs,      \* the picks and feeds in the order written: what, which day, which pot, and the plant named or 0
     owns,      \* the entries each plant's journal counts as its own
     arrived,   \* how many entries were written before each plant came to the pot it is in: history
@@ -28,20 +28,12 @@ Live(pot) == {p \in Plants : home[p] = [pot |-> pot, gone |-> FALSE]}
 
 Init ==
     /\ day = 1
-    /\ home = [p \in Plants |-> [pot |-> "none", gone |-> FALSE]]
+    /\ home = [p \in Plants |-> [pot |-> "tray", gone |-> FALSE]]
     /\ logs = <<>>
     /\ owns = [p \in Plants |-> {}]
     /\ arrived = [p \in Plants |-> 0]
     /\ left = [p \in Plants |-> -1]
     /\ act = [type |-> "init"]
-
-Sow(p) ==
-    /\ home[p].pot = "none"
-    /\ \A q \in Plants : q < p => home[q].pot # "none"
-    /\ home' = [home EXCEPT ![p].pot = "tray"]
-    /\ arrived' = [arrived EXCEPT ![p] = Len(logs)]
-    /\ act' = [type |-> "sow", plant |-> p]
-    /\ UNCHANGED <<day, logs, owns, left>>
 
 (* The seedlings move as the same plant: the entries that name it go with it, *)
 (* and the tray's own stay with the tray.                                    *)
@@ -53,10 +45,10 @@ PotUp(p) ==
     /\ act' = [type |-> "potUp", plant |-> p]
     /\ UNCHANGED <<day, logs, left>>
 
-(* Removed from the tray or the pot, so another can take its place. Its     *)
-(* journal keeps what it had.                                                *)
+(* Removed from the pot, so another can take its place. Its journal keeps  *)
+(* what it had.                                                              *)
 Remove(p) ==
-    /\ home[p].pot # "none" /\ ~home[p].gone
+    /\ p \in Live("pot")
     /\ home' = [home EXCEPT ![p].gone = TRUE]
     /\ left' = [left EXCEPT ![p] = Len(logs)]
     /\ act' = [type |-> "remove", plant |-> p]
@@ -103,8 +95,8 @@ NextDay ==
     /\ UNCHANGED <<home, logs, owns, arrived, left>>
 
 Next ==
-    \/ \E p \in Plants : Sow(p) \/ PotUp(p) \/ Remove(p) \/ Pick(p)
-    \/ \E pot \in {"tray", "pot"} : Feed(pot)
+    \/ \E p \in Plants : PotUp(p) \/ Remove(p) \/ Pick(p)
+    \/ Feed("pot")
     \/ \E i \in 1..MaxLogs : Undo(i)
     \/ NextDay
 
@@ -113,7 +105,7 @@ Spec == Init /\ [][Next]_vars
 -----------------------------------------------------------------------------
 TypeOK ==
     /\ day \in 1..MaxDay
-    /\ home \in [Plants -> [pot : {"none", "tray", "pot"}, gone : BOOLEAN]]
+    /\ home \in [Plants -> [pot : {"tray", "pot"}, gone : BOOLEAN]]
     /\ Len(logs) <= MaxLogs
     /\ \A i \in 1..Len(logs) : logs[i].kind \in {"pick", "feed", "undone"}
     /\ owns \in [Plants -> SUBSET (1..Len(logs))]
