@@ -1,4 +1,5 @@
-import type { Rand } from './plants/kit'
+import { type Act, createHabit, type Habit, type Meetings, type Place } from './behaviour'
+import { type Rand, rng } from './plants/kit'
 import type { HostSpot } from './hosts'
 import {
   type Body,
@@ -57,7 +58,77 @@ export interface Creature {
   tilt: number
   flap: number
   spread: number
+  // Turned from its heading, how far it is raised off its spot (in its own size), and how full its throat is.
+  twist: number
+  perk: number
+  throat: number
+  habit: Habit<WildAct>
 }
+
+export type WildAct =
+  | 'still'
+  | 'preen'
+  | 'dust'
+  | 'stretch'
+  | 'bathe'
+  | 'bask'
+  | 'flick'
+  | 'dip'
+  | 'rest'
+  | 'dart'
+  | 'drift'
+  | 'sitUp'
+  | 'groom'
+  | 'dig'
+  | 'binky'
+  | 'croak'
+  | 'snap'
+  | 'turn'
+
+// What each kind does at random while it stays in one place; the first is what it does the rest of the time: a bird
+// pecks about, a butterfly sips, a bee works its flower, a moth circles its lamp, an animal nibbles and a frog or toad
+// sits still. Which of the rest it may do depends on where it is and what it is.
+export const ACTS: Record<Kind, readonly Act<WildAct>[]> = {
+  bird: [
+    { name: 'still', weight: 3, cooldown: 0, seconds: [2, 5] },
+    { name: 'preen', weight: 1.5, cooldown: 12, seconds: [2.5, 4.5] },
+    { name: 'dust', weight: 1, cooldown: 40, seconds: [3, 5] },
+    { name: 'stretch', weight: 1, cooldown: 15, seconds: [0.9, 1.3] },
+    { name: 'bathe', weight: 3, cooldown: 6, seconds: [3, 5] },
+  ],
+  butterfly: [
+    { name: 'still', weight: 2, cooldown: 0, seconds: [2, 4] },
+    { name: 'bask', weight: 2, cooldown: 8, seconds: [3, 6] },
+    { name: 'flick', weight: 1.5, cooldown: 5, seconds: [1.2, 2.4] },
+  ],
+  bee: [
+    { name: 'still', weight: 2, cooldown: 0, seconds: [1, 2] },
+    { name: 'dip', weight: 2, cooldown: 3, seconds: [0.8, 1.6] },
+    { name: 'rest', weight: 1, cooldown: 12, seconds: [1.5, 3] },
+  ],
+  moth: [
+    { name: 'still', weight: 3, cooldown: 0, seconds: [2, 4] },
+    { name: 'dart', weight: 1.5, cooldown: 4, seconds: [0.8, 1.4] },
+    { name: 'drift', weight: 1, cooldown: 8, seconds: [3, 5] },
+  ],
+  mammal: [
+    { name: 'still', weight: 3, cooldown: 0, seconds: [2, 5] },
+    { name: 'sitUp', weight: 2, cooldown: 8, seconds: [2.5, 4.5] },
+    { name: 'groom', weight: 1, cooldown: 15, seconds: [2, 3.5] },
+    { name: 'dig', weight: 1.5, cooldown: 15, seconds: [2.5, 4.5] },
+    { name: 'binky', weight: 1, cooldown: 25, seconds: [0.7, 0.7] },
+  ],
+  amphibian: [
+    { name: 'still', weight: 3, cooldown: 0, seconds: [3, 6] },
+    { name: 'croak', weight: 2, cooldown: 10, seconds: [2, 3.2] },
+    { name: 'snap', weight: 1, cooldown: 12, seconds: [0.4, 0.4] },
+    { name: 'turn', weight: 1, cooldown: 6, seconds: [0.8, 1.2] },
+  ],
+}
+
+// The animals that bury and dig up food, and the one that leaps and twists for joy.
+const DIGGERS = new Set(['gray_squirrel', 'eastern_chipmunk'])
+const BINKY = 'eastern_cottontail'
 
 export const FLEE = { butterfly: 2, bird: 2.5, ground: 2.2 }
 export const REST = { min: 6, max: 12 }
@@ -154,7 +225,17 @@ const creature = (kind: Kind, index: number, seed: number): Creature => ({
   tilt: 0,
   flap: 0,
   spread: 1,
+  twist: 0,
+  perk: 0,
+  throat: 0,
+  habit: createHabit(ACTS[kind], rng(Math.floor(seed * 2 ** 31))),
 })
+const bump = (p: number) => (p > 0 && p < 1 ? Math.sin(Math.PI * p) : 0)
+// Eased in at the start of a habit and out at its end.
+const held = ({ time, left }: Habit<WildAct>) => smooth(Math.min(1, time / 0.35)) * smooth(Math.min(1, Math.max(0, left) / 0.35))
+const through = ({ time, left }: Habit<WildAct>) => time / (time + Math.max(0, left))
+// How far up an animal sitting up on its haunches lifts, in its own size, for how far back it leans.
+const HAUNCH = 0.4
 
 const westToEast = (spots: Spot[]) => [...spots].sort((a, b) => a.x - b.x)
 const sorted = (habitat: Habitat): Habitat => ({
@@ -163,7 +244,7 @@ const sorted = (habitat: Habitat): Habitat => ({
   blooms: westToEast(habitat.blooms),
   ground: westToEast(habitat.ground),
 })
-const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z)
+const apart = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z)
 const smooth = (p: number) => p * p * (3 - 2 * p)
 const copy = (into: Spot, x: number, y: number, z: number) => {
   into.x = x
@@ -176,7 +257,7 @@ const copy = (into: Spot, x: number, y: number, z: number) => {
 // as it arrives, from those the season, weather and farm allow, weighted by what draws them. After a while it moves
 // on and another comes. Each one arrives in its own share of its places from west to east, so they spread over the
 // farm rather than bunch, and nothing is allocated per step.
-export function createFlock(habitat: Habitat, rand: Rand) {
+export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | null = null) {
   let home = sorted(habitat)
   const all = KINDS.flatMap((kind) => Array.from({ length: MOST[kind] }, (_, index) => creature(kind, index, rand())))
   const wanted: Record<Kind, number> = { butterfly: 0, bee: 0, bird: 0, moth: 0, mammal: 0, amphibian: 0 }
@@ -223,7 +304,7 @@ export function createFlock(habitat: Habitat, rand: Rand) {
 
   // A free spot within reach of `near` and clear of the gardener: a few random draws, then a scan of the rest; failing
   // that, the reachable spot farthest from him, taken or not.
-  const pick = <T extends Spot>(spots: T[], hero: Spot, clear: number, near?: Spot, reach = Infinity) => {
+  const pick = <T extends Spot>(spots: T[], hero: Place, clear: number, near?: Spot, reach = Infinity) => {
     let best: T | null = null
     let room = -1
     const draws = Math.min(8, spots.length)
@@ -240,7 +321,24 @@ export function createFlock(habitat: Habitat, rand: Rand) {
     return best
   }
 
+  // Whatever it was doing with another creature ends as it moves off: over if the other sprang at it, gone otherwise.
+  const part = (c: Creature) => {
+    const meeting = meetings?.of(c)
+    if (meeting) meetings?.end(meeting, meeting.phase === 'spring' || meeting.kind === 'bath' ? 'over' : 'gone')
+    c.habit.start('still')
+    c.twist = 0
+    c.perk = 0
+  }
+
+  // Once one habit is done it takes up the next from those `allowed` where it is, and only its plainest out of view.
+  let inView = true
+  const habits = (c: Creature, dt: number, allowed: (name: WildAct) => boolean) => {
+    if (c.habit.step(dt)) c.habit.pick((name) => inView && allowed(name))
+    return c.habit.act
+  }
+
   const fly = (c: Creature, to: Spot, speed: number, lift: number) => {
+    part(c)
     copy(c.from, c.x, c.y, c.z)
     copy(c.to, to.x, to.y, to.z)
     const far = Math.hypot(to.x - c.x, to.y - c.y, to.z - c.z)
@@ -267,6 +365,7 @@ export function createFlock(habitat: Habitat, rand: Rand) {
 
   // An animal on the ground bounds from where it is to `to`, rising and pitching with each bound.
   const run = (c: Creature, to: Spot, gait: Gait, speed: number) => {
+    part(c)
     copy(c.from, c.x, c.y, c.z)
     copy(c.to, to.x, to.y, to.z)
     const far = apart(c, to)
@@ -297,7 +396,44 @@ export function createFlock(habitat: Habitat, rand: Rand) {
 
   // A mammal sits and nibbles, a frog or toad sits still; each moves on to a nearby spot now and then. When the gardener
   // comes close a mammal makes for cover and a frog or toad hops off.
-  const critter = (c: Creature, gait: Gait, hero: Spot) => {
+  // An animal nibbles, sits up on its haunches to look about, washes its face, and a squirrel or chipmunk digs to bury
+  // or find food while a rabbit now and then leaps and twists in the air.
+  const mammalHabit = (c: Creature, dt: number) => {
+    const { key } = visitor(c)
+    const act = habits(c, dt, (name) => name === 'sitUp' || name === 'groom' || (name === 'dig' && DIGGERS.has(key)) || (name === 'binky' && key === BINKY))
+    const t = c.habit.time
+    const k = held(c.habit)
+    const p = through(c.habit)
+    c.tilt =
+      act === 'sitUp'
+        ? -0.6 * k
+        : act === 'groom'
+          ? (-0.45 + 0.07 * Math.sin(t * 13)) * k
+          : act === 'dig'
+            ? (0.45 + 0.08 * Math.sin(t * 15)) * k
+            : act === 'binky'
+              ? -0.25 * Math.sin(2 * Math.PI * p)
+              : 0.3 * Math.max(0, Math.sin(c.clock * 1.1 + c.seed * 9)) ** 6
+    c.twist = act === 'sitUp' ? 0.5 * k * Math.sin(t * 1.1) : act === 'binky' ? 0.9 * Math.sin(2 * Math.PI * p) : 0
+    c.perk = (act === 'binky' ? 0.7 * bump(p) : 0) + HAUNCH * Math.sin(Math.max(0, -c.tilt))
+    return act
+  }
+
+  // A frog or toad sits with its throat pumping, calls with its throat swelling, snaps at something going by, or
+  // shuffles round to face another way.
+  const amphibianHabit = (c: Creature, dt: number) => {
+    const act = habits(c, dt, () => true)
+    const t = c.habit.time
+    const p = through(c.habit)
+    const call = (t % 1.1) / 0.8
+    c.throat = act === 'croak' ? smooth(Math.min(1, call * 3)) * smooth(Math.min(1, Math.max(0, 1 - call) * 4)) : 0.12 + 0.08 * Math.sin(c.clock * 9)
+    c.tilt = act === 'croak' ? -0.12 * held(c.habit) : act === 'snap' ? 0.3 * bump(p) : 0
+    c.perk = act === 'snap' ? 0.06 * bump(p) : 0
+    if (act === 'turn') c.heading += (c.seed > 0.5 ? 1 : -1) * 0.9 * dt
+    return act
+  }
+
+  const critter = (c: Creature, dt: number, gait: Gait, hero: Spot) => {
     if (c.mode === 'running' || c.mode === 'leaving') {
       const p = Math.min(1, c.t / c.span)
       const bound = p * c.strides
@@ -305,6 +441,7 @@ export function createFlock(habitat: Habitat, rand: Rand) {
       c.z = c.from.z + (c.to.z - c.from.z) * p
       c.y = c.from.y + (c.to.y - c.from.y) * p + gait.height * Math.abs(Math.sin(Math.PI * bound))
       c.tilt = -0.3 * Math.sin(2 * Math.PI * bound)
+      c.throat = 0
       if (p < 1) return
       c.tilt = 0
       if (c.mode === 'leaving') return void (c.mode = 'away')
@@ -312,15 +449,15 @@ export function createFlock(habitat: Habitat, rand: Rand) {
       c.wait = REST.min / 2 + rand() * (REST.max - REST.min)
       return
     }
-    c.tilt = c.kind === 'mammal' ? 0.3 * Math.max(0, Math.sin(c.clock * 1.1 + c.seed * 9)) ** 6 : 0
     if (apart(c, hero) < FLEE.ground) {
+      c.tilt = 0
       const cover = c.kind === 'mammal' ? pick(home.shelter, hero, FLEE.ground * 2, c, 6) : null
       if (cover && apart(cover, hero) >= FLEE.ground * 2) return run(c, scatter(cover), gait, 1.8 * pace(c))
       bolt(c, gait, hero)
       c.wait = GAP.min + rand() * (GAP.max - GAP.min)
       return
     }
-    if (c.wait > 0) return
+    if ((c.kind === 'mammal' ? mammalHabit(c, dt) : amphibianHabit(c, dt)) !== 'still' || c.wait > 0) return
     const next = pick(flowers(c), hero, FLEE.ground * 1.4, c, 4)
     if (next) run(c, scatter(next), gait, pace(c))
     else c.wait = 2
@@ -382,7 +519,7 @@ export function createFlock(habitat: Habitat, rand: Rand) {
     return p >= 1
   }
 
-  const butterfly = (c: Creature, sky: Sky, hero: Spot) => {
+  const butterfly = (c: Creature, dt: number, sky: Sky, hero: Spot) => {
     if (c.mode === 'flying' || c.mode === 'leaving') {
       c.flap = 0.2 + 1.1 * Math.abs(Math.sin(c.clock * 13))
       c.y += Math.sin(c.clock * 6) * 0.03
@@ -395,11 +532,15 @@ export function createFlock(habitat: Habitat, rand: Rand) {
       return
     }
     if (c.mode !== 'settled') return
-    c.flap = 0.25 + 1.15 * (0.5 - 0.5 * Math.cos(c.clock * 1.7))
-    if (apart(c, hero) < FLEE.butterfly) {
-      const away = pick(flowers(c), hero, FLEE.butterfly * 1.5)
+    const act = habits(c, dt, (name) => name === 'flick' || (name === 'bask' && sky.dark < 0.3))
+    const t = c.habit.time
+    c.flap = act === 'bask' ? 0.06 + 0.04 * Math.sin(c.clock * 1.1) : act === 'flick' ? 0.75 + 0.65 * Math.cos(t * 6) : 1.25 + 0.1 * Math.sin(c.clock * 1.3)
+    const meeting = meetings?.of(c)
+    if (meeting?.phase === 'spring' || apart(c, hero) < FLEE.butterfly) {
+      const from = meeting?.phase === 'spring' ? meeting.a : hero
+      const away = pick(flowers(c), from, FLEE.butterfly * 1.5)
       if (away) fly(c, away, 2 * pace(c), 0.9)
-    } else if (c.wait <= 0) {
+    } else if (c.wait <= 0 && !meeting) {
       const next = pick(flowers(c), hero, FLEE.butterfly, c, 4) ?? pick(flowers(c), hero, FLEE.butterfly)
       if (next) fly(c, next, 0.9 * pace(c), 0.4)
     }
@@ -427,7 +568,8 @@ export function createFlock(habitat: Habitat, rand: Rand) {
     if (c.wait <= 0 || apart(c, hero) < FLEE.butterfly) leave(c)
   }
 
-  const bee = (c: Creature, sky: Sky, hero: Spot, heard: Heard) => {
+  // A bee works round its flower, dips into it, or lands on it a moment with its wings still.
+  const bee = (c: Creature, dt: number, sky: Sky, hero: Spot, heard: Heard) => {
     c.flap = 0.35 + 0.45 * Math.sin(c.clock * 70)
     if (c.mode === 'flying' || c.mode === 'leaving') {
       if (!flight(c, sky)) return
@@ -436,19 +578,51 @@ export function createFlock(habitat: Habitat, rand: Rand) {
       c.wait = 1.5 + rand() * 2.5
       return
     }
+    const act = habits(c, dt, () => true)
     const s = c.seed * 6
-    const r = 0.14 * pace(c)
+    const r = (act === 'still' ? 0.14 : act === 'dip' ? 0.03 : 0) * pace(c)
     c.x = c.to.x + r * Math.cos(c.clock * 2.3 + s)
-    c.y = c.to.y + 0.14 + 0.05 * Math.sin(c.clock * 3.1 + s)
+    c.y = c.to.y + (act === 'rest' ? 0.07 : act === 'dip' ? 0.05 + 0.02 * Math.sin(c.clock * 9) : 0.14 + 0.05 * Math.sin(c.clock * 3.1 + s))
     c.z = c.to.z + r * Math.sin(c.clock * 1.9 + s)
-    c.heading = c.clock * 2.3 + s + Math.PI
+    if (act === 'rest') c.flap = 0.05
+    else c.heading = c.clock * 2.3 + s + Math.PI
     if (apart(c, hero) < HUM) heard.hum = true
-    if (c.wait > 0) return
+    if (c.wait > 0 || act !== 'still') return
     const next = pick(flowers(c), hero, 0, c, 3)
     if (next) fly(c, next, 2.5 * pace(c), 0.15)
   }
 
-  const bird = (c: Creature, sky: Sky, hero: Spot, heard: Heard) => {
+  // A bird pecks about, preens, stretches its wings, or dust-bathes where the ground is dry; at the bath, the birds
+  // take turns to splash.
+  const birdHabit = (c: Creature, dt: number, allowed: (name: WildAct) => boolean) => {
+    const act = habits(c, dt, allowed)
+    const t = c.habit.time
+    const k = held(c.habit)
+    c.twist = act === 'preen' ? 0.6 * Math.sin(t * 1.6) * k : act === 'dust' ? 0.25 * Math.sin(t * 3) * k : 0
+    c.perk = act === 'dust' ? -0.12 * k : 0
+    if (act === 'preen') {
+      c.tilt = 0.1 + 0.25 * Math.max(0, Math.sin(t * 2.2))
+      c.spread = FOLDED + 0.25 * k
+      c.flap = -0.15 + 0.1 * Math.sin(t * 11)
+    } else if (act === 'dust') {
+      c.tilt = 0.3 * k + 0.08 * Math.sin(t * 14) * k
+      c.spread = FOLDED + (0.85 - FOLDED) * k
+      c.flap = -0.25 + 0.5 * k * Math.abs(Math.sin(t * 28))
+    } else if (act === 'stretch') {
+      const up = bump(through(c.habit))
+      c.tilt = -0.15 * up
+      c.spread = FOLDED + (1 - FOLDED) * up
+      c.flap = -0.25 + 0.75 * up
+    } else if (act === 'bathe') bathe(c)
+    return act
+  }
+
+  const bathOf = (c: Creature) => {
+    for (const bath of home.baths) if (apart(bath, c) < 1.2) return bath
+    return null
+  }
+
+  const bird = (c: Creature, dt: number, sky: Sky, hero: Spot, heard: Heard) => {
     if (c.mode === 'flying' || c.mode === 'leaving') {
       const p = c.t / c.span
       c.spread = 1
@@ -464,18 +638,23 @@ export function createFlock(habitat: Habitat, rand: Rand) {
     }
     c.spread = FOLDED
     c.flap = -0.25
+    const meeting = meetings?.of(c) ?? null
     if (c.mode === 'perched') {
       c.tilt = 0
-      if (flowers(c) === home.baths) bathe(c)
-      if (c.wait > 0) return
+      const bath = flowers(c) === home.baths ? bathOf(c) : null
+      const act = birdHabit(c, dt, (name) => name === 'preen' || name === 'stretch' || (name === 'bathe' && !!bath && !meetings?.of(bath)))
+      if (act === 'bathe' && bath && !meeting) meetings?.start('bath', c, bath)
+      if (act !== 'bathe' && meeting?.kind === 'bath') meetings?.end(meeting)
+      if (c.wait > 0 || act === 'bathe') return
       const ground = groundFor(sky)
       const back = pick(ground, hero, FLEE.bird * 1.4, c, 6) ?? pick(ground, hero, FLEE.bird * 1.4)
       if (back && apart(back, hero) >= FLEE.bird * 1.4) fly(c, scatter(back), 3.5, 0.4)
       else c.wait = 2
       return
     }
-    if (apart(c, hero) < FLEE.bird) {
-      const perch = pick(perches(c), hero, FLEE.bird * 1.5, c, 8) ?? pick(perches(c), hero, FLEE.bird * 1.5)
+    if (meeting?.phase === 'spring' || apart(c, hero) < FLEE.bird) {
+      const from = meeting?.phase === 'spring' ? meeting.a : hero
+      const perch = pick(perches(c), from, FLEE.bird * 1.5, c, 8) ?? pick(perches(c), from, FLEE.bird * 1.5)
       if (perch) {
         fly(c, perch, 3.5, 0.5)
         heard.flutter = true
@@ -490,9 +669,11 @@ export function createFlock(habitat: Habitat, rand: Rand) {
       c.tilt = 0
       return
     }
+    const ground = groundFor(sky)
+    const act = birdHabit(c, dt, (name) => name === 'preen' || name === 'stretch' || (name === 'dust' && sky.wet < 0.05 && ground !== home.shelter))
+    if (act !== 'still' || meeting) return
     c.tilt = 0.55 * Math.max(0, Math.sin(c.clock * 6 + c.seed * 9)) ** 4
     if (c.wait > 0) return
-    const ground = groundFor(sky)
     if (sky.wet < 0.05 && rand() < PERCH_CHANCE) {
       const perch = pick(perches(c), hero, FLEE.bird * 1.4, c, 6)
       if (perch && apart(perch, c) <= 6 && !taken(perch)) return fly(c, perch, 3.5, 0.4)
@@ -518,15 +699,18 @@ export function createFlock(habitat: Habitat, rand: Rand) {
     c.flap = splash ? 0.7 * Math.sin(c.clock * 34) : -0.25
   }
 
-  const moth = (c: Creature, i: number) => {
+  // A moth circles its lamp, darts in at the light, or drifts out in a wider, slower loop.
+  const moth = (c: Creature, dt: number, i: number) => {
     const lamp = home.lamps[i % home.lamps.length]
     if (!lamp) return void (c.mode = 'away')
+    const act = habits(c, dt, () => true)
+    const k = held(c.habit)
     const s = c.seed * 6
-    const r = 0.32 + 0.08 * Math.sin(c.clock * 1.7 + s)
+    const r = 0.32 + 0.08 * Math.sin(c.clock * 1.7 + s) + (act === 'dart' ? -0.18 : act === 'drift' ? 0.12 : 0) * k
     const a = c.clock * (2.2 + c.seed) * (i % 2 ? 1 : -1) + s
     c.x = lamp.x + Math.cos(a) * r
     c.z = lamp.z + Math.sin(a) * r
-    c.y = lamp.y - 0.05 + 0.12 * Math.sin(c.clock * 2.3 + s)
+    c.y = lamp.y - 0.05 + 0.12 * Math.sin(c.clock * 2.3 + s) - 0.06 * (act === 'drift' ? k : 0)
     c.heading = a + (i % 2 ? 0 : Math.PI)
     c.flap = 0.1 + 0.9 * Math.abs(Math.sin(c.clock * 22 + s))
   }
@@ -546,7 +730,8 @@ export function createFlock(habitat: Habitat, rand: Rand) {
       for (const c of all) if (c.mode !== 'away' && c.mode !== 'leaving' && seen && !seen.has(visitor(c).key)) keys.add(visitor(c).key)
       return [...keys]
     },
-    step(dt: number, sky: Sky, hero: Spot, heard: Heard) {
+    // `sees` says whether a creature is in view; out of view it keeps to its plainest habit.
+    step(dt: number, sky: Sky, hero: Spot, heard: Heard, sees: (c: Creature) => boolean = () => true) {
       heard.flutter = false
       heard.hum = false
       heard.met = null
@@ -575,12 +760,13 @@ export function createFlock(habitat: Habitat, rand: Rand) {
         c.hop += dt
         if (c.mode === 'leaving') c.shown = c.kind === 'moth' ? Math.max(0, c.shown - dt / FADE) : 1 - Math.min(1, c.t / c.span)
         else c.shown = Math.min(1, c.shown + dt / FADE)
+        inView = sees(c)
         if (c.host) laying(c, sky, hero, heard)
-        else if (c.kind === 'butterfly') butterfly(c, sky, hero)
-        else if (c.kind === 'bee') bee(c, sky, hero, heard)
-        else if (c.kind === 'bird') bird(c, sky, hero, heard)
-        else if (c.kind === 'mammal' || c.kind === 'amphibian') critter(c, GAIT[c.kind], hero)
-        else moth(c, i)
+        else if (c.kind === 'butterfly') butterfly(c, dt, sky, hero)
+        else if (c.kind === 'bee') bee(c, dt, sky, hero, heard)
+        else if (c.kind === 'bird') bird(c, dt, sky, hero, heard)
+        else if (c.kind === 'mammal' || c.kind === 'amphibian') critter(c, dt, GAIT[c.kind], hero)
+        else moth(c, dt, i)
         if (c.kind === 'moth' && c.mode === 'leaving' && c.shown === 0) {
           c.mode = 'away'
           c.host = null

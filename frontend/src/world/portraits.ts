@@ -45,7 +45,7 @@ function drawPortraits(assets: (VisitorAsset | null)[]) {
       const model = assets[i]?.create()
       if (!model) return
       const { flap, spread, eye, distance } = POSES[visitor.body]
-      poseVisitor(model.wings, visitor.body, flap, spread)
+      poseVisitor(model, visitor.body, { flap, spread, throat: 0 })
       scene.add(model.body)
       box.setFromObject(model.body, true)
       const [x, y, z] = visitor.key === 'great_horned_owl' ? [0.82, 0.45, 2.3] : eye
