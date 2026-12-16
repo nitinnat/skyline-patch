@@ -1,16 +1,21 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.garden.schemas import Out
 from app.restoration.forms import NativeForm
+from app.restoration.trail import MAX_TILES
 
-Future = Literal["meadow"]
+Future = Literal["meadow", "pond"]
 
 
 class FutureIn(BaseModel):
     future: Future | None
+
+
+class TrailIn(BaseModel):
+    tiles: list[tuple[int, int]] = Field(max_length=MAX_TILES)
 
 
 class PlotFutureOut(Out):
@@ -40,5 +45,6 @@ class NativeOut(BaseModel):
 class RestorationOut(BaseModel):
     region: RegionOut | None
     natives: list[NativeOut]
+    pond_edge: list[NativeOut]
     sow_now: bool
     plots: list[PlotFutureOut]

@@ -27,7 +27,7 @@ from app.farm.catalogue import (
     SHOP,
     Item,
 )
-from app.farm.layout import Building, FarmLayout, build_layout, can_landscape, can_place
+from app.farm.layout import POND_LAND, Building, FarmLayout, build_layout, can_landscape, can_place
 from app.farm.purchases import own_once, spend
 from app.farm.visitors import VISITORS
 from app.garden.deps import LIVE_PLANTS
@@ -70,9 +70,15 @@ async def load_layout(session: AsyncSession, garden: Garden) -> FarmLayout:
             .order_by(Area.sort_order, Area.id)
         )
     ).all()
-    owned = await session.scalars(select(LandPlot.plot_key).where(LandPlot.garden_id == garden.id))
+    owned = (
+        await session.execute(
+            select(LandPlot.plot_key, LandPlot.trail, LandPlot.future).where(LandPlot.garden_id == garden.id)
+        )
+    ).all()
     yards = [(area_id, width, depth) for area_id, width, depth, kind in areas if kind is not AreaKind.nursery]
-    return build_layout(yards, set(owned), len(yards) < len(areas))
+    trails = {key: trail for key, trail, _ in owned if trail}
+    pond = any(key == POND_LAND and future == "pond" for key, _, future in owned)
+    return build_layout(yards, {key for key, _, _ in owned}, len(yards) < len(areas), trails, pond)
 
 
 async def lock_farm(session: AsyncSession, garden: Garden) -> None:

@@ -11,6 +11,7 @@ export type Interaction =
   | { kind: 'land'; key: string }
   | { kind: 'greenhouse'; tray?: number }
   | { kind: 'larder' }
+  | { kind: 'bench'; key: string }
   | { kind: 'hive' }
   | { kind: 'almanac' }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
@@ -73,6 +74,18 @@ const placed = (farm: FarmOut, moving: number | null = null) =>
 export const decorationAt = (farm: FarmOut, at: Point) =>
   placed(farm).find(({ tiles }) => tiles.some((tile) => same(tile, at)))?.id ?? null
 
+// A meadow's lookout bench stands on the last tile of its mown trail with its back to the tile before, which he sits
+// down from.
+export const benches = ({ land }: FarmOut) =>
+  land.flatMap(({ key, trail }) => {
+    if (trail.length < 2) return []
+    const tile = pointOf(trail[trail.length - 1])
+    const approach = pointOf(trail[trail.length - 2])
+    return [{ key, tile, approach, facing: directionTo(approach, tile) }]
+  })
+
+export const onTrail = ({ land }: FarmOut, at: Point) => land.some(({ trail }) => trail.some((tile) => same(pointOf(tile), at)))
+
 export function blockedTiles(farm: FarmOut): Set<string> {
   const blocked = new Set(farm.pots.flatMap(({ tiles }) => tiles.map((tile) => key(pointOf(tile)))))
   farm.layout.rows.forEach((row, y) =>
@@ -81,6 +94,7 @@ export function blockedTiles(farm: FarmOut): Set<string> {
     }),
   )
   for (const { item, tiles } of placed(farm)) if (!item.walkable) tiles.forEach((tile) => blocked.add(key(tile)))
+  for (const { tile } of benches(farm)) blocked.add(key(tile))
   for (const tile of farm.landscape) {
     if (tile.layer === 'plant') blocked.add(key(tile))
     if (tile.kind === 'hedge') blocked.add(spotKey(tile))
@@ -192,6 +206,8 @@ export function tapRoute(
   if (building) return findPath(farm, blocked, from, pointOf(building.door))
   const land = forSale(farm, tap, true)
   if (land) return findPath(farm, blocked, from, pointOf(land.stake))
+  const bench = benches(farm).find(({ tile }) => same(tile, tap))
+  if (bench) return findPath(farm, blocked, from, bench.approach)
   if (open(farm, blocked, tap)) return findPath(farm, blocked, from, tap)
   const beside = neighbours(tap)
     .flatMap((next) => {
@@ -224,6 +240,12 @@ export function interactionAt(farm: FarmOut, at: Point): Interaction | null {
   return land ? { kind: 'land', key: land.key } : null
 }
 
+// The bench he sits down on from `at`: the one whose back is to it, when he stops there or walks on into the bench.
+function benchFrom(farm: FarmOut, at: Point, held: Direction | undefined): Interaction | null {
+  const bench = benches(farm).find(({ approach, tile }) => same(approach, at) && (!held || same(moved(at, held), tile)))
+  return bench ? { kind: 'bench', key: bench.key } : null
+}
+
 // What the end of a step leads to: the step that follows at once (a held key wins over a tap route), or, when none
 // does, what the hero has come to rest at. A door he only passes is never announced, and standing beside a pot opens
 // nothing.
@@ -235,7 +257,7 @@ export function arrival(
   route: Point[],
 ): { next: Point | null; interaction: Interaction | null } {
   const next = held ? stepFrom(farm, blocked, at, held) : (route.at(0) ?? null)
-  return { next, interaction: next ? null : interactionAt(farm, at) }
+  return { next, interaction: next ? null : (interactionAt(farm, at) ?? benchFrom(farm, at, held)) }
 }
 
 // A pot on the tile, other than the one a vegetable bed being moved carries with it.
@@ -249,6 +271,7 @@ export const freeForDecoration = (farm: FarmOut, at: Point, moving: number | nul
   !potIn(farm, at, moving) &&
   !forSale(farm, at) &&
   !laid(farm).has(spotKey({ ...at, layer: 'plant' })) &&
+  !onTrail(farm, at) &&
   !placed(farm, moving).some(({ tiles }) => tiles.some((tile) => same(tile, at)))
 
 // The decoration being placed, turned `turns` quarters, covers its footprint from `at` down and to the right, all of
