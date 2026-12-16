@@ -13,6 +13,7 @@ from app.farm.service import decoration_tiles, landscape_plants, load_layout, lo
 from app.models import Garden, LandPlot, LandscapeTile
 from app.restoration.forms import FORMS
 from app.restoration.natives import mix_for, region_at
+from app.restoration.shrubs import shrubs_for
 from app.restoration.trail import trail_fault
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ async def restoration_view(session: AsyncSession, garden: Garden, today: date) -
         "region": region and asdict(region),
         "natives": [{**asdict(native), "form": FORMS[native.symbol]} for native in mix_for(region)],
         "pond_edge": [{**asdict(native), "form": FORMS[native.symbol]} for native in mix_for(region, pond=True)],
+        "shrubs": [asdict(shrub) for shrub in shrubs_for(region)],
         "sow_now": region is not None and today.month in region.sow,
         "plots": plots.all(),
     }

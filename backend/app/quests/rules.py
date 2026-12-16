@@ -2,6 +2,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from typing import Protocol
 
 from app.catalogue.harvest import Harvest
 from app.models import Limit, PotSize, QuestKind, Stage, Sun
@@ -25,6 +26,15 @@ from app.garden.growth_model import Outlook
 from app.journal.tips import SEEN, Symptom
 from app.weather.client import DayWeather
 from app.weather.figures import Coming
+
+
+class Limits(Protocol):
+    @property
+    def min_temp_f(self) -> int: ...
+    @property
+    def max_temp_f(self) -> int: ...
+    @property
+    def max_wind_mph(self) -> int: ...
 
 
 @dataclass(frozen=True)
@@ -228,7 +238,7 @@ def protect_reason(
     return plant_id, found[plant_id]
 
 
-def exceeded(plant: PlantFacts, day: DayWeather) -> dict[Limit, float]:
+def exceeded(plant: Limits, day: DayWeather) -> dict[Limit, float]:
     """Each of the plant's limits the day goes past, and by how much."""
     over = {
         Limit.cold: plant.min_temp_f - day.temp_min_f,

@@ -111,6 +111,7 @@ function useFollow<T extends HTMLElement>(plotKey: string) {
 
 const becoming = (future: PlotFuture | undefined) => {
   if (future?.future === 'pond') return 'Dug pond'
+  if (future?.future === 'woodland') return 'Woodland edge'
   return future?.future !== 'meadow' ? 'Choose its future' : future.sown_on ? 'Native meadow' : 'Meadow to sow'
 }
 

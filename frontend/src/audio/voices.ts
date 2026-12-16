@@ -38,6 +38,9 @@ export const SOUNDS = [
   'rustle',
   'collected',
   'meet',
+  'hive',
+  'cluster',
+  'cluck',
 ] as const
 
 export type SoundName = (typeof SOUNDS)[number]
@@ -389,6 +392,56 @@ const recipes: Record<SoundName, Recipe> = {
           filter: { type: 'bandpass', freq: 520, q: 3 },
         })
   },
+  hive: (v, { gain = 1, pan = 0 }) => {
+    for (const [freq, share] of [
+      [232, 1],
+      [247, 0.7],
+      [262, 0.5],
+    ])
+      tone(v, {
+        type: 'sawtooth',
+        freq: freq * range(0.98, 1.02),
+        peak: 0.018 * share * gain,
+        attack: 0.5,
+        hold: 0.8,
+        decay: 0.9,
+        vibrato: { rate: range(9, 13), depth: 6 },
+        filter: { type: 'lowpass', freq: 1100, q: 0.7 },
+        pan,
+      })
+  },
+  cluster: (v, { gain = 1, pan = 0 }) => {
+    tone(v, {
+      type: 'sawtooth',
+      freq: 148,
+      peak: 0.02 * gain,
+      attack: 1.2,
+      hold: 1.6,
+      decay: 1.4,
+      vibrato: { rate: 4, depth: 2 },
+      filter: { type: 'lowpass', freq: 420, q: 0.6 },
+      pan,
+    })
+  },
+  cluck: (v, { gain = 1, pan = 0 }) => {
+    let delay = 0
+    for (let notes = 2 + Math.floor(Math.random() * 3); notes > 0; notes--) {
+      tone(v, {
+        type: 'square',
+        delay,
+        freq: range(420, 520),
+        to: range(330, 380),
+        glide: 0.06,
+        peak: 0.05 * gain,
+        attack: 0.005,
+        decay: 0.07,
+        filter: { type: 'bandpass', freq: 900, q: 2.2 },
+        pan,
+        wet: 0.15,
+      })
+      delay += range(0.12, 0.2)
+    }
+  },
   meet: (v) => {
     ;[1318.5, 1975.5].forEach((freq, i) =>
       tone(v, { delay: i * 0.14, type: 'sine', freq, peak: 0.06, attack: 0.012, decay: 0.7, wet: 0.45 }),
@@ -406,6 +459,7 @@ const SPREAD: Partial<Record<SoundName, number>> = {
   croak: 2,
   crackle: 1.5,
   rustle: 1.5,
+  cluck: 1.5,
 }
 
 export function voice(name: SoundName, v: Omit<Voice, 'pitch'>, options: SoundOptions & { foot: number }) {

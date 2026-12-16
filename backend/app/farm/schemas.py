@@ -12,6 +12,7 @@ from app.greenhouse.schemas import GreenhouseOut
 from app.ids import RowId
 from app.interior.catalogue import Spot as PieceSpot
 from app.interior.grids import InteriorKey
+from app.journal.lineage import PropagationOut
 from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Room, Stage
 from app.quests.photos import photo_url
 from app.season import Season
@@ -213,6 +214,7 @@ class FarmOut(Progress):
     pieces: list[PieceOut]
     furniture: list[FurnitureOut]
     greenhouse: GreenhouseOut
+    rooting: list[PropagationOut]
 
 
 class BuyIn(BaseModel):

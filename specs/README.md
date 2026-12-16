@@ -22,8 +22,8 @@ TLA+ models of the app's state machines, checked by TLC, and tied to the code by
 | [wrap_up](wrap_up/README.md) | the evening wrap-up's daily showing, `backend/app/quests/wrap_up.py` and `frontend/src/farm/WrapUp.tsx` | `backend/tests/test_tla_wrap_up.py`, `frontend/src/farm/wrapUp.tla.test.ts` |
 | [backup](backup/README.md) | the nightly archives, their verification and its record, `bin/backup`, `bin/verify-backup` and `bin/schedule-backup` | `tests/backup/conformance.py` |
 | [larder](larder/README.md) | the larder never below nothing across batches, pick corrections and undos, `backend/app/kitchen` | `backend/tests/test_tla_larder.py` |
-| [broods](broods/README.md) | a butterfly's brood through dormancy and removal (PR #611) | follow-up, once #611 merges |
-| [hive](hive/README.md) | the beehive's honey days, counted once and capped (PR #624) | follow-up, once #624 merges |
+| [broods](broods/README.md) | a butterfly's brood through dormancy and removal, `backend/app/farm/broods.py` | `backend/tests/test_tla_broods.py` |
+| [hive](hive/README.md) | the beehive's honey days, counted once and capped, `backend/app/hive/service.py` | `backend/tests/test_tla_hive.py` |
 
 ## Coverage
 
@@ -46,8 +46,8 @@ Every stateful feature of `backend/app`, `frontend/src` and `bin/`, and the spec
 | Scenes, phone sheets | `frontend/src/interior/scenes.ts`, `components/Sheet.tsx` | one scene at a time; snap points | scenes, sheet |
 | Nightly backup and verification | `bin/backup`, `bin/verify-backup`, `bin/schedule-backup` | a status pass means the newest archive restored | backup |
 | Larder and kitchen batches | `backend/app/kitchen`, `journal/router.py` | the larder never below nothing | larder |
-| Butterfly broods | `backend/app/farm/broods.py` (PR #611) | emerged broods kept; growing ones end with their plant | broods (model level) |
-| Beehive honey | `backend/app/hive/service.py` (PR #624) | each flying day counted once, capped | hive (model level) |
+| Butterfly broods | `backend/app/farm/broods.py` | emerged broods kept; growing ones end with their plant | broods |
+| Beehive honey | `backend/app/hive/service.py` | each flying day counted once, capped | hive |
 | Restore and roll-back | `bin/restore` | the garden is the archive's or the one before, never a mix | none: rehearsed by `tests/backup/run.sh` |
 | Push notifications and their schedule | `backend/app/push` | a reminder sent once a day per device | none |
 | Plant stages and milestones | `backend/app/garden/router.py`, `journal/service.py` | a milestone celebrated once | none |
@@ -55,10 +55,6 @@ Every stateful feature of `backend/app`, `frontend/src` and `bin/`, and the spec
 | Visitors and sightings | `backend/app/farm/visitors.py`, `frontend/src/world` | a first sighting recorded once | none |
 | Farm controls and camera modes | `frontend/src/farm/farmState.ts`, `beat.ts`, `controls` | one mode at a time | none |
 | Bed and greenhouse sheets, furnishing | `frontend/src/beds/BedSheet.tsx`, `greenhouse/GreenhouseSheet.tsx`, `interior/useFurnish.tsx` | one sheet state at a time | none |
-
-## Follow-ups
-
-- Conformance tests for broods and hive once PRs #611 and #624 merge. TLC already finds what each PR as written lets through: for #611 a brood raised on a plant that went dormant and woke between two listings; for #624 a flying day stored late never counted.
 
 ## Running
 

@@ -1006,7 +1006,7 @@ export interface Land {
   trail: [number, number][]
 }
 
-export type LandFuture = 'meadow' | 'pond'
+export type LandFuture = 'meadow' | 'pond' | 'woodland'
 
 export interface PlotFuture {
   plot_key: string
@@ -1056,10 +1056,29 @@ export interface Native {
   form: NativeForm
 }
 
+export type ShrubForm = 'serviceberry' | 'dogwood' | 'redbud' | 'elder' | 'beautyberry' | 'sumac'
+export type AutumnColour = 'red' | 'orange' | 'yellow' | 'purple'
+
+// A native shrub or small tree of a woodland edge. `autumn` is the colour its leaves turn, null where no source names it.
+export interface Shrub {
+  symbol: string
+  name: string
+  latin: string
+  bloom: number[]
+  colours: string[]
+  fruit: number[]
+  fruit_colour: string
+  autumn: AutumnColour | null
+  evergreen: boolean
+  sources: string[]
+  form: ShrubForm
+}
+
 export interface Restoration {
   region: NativeRegion | null
   natives: Native[]
   pond_edge: Native[]
+  shrubs: Shrub[]
   sow_now: boolean
   plots: PlotFuture[]
 }
@@ -1137,7 +1156,8 @@ export interface FarmBed {
 }
 
 // A catalogue plant tried in the farm's trial bed, grown on the garden's own weather: never one of the garden's plants.
-// `stage` is null until it is up; `grown_days` of its `days` since it went in grew in full.
+// `stage` is null until it is up; `grown_days` of its `days` since it went in grew in full. `stress` is every stored day
+// since it went in past one of its catalogue limits, oldest first, and `stressed` today's first.
 export interface TrialPlanting extends Pick<Crop, 'name' | 'category' | 'model' | 'form' | 'look'> {
   id: number
   catalogue_key: string
@@ -1153,6 +1173,16 @@ export interface TrialPlanting extends Pick<Crop, 'name' | 'category' | 'model' 
   days: number
   grown_days: number
   expected: string | null
+  stress: TrialStress[]
+  stressed: Limit | null
+}
+
+// A day's low, high or strongest gust, `figure`, past the trial's limit, `bound`.
+export interface TrialStress {
+  on: string
+  limit: Limit
+  figure: number
+  bound: number
 }
 
 export interface Trial {
@@ -1217,6 +1247,8 @@ export interface FarmOut extends Progress {
   pieces: Piece[]
   furniture: Furniture[]
   greenhouse: Greenhouse
+  // The cuttings rooting in jars on the kitchen sill, newest first.
+  rooting: PropagationLog[]
 }
 
 export type SowingPhase = 'sown' | 'sprouted' | 'ready'

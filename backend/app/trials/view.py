@@ -12,6 +12,7 @@ from app.garden.climate import typical_means
 from app.models import Garden
 from app.trials.growth import trial_growth
 from app.trials.models import TrialBed, TrialPlanting
+from app.trials.stress import stresses
 from app.weather.service import measured_here, stored_days
 
 
@@ -30,12 +31,15 @@ async def trials_view(session: AsyncSession, garden: Garden, beds: list[Bed], to
     def out(planting: TrialPlanting, entry: Entry) -> dict[str, Any]:
         start = Start(planting.sown_on, planting.planted_out_on)
         grown = trial_growth(entry, start, today, recorded, typical, garden.latitude < 0)
+        stress = stresses(entry, planting.sown_on or planting.planted_out_on, today, recorded)
         return {
             **{key: getattr(planting, key) for key in ("id", "catalogue_key", "x", "y", "w", "h", "count")},
             "sown_on": planting.sown_on,
             "planted_out_on": planting.planted_out_on,
             **{key: getattr(entry, key) for key in ("name", "category", "model", "form", "look")},
             **asdict(grown),
+            "stress": [asdict(one) for one in stress],
+            "stressed": next((one.limit for one in stress if one.on == today), None),
         }
 
     # A plant since gone from the catalogue has nothing left to grow on, so its trial is not shown.

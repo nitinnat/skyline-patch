@@ -918,6 +918,7 @@ export const demoFarm: FarmOut = {
     { id: 4, item_key: 'sofa', interior: null, x: null, y: null, turns: 0 },
   ],
   greenhouse: demoGreenhouse,
+  rooting: [],
 }
 
 // A farm with the greenhouse built beside the shed, as build_layout draws it, holding `trays`.
@@ -1403,6 +1404,34 @@ export const demoRestoration: Restoration = {
       colours: ['white'],
       source: 'https://www.wildflower.org/plants/result.php?id_plant=SALA2',
       form: 'arrowhead',
+    },
+  ],
+  shrubs: [
+    {
+      symbol: 'COFL2',
+      name: 'Flowering dogwood',
+      latin: 'Cornus florida',
+      bloom: [2, 3, 4, 5, 6],
+      colours: ['white', 'pink'],
+      fruit: [8, 9, 10],
+      fruit_colour: 'red',
+      autumn: 'red',
+      evergreen: false,
+      sources: ['https://www.wildflower.org/plants/result.php?id_plant=COFL2', 'https://plants.ces.ncsu.edu/plants/cornus-florida/'],
+      form: 'dogwood',
+    },
+    {
+      symbol: 'SANIC4',
+      name: 'American black elderberry',
+      latin: 'Sambucus nigra ssp. canadensis',
+      bloom: [5, 6],
+      colours: ['white'],
+      fruit: [8, 9],
+      fruit_colour: 'purple',
+      autumn: 'yellow',
+      evergreen: false,
+      sources: ['https://www.wildflower.org/plants/result.php?id_plant=SANIC4', 'https://plants.ces.ncsu.edu/plants/sambucus-canadensis/'],
+      form: 'elder',
     },
   ],
   sow_now: false,

@@ -386,16 +386,17 @@ def window_seat(x):
     room.box((.42, .07, .016), (x + .2, .62, .5), rgb(0xd9c4a3), bevel=.008)
 
 
-# A shelf of books on iron brackets over the stairs corner, with a bookend and a small potted plant.
+# A shelf of books on iron brackets over the stairs corner, with a bookend and a small potted plant, and room between
+# them for the seed tin (`assets/furniture/seed_tin.py`).
 def bookshelf():
     room.box((1.2, .05, .26), (1.55, 2.05, .13), OAK, bevel=.012, spread=.05)
     for dx in (-.5, .5):
         room.slab([(0, 0), (.22, 0), (.2, -.03), (.04, -.18), (0, -.2)], .025, (1.55 + dx, 2.025, 0), IRON, spun(-pi / 2), bevel=.004)
     x, k = 1.0, 0
-    while x < 1.78:
+    while x < 1.36:
         thick = .05 + pick.uniform(0, .05)
         tall = .22 + pick.uniform(0, .1)
-        lean = .28 if k == 9 else 0
+        lean = .28 if k == 4 else 0
         color = BOOKS[k % len(BOOKS)]
         spin = spun(lean, "Z")
         at = Vector((x + thick / 2 + (tall * .14 if lean else 0), 2.075 + tall / 2 - (.02 if lean else 0), .12))
@@ -403,7 +404,7 @@ def bookshelf():
         for y in (-.36, .36):
             room.box((thick + .004, .016, .17), at + spin.to_3x3() @ Vector((0, tall * y, .006)), lit(color, .7), spin, spread=0)
         room.box((thick - .012, tall - .016, .005), at + spin.to_3x3() @ Vector((0, 0, -.092)), rgb(0xefe6d2), spin, spread=0)
-        x += thick + .004 + (.08 if k == 9 else 0)
+        x += thick + .004 + (.08 if k == 4 else 0)
         k += 1
     room.box((.03, .16, .14), (x + .02, 2.155, .12), IRON, bevel=.006, part="Gloss")
     room.pot((2.0, 2.075, .13), .07, CLAY[0])

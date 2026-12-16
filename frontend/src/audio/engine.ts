@@ -11,7 +11,7 @@ const REPEAT_MS = 35
 const HIDE_MS = 1000
 const DUCKED: SoundName[] = ['coin', 'coins', 'levelup', 'grow', 'wrapup', 'season', 'water', 'look', 'shelter', 'buy']
 // Sounds of the farm itself (the chime, the frog): they never duck the music, and they duck with it under a reward.
-const AMBIENT: SoundName[] = ['chime', 'croak']
+const AMBIENT: SoundName[] = ['chime', 'croak', 'hive', 'cluster', 'cluck']
 
 // Nothing touches Web Audio until a gesture, a play or an unmute arrives while sound is on, so browsers that block
 // autoplay never see a context created too early, and a muted player never gets one at all. Coming back to the tab
