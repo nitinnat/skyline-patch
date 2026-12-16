@@ -87,12 +87,16 @@ async def read_today(
     started = time.perf_counter()
     synced = await sync_quests(session, garden, now, http)
     await session.commit()
-    areas = await session.scalars(
+    areas = (await session.scalars(
         select(Area)
         .where(Area.garden_id == garden.id, Area.removed_at.is_(None))
         .order_by(Area.sort_order, Area.id)
         .options(POTS)
-    )
+    )).all()
+    planted = {
+        pot.id: garden_today(garden.timezone, min(plant.created_at or pot.created_at for plant in pot.plants))
+        for area in areas for pot in area.pots if pot.plants
+    }
     start = datetime.combine(synced.today, day_time(), ZoneInfo(garden.timezone))
     watered_earlier = select(CareLog.id).where(
         CareLog.pot_id == Quest.pot_id, CareLog.quest_id == Quest.id,
@@ -120,7 +124,7 @@ async def read_today(
             "headline": headline(synced.weather, synced.today, synced.coming),
             "weather": synced.weather.get(synced.today),
             "tonight_low_f": tonight_low(synced.weather, synced.today, synced.coming),
-            "areas": areas.all(),
+            "areas": areas,
             "quests": [
                 {**row._asdict(), "title": quest_title(row.kind, row.plant_name, row.check_back, names.get(row.pot_id))}
                 for row in quests
@@ -141,6 +145,7 @@ async def read_today(
             # A pot another request added since the sync has no facts yet, and no plants to rest.
             pot.rest_reason = resting.get(pot.id)
             pot.next_water_on = next_water.get(pot.id)
+            pot.planted_on = planted.get(pot.id)
             for plant in pot.plants:
                 plant.harvest_now = harvests.get(plant.id)
                 if plant.id in outlooks:

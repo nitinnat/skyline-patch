@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 from sqlalchemy import Date, Row, cast, func, literal_column, or_, select, tuple_
+from sqlalchemy.dialects.postgresql import aggregate_order_by, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -162,6 +163,8 @@ class AlbumPhoto(BaseModel):
     day: date
     stage: Stage | None
     plant: Named | None
+    # A photo of a pot that held several plants at the time, named after them.
+    pot: Named | None
     area: Named | None
 
 
@@ -169,6 +172,7 @@ class PhotosOut(BaseModel):
     photos: list[AlbumPhoto]
     next_offset: int | None
     plants: list[Named]
+    pots: list[Named]
     areas: list[Named]
 
 
@@ -176,15 +180,17 @@ def named(id: int | None, name: str | None) -> Named | None:
     return None if id is None else Named(id=id, name=name)
 
 
+HELD_THEN = (
+    Plant.pot_id == CareLog.pot_id,
+    func.coalesce(Plant.created_at, literal_column("'-infinity'")) <= CareLog.created_at,
+    or_(Plant.removed_at.is_(None), Plant.removed_at > CareLog.created_at),
+)
 # A photo is a plant's when it names the plant, or was taken of a pot that held that plant and no other at the time.
-LONE_PLANT = (
-    select(func.min(Plant.id))
-    .where(
-        Plant.pot_id == CareLog.pot_id,
-        func.coalesce(Plant.created_at, literal_column("'-infinity'")) <= CareLog.created_at,
-        or_(Plant.removed_at.is_(None), Plant.removed_at > CareLog.created_at),
-    )
-    .having(func.count() == 1)
+LONE_PLANT = select(func.min(Plant.id)).where(*HELD_THEN).having(func.count() == 1).correlate(CareLog).scalar_subquery()
+# Otherwise it is its pot's, under the names of the plants the pot held then.
+HELD_NAMES = (
+    select(func.string_agg(Plant.name, aggregate_order_by(literal_column("', '"), Plant.id)))
+    .where(*HELD_THEN)
     .correlate(CareLog)
     .scalar_subquery()
 )
@@ -207,15 +213,22 @@ def photo_stage(row: Row) -> Stage | None:
 
 # Every photo the gardener took in the garden, newest first, whether its plant still grows or not.
 async def read_photos(
-    session: AsyncSession, garden: Garden, offset: int, limit: int, plant_id: int | None, area_id: int | None
+    session: AsyncSession,
+    garden: Garden,
+    offset: int,
+    limit: int,
+    plant_id: int | None,
+    pot_id: int | None,
+    area_id: int | None,
 ) -> PhotosOut:
-    logger.debug("[read_photos] garden=%s offset=%s limit=%s plant=%s area=%s",
-                 garden.id, offset, limit, plant_id, area_id)
+    logger.debug("[read_photos] garden=%s offset=%s limit=%s plant=%s pot=%s area=%s",
+                 garden.id, offset, limit, plant_id, pot_id, area_id)
     zone = ZoneInfo(garden.timezone)
     shots = (
         select(
             CareLog.id, CareLog.photo_path, CareLog.created_at, CareLog.plant_id.label("named_plant_id"),
-            func.coalesce(CareLog.plant_id, LONE_PLANT).label("plant_id"), Pot.area_id,
+            func.coalesce(CareLog.plant_id, LONE_PLANT).label("plant_id"), CareLog.pot_id,
+            HELD_NAMES.label("pot_name"), Pot.area_id,
         )
         .outerjoin(Pot, Pot.id == CareLog.pot_id)
         .where(CareLog.garden_id == garden.id, CareLog.action == LogAction.photo)
@@ -234,6 +247,8 @@ async def read_photos(
     )
     if plant_id is not None:
         page = page.where(shots.c.plant_id == plant_id)
+    if pot_id is not None:
+        page = page.where(shots.c.plant_id.is_(None), shots.c.pot_id == pot_id)
     if area_id is not None:
         page = page.where(shots.c.area_id == area_id)
     page = page.subquery()
@@ -283,6 +298,13 @@ async def read_photos(
     plants = await session.execute(
         select(Plant.id, Plant.name).where(Plant.id.in_(select(shots.c.plant_id))).order_by(func.lower(Plant.name), Plant.id)
     )
+    shared = shots.c.plant_id.is_(None) & shots.c.pot_name.is_not(None)
+    pots = await session.execute(
+        select(shots.c.pot_id, shots.c.pot_name)
+        .where(shared)
+        .ext(distinct_on(shots.c.pot_id))
+        .order_by(shots.c.pot_id, shots.c.created_at.desc())
+    )
     areas = await session.execute(
         select(Area.id, Area.name).where(Area.id.in_(select(shots.c.area_id))).order_by(Area.sort_order, Area.id)
     )
@@ -296,11 +318,13 @@ async def read_photos(
                 day=row.created_at.astimezone(zone).date(),
                 stage=photo_stage(row),
                 plant=named(row.plant_id, row.plant_name),
+                pot=named(row.pot_id, row.pot_name) if row.plant_id is None and row.pot_name else None,
                 area=named(row.area_id, row.area_name),
             )
             for row in rows[:limit]
         ],
         next_offset=offset + limit if len(rows) > limit else None,
         plants=[Named(id=id, name=name) for id, name in plants],
+        pots=sorted((Named(id=id, name=name) for id, name in pots), key=lambda pot: (pot.name.lower(), pot.id)),
         areas=[Named(id=id, name=name) for id, name in areas],
     )

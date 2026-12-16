@@ -24,9 +24,11 @@ export function HowMany({
   onOther: () => void
 }) {
   const label = useId()
+  const limit = useId()
   const [count, setCount] = useState(String(start))
   const value = Number(count)
   const valid = Number.isInteger(value) && value >= 1 && value <= MOST
+  const over = value > MOST
   const step = (by: number) => setCount(String(Math.min(MOST, Math.max(1, (valid ? value : start) + by))))
   return (
     <form
@@ -49,11 +51,12 @@ export function HowMany({
             aria-labelledby={label}
             inputMode="numeric"
             pattern="[0-9]*"
-            maxLength={3}
+            aria-invalid={over}
+            aria-describedby={over ? limit : undefined}
             value={count}
             onChange={(event) => setCount(event.target.value.replace(/\D/g, ''))}
             onFocus={(event) => event.target.select()}
-            className="tabular h-11 w-14 rounded-full bg-transparent text-center text-lg font-extrabold outline-none focus-visible:ring-2 focus-visible:ring-leaf"
+            className="tabular h-11 max-w-28 min-w-14 rounded-full bg-transparent px-2 text-center field-sizing-content text-lg font-extrabold outline-none focus-visible:ring-2 focus-visible:ring-leaf"
           />
           <button type="button" aria-label="One more" className={round} disabled={valid && value >= MOST} onClick={() => step(1)}>
             <PlusIcon size={18} />
@@ -68,6 +71,11 @@ export function HowMany({
           </Button>
         </div>
       </div>
+      {over && (
+        <p id={limit} role="alert" className="text-sm font-bold text-berry">
+          Up to {MOST} in one pick.
+        </p>
+      )}
     </form>
   )
 }

@@ -113,6 +113,12 @@ test('he steps aside to whichever side is free, and only a little when neither i
   expect(Math.abs(stance({ x: 5, y: 6 }, pot, ({ x }) => x === 5).at.x - 5.5)).toBeLessThanOrEqual(0.25)
 })
 
+test('straight in front he takes the side asked for when it is free, as away from a sheet on the right', () => {
+  const pot = potAt(5, 5)
+  expect(stance({ x: 5, y: 6 }, pot, everywhere, -1).at.x).toBeLessThan(5)
+  expect(stance({ x: 5, y: 6 }, pot, ({ x }) => x !== 4, -1).at.x).toBeGreaterThan(6)
+})
+
 test('in front of a big pot he stands past its nearer edge, not in front of its middle', () => {
   const pot = potAt(9, 9, 2, 2)
   expect(stance({ x: 10, y: 11 }, pot, everywhere).at.x).toBeGreaterThan(11)

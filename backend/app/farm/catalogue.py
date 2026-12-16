@@ -107,7 +107,7 @@ LANDSCAPING = (
     Material("edging", "Stone edging", "edge", 2),
     Material("hedge", "Hedge", "edge", 8),
     Material("box_shrub", "Box ball", "plant", 15),
-    Material("flowering_shrub", "Flowering shrub", "plant", 20),
+    Material("flowering_shrub", "Bigleaf hydrangea", "plant", 20),
     Material("conifer", "Slim conifer", "plant", 25),
     Material("ornamental_tree", "Ornamental tree", "plant", 40),
 )

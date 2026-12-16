@@ -38,7 +38,8 @@ export interface Answer {
   care: CareAction
   primary?: boolean
   closer?: LookCloserAsk
-  earlier?: boolean
+  // The pots an earlier day must find planted, for an answer that can be logged on one.
+  earlier?: number[]
 }
 
 // The answers that say something is off ask what the plant shows next. The one dialog that asks is LookCloser, which
@@ -89,7 +90,7 @@ export const waterAnswers = (potId: number): Answer[] => [
   {
     label: 'Watered',
     primary: true,
-    earlier: true,
+    earlier: [potId],
     care: 'watered',
     send: (note, on) => api.waterPot(potId, { answer: 'watered', note, on }),
   },
@@ -431,8 +432,15 @@ export function QuestCard({
     title
   )
   const earlier = answers.find((answer) => answer.earlier)
-  const pickDay =
-    earlier && ((on: string, from: Element) => onAnswer({ ...earlier, send: (note) => earlier.send(note, on) }, from))
+  const earlierDay = (className: string) =>
+    earlier?.earlier && (
+      <EarlierDay
+        className={className}
+        potIds={earlier.earlier}
+        disabled={pending}
+        onPick={(on, from) => onAnswer({ ...earlier, send: (note) => earlier.send(note, on) }, from)}
+      />
+    )
   // A failed answer's message lays over the reason line, so the answers never move under the finger.
   if (compact)
     return (
@@ -474,7 +482,7 @@ export function QuestCard({
             ))}
           </div>
         )}
-        {pickDay && <EarlierDay className="col-start-2" disabled={pending} onPick={pickDay} />}
+        {earlierDay('col-start-2')}
         <div className="col-start-2 min-w-0 empty:hidden">{children}</div>
       </div>
     )
@@ -510,7 +518,7 @@ export function QuestCard({
           ))}
         </div>
       )}
-      {pickDay && <EarlierDay className="-mt-1.5" disabled={pending} onPick={pickDay} />}
+      {earlierDay('-mt-1.5')}
       <div className="-mt-1 empty:hidden">{children}</div>
     </div>
   )

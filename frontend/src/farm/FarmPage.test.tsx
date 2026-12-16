@@ -34,6 +34,7 @@ const cleanups: (() => void)[] = []
 
 afterEach(() => {
   window.sessionStorage.clear()
+  window.localStorage.clear()
   cleanups.splice(0).forEach((off) => off())
   vi.clearAllMocks()
 })
@@ -998,7 +999,7 @@ test('saving a new location starts the scene again from the view the player left
   expect(vi.mocked(startFarm).mock.calls[1][3].view?.current).toEqual(left)
 })
 
-test('the location card asks once per session; after that the weather sheet holds the location', async () => {
+test('the location card stops asking once dismissed; after that the weather sheet holds the location', async () => {
   serveGarden()
   const first = await renderFarm()
   await first.user.click(screen.getByRole('button', { name: 'Dismiss' }))

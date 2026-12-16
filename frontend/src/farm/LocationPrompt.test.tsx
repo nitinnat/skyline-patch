@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { LocationPrompt, placeholderLocation, useLocationAsk } from './LocationPrompt'
 
-afterEach(() => window.sessionStorage.clear())
+afterEach(() => {
+  window.sessionStorage.clear()
+  window.localStorage.clear()
+})
 
 test('only the placeholder location counts as unset', () => {
   expect(placeholderLocation(40, -100)).toBe(true)
@@ -15,6 +18,18 @@ test('the card asks once per session, and dismissing it stops it asking', () => 
   expect(first.result.current.asking).toBe(true)
   act(() => first.result.current.dismiss())
   expect(first.result.current.asking).toBe(false)
+
+  expect(renderHook(() => useLocationAsk()).result.current.asking).toBe(false)
+})
+
+test('a dismissed card stays away in later sessions, and an undismissed one asks again', () => {
+  renderHook(() => useLocationAsk())
+  window.sessionStorage.clear()
+  const later = renderHook(() => useLocationAsk())
+  expect(later.result.current.asking).toBe(true)
+
+  act(() => later.result.current.dismiss())
+  window.sessionStorage.clear()
 
   expect(renderHook(() => useLocationAsk()).result.current.asking).toBe(false)
 })
