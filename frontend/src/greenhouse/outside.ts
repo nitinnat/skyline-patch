@@ -1,26 +1,52 @@
 import * as THREE from 'three'
-import { tinted } from '../farm/farmModels'
-import { block } from '../interior/shell'
-import { worldLook } from '../world/palette'
+import { landscapePart } from '../farm/landscapeModels'
+import { treeModels } from '../farm/treeModels'
+import { keyOf, placed, treeMaterial } from '../farm/woods'
+import { frosted } from '../world/frost'
+import { treeLook, worldLook } from '../world/palette'
 import { only, type Season } from '../world/season'
 
 const GROUND = { x: 3.5, z: -10, w: 64, d: 72 }
 const seeded = (k: number) => Math.abs(Math.sin(k * 127.1 + 311.7) * 43758.5453) % 1
+// The box shrubs along its walls and the trees at its back corners and beyond the hedge, as the farm plants them.
+const SHRUBS = [[-1.5, 0.9, 1.1], [-1.4, 3.9, 0.95], [-1.7, 2.4, 0.8], [8.5, 0.8, 1.05], [8.6, 3.6, 1.2], [8.3, 5.4, 0.8]]
+const TREES = [
+  { x: -3.6, z: -1.6, scale: 0.8, turn: 0.4, pine: false },
+  { x: 10.6, z: -1.2, scale: 0.75, turn: 2.1, pine: false },
+  { x: -0.8, z: -6.6, scale: 0.85, turn: 1.3, pine: true },
+  { x: 4.6, z: -7.8, scale: 0.9, turn: 4.0, pine: false },
+  { x: 9.4, z: -6.2, scale: 0.8, turn: 5.2, pine: true },
+]
 
-// A rounded bush or tree crown: a low-poly ball squashed a little, centred at x, y, z.
-function crown(group: THREE.Group, material: THREE.Material, color: THREE.Color, radius: number, [x, y, z]: [number, number, number]) {
-  const mesh = new THREE.Mesh(tinted(`gh-crown-${radius}`, color.getHex(), () => new THREE.IcosahedronGeometry(radius, 1)), material)
-  mesh.position.set(x, y, z)
-  mesh.scale.y = 0.85
-  mesh.castShadow = true
-  mesh.receiveShadow = true
-  group.add(mesh)
+const turned = (x: number, z: number, size: number, turn: number) =>
+  new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3().setScalar(size))
+
+// A copy of a painted part placed by `matrix`, its paint multiplied by `color` where its `weight` says so: what the
+// farm's instance colour does, baked in so the room can merge the view into a few meshes.
+function painted(part: THREE.BufferGeometry, matrix: THREE.Matrix4, attribute: 'color' | 'paint', color: THREE.Color, tinted = (_k: number) => 1) {
+  const geometry = part.clone().applyMatrix4(matrix)
+  const paint = geometry.getAttribute(attribute)
+  for (let k = 0; k < paint.count; k++) {
+    const by = (c: number) => 1 + (c - 1) * tinted(k)
+    paint.setXYZ(k, paint.getX(k) * by(color.r), paint.getY(k) * by(color.g), paint.getZ(k) * by(color.b))
+  }
+  return geometry
 }
 
-// The farm round the greenhouse in the season's colours, seen through its glass: mottled grass, the path from its door,
-// a clipped hedge behind it, shrubs along its walls, and trees at its back corners and beyond the hedge.
-export function farmOutside(group: THREE.Group, matte: THREE.Material, season: Season) {
-  const look = worldLook(only(season))
+function mesh(group: THREE.Group, name: string, geometry: THREE.BufferGeometry, material: THREE.Material, shadow: boolean) {
+  const shown = Object.assign(new THREE.Mesh(geometry, material), { name })
+  shown.castShadow = shadow
+  shown.receiveShadow = true
+  group.add(shown)
+}
+
+// The farm round the greenhouse in the season's colours, seen through its glass and rimed or snowed on with the farm:
+// mottled grass, the path from its door, a clipped hedge behind it, box shrubs along its walls, and the farm's own trees
+// at its back corners and beyond the hedge, bare in winter as the farm's are.
+export function farmOutside(group: THREE.Group, season: Season) {
+  const mix = only(season)
+  const look = worldLook(mix)
+  const matte = frosted(new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true }))
   const ground = new THREE.PlaneGeometry(GROUND.w, GROUND.d, 46, 40).rotateX(-Math.PI / 2).deleteAttribute('uv')
   const position = ground.attributes.position
   const patch = (x: number, z: number) => 0.5 + 0.3 * Math.sin(x * 0.45 + Math.sin(z * 0.3) * 2) + 0.2 * Math.sin(z * 0.6 - x * 0.2)
@@ -30,18 +56,28 @@ export function farmOutside(group: THREE.Group, matte: THREE.Material, season: S
     return tone.lerpColors(look.grass[Math.floor(t)], look.grass[Math.min(2, Math.floor(t) + 1)], t % 1).toArray()
   }).flat()
   ground.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
-  const grass = new THREE.Mesh(ground, matte)
-  grass.position.set(GROUND.x, -0.03, GROUND.z)
-  grass.receiveShadow = true
-  group.add(grass)
-  block(group, matte, look.ground.path[0].getHex(), [1.2, 0.04, 9], [3.5, -0.01, 9.9], 0.01)
-  for (let x = -7, k = 0; x < 14; x += 1.5, k++)
-    block(group, matte, look.hedge[k % 2].getHex(), [1.56, 0.85 + 0.12 * seeded(k + 40), 0.9], [x, 0.45, -3.4], 0.3)
-  for (const [x, z, size] of [[-1.5, 0.9, 0.55], [-1.4, 3.9, 0.45], [-1.7, 2.4, 0.35], [8.5, 0.8, 0.5], [8.6, 3.6, 0.6], [8.3, 5.4, 0.35]])
-    crown(group, matte, look.hedge[0], size, [x, size * 0.75, z])
-  for (const [x, z] of [[-3.6, -1.6], [10.6, -1.2], [-0.8, -6.6], [4.6, -7.8], [9.4, -6.2]]) {
-    block(group, matte, look.bark, [0.24, 1.9, 0.24], [x, 0.95, z], 0.05)
-    crown(group, matte, look.hedge[1], 1.15, [x, 2.5, z])
-    crown(group, matte, look.hedge[0], 0.8, [x + 0.55, 3.05, z + 0.25])
+  mesh(group, 'outside-ground', ground.translate(GROUND.x, -0.03, GROUND.z), matte, false)
+  const path = new THREE.PlaneGeometry(1.2, 9).rotateX(-Math.PI / 2).deleteAttribute('uv').translate(3.5, 0.005, 9.9)
+  mesh(group, 'outside-path', path.setAttribute('color', new THREE.Float32BufferAttribute(Array(path.attributes.position.count).fill(look.ground.path[0].toArray()).flat(), 3)), matte, false)
+
+  const hedge = landscapePart('hedge')
+  const box = landscapePart('box')
+  for (let x = -7, k = 0; x < 14; x += 1, k++)
+    mesh(group, 'outside-hedge', painted(hedge, turned(x, -3.4, 1.2 + 0.08 * seeded(k + 40), 0), 'color', tone.copy(look.hedge[0]).lerp(look.hedge[1], seeded(k))), matte, true)
+  for (const [x, z, size] of SHRUBS)
+    mesh(group, 'outside-shrub', painted(box, turned(x, z, size, seeded(x * z) * 6), 'color', tone.copy(look.hedge[0]).lerp(look.hedge[1], seeded(x + z)).offsetHSL(0, 0, -0.03)), matte, true)
+  for (const geometry of [hedge, box]) geometry.dispose()
+
+  const models = treeModels()
+  if (!models) return
+  const leaves = frosted(treeMaterial())
+  for (const tree of TREES) {
+    const standing = { ...tree, ...treeLook(mix, tree, seeded(tree.x * 3 + tree.z) * 0.35) }
+    const key = keyOf(standing, season)
+    const model = models.get(key)
+    if (!model) continue
+    const crown = standing.crown(season === 'winter' && !tree.pine ? 2 : 1, tone).multiplyScalar(2)
+    const paint = model.getAttribute('paint')
+    mesh(group, `outside-${key}`, painted(model, placed(tree).clone(), 'paint', crown, (k) => paint.getW(k)), leaves, false)
   }
 }

@@ -61,6 +61,7 @@ import type {
   Outlook,
   WeatherNow,
   WrapUp,
+  YearBook,
   Yard,
 } from '../api/types'
 
@@ -837,6 +838,9 @@ export const demoFarm: FarmOut = {
     { key: 'perch_post', name: 'Perch post', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'bird_table' },
     { key: 'keepers_lamp', name: "Keeper's lamp stone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'winter_keeper' },
     { key: 'milestone', name: "Settler's milestone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'settled_in' },
+    { key: 'meadow_stile', name: 'Meadow stile', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'wild_acre' },
+    { key: 'seed_chest', name: 'Seed chest', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'seed_keeper' },
+    { key: 'trial_board', name: 'Trial board', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'tested_first' },
     ...['Pavilion footings', 'Pavilion frame', 'Roofed pavilion', 'Garden pavilion'].map((name, i) => ({
       key: `pavilion_${i + 1}`,
       name,
@@ -1171,6 +1175,61 @@ export const demoFirsts: Firsts = {
   first_harvest: { name: 'tomato', on: '2026-07-04' },
   bloom: { name: 'rosemary', on: '2027-06-01', around: 'June 2027' },
   due: [],
+}
+
+// Last year's whole book and this year's so far, which has kept only a sowing and a visitor.
+export const demoYearBooks: Record<number, YearBook> = {
+  2025: {
+    year: 2025,
+    so_far: false,
+    firsts: {
+      sown: { name: 'tomato', on: '2025-03-28' },
+      flower: { name: 'basil', on: '2025-05-20' },
+      harvest: { name: 'tomato', on: '2025-07-04' },
+      last_spring_frost: '2025-04-12',
+      first_autumn_frost: '2025-10-27',
+      first_snow: '2025-12-03',
+    },
+    harvest: {
+      plants: 4,
+      harvests: 23,
+      picked: 41,
+      crops: [
+        { name: 'tomato', harvests: 12, picked: 41 },
+        { name: 'basil', harvests: 8, picked: null },
+        { name: 'radish', harvests: 3, picked: null },
+      ],
+    },
+    weather: {
+      days: 365,
+      rain_in: 38.42,
+      frost_nights: 61,
+      hottest: { on: '2025-07-21', value: 97.2 },
+      coldest: { on: '2025-01-22', value: 4.6 },
+      wettest: { on: '2025-09-10', value: 2.31 },
+    },
+    projects: [{ key: 'first_fruits', name: 'First Fruits', on: '2025-08-02' }],
+    visitors: [
+      { kind: 'american_robin', on: '2025-04-03' },
+      { kind: 'monarch', on: '2025-07-19' },
+    ],
+  },
+  2026: {
+    year: 2026,
+    so_far: true,
+    firsts: {
+      sown: { name: 'pepper', on: '2026-02-20' },
+      flower: null,
+      harvest: null,
+      last_spring_frost: null,
+      first_autumn_frost: null,
+      first_snow: null,
+    },
+    harvest: null,
+    weather: null,
+    projects: [],
+    visitors: [{ kind: 'blue_jay', on: '2026-01-03' }],
+  },
 }
 
 const noTiming = { on: null, days: null, books: null, months: null, against: null }
@@ -1587,6 +1646,8 @@ export const handlers = [
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
   http.get('/api/restoration', () => HttpResponse.json(demoRestoration)),
   http.get('/api/firsts', () => HttpResponse.json(demoFirsts)),
+  http.get('/api/year-book', () => HttpResponse.json({ years: [2026, 2025] })),
+  http.get('/api/year-book/:year', ({ params }) => HttpResponse.json(demoYearBooks[Number(params.year)])),
   http.get('/api/on-this-day', () => HttpResponse.json({ memories: [] })),
   http.get('/api/year-on-year/:year', ({ params }) =>
     HttpResponse.json({ year: Number(params.year), to_date: null, lines: [] }),

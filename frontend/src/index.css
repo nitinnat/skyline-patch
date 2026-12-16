@@ -94,6 +94,20 @@
   }
 }
 
+@keyframes page-next {
+  from {
+    opacity: 0;
+    transform: rotateY(-22deg);
+  }
+}
+
+@keyframes page-back {
+  from {
+    opacity: 0;
+    transform: rotateY(22deg);
+  }
+}
+
 @keyframes postcard-flip {
   from {
     opacity: 0;
