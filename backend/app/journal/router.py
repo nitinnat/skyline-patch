@@ -12,6 +12,7 @@ from app.catalogue.harvest import Harvest, ends_with_harvest, harvest_now, harve
 from app.garden.deps import get_plant
 from app.garden.service import lock_pot, remove_plant
 from app.ids import RowId
+from app.journal.almanac import AlmanacOut, read_almanac
 from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
 from app.journal.schemas import AmountIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, last_fed, noticed, stories
@@ -49,6 +50,15 @@ async def read_journal(
         threads=story.threads,
         waterings=story.waterings,
     )
+
+
+@router.get("/almanac", response_model=AlmanacOut)
+async def almanac(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> AlmanacOut:
+    return await read_almanac(session, garden, now)
 
 
 @router.get("/harvests", response_model=HarvestsOut)

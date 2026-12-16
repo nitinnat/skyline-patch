@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ambience } from '../audio'
 import { api } from '../api/client'
-import { keys, useFarm, useGarden, useSightings, useToday } from '../api/queries'
+import { keys, useFarm, useGarden, useProjects, useSightings, useToday } from '../api/queries'
 import type { FarmOut, Garden, Sighting, WrapUp } from '../api/types'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { CheckIcon, HomeIcon, QuestsIcon, StageIcon, WingIcon } from '../components/icons'
@@ -40,6 +40,7 @@ import { BUILD_S } from './home'
 import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
 import { useSavePostcard } from './Postcards'
+import { readyToClaim } from './Projects'
 import { SeasonTurnMoment, useSeasonTurn } from './SeasonTurn'
 import { ShedPanel } from './ShedPanel'
 import { GreenhouseSheet } from '../greenhouse/GreenhouseSheet'
@@ -115,6 +116,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const weather = useMemo(() => previewed(weatherFor(choice, live), previewSeason()), [choice, live])
   const areas = useGarden().data?.areas ?? garden.areas
   const sightings = useSightings().data
+  const ready = useProjects().data?.some(readyToClaim) ?? false
   const met = useMemo(() => sightings?.map(({ kind }) => kind), [sightings])
   const client = useQueryClient()
   const { mutate: record } = useMutation({
@@ -516,7 +518,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           yards={inside ? [] : yards}
           yard={yard}
           onWeather={openWeather}
-          onAlbum={() => openAlbum('level')}
+          ready={ready}
+          onAlbum={() => openAlbum(ready ? 'projects' : 'level')}
           hidden={current?.kind === 'season'}
           onYard={(areaId) => {
             play('toggle')
@@ -762,6 +765,12 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               },
             }}
             onItem={(key) => openShop([key])}
+            onClaimed={(paid, from) => {
+              const spot = centreOf(from)
+              if (paid.coins_earned && spot) beat.claimed(spot)
+              show(paid.message, paid.coins_earned)
+              if (paid.leveled_up) bridge.emit('level-up', { level: paid.level, unlocked: paid.unlocked })
+            }}
             onClose={() => dispatch({ type: 'close', kind: 'album' })}
             onCover={setCover}
           />

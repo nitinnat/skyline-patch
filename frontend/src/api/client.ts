@@ -1,6 +1,7 @@
 import type {
   AccessOut,
   ActionOut,
+  Almanac,
   AnswerAllOut,
   Area,
   AreaCreate,
@@ -11,6 +12,7 @@ import type {
   BuyPieceOut,
   CareProfile,
   CataloguePlant,
+  ClaimOut,
   CompleteIn,
   Crop,
   FarmBed,
@@ -51,6 +53,7 @@ import type {
   Postcard,
   PotPhotoOut,
   ProfilePatch,
+  Project,
   PushOut,
   Sighting,
   SowIn,
@@ -174,6 +177,9 @@ export const api = {
   markSeasonSeen: (season: string) => request('/season/seen', jsonBody('POST', { season })),
   getHarvests: () => json<Harvests>('/harvests'),
   getLarder: () => json<Larder>('/kitchen/larder'),
+  getProjects: () => json<Project[]>('/projects'),
+  claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
+  getAlmanac: () => json<Almanac>('/almanac'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
   getPostcards: () => json<Postcard[]>('/postcards'),

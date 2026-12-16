@@ -700,6 +700,61 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M5.5 13v6M18.5 13v6M5.5 8.5V10M18.5 8.5V10" stroke="#3b3a3e" strokeWidth="2" />
     </>
   ),
+  harvest_cairn: (
+    <>
+      <path d="M5 20.5h12.5l-1.4-2.6H6.6z" fill="#a8a194" stroke="#6f695f" />
+      <path d="M6.4 17.9h10l-1.3-2.5H7.6zM7.8 15.4h7.4l-1.1-2.3H8.8zM9 13.1h5l-.9-2.1H9.8zM10 11h3l-.5-1.8h-2z" fill="#b7b0a2" stroke="#6f695f" />
+      <path d="M15.5 21h5.5l.6-2.6h-6.7z" fill="#b08550" stroke="#6e4f2c" />
+      <circle cx="17" cy="17.6" r="1.3" fill="#c4392b" stroke="#7a2119" />
+      <circle cx="19.5" cy="17.7" r="1.2" fill="#e8a531" stroke="#8c5f14" />
+    </>
+  ),
+  herb_drying_frame: (
+    <>
+      <path d="M3 5h18" stroke="#6b4a2c" strokeWidth="1.8" />
+      <path d="M5 5.5l-1 15.5M19 5.5l1 15.5M4.5 15h15" stroke="#93683f" strokeWidth="1.5" />
+      <path d="M7.5 6v1.5M12 6v1.5M16.5 6v1.5" stroke="#c9b07a" />
+      <path d="M7.5 7.5c-1.6 1.8-1.8 3.9-.3 5.5.4-.6.8-.6 1.2 0 1.2-1.6.9-3.7-.9-5.5z" fill="#6f9a48" stroke="#3e5f36" />
+      <path d="M12 7.5c-1.6 1.8-1.8 3.9-.3 5.5.4-.6.8-.6 1.2 0 1.2-1.6.9-3.7-.9-5.5z" fill="#9fb38a" stroke="#55704a" />
+      <path d="M16.5 7.5c-1.6 1.8-1.8 3.9-.3 5.5.4-.6.8-.6 1.2 0 1.2-1.6.9-3.7-.9-5.5z" fill="#8aa86a" stroke="#4a6a3a" />
+    </>
+  ),
+  skep_plinth: (
+    <>
+      <path d="M6.5 13h11v6h-11z" fill="#b2aa9a" stroke="#6f695f" />
+      <path d="M5 19h14v2H5zM5.5 12h13v1.2h-13z" fill="#948c7d" stroke="#6f695f" />
+      <path d="M7 12c0-4.4 2.2-7.5 5-7.5s5 3.1 5 7.5z" fill="#e2bd6a" stroke="#8a5a2a" />
+      <path d="M7.5 10h9M8.3 7.7h7.4" stroke="#b5863a" />
+      <path d="M10.8 12v-1.4h2.4V12z" fill="#231609" />
+    </>
+  ),
+  perch_post: (
+    <>
+      <path d="M10.8 7h2.4v14h-2.4z" fill="#8a6a48" stroke="#5e4630" />
+      <path d="M13.2 11.5h5.3M5.5 15.5h5.3" stroke="#8a6a48" strokeWidth="1.4" />
+      <path d="M16 11.3c0-1.2 2.6-1.2 2.6 0z" fill="#a88a5a" stroke="#6b5236" />
+      <path d="M10 7h4l-.4-1h-3.2z" fill="#9c7a52" stroke="#5e4630" />
+      <path d="M9 5.6c.4-1.8 2.6-2.4 4-1.4l.6-1 .9 1-.7.4c.2 1.4-1 2.2-2.6 2.2-1 0-1.8-.2-2.2-.6z" fill="#c9a274" stroke="#5e4630" />
+    </>
+  ),
+  keepers_lamp: (
+    <>
+      <path d="M7 21l-.5-10.5C6.5 6 8.3 3 11.5 3s5 3 5 7.5L16 21z" fill="#9d978d" stroke="#5f5a54" />
+      <path d="M8.3 6.2C9 4.5 10 3.6 11.5 3.6s2.6.9 3.3 2.6" stroke="#e4ecf0" strokeWidth="1.3" />
+      <path d="M12 9.5h4.5v1.6" stroke="#2f3236" strokeWidth="1.1" />
+      <path d="M15.2 11.2h2.6v3.4h-2.6z" fill="#f4d27a" stroke="#2f3236" />
+      <circle cx="11.5" cy="16.5" r="2" fill="none" stroke="#3f6b45" strokeWidth="1.4" />
+      <circle cx="10.2" cy="17.9" r=".5" fill="#b8282a" />
+    </>
+  ),
+  milestone: (
+    <>
+      <path d="M7 20V9a5 5 0 0110 0v11z" fill="#d6bf98" stroke="#7d6a4f" />
+      <path d="M5.5 20h13v1.5h-13z" fill="#b39c78" stroke="#7d6a4f" />
+      <path d="M12 13.5V9M12 11c-1.4 0-2.2-.6-2.4-1.6M12 10.4c1.4 0 2.2-.6 2.4-1.6" stroke="#7d6a4f" />
+      <path d="M10 16v2M12 16v2M14 16v2" stroke="#7d6a4f" />
+    </>
+  ),
   well: (
     <>
       <path d="M4 9l8-5.5L20 9z" fill="#b5523a" stroke="#6e3122" />
