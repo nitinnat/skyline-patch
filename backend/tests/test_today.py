@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import func, select, update
 
+from app.catalogue import get
 from app.models import CareLog, CareProfile, Garden, LogAction, Plant, Quest, QuestKind, QuestStatus, WeatherDay
 from app.quests import sync
 from app.quests.router import headline
@@ -17,7 +18,8 @@ from tests.fakes import HERB_LOOK, OWNERS_PLANTS
 D = date(2026, 1, 15)
 TOMORROW = D + timedelta(days=1)
 BASIL = {"id": 1, "name": "basil", "variety": None, "stage": "growing", "category": "leafy_herb", "profile_id": 1,
-         "expected": None, "expected_footing": None, "harvest": None, "harvest_now": None, "harvest_ends": False,
+         "water_interval_days": 3.0, "min_temp_f": 40, "max_temp_f": 95, "max_wind_mph": 30, "scientific_name": None,
+         "sources": [], "expected": None, "expected_footing": None, "harvest": None, "harvest_now": None, "harvest_ends": False,
          "harvest_months": None, "deciduous": False, **HERB_LOOK}
 WATER = {"id": 1, "kind": "water", "pot_id": 1, "plant_id": 1, "title": "Water the basil",
          "reason": "No watering logged yet. Check the soil first.", "reward_coins": 10, "status": "open",
@@ -614,6 +616,20 @@ async def test_the_owners_real_plants_carry_an_expected_harvest(client, pot, key
     assert plant["expected"] is None or re.fullmatch(
         r"fruit through the year|((first )?fruit|picking time, until) around [A-Z][a-z]+( \d{1,2})?(,? \d{4})?",
         plant["expected"],
+    )
+
+
+async def test_a_catalogue_plant_carries_its_scientific_name_and_sources(client, pot):
+    response = await client.post(f"/api/pots/{pot.id}/plants", json={"catalogue_key": "basil", "stage": "growing"})
+    assert response.status_code == 201
+
+    [plant] = (await today(client))["areas"][0]["pots"][0]["plants"]
+
+    entry = get("basil")
+    assert plant["scientific_name"] == "Ocimum basilicum"
+    assert plant["sources"] == entry.growth.sources
+    assert (plant["water_interval_days"], plant["min_temp_f"], plant["max_temp_f"], plant["max_wind_mph"]) == (
+        entry.water_interval_days, entry.min_temp_f, entry.max_temp_f, entry.max_wind_mph
     )
 
 
