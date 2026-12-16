@@ -159,9 +159,8 @@ function leg({ step, contact, front, planted, cadence }: Gait, speed: number, cy
   return { swing, knee, pitch }
 }
 
-// He waves with his free hand for this long of the action before he lowers it.
-const WAVE_UP = 0.35
-const WAVE_DOWN = 0.5
+// How far into a wave his elbow is out and his hand starts to rock.
+const WAVE_UP = 0.4
 
 const STILL: Clip = { cycle: 0, speed: STROLL, since: 0 }
 
@@ -215,21 +214,22 @@ export function poseAt(pose: Pose, t: number, { cycle, speed, since }: Clip = ST
   }
   if (pose === 'water') return { ...rest, ...look, bodyX: 0.08, neckX: 0.3, armLX: -0.9, canX: 1 + Math.sin(t * 3) * 0.06, elbowL: 0.4 }
   if (pose === 'wave') {
-    // The elbow comes out and the forearm goes up with the palm turned to whoever he greets, the hand rocks from the
-    // elbow and the wrist, and it all comes down again; the can stays in his other hand.
-    const up = smooth(0, WAVE_UP, since) * (1 - smooth(ACTION_SECONDS.wave - WAVE_DOWN, ACTION_SECONDS.wave - 0.05, since))
-    const rock = up * Math.sin((since - WAVE_UP) * 14.5)
-    // The forearm folds before the elbow has come far out, and unfolds after it is most of the way back.
-    const fold = up ** 0.25
+    // The hand comes up beside his shoulder first, the elbow down and the palm turning to whoever he greets; then the
+    // elbow comes out, the hand rocks from the elbow and the wrist, and it all comes down the way it went up. The
+    // forearm is up before the arm is out and stays up until the arm is back, so the arm is never out straight. The can
+    // stays in his other hand.
+    const lift = smooth(0, 0.25, since) * (1 - smooth(1.55, ACTION_SECONDS.wave - 0.02, since))
+    const up = smooth(0.18, WAVE_UP, since) * (1 - smooth(1.25, 1.5, since))
+    const rock = Math.sin((since - WAVE_UP) * 16)
     return {
       ...rest,
       ...look,
       neckY: 0.15 * up,
       neckZ: -0.06 * up,
-      armRZ: 1.05 * up ** 2,
-      foreRZ: (1.5 + 0.3 * rock) * fold,
-      palmR: (Math.PI / 2) * fold,
-      wristR: 0.22 * up * Math.sin((since - WAVE_UP) * 14.5 - 0.7),
+      armRZ: 1.05 * up,
+      foreRZ: lift * (2.3 - 0.8 * up) + 0.3 * up * rock,
+      palmR: (Math.PI / 2) * smooth(0, 0.6, lift),
+      wristR: 0.22 * up * Math.sin((since - WAVE_UP) * 16 - 0.7),
       elbowR: 0.14 + 0.1 * up,
     }
   }

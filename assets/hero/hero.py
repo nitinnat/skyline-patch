@@ -485,15 +485,17 @@ def edge_of(inside):
 
 def face_detail(p):
     face = smooth(.0, .05, p.z) * smooth(1.27, 1.3, p.y) * smooth(1.44, 1.41, p.y)
-    return max(face, .7 * edge_of(beard_cover(p)[0]), .3 * smooth(1.3, 1.36, p.y) * (1 - smooth(.5, .9, hair_cover(p)[0])))
+    jaw = smooth(1.22, 1.26, p.y) * smooth(1.34, 1.3, p.y) * smooth(-.07, -.03, p.z)
+    return max(face, .6 * jaw, .7 * edge_of(beard_cover(p)[0]), .3 * smooth(1.3, 1.36, p.y) * (1 - smooth(.5, .9, hair_cover(p)[0])))
 
 
 def complexion(p, normal):
     across = abs(p.x)
     color = blend(skin, rgb("3d2c22"), .55 * smooth(0, .5, hair_cover(p)[0]))
-    upper, lower = 1.3222 - 12 * across * across - .0016 * exp(-(across / .0035) ** 2), 1.305 + 16 * across * across
+    upper, lower = 1.3262 - 16 * across * across - .0016 * exp(-(across / .0035) ** 2), 1.305 + 16 * across * across
     lips = smooth(-.0012, .0012, upper - p.y) * smooth(-.0012, .0012, p.y - lower) * smooth(.023, .019, across) * smooth(.066, .074, p.z)
-    color = blend(color, lip, .85 * lips)
+    # The upper lip, turned to the light, is the deeper of the two.
+    color = blend(color, blend(lip, rgb("6a3a2e"), .45 * smooth(-.001, .001, p.y - 1.3145 - 11 * across * across)), .85 * lips)
     cheek = exp(-((across - .04) / .016) ** 2 - ((p.y - 1.35) / .014) ** 2) * smooth(.03, .05, p.z)
     color = blend(color, rgb("b9765a"), .3 * cheek)
     socket = exp(-((across - EYE.x) / .02) ** 2 - ((p.y - EYE.y) / .012) ** 2) * smooth(.05, .07, p.z)
@@ -521,7 +523,7 @@ def hair_cover(p):
     front = smooth(1.2, .2, turn) * smooth(.25, .75, rise)
     thick = .005 + .018 * top + .01 * front * (1 - .3 * smooth(.02, -.04, p.x)) + .004 * smooth(1.9, 2.6, turn) * (1 - top)
     ridge, full = lock(p)
-    return inside, max(.0025, thick * smooth(line, line + .5, rise) ** .5 + .0075 * (ridge - .6) * full * (.6 + .4 * top))
+    return inside, max(.0025, thick * smooth(line, line + .5, rise) ** .5 + .012 * (ridge - .6) * full * (.6 + .4 * top))
 
 
 WHORL = Vector((.03, 0, -.04))
@@ -542,7 +544,7 @@ def lock(p):
 
 def hair_paint(p, normal):
     ridge, full = lock(p)
-    return blend(hair_ink, rgb("3a2c23"), smooth(.5, 1, ridge) * full * smooth(-.3, .6, normal.y) * .65)
+    return blend(blend(hair_ink, (0, 0, 0), .35 * smooth(.45, .1, ridge)), rgb("4a3729"), smooth(.55, 1, ridge) * full * smooth(-.3, .6, normal.y) * .75)
 
 
 # The top of his beard as a height, round the face from the middle of the lip to the sideburn it runs up into.
