@@ -1,0 +1,108 @@
+import logging
+from datetime import date, datetime
+
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.clock import garden_today
+from app.farm.visitors import VISITORS
+from app.journal.service import stories
+from app.models import Area, Garden, Limit, OwnedDecoration, Plant, Pot, Quest, QuestKind, QuestStatus, Sighting
+from app.projects.catalogue import PROJECTS, Project
+from app.projects.models import ProjectClaim
+from app.projects.progress import Facts, Status, status
+from app.projects.schemas import ClaimOut, ProjectOut, StepOut
+from app.quests.actions import close_and_pay
+
+logger = logging.getLogger(__name__)
+
+HARVESTED = ("first_fruit", "first_harvest")
+
+
+async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Facts:
+    """Everything the projects count, removed plants included: what they gave stays given."""
+    plants = (
+        await session.scalars(
+            select(Plant).join(Pot).join(Area).where(Area.garden_id == garden.id)
+            .options(selectinload(Plant.care_profile))
+        )
+    ).all()
+    told = await stories(session, garden, plants, now)
+    milestones = [(plant, milestone) for plant in plants for milestone in told[plant.id].milestones]
+    sightings = await session.execute(
+        select(Sighting.kind, Sighting.first_seen_at).where(Sighting.garden_id == garden.id)
+    )
+    frosts = await session.scalars(
+        select(Quest.day).distinct().where(
+            Quest.garden_id == garden.id, Quest.kind == QuestKind.protect, Quest.cause == Limit.cold,
+            Quest.status == QuestStatus.done, Quest.answer == "done",
+        )
+    )
+    return Facts(
+        latitude=garden.latitude,
+        harvests=tuple((plant.id, plant.care_profile.category, m.day) for plant, m in milestones if m.kind in HARVESTED),
+        flowers=tuple((plant.id, m.day) for plant, m in milestones if m.kind == "first_flower"),
+        met=tuple((VISITORS[kind], garden_today(garden.timezone, seen)) for kind, seen in sightings),
+        placed=await session.scalar(
+            select(func.count()).where(OwnedDecoration.garden_id == garden.id, OwnedDecoration.x.is_not(None))
+        ),
+        frost_nights=frozenset(frosts),
+    )
+
+
+async def claimed_on(session: AsyncSession, garden: Garden) -> dict[tuple[str, int | None], date]:
+    claims = await session.execute(
+        select(ProjectClaim.key, ProjectClaim.year, ProjectClaim.claimed_on).where(ProjectClaim.garden_id == garden.id)
+    )
+    return {(key, year): on for key, year, on in claims}
+
+
+def project_out(project: Project, state: Status, claimed: date | None) -> ProjectOut:
+    return ProjectOut(
+        key=project.key,
+        name=project.name,
+        blurb=project.blurb,
+        season=project.season,
+        purse=project.purse,
+        steps=[StepOut(label=step.label, have=have, need=need) for step, (have, need) in zip(project.steps, state.steps, strict=True)],
+        complete=state.complete,
+        claimed=claimed is not None,
+        claimed_on=claimed,
+        in_season=state.in_season,
+    )
+
+
+async def list_projects(session: AsyncSession, garden: Garden, now: datetime) -> list[ProjectOut]:
+    facts, claims = await read_facts(session, garden, now), await claimed_on(session, garden)
+    today = garden_today(garden.timezone, now)
+    states = {key: status(project, facts, today) for key, project in PROJECTS.items()}
+    return [project_out(project, states[key], claims.get((key, states[key].year))) for key, project in PROJECTS.items()]
+
+
+async def claim_project(session: AsyncSession, garden: Garden, key: str, now: datetime) -> ClaimOut:
+    """Pays the purse through a quest of the project's own, closed at once, so the coins and the experience rise on the
+    one path every quest takes. The garden row is locked first, so a second claim waits and finds the first."""
+    project = PROJECTS.get(key)
+    if project is None:
+        raise HTTPException(404, "Project not found.")
+    await session.execute(select(Garden.id).where(Garden.id == garden.id).with_for_update())
+    today = garden_today(garden.timezone, now)
+    state = status(project, await read_facts(session, garden, now), today)
+    if (key, state.year) in await claimed_on(session, garden):
+        raise HTTPException(409, "This project is already claimed.")
+    if not state.complete:
+        raise HTTPException(409, "This project is not finished yet.")
+    session.add(ProjectClaim(garden_id=garden.id, key=key, year=state.year, claimed_on=today))
+    quest = Quest(garden_id=garden.id, day=today, kind=QuestKind.project, reason=project.name,
+                  reward_coins=project.purse)
+    session.add(quest)
+    await session.flush()
+    earned, coins, xp = await close_and_pay(session, garden, quest, "claimed", now)
+    logger.info("[claim_project] garden=%s key=%s purse=%s year=%s quest=%s", garden.id, key, earned, state.year,
+                quest.id)
+    return ClaimOut(
+        coins_earned=earned, coins=coins, xp_earned=earned, xp=xp, message=f"{project.name} done. +{earned} coins.",
+        project=project_out(project, state, today),
+    )

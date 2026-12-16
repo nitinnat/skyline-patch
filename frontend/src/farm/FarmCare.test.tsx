@@ -499,7 +499,7 @@ test.each<[string, HistoryEntry[]]>([
   renderFarm()
   const sheet = await openPot(BASIL, 'Basil')
 
-  await (entries.length ? sheet.findByRole('listitem') : sheet.findByText('Nothing logged for this pot yet.'))
+  await (entries.length ? sheet.findByRole('list', { name: 'History' }) : sheet.findByText('Nothing logged for this pot yet.'))
 
   expect(sheet.queryByText('Watered today.')).not.toBeInTheDocument()
 })
