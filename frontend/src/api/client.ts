@@ -32,6 +32,7 @@ import type {
   LandscapeTile,
   Larder,
   OnlinePlant,
+  PantryJar,
   Opened,
   PairedDevice,
   PairingCode,
@@ -52,6 +53,7 @@ import type {
   Pot,
   PotCreate,
   PotPatch,
+  PotSize,
   Postcard,
   PotPhotoOut,
   ProfilePatch,
@@ -149,6 +151,8 @@ export const api = {
   createPot: (areaId: number, body: PotCreate) => send<Pot>('POST', `/areas/${areaId}/pots`, body),
   updatePot: (id: number, body: PotPatch) => send<Pot>('PATCH', `/pots/${id}`, body),
   deletePot: (id: number) => remove(`/pots/${id}`),
+  plantAt: (body: { x: number; y: number; size: PotSize; plant: PlantCreate }) => send<Pot>('POST', '/farm/plant', body),
+  movePotTo: (id: number, areaId: number) => send<Pot>('POST', `/pots/${id}/area`, { area_id: areaId }),
   addPlant: (potId: number, body: PlantCreate) => send<Plant>('POST', `/pots/${potId}/plants`, body),
   plantMany: (areaId: number, items: PlantingItem[]) => send<Pot[]>('POST', `/areas/${areaId}/plantings`, { items }),
   searchCatalogue: (q: string, sowing?: { limit: number }) =>
@@ -190,6 +194,7 @@ export const api = {
   getProjects: () => json<Project[]>('/projects'),
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
   getAlmanac: () => json<Almanac>('/almanac'),
+  getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getLessons: () => json<SeasonLessons>('/almanac/lessons'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
