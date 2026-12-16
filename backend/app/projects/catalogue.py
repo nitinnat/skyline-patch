@@ -17,11 +17,13 @@ class StepKind(StrEnum):
     plants_logged = "plants_logged"
     meadow_sown = "meadow_sown"
     trials_finished = "trials_finished"
+    pieces_made = "pieces_made"
 
 
 # `category` narrows the plants harvested or logged, `body` the visitors met, `seasons` counts first flowers within one
 # year's run of those seasons, and `actions` are the care log entries that count a plant as logged. Jars made counts
-# every batch made in the kitchen, methods made each method once.
+# every batch made in the kitchen, methods made each method once. Pieces made counts the `piece` made at the workshop
+# bench, or with `each_season` the seasons one was made in, whatever the year.
 @dataclass(frozen=True)
 class Step:
     kind: StepKind
@@ -31,6 +33,8 @@ class Step:
     body: Body | None = None
     seasons: tuple[Season, ...] = ()
     actions: tuple[LogAction, ...] = ()
+    piece: str | None = None
+    each_season: bool = False
 
 
 # A project with a season counts only what happened in that season, comes back each year, and is claimed once a
@@ -151,6 +155,15 @@ PROJECTS = {
             "well_stocked", "Well Stocked", "Fill a pantry shelf with twelve batches made from your own harvest.", None,
             150,
             (Step(StepKind.jars_made, 12, "Batches made"),),
+        ),
+        Project(
+            "wall_of_flowers", "A Wall of Flowers", "Make three frames of flowers pressed from your own garden.", None,
+            150,
+            (Step(StepKind.pieces_made, 3, "Frames made", piece="frame"),),
+        ),
+        Project(
+            "four_doors", "Four Doors", "Make a wreath for the cottage door in each of the four seasons.", None, 200,
+            (Step(StepKind.pieces_made, 4, "Seasons with a wreath", piece="wreath", each_season=True),),
         ),
     )
 }

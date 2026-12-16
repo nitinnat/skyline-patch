@@ -27,6 +27,8 @@ class Facts:
     # The days each plot of land was sown as meadow, and each trial reached the age its plant is harvested at.
     meadows: tuple[date, ...] = ()
     trials: tuple[date, ...] = ()
+    # Each piece made at the workshop bench: its kind and the day it was made.
+    made: tuple[tuple[str, date], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -83,6 +85,9 @@ def have(step: Step, facts: Facts, window: Window | None) -> int:
             return sum(map(within, facts.meadows))
         case StepKind.trials_finished:
             return sum(map(within, facts.trials))
+        case StepKind.pieces_made:
+            days = [day for piece, day in facts.made if within(day) and piece == step.piece]
+            return len({season_on(day, facts.latitude) for day in days}) if step.each_season else len(days)
 
 
 def status(project: Project, facts: Facts, today: date) -> Status:

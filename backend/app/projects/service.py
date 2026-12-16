@@ -26,6 +26,8 @@ from app.quests.actions import close_and_pay
 from app.season import Season
 from app.trials.growth import finished_on
 from app.trials.models import TrialPlanting
+from app.workshop.models import Frame
+from app.workshop.rack_models import DriedPiece
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +76,8 @@ async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Fa
         select(TrialPlanting).join(OwnedDecoration, TrialPlanting.decoration_id == OwnedDecoration.id)
         .where(OwnedDecoration.garden_id == garden.id)
     )
+    frames = await session.scalars(select(Frame.made_on).where(Frame.garden_id == garden.id))
+    dried = await session.execute(select(DriedPiece.kind, DriedPiece.made_on).where(DriedPiece.garden_id == garden.id))
     today = garden_today(garden.timezone, now)
     finished = (
         finished_on(entry, Start(trial.sown_on, trial.planted_out_on))
@@ -94,6 +98,7 @@ async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Fa
         logs=tuple((plant, category, action, garden_today(garden.timezone, at)) for plant, category, action, at in logs),
         meadows=tuple(meadows),
         trials=tuple(day for day in finished if day and day <= today),
+        made=(*(("frame", day) for day in frames), *dried.tuples()),
     )
 
 
