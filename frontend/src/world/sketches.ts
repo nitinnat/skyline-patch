@@ -53,7 +53,6 @@ export interface PlatePose {
 
 // Each act drawn at its fullest, from the same numbers the farm poses it with.
 const ACT_POSES: Partial<Record<SketchAct, Partial<PlatePose>>> = {
-  ground: { tilt: 0.45 },
   preen: { tilt: 0.3, twist: 0.6, spread: 0.57, flap: -0.15 },
   stretch: { tilt: -0.15, spread: 1, flap: 0.5 },
   dust: { tilt: 0.3, twist: 0.25, spread: 0.85, flap: 0.25 },
@@ -66,7 +65,7 @@ const ACT_POSES: Partial<Record<SketchAct, Partial<PlatePose>>> = {
   rest: { flap: 0.05 },
   sitUp: { tilt: -0.6 },
   groom: { tilt: -0.45 },
-  dig: { tilt: 0.45 },
+  dig: { tilt: 0.6 },
   binky: { tilt: -0.25, twist: 0.9 },
   croak: { throat: 1, tilt: -0.12 },
   snap: { tilt: 0.3 },
@@ -77,7 +76,7 @@ export const platePose = (base: { flap: number; spread: number }, body: Body, ac
   throat: body === 'amphibian' ? 0.12 : 0,
   tilt: 0,
   twist: 0,
-  ...(act === 'ground' && body === 'amphibian' ? {} : ACT_POSES[act]),
+  ...(act === 'ground' && body === 'bird' ? { tilt: 0.55 } : ACT_POSES[act]),
 })
 
 // Every act each visitor can be sketched doing, with what it is and where that is recorded. Only acts the farm shows

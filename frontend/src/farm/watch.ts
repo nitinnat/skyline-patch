@@ -9,6 +9,8 @@ import { findPath, type Point, reachable } from './grid'
 export const RING_S = 1.6
 // He sits outside where it would take fright and no more than this far off, in tiles.
 const FARTHEST = 3.5
+// How many tiles farther he will walk to sit in front of a visitor rather than behind it.
+const BEHIND = 4
 
 export type WatchState =
   | { kind: 'idle' }
@@ -71,7 +73,8 @@ export function watchRoute(farm: FarmOut, blocked: Set<string>, from: Point, at:
   for (let y = Math.floor(at.z - FARTHEST); y <= at.z + FARTHEST; y++)
     for (let x = Math.floor(at.x - FARTHEST); x <= at.x + FARTHEST; x++)
       if (near.has(`${x},${y}`) && off({ x, y }) >= MEET && off({ x, y }) <= FARTHEST) spots.push({ x, y })
-  const walk = (tile: Point) => Math.hypot(tile.x - from.x, tile.y - from.y)
+  // The camera looks north, so a tile in front of the visitor keeps him in view rather than behind what stands there.
+  const walk = (tile: Point) => Math.hypot(tile.x - from.x, tile.y - from.y) + (tile.y + 0.5 < at.z ? BEHIND : 0)
   const [nearest] = spots.sort((a, b) => walk(a) - walk(b))
   return nearest ? findPath(farm, blocked, from, nearest) : null
 }
