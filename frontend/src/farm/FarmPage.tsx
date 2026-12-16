@@ -41,6 +41,7 @@ import { useWeatherNow, WeatherSheet } from './Hud'
 import { PlaceBanner } from './PlaceBanner'
 import { useSavePostcard } from './Postcards'
 import { readyToClaim } from './Projects'
+import { withSighting } from './SeenForReal'
 import { SeasonTurnMoment, useSeasonTurn } from './SeasonTurn'
 import { ShedPanel } from './ShedPanel'
 import { GreenhouseSheet } from '../greenhouse/GreenhouseSheet'
@@ -116,14 +117,12 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const areas = useGarden().data?.areas ?? garden.areas
   const sightings = useSightings().data
   const ready = useProjects().data?.some(readyToClaim) ?? false
-  const met = useMemo(() => sightings?.map(({ kind }) => kind), [sightings])
+  const met = useMemo(() => sightings?.filter(({ first_seen_at }) => first_seen_at).map(({ kind }) => kind), [sightings])
   const client = useQueryClient()
   const { mutate: record } = useMutation({
     mutationFn: api.recordSighting,
     onSuccess: (saved) =>
-      client.setQueryData<Sighting[]>(keys.sightings, (list = []) =>
-        list.some(({ kind }) => kind === saved.kind) ? list : [...list, saved],
-      ),
+      client.setQueryData<Sighting[]>(keys.sightings, (list = []) => withSighting(list, saved)),
   })
   const wide = useWide()
   const navigate = useNavigate()

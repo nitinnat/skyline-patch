@@ -780,9 +780,13 @@ export interface Landscaped {
   spent: number
 }
 
+// One row per kind: the farm's first meeting, and how often he has seen it in his real garden.
 export interface Sighting {
   kind: string
-  first_seen_at: string
+  first_seen_at: string | null
+  real_count: number
+  real_last_seen_on: string | null
+  real_photo_url: string | null
 }
 
 // The squares one planting covers from the bed's corner in its unturned frame, and how many plants grow there.

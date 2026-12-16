@@ -1,9 +1,11 @@
-from datetime import datetime
-from typing import Any
+from contextlib import nullcontext
+from datetime import date, datetime
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Form, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.deps import current_garden, get_now, get_session
 from app.farm.schemas import (
     BuyIn,
@@ -27,8 +29,10 @@ from app.farm.service import (
     farm_view,
     landscape,
     list_sightings,
+    log_real_sighting,
     place_decoration,
     record_sighting,
+    require_visitor,
     store_decoration,
     upgrade_home,
 )
@@ -36,6 +40,7 @@ from app.ids import RowId
 from app.interior.models import OwnedFurniture
 from app.interior.service import buy_piece, place_piece, store_piece
 from app.models import Garden, OwnedDecoration, Sighting
+from app.quests.photos import stored_photo
 
 router = APIRouter(prefix="/farm")
 
@@ -156,4 +161,22 @@ async def sighted(
 ) -> Sighting:
     sighting = await record_sighting(session, garden, kind, now)
     await session.commit()
+    return sighting
+
+
+@router.post("/sightings/{kind}/real", response_model=SightingOut)
+async def seen_for_real(
+    kind: str,
+    seen_on: Annotated[date, Form(ge=date(2000, 1, 1))],
+    file: UploadFile | None = None,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> Sighting:
+    require_visitor(kind)
+    async with stored_photo(file) if file else nullcontext() as photo_path:
+        sighting, replaced = await log_real_sighting(session, garden, kind, seen_on, photo_path, now)
+        await session.commit()
+    if replaced:
+        (settings.media_dir / replaced).unlink(missing_ok=True)
     return sighting

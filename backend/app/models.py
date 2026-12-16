@@ -347,7 +347,11 @@ class Sighting(Base):
 
     garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"), primary_key=True)
     kind: Mapped[str] = mapped_column(primary_key=True)
-    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # When the farm first met it; None for a kind seen only in his real garden so far.
+    first_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    real_count: Mapped[int] = mapped_column(default=0, server_default="0")
+    real_last_seen_on: Mapped[date | None]
+    real_photo_path: Mapped[str | None]
 
 
 class SeasonName(StrEnum):

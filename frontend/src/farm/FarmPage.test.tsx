@@ -5,9 +5,9 @@ import { http, HttpResponse } from 'msw'
 import { type ReactNode, StrictMode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { FarmOut } from '../api/types'
+import type { FarmOut, Sighting } from '../api/types'
 import App from '../App'
-import { demoBuy, demoFarm, demoGarden, demoProjects, demoToday, server } from '../test/handlers'
+import { demoBuy, demoFarm, demoGarden, demoProjects, demoToday, server, unseen } from '../test/handlers'
 import { modelFiles } from '../world/modelFiles'
 import { type Season, SEASONS, seasonNow } from '../world/season'
 import { bridge } from './bridge'
@@ -1292,13 +1292,13 @@ test('a bought item kept for later stays in the shed, which the shop opens', asy
 })
 
 function sightings() {
-  const saved: { kind: string; first_seen_at: string }[] = []
+  const saved: Sighting[] = []
   const posted = vi.fn()
   server.use(
     http.get('/api/farm/sightings', () => HttpResponse.json(saved)),
     http.post('/api/farm/sightings/:kind', ({ params }) => {
       posted(params.kind)
-      const sighting = { kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' }
+      const sighting = { ...unseen, kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' }
       if (!saved.some(({ kind }) => kind === sighting.kind)) saved.push(sighting)
       return HttpResponse.json(sighting)
     }),
@@ -1327,6 +1327,21 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
   expect(guide.getByText('1 of 27')).toBeInTheDocument()
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
+})
+
+test('a kind seen only in his real garden is not told to the farm as met, until the farm meets it', async () => {
+  const real = { ...unseen, kind: 'blue_jay', first_seen_at: null, real_count: 2, real_last_seen_on: '2026-01-10' }
+  server.use(
+    http.get('/api/farm/sightings', () => HttpResponse.json([real] satisfies Sighting[])),
+    http.post('/api/farm/sightings/:kind', () => HttpResponse.json({ ...real, first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting)),
+  )
+  const known = heard('set-sightings')
+  await renderFarm()
+  await waitFor(() => expect(known).toHaveBeenCalledWith([]))
+
+  act(() => bridge.emit('visitor-met', { key: 'blue_jay', name: 'Blue jay', slot: 1 }))
+
+  await waitFor(() => expect(known).toHaveBeenLastCalledWith(['blue_jay']))
 })
 
 test('a farm in a season it has not seen plays the season turn and remembers it', async () => {

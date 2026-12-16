@@ -215,6 +215,12 @@ export const api = {
     send<{ plant_id: number; planted: number; left: number }>('POST', `/greenhouse/sowings/${plantId}/plant-out`, body),
   getSightings: () => json<Sighting[]>('/farm/sightings'),
   recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
+  seenForReal: ({ kind, seenOn, photo }: { kind: string; seenOn: string; photo?: File }) => {
+    const body = new FormData()
+    body.append('seen_on', seenOn)
+    if (photo) body.append('file', photo)
+    return json<Sighting>(`/farm/sightings/${kind}/real`, { method: 'POST', body })
+  },
   getAccess: async () => {
     const asking = await json<Asking>('/pairing')
     keepReadPass(asking.read_pass)

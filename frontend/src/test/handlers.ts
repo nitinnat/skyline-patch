@@ -342,6 +342,8 @@ const restReasons: Partial<Record<number, string>> = { 3: 'You found the soil st
 const expectations: Partial<Record<number, string>> = { 2: 'first fruit around July 20' }
 const harvests: Partial<Record<string, 'pick' | 'cut'>> = { tomato: 'pick', basil: 'cut', rosemary: 'cut' }
 
+export const unseen = { real_count: 0, real_last_seen_on: null, real_photo_url: null }
+
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
   day: '2026-06-15',
@@ -1289,7 +1291,7 @@ export const handlers = [
   ),
   http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
-    HttpResponse.json({ kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
+    HttpResponse.json({ ...unseen, kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),
   http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
   http.get('/api/outlook', () => HttpResponse.json(demoOutlook)),

@@ -1,21 +1,28 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
-import type { FarmOut } from '../api/types'
-import { demoFarm } from '../test/handlers'
+import type { FarmOut, Sighting } from '../api/types'
+import { demoFarm, server, unseen } from '../test/handlers'
 import { bridge } from './bridge'
 import { FieldGuidePage } from './FieldGuide'
 
 vi.mock('../world/portraits', () => ({ portraits: () => new Map([['monarch', 'data:image/png;base64,AA']]) }))
 
-const SIGHTINGS = [
-  { kind: 'monarch', first_seen_at: '2026-07-04T15:00:00Z' },
-  { kind: 'northern_cardinal', first_seen_at: '2026-01-16T03:30:00Z' },
+const SIGHTINGS: Sighting[] = [
+  { ...unseen, kind: 'monarch', first_seen_at: '2026-07-04T15:00:00Z' },
+  { ...unseen, kind: 'northern_cardinal', first_seen_at: '2026-01-16T03:30:00Z' },
 ]
 
 const NO_FARM = { pots: [], layout: demoFarm.layout }
 
-const guide = (farm: Pick<FarmOut, 'pots' | 'layout'> = NO_FARM) => {
-  const { container } = render(<FieldGuidePage sightings={SIGHTINGS} timezone="America/Chicago" farm={farm} />)
+const guide = (farm: Pick<FarmOut, 'pots' | 'layout'> = NO_FARM, sightings = SIGHTINGS) => {
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <FieldGuidePage sightings={sightings} timezone="America/Chicago" farm={farm} />
+    </QueryClientProvider>,
+  )
   return within(container)
 }
 
@@ -92,4 +99,81 @@ test('without a host in his garden the page names none', () => {
   const monarch = guide().getByText('Monarch').closest('li')
   expect(monarch).toHaveTextContent('Caterpillars feed on: milkweeds.')
   expect(monarch).not.toHaveTextContent('In your garden')
+})
+
+const SEEN: Sighting = {
+  kind: 'cabbage_white',
+  first_seen_at: null,
+  real_count: 3,
+  real_last_seen_on: '2026-06-12',
+  real_photo_url: '/media/0123456789abcdef0123456789abcdef.jpg',
+}
+
+test('a kind seen only in his real garden has its plate with the seen-for-real mark, never a farm meeting', () => {
+  const page = guide(NO_FARM, [...SIGHTINGS, SEEN])
+
+  const card = page.getByText('Cabbage white').closest('li')
+  if (!card) throw new Error('no cabbage white card')
+  expect(card).toHaveTextContent('Seen for real')
+  expect(card).toHaveTextContent('3 times, last Jun 12')
+  expect(card).not.toHaveTextContent('Met')
+  expect(within(card).getByRole('img', { name: 'Your photo' })).toHaveAttribute('src', `${SEEN.real_photo_url}?thumb=1`)
+  expect(page.getByText('3 of 27')).toBeInTheDocument()
+  expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('6 more butterflies to find')).toBeInTheDocument()
+})
+
+test('a visitor met on the farm and seen for real keeps both records, the farm meeting first', () => {
+  const page = guide(NO_FARM, [{ ...SIGHTINGS[0], real_count: 1, real_last_seen_on: '2026-07-01' }, SIGHTINGS[1]])
+
+  const monarch = page.getByText('Monarch').closest('li')
+  expect(monarch).toHaveTextContent('Met Jul 4')
+  expect(monarch).toHaveTextContent('Once, last Jul 1')
+  expect(page.getByText('Northern cardinal').closest('li')).not.toHaveTextContent('Seen for real')
+})
+
+test('he logs a real sighting with its day and a photo, and the page says it was saved', async () => {
+  const sent: FormData[] = []
+  server.use(
+    http.post('/api/farm/sightings/:kind/real', async ({ request, params }) => {
+      sent.push(await request.formData())
+      return HttpResponse.json({ ...SEEN, kind: String(params.kind), real_count: 1 } satisfies Sighting)
+    }),
+  )
+  const user = userEvent.setup()
+  const page = guide()
+
+  await user.click(page.getByRole('button', { name: 'Seen one for real?' }))
+  const form = within(page.getByRole('form', { name: 'Seen for real' }))
+  await user.selectOptions(form.getByRole('combobox', { name: 'What you saw' }), 'Mourning cloak')
+  await user.clear(form.getByLabelText('Seen on'))
+  await user.type(form.getByLabelText('Seen on'), '2026-06-11')
+  await user.upload(form.getByLabelText('Add a photo of it'), new File(['x'], 'wing.jpg', { type: 'image/jpeg' }))
+  await user.click(form.getByRole('button', { name: 'Save sighting' }))
+
+  expect(await page.findByRole('status')).toHaveTextContent('Mourning cloak saved, seen for real.')
+  expect(page.queryByRole('form', { name: 'Seen for real' })).not.toBeInTheDocument()
+  expect(sent).toHaveLength(1)
+  expect(sent[0].get('seen_on')).toBe('2026-06-11')
+  expect(sent[0].get('file')).toMatchObject({ size: 1, type: 'image/jpeg' })
+})
+
+test('a sighting the server refuses keeps the form open with its reason, and cancel closes it saving nothing', async () => {
+  let posts = 0
+  server.use(
+    http.post('/api/farm/sightings/:kind/real', () => {
+      posts += 1
+      return HttpResponse.json({ detail: 'Photos must be JPEG, PNG or WebP.' }, { status: 415 })
+    }),
+  )
+  const user = userEvent.setup()
+  const page = guide()
+
+  await user.click(page.getByRole('button', { name: 'Seen one for real?' }))
+  await user.click(page.getByRole('button', { name: 'Save sighting' }))
+  expect(await page.findByRole('alert')).toHaveTextContent('Photos must be JPEG, PNG or WebP.')
+
+  await user.click(page.getByRole('button', { name: 'Cancel' }))
+  expect(page.queryByRole('form', { name: 'Seen for real' })).not.toBeInTheDocument()
+  expect(page.queryByRole('status')).not.toBeInTheDocument()
+  expect(posts).toBe(1)
 })
