@@ -10,8 +10,8 @@ const piece = (key: string) => {
   return found
 }
 const shelf = (id: number, x: number): Placed => ({ id, piece: piece('pantry_shelf'), at: { x, y: 0, turns: 0 } })
-const jars = (count: number, method = 'pickle'): PantryJar[] =>
-  Array.from({ length: count }, (_, k) => ({ id: k + 1, name: `Batch ${k + 1}`, method, plant_key: 'chilli', color: '#d42a1e', made_on: '2026-08-01' }))
+const jars = (count: number, vessel: PantryJar['vessel'] = 'jar'): PantryJar[] =>
+  Array.from({ length: count }, (_, k) => ({ id: k + 1, name: `Batch ${k + 1}`, method: 'pickled-peppers', vessel, plant_key: 'chilli', color: '#d42a1e', made_on: '2026-08-01' }))
 
 test('jars fill the shelf bought first from its top shelf down, left to right, then the next', () => {
   const shelved = shelve([shelf(9, 10), { id: 3, piece: piece('armchair'), at: { x: 0, y: 0, turns: 0 } }, shelf(4, 8)], jars(SHELF_HOLDS + 2))
@@ -28,7 +28,7 @@ test('what no shelf has room for stays in the pantry, and with no shelf nothing 
 })
 
 test('a drying bunch hangs from the hook under the shelf above, or under the cornice on the top shelf', () => {
-  const shelved = shelve([shelf(1, 8)], jars(13, 'dry'))
+  const shelved = shelve([shelf(1, 8)], jars(13, 'bunch'))
 
   expect(shelved.map(({ vessel }) => vessel)).toEqual(Array(13).fill('Bunch'))
   expect(shelved[0].at.y).toBeCloseTo(2.02 - 0.066)
@@ -36,6 +36,6 @@ test('a drying bunch hangs from the hook under the shelf above, or under the cor
   expect(shelved[12].at.y).toBeCloseTo(1.18 - 0.066)
 })
 
-test('each method keeps its batch in its own vessel, and any other in a jar', () => {
-  expect(['dry', 'infuse', 'ferment', 'pickle', 'jam', 'pesto'].map(vesselOf)).toEqual(['Bunch', 'Bottle', 'Crock', 'Jar', 'Jar', 'Jar'])
+test('each batch stands in the vessel its method keeps it in', () => {
+  expect((['bunch', 'bottle', 'crock', 'jar'] as const).map((vessel) => vesselOf(jars(1, vessel)[0]))).toEqual(['Bunch', 'Bottle', 'Crock', 'Jar'])
 })

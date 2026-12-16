@@ -14,10 +14,11 @@ import { loadVesselModels, vesselModel } from './vesselModels'
 const finishes = createFinishes()
 const shelfPiece = demoFarm.pieces.find(({ key }) => key === 'pantry_shelf')
 if (!shelfPiece) throw new Error('no pantry shelf in the catalogue')
-const jar = (id: number, method: string, color = '#d42a1e'): PantryJar => ({
+const jar = (id: number, vessel: PantryJar['vessel'], color = '#d42a1e'): PantryJar => ({
   id,
   name: `Batch ${id}`,
-  method,
+  method: 'pickled-peppers',
+  vessel,
   plant_key: 'chilli',
   color,
   made_on: '2026-08-01',
@@ -62,7 +63,7 @@ test('a bunch hangs below its hook clear of the shelf under it, its leaves matte
 test('jars stand on a turned shelf inside its tiles, drawn as one mesh per finish, and a ray picks the jar it meets', () => {
   const placed: Placed[] = [{ id: 1, piece: shelfPiece, at: { x: 12, y: 1, turns: 1 } }]
   const shelves = new PantryShelves(COTTAGE, finishes)
-  shelves.set(placed, Array.from({ length: 24 }, (_, k) => jar(k + 1, ['pickle', 'dry', 'infuse', 'ferment'][k % 4])))
+  shelves.set(placed, Array.from({ length: 24 }, (_, k) => jar(k + 1, (['jar', 'bunch', 'bottle', 'crock'] as const)[k % 4])))
   const box = new THREE.Box3().setFromObject(shelves.group)
 
   expect(meshes(shelves.group).filter(({ parent }) => parent?.parent === shelves.group).length).toBeLessThanOrEqual(2)

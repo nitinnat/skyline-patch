@@ -27,7 +27,7 @@ export class PantryShelves {
   // Rebuilds only when the jars or the shelves under them have changed.
   set(placed: Placed[], jars: PantryJar[]) {
     const shelved = shelve(placed, jars)
-    const drawn = JSON.stringify(shelved.map(({ jar, shelf }) => [jar.id, jar.method, jar.color, shelf.id, shelf.at]))
+    const drawn = JSON.stringify(shelved.map(({ jar, shelf }) => [jar.id, jar.vessel, jar.color, shelf.id, shelf.at]))
     if (drawn === this.drawn) return
     this.drawn = drawn
     this.clear()

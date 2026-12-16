@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalogue.service import get
 from app.clock import garden_today
 from app.farm.service import lock_farm
 from app.kitchen.larder import read_larder
@@ -25,6 +26,16 @@ class BatchOut(BaseModel):
     id: int
     method: str
     plant_key: str
+    made_on: date
+
+
+class JarOut(BaseModel):
+    id: int
+    name: str
+    method: str
+    vessel: Vessel
+    plant_key: str
+    color: str
     made_on: date
 
 
@@ -89,3 +100,17 @@ async def make_batch(session: AsyncSession, garden: Garden, body: BatchIn, now: 
     await session.commit()
     logger.info("[make_batch] garden=%s method=%s plant_key=%s amount=%s item=%s", garden.id, method.key, body.plant_key, method.amount, item.id)
     return BatchOut(id=item.id, method=item.method, plant_key=item.plant_key, made_on=item.made_on)
+
+
+# The pantry, in the order its batches were made, each in its method's vessel and the colour of what went into it.
+async def read_pantry(session: AsyncSession, garden: Garden) -> list[JarOut]:
+    items = await session.scalars(select(PantryItem).where(PantryItem.garden_id == garden.id).order_by(PantryItem.id))
+    jars = []
+    for item in items:
+        method, look = BY_KEY[item.method], get(item.plant_key).look
+        jars.append(JarOut(
+            id=item.id, name=method.name, method=item.method, vessel=method.vessel, plant_key=item.plant_key,
+            color=look.fruit_color or look.leaf_color, made_on=item.made_on,
+        ))
+    logger.info("[read_pantry] garden=%s jars=%s", garden.id, len(jars))
+    return jars

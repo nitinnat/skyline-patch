@@ -4,9 +4,8 @@ import type { Placed } from '../interior/furniture'
 
 export type Vessel = 'Jar' | 'Bottle' | 'Crock' | 'Bunch'
 
-// What each method keeps its batch in; a method not named here is kept in a jar.
-const VESSELS: Record<string, Vessel> = { dry: 'Bunch', infuse: 'Bottle', cordial: 'Bottle', vinegar: 'Bottle', ferment: 'Crock' }
-export const vesselOf = (method: string): Vessel => VESSELS[method] ?? 'Jar'
+const VESSELS: Record<PantryJar['vessel'], Vessel> = { jar: 'Jar', bottle: 'Bottle', crock: 'Crock', bunch: 'Bunch' }
+export const vesselOf = ({ vessel }: PantryJar): Vessel => VESSELS[vessel]
 
 // The pantry shelving's shelf tops from the bottom up and its six slots along each, in the piece's own frame, as
 // `assets/furniture/pantry_shelf.py` builds them. A bunch hangs from the hook under the shelf above, or the cornice.
@@ -31,7 +30,7 @@ export function shelve(placed: Placed[], jars: PantryJar[]): Shelved[] {
   const shelves = placed.filter(({ piece }) => piece.key === SHELF_KEY).sort((a, b) => a.id - b.id)
   return jars.slice(0, shelves.length * SHELF_HOLDS).map((jar, k) => {
     const level = SHELVES.length - 1 - Math.floor((k % SHELF_HOLDS) / SLOTS.length)
-    const vessel = vesselOf(jar.method)
+    const vessel = vesselOf(jar)
     const y = vessel === 'Bunch' ? (SHELVES[level + 1] ?? TOP) - HOOK_DROP : SHELVES[level]
     return { jar, shelf: shelves[Math.floor(k / SHELF_HOLDS)], vessel, at: { x: SLOTS[k % SLOTS.length], y, z: DEPTH } }
   })

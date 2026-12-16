@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { http, HttpResponse } from 'msw'
 import * as THREE from 'three'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { WeatherNow } from '../api/types'
+import type { PantryJar, WeatherNow } from '../api/types'
 import { buildingModelReady } from '../farm/buildingModels'
 import { countDraws } from '../test/drawCount'
 import { furnitureFiles } from '../test/furniture'
@@ -46,10 +46,11 @@ const pantried = [
   ...furnished,
   ...[[10, 0, 0], [12, 2, 3], [8, 3, 1]].map(([x, y, turns], k) => ({ id: 300 + k, item_key: 'pantry_shelf', interior: 'cottage' as const, x, y, turns })),
 ]
-const JARS = Array.from({ length: 60 }, (_, k) => ({
+const JARS: PantryJar[] = Array.from({ length: 60 }, (_, k) => ({
   id: k + 1,
   name: `Batch ${k + 1}`,
-  method: ['pickle', 'dry', 'infuse', 'ferment', 'jam'][k % 5],
+  method: 'pickled-peppers',
+  vessel: (['jar', 'bunch', 'bottle', 'crock', 'jar'] as const)[k % 5],
   plant_key: 'chilli',
   color: ['#d42a1e', '#4f9a3a', '#f2d23a'][k % 3],
   made_on: '2026-08-01',
