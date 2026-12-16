@@ -14,10 +14,11 @@ test('every timed act names real visitors that do it, its condition, when to loo
     expect(source).toMatch(/^https:\/\//)
     expect([condition, hint, label, caption].every(Boolean)).toBe(true)
     for (const key of visitors) {
-      const visitor = VISITORS.find((one): one is Visitor & { body: Kind } => one.key === key && one.body !== 'bat')
+      const visitor = VISITORS.find(
+        (one): one is Visitor & { body: Kind } => one.key === key && one.body !== 'bat' && one.body !== 'beetle',
+      )
       expect(visitor, key).toBeDefined()
-      const body = visitor?.body ?? 'bird'
-      expect(body !== 'beetle' && ACTS[body].some(({ name }) => name === act), `${key} ${act}`).toBe(true)
+      expect(ACTS[visitor?.body ?? 'bird'].some(({ name }) => name === act), `${key} ${act}`).toBe(true)
     }
   }
 })
