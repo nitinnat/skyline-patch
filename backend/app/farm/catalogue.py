@@ -33,6 +33,7 @@ CATALOGUE = (
     Item("bird_bath", "Bird bath", 450, 9, False),
     Item("beehive", "Beehive", 650, 10, False),
     Item("trellis_arch", "Trellis arch", 400, 12, True),
+    Item("henhouse", "Henhouse", 900, 12, False, 3, 2),
     Item("sundial", "Sundial", 600, 16, False),
     Item("lamp_post", "Lamp post", 500, 20, False),
     Item("pond", "Pond", 700, 24, False, 2, 2),

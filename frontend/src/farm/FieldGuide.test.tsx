@@ -211,6 +211,16 @@ test('a sighting the server refuses keeps the form open with its reason, and can
   expect(posts).toBe(1)
 })
 
+test('a visitor met says when to look for each act that keeps a real hour or weather, with its source', () => {
+  const page = guide()
+
+  const cardinal = page.getByText('Northern cardinal').closest('li')
+  if (!cardinal) throw new Error('no cardinal card')
+  expect(cardinal).toHaveTextContent('Dawn song: early mornings in spring.')
+  expect(within(cardinal).getByRole('link', { name: 'Dawn song' })).toHaveAttribute('href', 'https://www.nationalgeographic.com/animals/article/birds-dawn-chorus')
+  expect(page.getByText('Monarch').closest('li')).toHaveTextContent('Basking: chilly, dry, sunny mornings.')
+})
+
 test('the quiet count sits in the guide, and counting in the real garden opens Seen for real', async () => {
   const user = userEvent.setup()
   const page = guide()

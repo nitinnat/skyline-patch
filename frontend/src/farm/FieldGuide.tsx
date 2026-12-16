@@ -8,6 +8,7 @@ import { type Body, drewIt, hint, type Visitor, VISITORS } from '../world/visito
 import { yardAt } from './edit'
 import { QuietCountCard } from './QuietCount'
 import { SeenForRealForm, SeenForRealMark } from './SeenForReal'
+import { WhenToLook } from './WhenToLook'
 import { useVisitorsAbout } from './VisitorHint'
 
 // After the sheet has slid up, so drawing the plates never stutters its opening. They load with three.js, which the
@@ -94,6 +95,7 @@ function Plate({
         {day && <p className="text-xs font-extrabold text-leaf-deep">Met {day}</p>}
         {raised && <p className="text-xs font-extrabold text-leaf-deep">Raised here {raised}</p>}
         {day && <p className="text-xs text-ink-soft text-pretty">{drewIt(visitor)}</p>}
+        <WhenToLook visitor={visitor.key} />
         {real && <SeenForRealMark sighting={real} />}
         <Diet visitor={visitor} grown={grown} />
       </div>

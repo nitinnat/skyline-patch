@@ -15,7 +15,9 @@ import {
 import { ErrorText, useWide } from '../components/ui'
 import { onDay } from '../garden/Journal'
 import { count, harvestTally } from '../labels'
+import { gardenDay } from '../world/season'
 import { VISITORS } from '../world/visitors'
+import { YearOnYearLines } from './YearOnYear'
 
 interface Page {
   title: string
@@ -246,8 +248,9 @@ function Book({ year }: { year: number }) {
   )
 }
 
-// The years the garden kept something in, as volumes on a shelf, newest first, and the chosen year's book.
-export function YearBookPage() {
+// The years the garden kept something in, as volumes on a shelf, newest first, and the chosen year's book with how it
+// sat beside the year before.
+export function YearBookPage({ timezone }: { timezone: string }) {
   const books = useYearBooks()
   const years = books.data?.years ?? []
   const [chosen, setChosen] = useState<number>()
@@ -291,7 +294,12 @@ export function YearBookPage() {
           ))}
         </ul>
       )}
-      {year !== undefined && <Book key={year} year={year} />}
+      {year !== undefined && (
+        <>
+          <Book key={year} year={year} />
+          <YearOnYearLines year={year} day={gardenDay(timezone, new Date())} />
+        </>
+      )}
     </>
   )
 }

@@ -434,6 +434,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     sky.dark = Number(scene.userData.glow ?? 0)
     sky.wet = Number(scene.userData.precip ?? 0)
     sky.gust = windStrength()
+    Object.assign(flock.moment, scene.userData.sunClock)
     sight?.look()
     flock.step(Math.min(0.05, t - last), sky, hero, heard, sees)
     last = t
@@ -471,8 +472,10 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     creatures: flock.all,
     meetings,
     inhabit: flock.inhabit,
-    feel(temperatureF: number | null) {
+    feel(temperatureF: number | null, dryDays: number | null = null) {
       sky.cold = winter || chilly(temperatureF)
+      flock.outside.temperatureF = temperatureF
+      flock.outside.dryDays = dryDays
     },
     know: flock.know,
     emerge: flock.emerge,
