@@ -85,14 +85,8 @@ export function blockedTiles(farm: FarmOut): Set<string> {
   return blocked
 }
 
-const trace = (cameFrom: Map<string, Point>, from: Point, to: Point) => {
-  const path: Point[] = []
-  for (let step = to; !same(step, from); step = cameFrom.get(key(step)) ?? from) path.push(step)
-  return path.reverse()
-}
-
-// Every tile he can walk to from `from`, nearest first, each with the tile it is reached from; with `to`, up to it.
-function spread(farm: FarmOut, blocked: Set<string>, from: Point, to?: Point) {
+// The tiles he can walk to from `from`, fewest steps first, up to `to` if it is among them, and the walk to each.
+function explore(farm: FarmOut, blocked: Set<string>, from: Point, to?: Point) {
   const cameFrom = new Map<string, Point>()
   const queue = [from]
   for (const at of queue) {
@@ -103,22 +97,28 @@ function spread(farm: FarmOut, blocked: Set<string>, from: Point, to?: Point) {
       queue.push(next)
     }
   }
-  return { queue, cameFrom }
+  const walk = (at: Point) => {
+    const path: Point[] = []
+    for (let step = at; !same(step, from); step = cameFrom.get(key(step)) ?? from) path.push(step)
+    return path.reverse()
+  }
+  return { reached: queue, walk }
 }
 
 export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: Point): Point[] | null {
-  const { cameFrom } = spread(farm, blocked, from, to)
-  return same(from, to) || cameFrom.has(key(to)) ? trace(cameFrom, from, to) : null
+  const { reached, walk } = explore(farm, blocked, from, to)
+  return reached.some((at) => same(at, to)) ? walk(to) : null
 }
 
 export const reachable = (farm: FarmOut, blocked: Set<string>, from: Point) =>
-  new Set(spread(farm, blocked, from).queue.map(key))
+  new Set(explore(farm, blocked, from).reached.map(key))
 
-// The walk to the tile he can reach nearest to any of `tiles`, for ground he cannot stand on or beside.
-function toward(farm: FarmOut, blocked: Set<string>, from: Point, tiles: Point[]) {
-  const { queue, cameFrom } = spread(farm, blocked, from)
-  const gap = (at: Point) => Math.min(...tiles.map(({ x, y }) => Math.hypot(x - at.x, y - at.y)))
-  return trace(cameFrom, from, queue.reduce((best, at) => (gap(at) < gap(best) ? at : best)))
+// The closest he can get to spots that every side of is cut off from him: the reachable tile nearest any of them, by
+// the shortest walk among equally near ones.
+export function nearestRoute(farm: FarmOut, blocked: Set<string>, from: Point, ...to: Point[]): Point[] {
+  const { reached, walk } = explore(farm, blocked, from)
+  const distance = (at: Point) => Math.min(...to.map(({ x, y }) => Math.hypot(at.x - x, at.y - y)))
+  return walk(reached.reduce((best, at) => (distance(at) < distance(best) ? at : best)))
 }
 
 // The camera looks north, so a tall plant hides a hero standing behind it and its leaves can reach over him at its
@@ -139,13 +139,13 @@ export function visitRoute(
   const tiles = pot.tiles.map(pointOf)
   const scored = tiles.flatMap((tile) =>
     neighbours(tile).flatMap((beside) => {
-      const path = findPath(farm, blocked, from, beside)
+      const path = !blocked.has(crossing(beside, tile)) && findPath(farm, blocked, from, beside)
       const extra = beside.y < pot.tile_y ? BEHIND_STEPS : beside.y < pot.tile_y + pot.h ? SIDE_STEPS : 0
       return path ? [{ path, cost: path.length + extra }] : []
     }),
   )
   const route = scored.sort((a, b) => a.cost - b.cost).at(0)?.path ?? null
-  return route || !ground || tiles.some((tile) => ground.has(key(tile))) ? route : toward(farm, blocked, from, tiles)
+  return route || !ground || tiles.some((tile) => ground.has(key(tile))) ? route : nearestRoute(farm, blocked, from, ...tiles)
 }
 
 export const within = ({ x, y, w, h }: Tiles, at: Point) => at.x >= x && at.x < x + w && at.y >= y && at.y < y + h
@@ -196,7 +196,7 @@ export function tapRoute(
     })
     .sort((a, b) => a.length - b.length)
     .at(0)
-  return beside ?? (ground && !ground.has(key(tap)) ? toward(farm, blocked, from, [tap]) : null)
+  return beside ?? (ground && !ground.has(key(tap)) ? nearestRoute(farm, blocked, from, tap) : null)
 }
 
 export function stepFrom(farm: FarmOut, blocked: Set<string>, from: Point, direction: Direction): Point | null {

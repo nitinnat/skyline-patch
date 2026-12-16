@@ -41,14 +41,14 @@ async def test_the_first_pick_is_the_first_fruit_and_each_pick_counts(client, se
     second = await pick(client, pepper)
 
     assert first == {
-        "log_id": 1, "picked": 1, "milestone": "first_fruit", "finished": False, "message": "Banana pepper: 1 harvest so far.",
+        "log_id": 1, "harvests": 1, "picked": None, "milestone": "first_fruit", "finished": False, "message": "Banana pepper: 1 harvest so far.",
     }
     assert second == {
-        "log_id": 2, "picked": 2, "milestone": None, "finished": False, "message": "Banana pepper: 2 harvests so far.",
+        "log_id": 2, "harvests": 2, "picked": None, "milestone": None, "finished": False, "message": "Banana pepper: 2 harvests so far.",
     }
     rows = (await session.execute(select(CareLog.action, CareLog.plant_id, CareLog.pot_id))).all()
     assert [tuple(row) for row in rows] == [(LogAction.picked, pepper.id, pot.id)] * 2
-    assert "[picked] plant=1 log=1 picked=1 count=None milestone=first_fruit finished=False" in caplog.messages
+    assert "[picked] plant=1 log=1 harvests=1 count=None milestone=first_fruit finished=False" in caplog.messages
 
 
 async def test_picking_never_pays_coins_or_experience_however_often(client, session, pepper, set_now):
@@ -58,7 +58,7 @@ async def test_picking_never_pays_coins_or_experience_however_often(client, sess
 
     assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (0, 0)
     assert await session.scalar(select(func.count()).select_from(Quest)) == 0
-    assert (await pick(client, pepper))["picked"] == 61
+    assert (await pick(client, pepper))["harvests"] == 61
 
 
 async def test_a_pick_can_say_how_many_and_pays_the_same_either_way(client, session, pepper, set_now):
@@ -66,8 +66,12 @@ async def test_a_pick_can_say_how_many_and_pays_the_same_either_way(client, sess
     set_now(DEFAULT_NOW + timedelta(seconds=1))
     uncounted = await harvest(client, pepper.id)
 
-    assert counted.json()["message"] == "Banana pepper: 6 picked."
-    assert uncounted.json()["message"] == "Banana pepper: 2 harvests so far."
+    assert (counted.json()["message"], counted.json()["harvests"], counted.json()["picked"]) == (
+        "Banana pepper: 6 picked.", 1, 6
+    )
+    assert (uncounted.json()["message"], uncounted.json()["harvests"], uncounted.json()["picked"]) == (
+        "Banana pepper: 2 harvests so far.", 2, 6
+    )
     assert [amount for (amount,) in await session.execute(select(CareLog.amount).order_by(CareLog.id))] == [6, None]
     assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (0, 0)
 
@@ -247,9 +251,9 @@ async def test_a_leaf_crop_is_cut_again_and_again_and_goes_on_growing(client, se
     first, second = (await harvest(client, lettuce)).json(), (await harvest(client, lettuce)).json()
 
     assert first == {
-        "log_id": 1, "picked": 1, "milestone": "first_harvest", "finished": False, "message": "Lettuce: 1 harvest so far.",
+        "log_id": 1, "harvests": 1, "picked": None, "milestone": "first_harvest", "finished": False, "message": "Lettuce: 1 harvest so far.",
     }
-    assert (second["picked"], second["milestone"], second["finished"]) == (2, None, False)
+    assert (second["harvests"], second["milestone"], second["finished"]) == (2, None, False)
     assert await session.scalar(select(Plant.removed_at).where(Plant.id == lettuce)) is None
     assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (0, 0)
     assert (await journal(client, await session.get(Plant, lettuce)))["milestones"] == [
@@ -264,15 +268,15 @@ async def test_a_root_crop_is_lifted_one_at_a_time_until_the_lot_ends_it(client,
     some = await harvest(client, radish)
     lot = await harvest(client, radish, lot=True)
 
-    assert (some.json()["picked"], some.json()["milestone"], some.json()["finished"]) == (1, "first_harvest", False)
+    assert (some.json()["harvests"], some.json()["milestone"], some.json()["finished"]) == (1, "first_harvest", False)
     assert lot.json() == {
-        "log_id": 2, "picked": 2, "milestone": None, "finished": True, "message": "Radish: the whole crop harvested.",
+        "log_id": 2, "harvests": 2, "picked": None, "milestone": None, "finished": True, "message": "Radish: the whole crop harvested.",
     }
     assert tuple((await session.execute(select(Plant.removed_at, Plant.removed_reason))).one()) == (DEFAULT_NOW, "removed")
     assert (await harvest(client, radish)).status_code == 404
     assert await harvests(session) == 2
     assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (0, 0)
-    assert "[picked] plant=1 log=2 picked=2 count=None milestone=None finished=True" in caplog.messages
+    assert "[picked] plant=1 log=2 harvests=2 count=None milestone=None finished=True" in caplog.messages
 
 
 async def test_the_lot_never_ends_a_perennial_or_a_plant_the_catalogue_does_not_know(client, session, pot, pepper):
@@ -282,7 +286,7 @@ async def test_the_lot_never_ends_a_perennial_or_a_plant_the_catalogue_does_not_
 
     assert [(r.status_code, r.json()["detail"]) for r in refused] == [(409, "This plant grows on after its harvest.")] * 2
     assert await harvests(session) == 0
-    assert (await harvest(client, mint)).json()["picked"] == 1
+    assert (await harvest(client, mint)).json()["harvests"] == 1
     assert await session.scalar(select(func.count()).select_from(Plant).where(Plant.removed_at.is_not(None))) == 0
 
 
@@ -293,7 +297,7 @@ async def test_harvesting_the_lot_ends_a_bed_planting_and_frees_its_squares(clie
 
     lot = await harvest(client, lettuce, lot=True)
 
-    assert (lot.status_code, lot.json()["picked"], lot.json()["finished"]) == (200, 2, True)
+    assert (lot.status_code, lot.json()["harvests"], lot.json()["finished"]) == (200, 2, True)
     assert (await bed_of(client, bed))["plantings"] == []
     assert (await session.get(Plant, lettuce)).removed_reason == "removed"
     assert (await harvest(client, lettuce, lot=True)).status_code == 404
@@ -369,7 +373,16 @@ async def test_the_journal_counts_picks_and_dates_the_first_fruit(client, sessio
     body = await journal(client, pepper)
 
     assert body["milestones"] == [{"kind": "first_fruit", "day": "2026-01-03", "stage": None}]
-    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 0, "picked": 3}
+    assert body["totals"] == {"watered": 0, "sheltered": 0, "photos": 0, "harvests": 3, "picked": None}
+
+
+async def test_the_journal_totals_the_fruit_counted_apart_from_the_harvests(client, session, pot, pepper):
+    for day, amount in ((3, 4), (9, None), (11, 12)):
+        await log(session, pot, LogAction.picked, at(date(2026, 1, day)), pepper, amount=amount)
+
+    assert (await journal(client, pepper))["totals"] == {
+        "watered": 0, "sheltered": 0, "photos": 0, "harvests": 3, "picked": 16,
+    }
 
 
 async def test_a_first_flower_is_named_once_by_the_stage_change_that_made_it(client, session, pepper):

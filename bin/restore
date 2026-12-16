@@ -211,27 +211,8 @@ fi
 [[ $folders != *.outgoing* ]] ||
   refuse "an earlier restore finished, but the photos it replaced were not cleared away. They are no longer part of any garden; '${compose[*]} exec backend sh -c \"rm -rf /data/media/.outgoing*\"' deletes them"
 
-[[ -f $archive ]] || refuse "$archive is not a file"
-members=$(tar -tf "$archive" 2>/dev/null | sort | tr '\n' ' ') || refuse "$archive is not a tar archive"
-[[ $members == "garden.dump manifest.json media.tar " ]] || refuse "$archive is not a garden backup (it holds: ${members:-nothing})"
-tar -C "$stage" -xf "$archive"
-manifest=$stage/manifest.json
-jq -e 'type == "object"' "$manifest" >/dev/null 2>&1 || refuse "the archive's manifest cannot be read"
-format=$(jq -r .format "$manifest")
-[[ $format == "$archive_format" ]] || refuse "the archive is format $format and this code reads format $archive_format"
-for part in garden.dump media.tar; do
-  expected=$(jq -r --arg part "$part" '.sha256[$part]' "$manifest")
-  actual=$(sha256 "$stage/$part")
-  [[ $expected =~ ^[0-9a-f]{64}$ && $actual == "$expected" ]] ||
-    refuse "$part does not match its checksum in the manifest, so the archive is damaged"
-done
-summary=$(jq -r '"\(.alembic_revision) \(.counts.plants) \(.counts.care_logs) \(.counts.photo_files) \(.project) \(.created_at)"' "$manifest")
-read -r revision plants care_logs photos from made <<<"$summary"
-[[ $revision =~ ^[A-Za-z0-9_]+$ && $plants =~ ^[0-9]+$ && $care_logs =~ ^[0-9]+$ && $photos =~ ^[0-9]+$ ]] ||
-  refuse "the archive's manifest does not give a revision and its counts"
+unpack_archive "$archive" "$stage" || refuse "$archive_problem"
 echo "Archive: from the project $from, made $made, with $plants plants, $care_logs care log rows and $photos photos at revision $revision"
-packed=$(media_tar_files "$stage/media.tar") || refuse "the archive's photos hold something that is not a plain file, or cannot be read"
-[[ $packed == "$photos" ]] || refuse "the archive's photos do not match its manifest"
 
 if ! dc exec -T backend poetry run alembic show "$revision" >/dev/null 2>&1; then
   head=$(dc exec -T backend poetry run alembic heads | cut -d' ' -f1) ||

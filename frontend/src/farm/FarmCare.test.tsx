@@ -557,7 +557,7 @@ test('Journal in the pot sheet opens that plant’s journal, which clears its mi
         plant: { id: Number(params.id), pot_id: BASIL, name: 'Basil', variety: null, species: 'Basil', stage: 'growing', yard: 'Balcony', since: null },
         photos: [],
         milestones: [],
-        totals: { watered: 0, sheltered: 0, photos: 0, picked: 0 },
+        totals: { watered: 0, sheltered: 0, photos: 0, harvests: 0, picked: null },
         threads: [],
       }),
     ),
@@ -1913,8 +1913,8 @@ test('a fruiting plant takes Picked and says how many: it counts the harvest, to
   server.use(
     http.post('/api/plants/:id/picked', async ({ params, request }) => {
       picked(params.id, await request.json())
-      journal.totals.picked = 4
-      return HttpResponse.json({ log_id: 31, picked: 4, milestone: null, message: 'Tomato: 4 picked.' })
+      journal.totals = { ...journal.totals, harvests: 4, picked: 7 }
+      return HttpResponse.json({ log_id: 31, harvests: 4, picked: 7, milestone: null, message: 'Tomato: 7 picked.' })
     }),
     http.get('/api/plants/:id/journal', () => HttpResponse.json(journal)),
   )
@@ -1924,7 +1924,7 @@ test('a fruiting plant takes Picked and says how many: it counts the harvest, to
   const sheet = await openPot(TOMATO, 'Tomato, Marigold')
   const harvest = within(sheet.getByRole('region', { name: 'Tomato harvest' }))
   expect(sheet.queryByRole('region', { name: 'Marigold harvest' })).not.toBeInTheDocument()
-  expect(await harvest.findByText('3 picked')).toBeInTheDocument()
+  expect(await harvest.findByText('3 harvests')).toBeInTheDocument()
 
   await user.click(harvest.getByRole('button', { name: 'Picked' }))
   const count = harvest.getByRole('textbox', { name: 'How many did you pick?' })
@@ -1934,10 +1934,10 @@ test('a fruiting plant takes Picked and says how many: it counts the harvest, to
   await user.click(harvest.getByRole('button', { name: 'One more' }))
   await user.click(harvest.getByRole('button', { name: 'Save' }))
 
-  expect(await harvest.findByText('4 picked')).toBeInTheDocument()
+  expect(await harvest.findByText('7 picked, 4 harvests')).toBeInTheDocument()
   expect(picked).toHaveBeenCalledExactlyOnceWith('2', { lot: false, count: 7 })
   expect(harvest.queryByRole('form', { name: 'How many did you pick?' })).not.toBeInTheDocument()
-  expect(await screen.findByText('Tomato: 4 picked.')).toBeInTheDocument()
+  expect(await screen.findByText('Tomato: 7 picked.')).toBeInTheDocument()
   expect(coins()).toHaveLength(0)
   expect(offered).not.toHaveBeenCalled()
   off()
@@ -1948,7 +1948,7 @@ test('Skip logs a pick without saying how many', async () => {
   server.use(
     http.post('/api/plants/:id/picked', async ({ request }) => {
       sent(await request.json())
-      return HttpResponse.json({ log_id: 31, picked: 4, milestone: null, finished: false, message: 'Tomato: 4 picked.' })
+      return HttpResponse.json({ log_id: 31, harvests: 4, picked: null, milestone: null, finished: false, message: 'Tomato: 4 picked.' })
     }),
   )
   const user = renderFarm()
@@ -1974,7 +1974,7 @@ test('a leaf crop takes Harvested, and its first harvest is celebrated as a firs
   server.use(
     http.get('/api/today', () => HttpResponse.json(cut)),
     http.post('/api/plants/:id/picked', () =>
-      HttpResponse.json({ log_id: 31, picked: 1, milestone: 'first_harvest', finished: false, message: 'Basil: 1 harvested.' }),
+      HttpResponse.json({ log_id: 31, harvests: 1, picked: null, milestone: 'first_harvest', finished: false, message: 'Basil: 1 harvest so far.' }),
     ),
   )
   const offered = vi.fn()
@@ -2000,7 +2000,7 @@ test('one plant taken whole has only a confirm, which harvests the lot', async (
     http.get('/api/today', () => HttpResponse.json(whole)),
     http.post('/api/plants/:id/picked', async ({ request }) => {
       sent(await request.json())
-      return HttpResponse.json({ log_id: 31, picked: 4, milestone: null, finished: true, message: 'Basil: the whole crop harvested.' })
+      return HttpResponse.json({ log_id: 31, harvests: 4, picked: null, milestone: null, finished: true, message: 'Basil: the whole crop harvested.' })
     }),
   )
   const user = renderFarm()
@@ -2020,7 +2020,7 @@ test('a first fruit during a season preview plays on the pot but promises no pos
   window.history.replaceState(null, '', '/?season=winter')
   server.use(
     http.post('/api/plants/:id/picked', () =>
-      HttpResponse.json({ log_id: 31, picked: 1, milestone: 'first_fruit', message: 'Tomato: 1 picked.' }),
+      HttpResponse.json({ log_id: 31, harvests: 1, picked: null, milestone: 'first_fruit', message: 'Tomato: 1 picked.' }),
     ),
   )
   const offered = vi.fn()
@@ -2046,9 +2046,9 @@ test('a first harvest that ends the plant during a season preview names the mile
   const posted = vi.fn()
   server.use(
     http.get('/api/today', () => HttpResponse.json(whole)),
-    http.get('/api/plants/:id/journal', () => HttpResponse.json({ ...demoJournal, totals: { ...demoJournal.totals, picked: 0 } })),
+    http.get('/api/plants/:id/journal', () => HttpResponse.json({ ...demoJournal, totals: { ...demoJournal.totals, harvests: 0 } })),
     http.post('/api/plants/:id/picked', () =>
-      HttpResponse.json({ log_id: 31, picked: 1, milestone: 'first_harvest', finished: true, message: 'Basil: the whole crop harvested.' }),
+      HttpResponse.json({ log_id: 31, harvests: 1, picked: null, milestone: 'first_harvest', finished: true, message: 'Basil: the whole crop harvested.' }),
     ),
     http.post('/api/postcards', () => {
       posted()
@@ -2071,7 +2071,7 @@ test('a first harvest that ends the plant during a season preview names the mile
 test('the first pick asks the farm for the plant, and its first fruit plays on the pot and snaps a postcard', async () => {
   server.use(
     http.post('/api/plants/:id/picked', () =>
-      HttpResponse.json({ log_id: 31, picked: 1, milestone: 'first_fruit', message: 'Tomato: 1 picked.' }),
+      HttpResponse.json({ log_id: 31, harvests: 1, picked: null, milestone: 'first_fruit', message: 'Tomato: 1 picked.' }),
     ),
   )
   const offered = vi.fn()
@@ -2097,7 +2097,7 @@ test('a first fruit the farm cannot picture, its context lost, still plays and k
   const posted = vi.fn()
   server.use(
     http.post('/api/plants/:id/picked', () =>
-      HttpResponse.json({ log_id: 31, picked: 1, milestone: 'first_fruit', message: 'Tomato: 1 picked.' }),
+      HttpResponse.json({ log_id: 31, harvests: 1, picked: null, milestone: 'first_fruit', message: 'Tomato: 1 picked.' }),
     ),
     http.post('/api/postcards', () => {
       posted()

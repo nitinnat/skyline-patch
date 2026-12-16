@@ -9,7 +9,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 checkout=$tmp/checkout
 mkdir -p "$tmp/bin" "$tmp/home" "$checkout/bin"
-cp "$root/bin/backup" "$root/bin/garden-stack.sh" "$root/bin/schedule-backup" "$checkout/bin/"
+cp "$root/bin/backup" "$root/bin/garden-stack.sh" "$root/bin/schedule-backup" "$root/bin/verify-backup" "$checkout/bin/"
 printf 'name: skyline-schedule-test\nservices: {}\n' >"$tmp/compose-config"
 cat >"$tmp/bin/docker" <<'STUB'
 #!/bin/sh
@@ -72,7 +72,7 @@ has "<key>COMPOSE_PROJECT_NAME</key><string>skyline-schedule-test</string>"
 [[ $(mode "$runner") == 700 && $(mode "$(dirname "$runner")") == 700 ]] || fail "the runner folders are not mode 700"
 [[ $(mode "$runner/docker-compose.yml") == 600 ]] || fail "the resolved Compose settings are not mode 600"
 cmp -s "$runner/docker-compose.yml" "$tmp/compose-config" || fail "the runner lacks the resolved Compose settings"
-for file in backup garden-stack.sh schedule-backup; do
+for file in backup garden-stack.sh schedule-backup verify-backup; do
   cmp -s "$checkout/bin/$file" "$runner/bin/$file" || fail "the runner's $file is not a copy of the checkout's"
 done
 [[ ! -e $checkout/backups ]] || fail "install touched the checkout's backups/ with GARDEN_BACKUP_DIR set"
@@ -86,7 +86,15 @@ fi
 
 ! run --status >/dev/null 2>&1 || fail "status passed with no archive"
 : >"$archive"
-run --status >/dev/null || fail "status failed with a fresh archive"
+out=$(run --status 2>&1) && fail "status passed with an unverified archive"
+[[ $out == *"has not passed verification"*"bin/verify-backup \"$archive\""* ]] ||
+  fail "status did not say the newest archive is unverified and how to verify it: $out"
+echo '{"verified_at":"2026-12-01T00:00:05Z","counts":{"plants":3,"care_logs":1,"photo_files":1}}' >"$archive.verified"
+out=$(run --status) || fail "status failed with a fresh, verified archive"
+[[ $out == *"Verified at 2026-12-01T00:00:05Z: it restores with 3 plants"* ]] || fail "status did not show the verification: $out"
+: >"$GARDEN_BACKUP_DIR/skyline-schedule-test-20261201T010000Z.tar"
+! run --status >/dev/null 2>&1 || fail "status passed when only an older archive is verified"
+rm "$GARDEN_BACKUP_DIR/skyline-schedule-test-20261201T010000Z.tar"
 GARDEN_BACKUP_DIR="" run --status >/dev/null || fail "status did not read the archive folder from the plist"
 LAUNCHD_UNLOADED=1 run --status >/dev/null 2>&1 && fail "status passed with the job not loaded"
 echo "# changed by a pull" >>"$checkout/bin/backup"
@@ -119,6 +127,8 @@ unset GARDEN_BACKUP_DIR
 export LAUNCHD_DENIED=$checkout
 mkdir "$checkout/backups"
 : >"$checkout/backups/skyline-schedule-test-20261202T000000Z.tar"
+echo '{"verified_at":"2026-12-02T00:00:05Z","counts":{"plants":3,"care_logs":1,"photo_files":1}}' \
+  >"$checkout/backups/skyline-schedule-test-20261202T000000Z.tar.verified"
 ! run --install >/dev/null 2>&1 || fail "install replaced a backups/ that holds archives"
 [[ ! -e $plist && -d $checkout/backups && ! -L $checkout/backups ]] || fail "a refused install changed something"
 [[ ! -e $runner/bin ]] || fail "a refused install made the runner"

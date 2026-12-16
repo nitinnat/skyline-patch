@@ -22,7 +22,7 @@ import { Button, Confirm, ErrorText } from '../components/ui'
 import { type Answered, bridge } from '../farm/bridge'
 import { milestoneLine, milestones } from '../farm/milestones'
 import { useSavePostcard } from '../farm/Postcards'
-import type { Mark } from '../labels'
+import { harvestTally, type Mark } from '../labels'
 import { gardenDay, previewSeason, seasonNow } from '../world/season'
 import { EarlierDay } from './EarlierDay'
 import { HowMany } from './HowMany'
@@ -226,10 +226,10 @@ export function useUndo(onToast: CareEvents['onToast'], onFail?: (message: strin
   })
 }
 
-const HARVEST_WORDS: Record<Harvest, { done: string; count: string }> = {
-  pick: { done: 'Picked', count: 'picked' },
-  cut: { done: 'Harvested', count: 'harvested' },
-  whole: { done: 'Harvested', count: 'harvested' },
+const HARVEST_WORDS: Record<Harvest, { done: string; none: string }> = {
+  pick: { done: 'Picked', none: 'Nothing picked yet' },
+  cut: { done: 'Harvested', none: 'Nothing harvested yet' },
+  whole: { done: 'Harvested', none: 'Nothing harvested yet' },
 }
 
 // A harvest adds to the plant's count and pays nothing. The first is the plant's first fruit or harvest, which the farm
@@ -238,7 +238,7 @@ const HARVEST_WORDS: Record<Harvest, { done: string; count: string }> = {
 export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents['onToast']) {
   const client = useQueryClient()
   const garden = useGarden().data
-  const before = useJournal(plant.id).data?.totals.picked
+  const before = useJournal(plant.id).data?.totals.harvests
   const { mutate: savePostcard } = useSavePostcard()
   return useMutation({
     mutationFn: async (pick: PickIn) => {
@@ -251,7 +251,7 @@ export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents
       play('pick')
       buzz(10)
     },
-    onSuccess: ({ picked, milestone, finished, message, shot }) => {
+    onSuccess: ({ harvests, picked, milestone, finished, message, shot }) => {
       if (finished) {
         const first = milestone ?? milestones.take(plant.id)?.milestone
         if (first && shot && garden) {
@@ -268,7 +268,7 @@ export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents
         return Promise.all([invalidateGarden(client), invalidateHistory(client, potId)])
       }
       client.setQueryData<Journal>(keys.journal(plant.id), (journal) =>
-        journal && { ...journal, totals: { ...journal.totals, picked } },
+        journal && { ...journal, totals: { ...journal.totals, harvests, picked } },
       )
       if (milestone) milestones.logged({ potId, plantId: plant.id, name: plant.name, milestone })
       else onToast(message)
@@ -306,7 +306,8 @@ export function HarvestCard({
   planting?: number
   onToast: CareEvents['onToast']
 }) {
-  const picked = useJournal(plant.id).data?.totals.picked
+  const totals = useJournal(plant.id).data?.totals
+  const tally = totals && harvestTally(totals.harvests, totals.picked)
   const garden = useGarden().data
   const take = useHarvest(potId, plant, onToast)
   const [asking, setAsking] = useState(false)
@@ -331,12 +332,12 @@ export function HarvestCard({
         <p className="grid flex-1 leading-tight">
           <span className="font-bold">{plant.name}</span>
           <span className="tabular text-sm font-semibold text-ink-soft">
-            {one ? 'Taken whole, once' : picked === undefined ? 'Harvest' : picked ? (
-              <span key={picked} className="inline-block animate-pop motion-reduce:animate-none">
-                {picked} {words.count}
+            {one ? 'Taken whole, once' : !totals ? 'Harvest' : totals.harvests ? (
+              <span key={tally} className="inline-block animate-pop motion-reduce:animate-none">
+                {tally}
               </span>
             ) : (
-              `Nothing ${words.count} yet`
+              words.none
             )}
           </span>
         </p>
