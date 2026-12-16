@@ -19,13 +19,13 @@ const trialOf = (crop: (typeof CROPS)[number], more: Partial<TrialPlanting>): Tr
   days: 14, grown_days: 9, expected: 'first fruit around March 10', ...more,
 })
 
-function open(trial: FarmBed['trial'], plantings = false) {
+function open(trial: FarmBed['trial'], plantings = false, onGrow = vi.fn()) {
   const farm = plantedBeds(demoFarm)
   const bed = { ...farm.beds[1], plantings: plantings ? farm.beds[1].plantings : [], trial }
   farm.pots = farm.pots.map((pot) => (pot.id === bed.pot_id && !plantings ? { ...pot, plants: [] } : pot))
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <BedSheet bed={bed} pot={todayPot(farm, bed)} quests={[]} day={DAY} timezone="America/Chicago" greenhouse={false} onToast={vi.fn()} onPaid={vi.fn()} onClose={vi.fn()} />
+      <BedSheet bed={bed} pot={todayPot(farm, bed)} quests={[]} day={DAY} timezone="America/Chicago" greenhouse={false} onToast={vi.fn()} onPaid={vi.fn()} onClose={vi.fn()} onGrow={onGrow} />
     </QueryClientProvider>,
   )
   return bed
@@ -72,6 +72,17 @@ test('a trial shows in its squares, and tapping it tells how the garden’s weat
   expect(within(card).getByText('Planted out Jan 1 · Seedling · 9 of 14 days warm enough to grow in full')).toBeInTheDocument()
   expect(within(card).getByText('On this weather: first fruit around March 10.')).toBeInTheDocument()
   expect(within(card).getByRole('button', { name: 'Clear this trial' })).toBeInTheDocument()
+})
+
+test('Grow it for real hands on the trial’s catalogue plant', async () => {
+  const onGrow = vi.fn()
+  open({ plantings: [trialOf(tomato, { x: 1, y: 1 })] }, false, onGrow)
+
+  const user = userEvent.setup()
+  await user.click(square(2, 2))
+  await user.click(within(screen.getByRole('region', { name: 'Tomato' })).getByRole('button', { name: 'Grow it for real' }))
+
+  expect(onGrow).toHaveBeenCalledWith({ key: tomato.key, name: tomato.name, model: tomato.model, form: tomato.form, look: tomato.look })
 })
 
 test('picking free squares and a plant starts a trial going in today', async () => {

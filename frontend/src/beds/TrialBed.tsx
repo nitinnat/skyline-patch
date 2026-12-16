@@ -6,6 +6,7 @@ import type { Crop, FarmBed, Trial, TrialPlanting } from '../api/types'
 import { useSheetRaise } from '../components/Sheet'
 import { Button, Confirm, controlClass, ErrorText, Pill, Segmented, arrowKeys, tabStop } from '../components/ui'
 import { count, STAGE_LABELS } from '../labels'
+import type { Chosen } from '../setup/PlantPicker'
 import { useGardenMutation } from '../setup/useGardenMutation'
 import { CropMark } from './CropMark'
 import { Squares } from './BedSheet'
@@ -32,7 +33,10 @@ export function trialLine(planting: TrialPlanting, day: string) {
   return `${how} ${dateLabel(went)} · ${STAGE_LABELS[planting.stage]}${grew}`
 }
 
-function TrialCard({ bed, planting, day }: { bed: FarmBed; planting: TrialPlanting; day: string }) {
+export type Grow = (plant: Chosen) => void
+
+function TrialCard({ bed, planting, day, onGrow }: { bed: FarmBed; planting: TrialPlanting; day: string; onGrow: Grow }) {
+  const { catalogue_key: key, name, model, form, look } = planting
   return (
     <section aria-label={planting.name} className="grid gap-2 rounded-card bg-cream p-3.5 shadow-chip ring-1 ring-line">
       <div className="flex items-center gap-3">
@@ -46,6 +50,9 @@ function TrialCard({ bed, planting, day }: { bed: FarmBed; planting: TrialPlanti
       </div>
       <p className="tabular text-sm text-ink-soft">{trialLine(planting, day)}</p>
       {planting.expected && <p className="text-sm font-semibold text-leaf-deep">{`On this weather: ${planting.expected}.`}</p>}
+      <Button look="primary" className="whitespace-normal!" onClick={() => onGrow({ key, name, model, form, look })}>
+        Grow it for real
+      </Button>
       <Confirm
         label="Clear this trial"
         look="quiet"
@@ -148,7 +155,7 @@ function TrialForm({
 }
 
 // The farm's trial bed: any catalogue plant tried on the garden's real weather, kept apart from the garden's own plants.
-export function TrialBed({ bed, trial, day }: { bed: FarmBed; trial: Trial; day: string }) {
+export function TrialBed({ bed, trial, day, onGrow }: { bed: FarmBed; trial: Trial; day: string; onGrow: Grow }) {
   const shown = trialSquares(bed, trial)
   const [plan, send] = useReducer((state: Plan, event: PlanEvent) => planStep(shown, state, event), IDLE)
   const [plant, setPlant] = useState<Crop>()
@@ -191,7 +198,7 @@ export function TrialBed({ bed, trial, day }: { bed: FarmBed; trial: Trial; day:
         )}
       </section>
       {planning && block && <TrialForm bed={shown} block={block} plant={plant} search={search} onPlant={setPlant} onDone={clear} />}
-      {viewing && <TrialCard key={viewing.id} bed={bed} planting={viewing} day={day} />}
+      {viewing && <TrialCard key={viewing.id} bed={bed} planting={viewing} day={day} onGrow={onGrow} />}
       {!planning && !trial.plantings.length && (
         <div className="grid gap-1.5">
           <Button size="sm" className="justify-self-start" disabled={end.isPending} onClick={() => end.mutate()}>

@@ -19,6 +19,7 @@ import { LookCloser } from '../garden/LookCloser'
 import { PotSheet } from '../garden/PotSheet'
 import { BedSheet } from '../beds/BedSheet'
 import { bedOfPot } from '../beds/layout'
+import type { Chosen } from '../setup/PlantPicker'
 import { groundOf } from '../world/frost'
 import { gardenDay, previewSeason, type Season, seasonNow } from '../world/season'
 import { sunPhase } from '../world/sun'
@@ -146,6 +147,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [visiting, setVisiting] = useState(false)
   const [mowing, setMowing] = useState<string | null>(null)
   const [spot, setSpot] = useState<QuickSpot | null>(null)
+  const [growing, setGrowing] = useState<Chosen>()
   const locationAsk = useLocationAsk()
   const header = useRef<HTMLElement>(null)
   const aside = useRef<HTMLElement>(null)
@@ -182,7 +184,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   )
   const editing = mode.kind === 'arranging'
   useEffect(() => {
-    if (!editing) setMowing(null)
+    if (editing) return
+    setMowing(null)
+    setGrowing(undefined)
   }, [editing])
   const placing = placingOf(mode)
   const placeId = placing?.id
@@ -626,6 +630,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
                 dispatch={dispatch}
                 scene={scene.generation}
                 mowing={mowing}
+                growing={growing}
+                onGrown={() => setGrowing(undefined)}
                 onDone={() => dispatch({ type: 'play' })}
                 onCover={setCover}
               />
@@ -673,6 +679,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
               {...held}
               {...events}
               onClose={() => dispatch({ type: 'close', kind: 'pot' })}
+              onGrow={(plant) => {
+                play('open')
+                setGrowing(plant)
+                dispatch({ type: 'edit' })
+              }}
             />
           ) : (
             <PotSheet
