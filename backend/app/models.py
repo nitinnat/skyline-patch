@@ -66,6 +66,7 @@ class QuestKind(StrEnum):
     protect = "protect"
     bring_out = "bring_out"
     look_in = "look_in"
+    project = "project"
 
 
 class Limit(StrEnum):
@@ -234,8 +235,9 @@ class Quest(Base):
     garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
     day: Mapped[date]
     kind: Mapped[QuestKind] = mapped_column(str_enum(QuestKind))
-    pot_id: Mapped[int] = mapped_column(ForeignKey("pots.id", ondelete="CASCADE"))
-    plant_id: Mapped[int] = mapped_column(ForeignKey("plants.id", ondelete="CASCADE"))
+    # A project's quest is the garden's, of no pot or plant.
+    pot_id: Mapped[int | None] = mapped_column(ForeignKey("pots.id", ondelete="CASCADE"))
+    plant_id: Mapped[int | None] = mapped_column(ForeignKey("plants.id", ondelete="CASCADE"))
     reason: Mapped[str]
     reward_coins: Mapped[int]
     status: Mapped[QuestStatus] = mapped_column(str_enum(QuestStatus), default=QuestStatus.open)

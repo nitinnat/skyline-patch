@@ -1,0 +1,78 @@
+from collections import Counter
+from dataclasses import dataclass
+from datetime import date
+
+from app.farm.visitors import Body
+from app.models import Category
+from app.projects.catalogue import Project, Step, StepKind
+from app.season import Season, season_on, season_start, season_year
+
+# The days from the first to the one after the last.
+Window = tuple[date, date]
+
+
+@dataclass(frozen=True)
+class Facts:
+    latitude: float
+    # Each plant's first harvest and first flower, as its journal tells them.
+    harvests: tuple[tuple[int, Category, date], ...] = ()
+    flowers: tuple[tuple[int, date], ...] = ()
+    met: tuple[tuple[Body, date], ...] = ()
+    placed: int = 0
+    frost_nights: frozenset[date] = frozenset()
+
+
+@dataclass(frozen=True)
+class Status:
+    steps: tuple[tuple[int, int], ...]
+    complete: bool
+    year: int | None
+    in_season: bool
+
+
+def months_on(day: date, months: int) -> date:
+    month = day.year * 12 + day.month - 1 + months
+    return date(month // 12, month % 12 + 1, 1)
+
+
+def last_run(season: Season, today: date, latitude: float) -> Window:
+    """The season's latest run that started on or before today: the one under way, or else the one just past."""
+    start = season_start(today)
+    while season_on(start, latitude) is not season:
+        start = months_on(start, -3)
+    return start, months_on(start, 3)
+
+
+def have(step: Step, facts: Facts, window: Window | None) -> int:
+    def within(day: date) -> bool:
+        return window is None or window[0] <= day < window[1]
+
+    match step.kind:
+        case StepKind.harvest_plants:
+            return len({plant for plant, category, day in facts.harvests
+                        if within(day) and step.category in (None, category)})
+        case StepKind.first_flowers:
+            if not step.seasons:
+                return sum(map(within, (day for _, day in facts.flowers)))
+            years = Counter(
+                season_year(day) for _, day in facts.flowers
+                if within(day) and season_on(day, facts.latitude) in step.seasons
+            )
+            return max(years.values(), default=0)
+        case StepKind.visitors_met:
+            return sum(within(day) and step.body in (None, body) for body, day in facts.met)
+        case StepKind.pieces_placed:
+            return facts.placed
+        case StepKind.frost_nights_sheltered:
+            return sum(map(within, facts.frost_nights))
+
+
+def status(project: Project, facts: Facts, today: date) -> Status:
+    window = project.season and last_run(project.season, today, facts.latitude)
+    steps = tuple((min(have(step, facts, window), step.target), step.target) for step in project.steps)
+    return Status(
+        steps=steps,
+        complete=all(count == target for count, target in steps),
+        year=window and window[0].year,
+        in_season=not window or today < window[1],
+    )

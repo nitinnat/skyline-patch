@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { expect, test } from 'vitest'
 import { createLightRig, lightFor, SHADOW_ONLY } from './light'
+import { moonAt } from './moon'
 import { sunPhase } from './sun'
 
 const at = (iso: string) => lightFor(sunPhase(40, -100, new Date(iso)))
@@ -14,6 +15,31 @@ test('day is brighter than dusk, and dusk than night', () => {
   expect(day.hemi).toBeGreaterThan(night.hemi)
   expect(day.env).toBeGreaterThan(dusk.env)
   expect(dusk.env).toBeGreaterThan(night.env)
+})
+
+test('a full moon lights the night more than a new moon or a moon below the horizon, and the day not at all', () => {
+  const sun = sunPhase(40, -100, new Date('2026-06-21T06:42:00Z'))
+  const full = lightFor(sun, undefined, undefined, { elevation: 40, azimuth: 180, lit: 1, phase: 0.5 })
+  const dark = lightFor(sun, undefined, undefined, { elevation: 40, azimuth: 180, lit: 0, phase: 0 })
+  const down = lightFor(sun, undefined, undefined, { elevation: -20, azimuth: 0, lit: 1, phase: 0.5 })
+  expect(full.power).toBeGreaterThan(dark.power * 2)
+  expect(full.hemi).toBeGreaterThan(dark.hemi)
+  expect(down.power).toBeCloseTo(dark.power, 9)
+  expect(dark.power).toBeGreaterThan(0)
+
+  const noon = sunPhase(40, -100, new Date('2026-06-21T18:42:00Z'))
+  expect(lightFor(noon, undefined, undefined, { elevation: 40, azimuth: 180, lit: 0, phase: 0 })).toEqual(lightFor(noon))
+})
+
+test("at night the light comes from the real moon's side of the sky", () => {
+  // The full moon of 2024 April 23 rises in the east in the evening and sets in the west at dawn.
+  const evening = new Date('2024-04-24T03:30:00Z')
+  const dawn = new Date('2024-04-24T10:00:00Z')
+  for (const [when, side] of [[evening, 1], [dawn, -1]] as const) {
+    const moon = moonAt(40, -100, when)
+    expect(moon.elevation).toBeGreaterThan(5)
+    expect(Math.sign(lightFor(sunPhase(40, -100, when), undefined, undefined, moon).direction[0])).toBe(side)
+  }
 })
 
 test('lamps glow only once the sun is going down', () => {
