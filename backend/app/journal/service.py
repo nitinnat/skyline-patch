@@ -182,10 +182,13 @@ async def logged_before(
     return dict((await session.execute(select(Plant.id, named + on_its_pot).where(Plant.id.in_(plants)))).all())
 
 
-async def last_fed(session: AsyncSession, garden: Garden, plant: Plant) -> date | None:
-    feeds = owned_logs(garden, [plant], CareLog.action == LogAction.fed).subquery()
-    at = await session.scalar(select(func.max(feeds.c.created_at)))
-    return at and garden_today(garden.timezone, at)
+async def last_fed(session: AsyncSession, garden: Garden, plants: Iterable[Plant]) -> dict[int, date]:
+    """The day of the latest feed the plants own, by the pot each plant is in now."""
+    feeds = owned_logs(garden, plants, CareLog.action == LogAction.fed).subquery()
+    rows = await session.execute(
+        select(Plant.pot_id, func.max(feeds.c.created_at)).join(Plant, Plant.id == feeds.c.owner).group_by(Plant.pot_id)
+    )
+    return {pot_id: garden_today(garden.timezone, at) for pot_id, at in rows}
 
 
 async def frost_days(session: AsyncSession, garden: Garden) -> set[date]:

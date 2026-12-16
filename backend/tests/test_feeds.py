@@ -174,3 +174,27 @@ async def test_a_feed_in_another_plants_pot_is_not_its_own(client, session, pot,
 
     assert (await journal(client, plant))["totals"]["fed"] == 0
     assert await last_fed_on(client, pot.id) is None
+
+
+async def test_a_replanted_pot_does_not_show_the_old_plants_feed(client, session, set_now, pot, plant, planted_long_ago):
+    set_now(DEFAULT_NOW - timedelta(days=2))
+    assert (await feed(client, pot.id)).status_code == 201
+    assert (await client.delete(f"/api/plants/{plant.id}?reason=died")).status_code == 204
+    r = await client.post(f"/api/pots/{pot.id}/plants", json={"name": "Mint", "stage": "seedling"})
+    mint = await session.get(Plant, r.json()["id"])
+
+    assert await last_fed_on(client, pot.id) is None
+    first = (await feed(client, pot.id)).json()
+    assert first["log_id"] != (await session.scalar(select(CareLog.id).where(CareLog.plant_id == plant.id)))
+    set_now(DEFAULT_NOW)
+    assert await last_fed_on(client, pot.id) == "2026-01-13"
+    assert (await journal(client, mint))["totals"]["fed"] == 1
+
+
+async def test_a_moved_plants_feeds_follow_it(client, session, pot, other_pot, plant, planted_long_ago):
+    await feed(client, pot.id, "2026-01-13")
+    plant.pot_id = other_pot.id
+    await session.commit()
+
+    assert await last_fed_on(client, pot.id) is None
+    assert await last_fed_on(client, other_pot.id) == "2026-01-13"

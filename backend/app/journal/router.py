@@ -82,7 +82,7 @@ async def look_closer(
     log_id = await add_log(
         session, garden, now, pot_id=plant.pot_id, plant_id=plant.id, action=LogAction.noticed, note=body.symptom
     )
-    fed = await last_fed(session, garden, plant)
+    fed = (await last_fed(session, garden, [plant])).get(plant.pot_id)
     thread = noticed(plant, body.symptom, garden_today(garden.timezone, now), fed)
     result = SymptomOut(log_id=log_id, **thread.model_dump())
     await session.commit()

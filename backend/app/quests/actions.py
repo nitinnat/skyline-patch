@@ -11,6 +11,7 @@ from sqlalchemy.orm import aliased
 from app.catalogue.harvest import Harvest, harvest_of
 from app.clock import garden_today
 from app.garden.service import lock_quests
+from app.journal.service import owned_logs
 from app.models import (
     AnswerUndo, CareLog, CareProfile, Category, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus,
 )
@@ -506,7 +507,7 @@ async def add_pot_note(session: AsyncSession, garden: Garden, pot: Pot, note: st
     return NotedOut(log_id=log_id)
 
 
-# One feed a garden day: a second tap that day finds the first. A feed pays nothing and opens or closes no quest.
+# One feed a garden day: a second tap that day finds the first its plants own. A feed pays nothing and opens or closes no quest.
 async def feed_pot(session: AsyncSession, garden: Garden, pot: Pot, on: date | None, now: datetime) -> FedOut:
     today = garden_today(garden.timezone, now)
     on = on or today
@@ -516,9 +517,8 @@ async def feed_pot(session: AsyncSession, garden: Garden, pot: Pot, on: date | N
     if planted is None:
         raise HTTPException(409, "This pot has no plant.")
     check_planted_by(garden, planted, on)
-    log_id = await session.scalar(
-        select(CareLog.id).where(CareLog.pot_id == pot.id, CareLog.action == LogAction.fed, on_day(garden, on)).limit(1)
-    )
+    feeds = owned_logs(garden, pot.plants, CareLog.action == LogAction.fed, on_day(garden, on)).subquery()
+    log_id = await session.scalar(select(feeds.c.id).limit(1))
     if log_id is None:
         plant_id = pot.plants[0].id if len(pot.plants) == 1 else None
         log_id = await add_answer(session, garden, now, at, {}, pot_id=pot.id, plant_id=plant_id, action=LogAction.fed)
