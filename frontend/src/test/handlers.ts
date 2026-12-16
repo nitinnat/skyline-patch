@@ -49,6 +49,7 @@ import type {
   PairingCode,
   Place,
   PotPhotoOut,
+  SeasonLessons,
   Sowing,
   SowingCalendar,
   SowingRow,
@@ -1172,6 +1173,35 @@ export const demoFirsts: Firsts = {
 
 const noTiming = { on: null, days: null, books: null, months: null, against: null }
 
+// The demo garden's last season, with a finding of each kind that needs no year before it.
+export const demoLessons: SeasonLessons = {
+  season: 'autumn',
+  start: '2025-09-01',
+  lessons: [
+    {
+      kind: 'places',
+      finding: 'Pots in the Sunny balcony needed water twice as often as those in the Shady ledge in autumn.',
+      numbers: [
+        'Sunny balcony: usually every 2 days, from 14 gaps between waterings',
+        'Shady ledge: usually every 4 days, from 9 gaps between waterings',
+      ],
+      source: null,
+    },
+    {
+      kind: 'timing',
+      finding: 'Your Tomato flowered 48 days from sowing in autumn, earlier than the 56 days the books give.',
+      numbers: ['Sown Jul 20', 'Flowered Sep 6'],
+      source: 'https://extension.example.edu/tomato',
+    },
+    {
+      kind: 'looked',
+      finding: 'Of the 4 problems you looked closer at in autumn, 3 looked better by the check-back.',
+      numbers: ['3 looked better', '1 looked same', '0 looked worse', 'Most often seen: yellow leaves'],
+      source: null,
+    },
+  ],
+}
+
 // A tomato sown in the greenhouse and set against the catalogue, a bought basil with only its own record, and a
 // radish since harvested whole.
 export const demoPlantCards: PlantCards = {
@@ -1533,6 +1563,7 @@ export const handlers = [
   ),
   http.get('/api/kitchen/pantry', () => HttpResponse.json([])),
   http.get('/api/almanac/plants', () => HttpResponse.json(demoPlantCards)),
+  http.get('/api/almanac/lessons', () => HttpResponse.json(demoLessons)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),

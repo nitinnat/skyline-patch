@@ -74,6 +74,7 @@ import type {
   PushOut,
   RecipeBook,
   Restoration,
+  SeasonLessons,
   SeedPacket,
   Sighting,
   SowIn,
@@ -224,6 +225,7 @@ export const api = {
   getHive: () => json<Hive>('/farm/hive'),
   collectHoney: () => json<HoneyCollected>('/farm/hive/collect', { method: 'POST' }),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
+  getLessons: () => json<SeasonLessons>('/almanac/lessons'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
   getPostcards: () => json<Postcard[]>('/postcards'),

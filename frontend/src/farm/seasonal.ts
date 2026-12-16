@@ -3,6 +3,12 @@ import { SEASONS, type Season } from '../world/season'
 
 export const SEASON_NAMES: Record<Season, string> = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' }
 
+// The winter in the north and the summer in the south start in December and run into the next year.
+export const seasonTitle = ({ season, start }: { season: Season; start: string }) => {
+  const year = Number(start.slice(0, 4))
+  return `${SEASON_NAMES[season]} ${start.endsWith('-12-01') ? `${year} to ${year + 1}` : year}`
+}
+
 export const SEASON_TINTS: Record<Season, string> = {
   spring: 'bg-[#fbeef1] ring-[#e7b3c2]/70',
   summer: 'bg-sun-soft ring-sun/35',
