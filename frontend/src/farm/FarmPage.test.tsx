@@ -12,7 +12,6 @@ import { modelFiles } from '../world/modelFiles'
 import { type Season, SEASONS, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
-import { readyToClaim } from './Projects'
 import { CONFIRM_MS } from './ShopPanel'
 import type { Interaction } from './grid'
 
@@ -1049,7 +1048,6 @@ test('a placement hides the location card and the dock, so the place banner stan
 })
 
 test('the album holds the level, field guide, postcards and collection behind one button', async () => {
-  server.use(http.get('/api/projects', () => HttpResponse.json(demoProjects.filter((project) => !readyToClaim(project)))))
   const { user } = await renderFarm()
 
   await user.click(screen.getByRole('button', { name: 'Album: level 2, 106 experience to level 3' }))
@@ -1062,6 +1060,7 @@ test('the album holds the level, field guide, postcards and collection behind on
 })
 
 test('a project ready to claim marks the album button, which then opens on Projects', async () => {
+  server.use(http.get('/api/projects', () => HttpResponse.json(demoProjects)))
   const { user } = await renderFarm()
 
   await user.click(await screen.findByRole('button', { name: /^Album: .*, a project is ready to claim$/ }))

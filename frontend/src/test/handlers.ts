@@ -1221,7 +1221,9 @@ export const handlers = [
   http.post('/api/season/seen', noContent),
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
-  http.get('/api/projects', () => HttpResponse.json(demoProjects)),
+  // Nothing waits to be claimed by default, so the album opens on the level; a test that wants a ready project serves
+  // demoProjects whole.
+  http.get('/api/projects', () => HttpResponse.json(demoProjects.filter(({ complete, claimed }) => !complete || claimed))),
   http.post('/api/projects/:key/claim', () => HttpResponse.json(demoClaim)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),

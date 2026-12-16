@@ -63,7 +63,7 @@ test('the album opens on the tab asked for, and its tabs hold projects, the leve
   expect(sheet.getByRole('region', { name: 'New in the shop at level 3' })).toBeInTheDocument()
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Projects' }))
-  expect(await sheet.findByRole('listitem', { name: 'Herb Shelf' })).toBeInTheDocument()
+  expect(await sheet.findByRole('listitem', { name: 'Bird Table' })).toBeInTheDocument()
 })
 
 test('a dot on the album button says a project is ready to claim', () => {
