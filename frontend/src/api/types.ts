@@ -428,11 +428,12 @@ export interface LarderLine {
   count: number
   first_picked: string
   last_picked: string
-  plant: HarvestedPlant
+  plant: HarvestedPlant | null
 }
 
+// The farm's own shelf holds what its animals give, such as the eggs collected from the henhouse.
 export interface Larder {
-  shelves: { category: Category; lines: LarderLine[] }[]
+  shelves: { category: Category | 'farm'; lines: LarderLine[] }[]
 }
 
 // A method of the kitchen's recipe book: what it takes by larder key, how many of it one batch takes, and its source.
@@ -1325,5 +1326,22 @@ export interface Hive {
 }
 
 export interface HoneyCollected extends Hive {
+  taken: number
+}
+
+// The placed henhouse: the eggs in its nest boxes, the eggs collected into the larder, and today's real day length with
+// the eggs a day of it gives.
+export interface Coop {
+  eggs: number
+  holds: number
+  collected: number
+  hens: number
+  daylight: number
+  daily: number
+  steady_hours: number
+  source: string
+}
+
+export interface EggsCollected extends Coop {
   taken: number
 }

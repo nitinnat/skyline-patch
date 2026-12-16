@@ -39,3 +39,22 @@ test('an empty larder says where its produce comes from', async () => {
   expect(await screen.findByText('Picks from the garden land here')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Fruit' })).not.toBeInTheDocument()
 })
+
+test("the farm's eggs sit on their own shelf with an egg in place of a plant", async () => {
+  server.use(
+    http.get('/api/kitchen/larder', () =>
+      HttpResponse.json({
+        shelves: [
+          {
+            category: 'farm',
+            lines: [{ plant_key: 'eggs', name: 'Eggs', unit: 'eggs', count: 5, first_picked: '2026-01-15', last_picked: '2026-01-15', plant: null }],
+          },
+        ],
+      }),
+    ),
+  )
+  sheet()
+
+  const farm = within(await screen.findByRole('region', { name: 'From the farm' }))
+  expect(farm.getByRole('listitem')).toHaveTextContent('EggsSince Jan 15, 20265eggs')
+})

@@ -318,6 +318,13 @@ export const FruitIcon = (p: IconProps) => (
   </Line>
 )
 
+export const EggIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 3.5c-3.6 0-6.5 5.4-6.5 9.6 0 4.1 2.9 7.4 6.5 7.4s6.5-3.3 6.5-7.4c0-4.2-2.9-9.6-6.5-9.6z" />
+    <path d="M9 9.5c.6-1.4 1.5-2.6 2.4-3.1" />
+  </Line>
+)
+
 function Game({ size = 24, children, ...props }: IconProps & { children: (id: string) => ReactNode }) {
   const id = useId().replace(/:/g, '')
   return (

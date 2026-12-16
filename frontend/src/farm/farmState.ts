@@ -19,6 +19,7 @@ export type Overlay =
   | { kind: 'greenhouse'; tray?: number }
   | { kind: 'larder' }
   | { kind: 'hive' }
+  | { kind: 'henhouse' }
 
 export interface FarmState {
   mode: Mode

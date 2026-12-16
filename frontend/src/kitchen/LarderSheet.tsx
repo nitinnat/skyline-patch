@@ -1,19 +1,20 @@
 import { useLarder } from '../api/queries'
 import type { Category, LarderLine } from '../api/types'
-import { FruitIcon } from '../components/icons'
+import { EggIcon, FruitIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { ErrorText } from '../components/ui'
 import { onDay } from '../garden/Journal'
 import { RecipeBook } from './RecipeBook'
 
-export const SHELF_NAMES: Record<Category, string> = {
+export const SHELF_NAMES: Record<Category | 'farm', string> = {
   fruiting: 'Fruit',
   leafy_herb: 'Leaves, herbs and roots',
   generic: 'Roots and more',
   shrub: 'From the shrubs',
   flowering: 'Flowers',
   succulent: 'Succulents',
+  farm: 'From the farm',
 }
 
 const since = (on: string) => onDay(on, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -21,7 +22,13 @@ const since = (on: string) => onDay(on, { month: 'short', day: 'numeric', year: 
 function Line({ line }: { line: LarderLine }) {
   return (
     <li className="flex min-h-[4.5rem] items-center gap-3 rounded-card bg-cream p-2 pr-3.5 shadow-chip ring-1 ring-line">
-      <PlantThumb plants={[line.plant]} className="size-14" />
+      {line.plant ? (
+        <PlantThumb plants={[line.plant]} className="size-14" />
+      ) : (
+        <span className="grid size-14 shrink-0 place-items-center rounded-card bg-[#f6ecd8] text-wood ring-1 ring-line">
+          <EggIcon size={28} />
+        </span>
+      )}
       <span className="grid min-w-0 flex-1 gap-0.5 leading-tight">
         <span className="line-clamp-2 font-bold">{line.name}</span>
         <span className="text-xs font-bold text-ink-soft">Since {since(line.first_picked)}</span>

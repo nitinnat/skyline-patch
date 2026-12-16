@@ -13,6 +13,7 @@ export type Interaction =
   | { kind: 'larder' }
   | { kind: 'bench'; key: string }
   | { kind: 'hive' }
+  | { kind: 'henhouse' }
   | { kind: 'almanac' }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
 
@@ -184,12 +185,14 @@ export const houses = ({ layout }: FarmOut) => [
   ...(layout.greenhouse ? [{ ...layout.greenhouse, kind: 'greenhouse' as const }] : []),
 ]
 
-// The building, hive or land a tap lands on, by the building's whole footprint or door, the placed hive, or any tile of
-// the land: the panel it opens straight away.
+// The building, hive, henhouse or land a tap lands on, by the building's whole footprint or door, any tile of the placed
+// hive or henhouse, or any tile of the land: the panel it opens straight away.
 export function panelAt(farm: FarmOut, tap: Point): Interaction | null {
   const house = houses(farm).find(({ door, ...body }) => within(body, tap) || same(tap, pointOf(door)))
   if (house) return { kind: house.kind }
-  if (placed(farm).some(({ item, tiles }) => item.key === 'beehive' && tiles.some((tile) => same(tile, tap)))) return { kind: 'hive' }
+  const piece = placed(farm).find(({ tiles }) => tiles.some((tile) => same(tile, tap)))?.item.key
+  if (piece === 'beehive') return { kind: 'hive' }
+  if (piece === 'henhouse') return { kind: 'henhouse' }
   const land = forSale(farm, tap, true)
   return land ? { kind: 'land', key: land.key } : null
 }
