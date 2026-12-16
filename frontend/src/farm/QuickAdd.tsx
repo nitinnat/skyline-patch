@@ -113,7 +113,7 @@ export function QuickAdd({
       aria-label="Plant here"
       style={anchorAt(at, { width: window.innerWidth, height: window.innerHeight })}
       className={
-        'glass fixed z-50 grid max-h-[min(30rem,70dvh)] gap-2.5 overflow-y-auto rounded-[1.25rem] p-3 ' +
+        'glass fixed z-50 grid max-h-[min(30rem,70dvh)] grid-cols-1 gap-2.5 overflow-y-auto overscroll-contain rounded-[1.25rem] p-3 ' +
         'transition-[opacity,transform] duration-180 ease-(--ease-out) starting:scale-96 starting:opacity-0 ' +
         'motion-reduce:starting:scale-100'
       }
@@ -132,7 +132,7 @@ export function QuickAdd({
           onKeyDown={(event) => {
             if (event.key === 'Enter' && choices[0]) plant.mutate(choices[0])
           }}
-          className="min-h-11 w-full rounded-full bg-cream pr-3 pl-9 text-base font-semibold ring-1 ring-line outline-none placeholder:font-normal placeholder:text-ink-soft/60 focus:ring-2 focus:ring-leaf/60"
+          className="min-h-11 w-full min-w-0 rounded-full bg-cream pr-3 pl-9 text-base font-semibold ring-1 ring-line outline-none placeholder:font-normal placeholder:text-ink-soft/60 focus:ring-2 focus:ring-leaf/60"
         />
       </label>
       <div className="flex gap-2">
