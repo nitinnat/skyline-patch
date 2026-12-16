@@ -14,7 +14,7 @@ afterEach(() => {
 
 const owning = (...keys: string[]): FarmOut => ({
   ...demoFarm,
-  decorations: keys.map((item_key, i) => ({ id: i + 1, item_key, x: null, y: null, turns: 0 })),
+  decorations: keys.map((item_key, i) => ({ id: i + 1, item_key, x: null, y: null, turns: 0, lit: true })),
 })
 
 const row = (name: string) => within(screen.getByRole('listitem', { name }))
