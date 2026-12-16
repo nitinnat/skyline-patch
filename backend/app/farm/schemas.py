@@ -2,10 +2,11 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, field_validator
 
 from app.beds.schemas import BedOut
 from app.farm.broods import Phase
+from app.farm.visitors import VISITORS
 from app.catalogue import get as catalogue_entry
 from app.garden.schemas import Out, PlantCreate, PlantLook, Progress
 from app.greenhouse.schemas import GreenhouseOut
@@ -294,3 +295,35 @@ class BroodOut(Out):
 class LayIn(BaseModel):
     kind: str = Field(max_length=40)
     plant_id: RowId
+
+
+class CountIn(BaseModel):
+    tally: dict[str, int] = Field(max_length=len(VISITORS))
+
+    @field_validator("tally")
+    @classmethod
+    def visitors_only(cls, tally: dict[str, int]) -> dict[str, int]:
+        if any(kind not in VISITORS or not 1 <= met <= 999 for kind, met in tally.items()):
+            raise ValueError("Each tally is a known visitor met 1 to 999 times.")
+        return tally
+
+
+class CountOut(Out):
+    id: int
+    counted_on: date
+    seconds: int
+    tally: dict[str, int]
+
+
+class SeasonCount(BaseModel):
+    year: int
+    counts: int
+    days: int
+    visitors: int
+    kinds: dict[str, int]
+
+
+class CountsOut(BaseModel):
+    season: str
+    now: SeasonCount
+    before: SeasonCount

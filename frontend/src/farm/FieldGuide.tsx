@@ -6,6 +6,7 @@ import { firstRaised } from '../world/broods'
 import { DIETS, genusOf } from '../world/hosts'
 import { type Body, drewIt, hint, type Visitor, VISITORS } from '../world/visitors'
 import { yardAt } from './edit'
+import { QuietCountCard } from './QuietCount'
 import { SeenForRealForm, SeenForRealMark } from './SeenForReal'
 import { useVisitorsAbout } from './VisitorHint'
 
@@ -211,6 +212,7 @@ export function FieldGuidePage({
             )}
           </div>
         )}
+        <QuietCountCard onReal={() => setLogging(true)} />
       </div>
       {SHELVES.map(({ label, bodies, noun }) => {
         const shelf = VISITORS.filter(({ body }) => bodies.includes(body))

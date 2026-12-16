@@ -1113,6 +1113,29 @@ export interface Sighting {
   real_photo_url: string | null
 }
 
+export type Tally = Record<string, number>
+
+export interface VisitorCount {
+  id: number
+  counted_on: string
+  seconds: number
+  tally: Tally
+}
+
+export interface SeasonCount {
+  year: number
+  counts: number
+  days: number
+  visitors: number
+  kinds: Tally
+}
+
+export interface CountsBySeason {
+  season: Season
+  now: SeasonCount
+  before: SeasonCount
+}
+
 export type BroodPhase = 'egg' | 'caterpillar' | 'chrysalis' | 'emerged'
 
 // Eggs a butterfly laid on one of his plants on the farm, and what they have become: the farm's own, never real care.

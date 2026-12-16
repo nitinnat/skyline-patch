@@ -18,6 +18,7 @@ import type {
   CataloguePlant,
   ClaimOut,
   CompleteIn,
+  CountsBySeason,
   Crop,
   FarmBed,
   Decoration,
@@ -81,11 +82,13 @@ import type {
   SowingCalendar,
   Symptom,
   SymptomOut,
+  Tally,
   TodayOut,
   Town,
   TrialPlantingIn,
   UndoOut,
   UpgradeHomeOut,
+  VisitorCount,
   WaterIn,
   YearBook,
   Outlook,
@@ -287,6 +290,9 @@ export const api = {
     if (photo) body.append('file', photo)
     return json<Sighting>(`/farm/sightings/${kind}/real`, { method: 'POST', body })
   },
+  getCounts: () => json<CountsBySeason>('/farm/counts'),
+  startCount: () => json<VisitorCount>('/farm/counts', { method: 'POST' }),
+  keepCount: (id: number, tally: Tally) => send<VisitorCount>('PUT', `/farm/counts/${id}`, { tally }),
   getBroods: () => json<Brood[]>('/farm/broods'),
   layBrood: (kind: string, plantId: number) => send<Brood[]>('POST', '/farm/broods', { kind, plant_id: plantId }),
   getAccess: async () => {

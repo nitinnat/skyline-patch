@@ -1117,6 +1117,11 @@ export class FarmScene3D implements Surface {
     return Math.hypot(x - clientX, y - clientY) < TAP_REACH && this.rubCat()
   }
 
+  // A count beginning counts every visitor beside him now.
+  recount() {
+    this.life?.recount()
+  }
+
   setSightings(keys: string[]) {
     this.known = keys
     this.life?.know(keys)
@@ -2139,6 +2144,7 @@ export class FarmScene3D implements Surface {
       sound: (name) => sfx.play(name),
       meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),
       about: (keys) => bridge.emit('visitors-about', keys),
+      near: ({ key }) => bridge.emit('visitor-near', key),
       laid: ({ key }, { plant, plantId }) => bridge.emit('visitor-laid', { key, plant, plantId }),
       sight: sightOf(this.stage.camera),
     })
@@ -2404,6 +2410,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     bridge.on('set-sightings', (keys) => scene.setSightings(keys)),
     bridge.on('set-meadows', (meadows) => scene.setMeadows(meadows)),
     bridge.on('set-broods', (broods) => scene.setBroods(broods)),
+    bridge.on('count-began', () => scene.recount()),
     bridge.on('show-visitor', (slot) => scene.showVisitor(slot)),
     bridge.on('hold-home', () => scene.holdHome()),
     bridge.on('show-upgrade', (level) => scene.showUpgrade(level)),

@@ -210,3 +210,13 @@ test('a sighting the server refuses keeps the form open with its reason, and can
   expect(page.queryByRole('status')).not.toBeInTheDocument()
   expect(posts).toBe(1)
 })
+
+test('the quiet count sits in the guide, and counting in the real garden opens Seen for real', async () => {
+  const user = userEvent.setup()
+  const page = guide()
+
+  const count = within(page.getByRole('region', { name: 'A quiet count' }))
+  await user.click(count.getByRole('button', { name: 'Count in the real garden too' }))
+
+  expect(page.getByRole('form', { name: 'Seen for real' })).toBeInTheDocument()
+})
