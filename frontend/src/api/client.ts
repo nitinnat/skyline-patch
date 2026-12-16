@@ -33,6 +33,7 @@ import type {
   Landscaped,
   LandscapeTile,
   Larder,
+  Memory,
   OnlinePlant,
   PantryJar,
   Opened,
@@ -197,6 +198,7 @@ export const api = {
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
   getAlmanac: () => json<Almanac>('/almanac'),
   getFirsts: () => json<Firsts>('/firsts'),
+  getOnThisDay: () => json<{ memories: Memory[] }>('/on-this-day'),
   getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
