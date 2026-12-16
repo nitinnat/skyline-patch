@@ -1,7 +1,7 @@
 """the logged cutting, division or saved seed a plant grew from
 
 Revision ID: 0038
-Revises: 0033
+Revises: 0034
 Create Date: 2026-12-16 12:00:00
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = '0038'
-down_revision: str | Sequence[str] | None = '0033'
+down_revision: str | Sequence[str] | None = '0034'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
