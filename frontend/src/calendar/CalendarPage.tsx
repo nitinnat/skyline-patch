@@ -11,6 +11,7 @@ const heading =
   'flex items-center gap-3 font-display text-lg font-semibold text-wood after:h-px after:flex-1 after:bg-line'
 const tile = 'grid size-11 shrink-0 place-items-center rounded-[0.8rem]'
 const NIGHT = 'bg-linear-to-b from-[#1d2550] to-[#3b4a7e] text-cream'
+const COLD = 'bg-linear-to-b from-[#5b88b8] to-[#93bde0]'
 
 function ComingIcon({ kind, south }: { kind: ComingKind; south: boolean }) {
   switch (kind) {
@@ -42,16 +43,16 @@ function ComingIcon({ kind, south }: { kind: ComingKind; south: boolean }) {
       )
     case 'frost':
       return (
-        <span className={`${tile} bg-water-soft text-water`}>
-          <SnowIcon size={22} />
+        <span className={`${tile} ${COLD}`}>
+          <SnowIcon size={28} />
         </span>
       )
   }
 }
 
 const FIRST_ICONS: Record<FirstKind, [string, ReactNode]> = {
-  frost: ['bg-water-soft text-water', <SnowIcon size={20} />],
-  snow: ['bg-water-soft text-water', <SnowIcon size={20} />],
+  frost: [COLD, <SnowIcon size={26} />],
+  snow: [COLD, <SnowIcon size={26} />],
   flower: ['bg-leaf/12 text-leaf-deep', <StageIcon stage="blooming" size={20} />],
   harvest: ['bg-coin-soft text-wood', <FruitIcon size={20} />],
   visitor: ['bg-sun-soft text-wood', <WingIcon size={20} />],
@@ -100,7 +101,7 @@ export function CalendarPage({
       {query.isError && <ErrorText error={query.error} />}
       <section aria-label="Coming up" className="grid gap-3">
         <h3 className={heading}>Coming up</h3>
-        <ol className="grid gap-2 lg:grid-cols-2">
+        <ol className="grid gap-2">
           {events.map((event) => (
             <ComingRow key={event.kind} event={event} south={latitude < 0} />
           ))}
