@@ -5,6 +5,7 @@ import { SnowIcon, SunIcon } from '../components/icons'
 import { ErrorText, Pill } from '../components/ui'
 import { onDay } from '../garden/Journal'
 import { count } from '../labels'
+import { PlantReports } from './PlantReports'
 import { SEASON_NAMES, SEASON_TINTS } from './seasonal'
 
 const ENOUGH_DAYS = 30
@@ -216,6 +217,7 @@ export function AlmanacPage() {
           </section>
         </>
       )}
+      <PlantReports />
     </>
   )
 }

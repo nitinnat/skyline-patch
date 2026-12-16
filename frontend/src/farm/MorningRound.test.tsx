@@ -106,6 +106,24 @@ test('Start my round closes Today and walks him to the nearest pot with a quest,
   expect(answers.mock.calls).toEqual([[3], [5]])
 })
 
+// On a laptop a stop's quests sit side by side, so the card leaves the farm room above it to frame the plant in.
+test('a stop with two quests lays them side by side on a wide screen, and a stop with one keeps the narrow card', async () => {
+  serveGarden()
+  const { user, round } = await startRound()
+  const card = screen.getByRole('region', { name: ROUND })
+
+  arrive(2)
+  const pair = round.getByRole('group', { name: 'Shelter the Tomato' }).parentElement
+  expect(pair).toContainElement(round.getByRole('group', { name: 'Look in on the Marigold' }))
+  expect(pair).toHaveClass('lg:grid-cols-2')
+  expect(card).toHaveClass('lg:max-w-4xl')
+
+  await user.click(round.getByRole('button', { name: 'Not now, next plant' }))
+  arrive(1)
+  expect(round.getByRole('group', { name: 'Water the Basil' }).parentElement).not.toHaveClass('lg:grid-cols-2')
+  expect(card).not.toHaveClass('lg:max-w-4xl')
+})
+
 test('every answer of the round pays once, then a finish counts them and the view comes back', async () => {
   const answers = serveGarden({ ...demoAction, coins_earned: 0, message: 'Thanks.' })
   const { ends } = listen()

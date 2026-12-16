@@ -199,6 +199,14 @@ const POND_SPOTS = [
   [0.3, 0.35],
   [-0.3, 0.3],
 ]
+// Where frogs sit on a pond's bank, clear of its reeds.
+const BANK_TURNS = [0.2, 1.3, 3.9, 5]
+const SIDES = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+]
 
 const boundsOf = (farm: FarmOut, low: number, high: number) =>
   new THREE.Box3(new THREE.Vector3(0, low, 0), new THREE.Vector3(farm.layout.width, high, farm.layout.height))
@@ -1680,7 +1688,7 @@ export class FarmScene3D implements Surface {
       sun: this.stage.scene.userData.sun,
       glow: this.glow.level,
     })
-    this.sky.tick(dt, this.stage.scene.userData.sun, this.weather?.sky ?? CALM, windEast(this.weather?.look ?? CLEAR), reducedMotion())
+    this.sky.tick(dt, sun, this.weather?.sky ?? CALM, windEast(this.weather?.look ?? CLEAR), reducedMotion(), this.stage.scene.userData.moon)
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
       const { state, land } = act(this.visiting, dt)
@@ -1885,9 +1893,6 @@ export class FarmScene3D implements Surface {
     this.targets = [...this.models.values(), ...this.pickable, ...this.buildings, ...this.greenhouse.targets, ...stakes]
   }
 
-  // Where the wildlife goes, kept to the yards and a few tiles around them so it lives where the gardener walks:
-  // blooming pots, flower beds and meadow flowers, open grass and paths, ground beside the trees, fence posts, just in
-  // front of every lamp, the rims of bird baths, the air over ponds, and up and over trellis arches.
   // Each pot with a model, and the middle of its top: the plant's highest leaf, or the rim of an empty pot.
   private potTops() {
     return this.plan.pots.flatMap(({ pot, x, z }) => {
@@ -1896,6 +1901,10 @@ export class FarmScene3D implements Surface {
     })
   }
 
+  // Where the wildlife goes, kept to the yards and a few tiles around them so it lives where the gardener walks:
+  // blooming pots, flower beds and meadow flowers, open grass and paths, ground beside the trees, fence posts, just in
+  // front of every lamp, the rims of bird baths, the air over ponds and their banks, the banks of the brook on his own
+  // land, and up and over trellis arches.
   private habitat(): Habitat {
     const { yards } = this.farm.layout
     const land = this.farm.land.filter(({ owned }) => owned)
@@ -1914,6 +1923,8 @@ export class FarmScene3D implements Surface {
       })
     const placed = (item: string) => this.plan.decorations.filter(({ key }) => key === item)
     const tops = this.potTops()
+    const brook = this.plan.scenery.b
+    const water = new Set(brook.map(({ x, y }) => `${x},${y}`))
     const blooms = [
       ...tops.filter(({ pot }) => pot.plants.some(({ stage }) => stage === 'blooming')).map(({ at }) => at),
       ...placed('flower_bed').map(({ x, z }) => ({ x, y: 0.5, z })),
@@ -1930,6 +1941,14 @@ export class FarmScene3D implements Surface {
         RIM_TURNS.map((a) => ({ x: x + Math.cos(a) * RIM.radius, y: RIM.height, z: z + Math.sin(a) * RIM.radius })),
       ),
       ponds: placed('pond').flatMap(({ x, z }) => POND_SPOTS.map(([dx, dz]) => ({ x: x + dx, y: 0.32, z: z + dz }))),
+      banks: [
+        ...placed('pond').flatMap(({ x, z }) => BANK_TURNS.map((a) => ({ x: x + Math.cos(a) * 0.95, y: 0.03, z: z - Math.sin(a) * 0.95 }))),
+        ...brook
+          .filter((at) => land.some(({ rect }) => within(rect, at)))
+          .flatMap(({ x, y }) =>
+            SIDES.filter(([dx, dy]) => !water.has(`${x + dx},${y + dy}`)).map(([dx, dy]) => ({ x: x + 0.5 + dx * 0.45, y: 0, z: y + 0.5 + dy * 0.45 })),
+          ),
+      ],
       arches: placed('trellis_arch').flatMap((arch) => {
         const { x, z } = arch
         const turn = yawFor(this.farm, arch)

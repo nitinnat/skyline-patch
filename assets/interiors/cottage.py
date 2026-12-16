@@ -7,7 +7,8 @@ from kit import UP, Room, lit, rgb, spun
 # The cottage's fittings, in the plan of `frontend/src/interior/cottage.ts`: a living room 8 wide and a kitchen 6 wide
 # east of it, both 6 deep, their north walls at z = 0 and the floor boards' top at y = .05. The hearth (or the stove
 # before the chimney) stands at x = 3.5, the window seat under the north window at x = 6.1, the bookshelf over the
-# stairs corner and the kitchen run along the kitchen's north wall from x = 8.1 to 13.9.
+# stairs corner and the kitchen run along the kitchen's north wall from x = 9 to 13.9, west of which the larder
+# (`assets/kitchen/larder.py`) stands in the corner.
 FLOOR = .05
 HEARTH_X = 3.5
 
@@ -262,10 +263,9 @@ def basket(x, z):
 
 
 # Base cabinets under an oak block worktop along the kitchen's north wall, a fireclay sink under the window with a
-# swan-neck tap, an enamel range at the east end, metro tiles behind, open shelves of crockery and jars, and a rail of
-# copper pans over the range.
+# swan-neck tap, an enamel range at the east end, metro tiles behind and a rail of copper pans over the range.
 def kitchen():
-    x0, x1, range_x = 8.1, 13.9, 13.3
+    x0, x1, range_x = 9, 13.9, 13.3
     run = range_x - .52
     room.box((run - x0, .1, .52), ((x0 + run) / 2, FLOOR + .05, .27), lit(SAGE_DARK, .5), skip=("-y",))
     room.box((run - x0, .76, .58), ((x0 + run) / 2, .53, .3), SAGE, bevel=.012, shade=(.9, 1.04))
@@ -310,7 +310,6 @@ def kitchen():
                 continue
             room.box((b - a - .012, .13, .02), ((a + b) / 2, 1.04 + row * .15, .012), pick.choice(TILES), bevel=.008, skip=("-z",),
                      part="Gloss", spread=.03)
-    shelves(8.8)
     pans(13.1)
     worktop()
 
@@ -336,9 +335,9 @@ def sink(x):
 
 
 def worktop():
-    room.box((.36, .025, .26), (9.4, .975, .4), rgb(0xc69a69), bevel=.01, shade=(.8, 1.05))
+    room.box((.36, .025, .26), (9.75, .975, .4), rgb(0xc69a69), bevel=.01, shade=(.8, 1.05))
     room.lathe([(.07, .965, rgb(0xd8c7a0)), (.09, 1.06, rgb(0xe0d2b2)), (.085, 1.16, rgb(0xd8c7a0)), (.06, 1.17, rgb(0x9c7a4c)),
-                (.02, 1.2, rgb(0x9c7a4c))], (8.55, 0, .3), sides=12, part="Gloss")
+                (.02, 1.2, rgb(0x9c7a4c))], (9.3, 0, .3), sides=12, part="Gloss")
     room.lathe([(.06, .965, rgb(0x8fa38a)), (.065, 1.12, rgb(0x8fa38a)), (.055, 1.13, lit(rgb(0x8fa38a), 1.2))], (12.35, 0, .2),
                sides=10, part="Gloss")
     for k in range(4):
@@ -348,27 +347,6 @@ def worktop():
     for k, color in enumerate((rgb(0xd65a3a), rgb(0xe0b040), rgb(0x9fbf5a), rgb(0xd65a3a))):
         a = tau * k / 4
         room.blob((11.85 + .06 * cos(a), 1.05 + .02 * (k % 2), .42 + .05 * sin(a)), (.045, .04, .045), color, sides=6, rings=3, lumps=.05)
-
-
-def shelves(x):
-    for y in (1.75, 2.3):
-        room.box((1.2, .045, .26), (x, y, .13), OAK, bevel=.01, spread=.05)
-        for dx in (-.48, .48):
-            room.slab([(0, 0), (.22, 0), (.2, -.03), (.04, -.18), (0, -.2)], .025, (x + dx, y - .022, 0), IRON, spun(-pi / 2), bevel=.004)
-    for k in range(4):
-        room.tube([(x - .4 + k * .2, 1.89, .025), (x - .4 + k * .2, 1.89, .05)], [.1, .1], [CREAM, rgb(0x9fb3c0), rgb(0xd9a07a), CREAM][k],
-                  sides=14, part="Gloss", flat=UP)
-        room.tube([(x - .4 + k * .2, 1.89, .05), (x - .4 + k * .2, 1.89, .052)], [.07, .07], lit([CREAM, rgb(0x9fb3c0), rgb(0xd9a07a), CREAM][k], .9),
-                  sides=14, part="Gloss", flat=UP)
-    for k, (fill, tall) in enumerate(((rgb(0xc9a77a), .18), (rgb(0x8fa38a), .14), (rgb(0xe0d2b2), .2), (rgb(0xa8573a), .12))):
-        jx = x - .42 + k * .27
-        room.lathe([(.055, 2.325, rgb(0xcfd8d2)), (.06, 2.33, rgb(0xcfd8d2)), (.06, 2.33 + tall * .7, fill), (.06, 2.33 + tall, rgb(0xcfd8d2)),
-                    (.045, 2.34 + tall, rgb(0xcfd8d2))], (jx, 0, .13), sides=10, part="Gloss")
-        room.lathe([(.05, 2.34 + tall, rgb(0x8c6b3c)), (.05, 2.37 + tall, rgb(0x8c6b3c)), (.02, 2.38 + tall, lit(rgb(0x8c6b3c), 1.2))],
-                   (jx, 0, .13), sides=10)
-    for k in range(3):
-        room.lathe([(.05, 1.775 + k * .035, CREAM), (.09, 1.805 + k * .035, CREAM), (.085, 1.81 + k * .035, lit(CREAM, 1.05))], (x + .3, 0, .14),
-                   sides=12, part="Gloss")
 
 
 def pans(x):

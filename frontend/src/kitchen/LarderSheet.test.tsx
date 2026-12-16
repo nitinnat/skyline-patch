@@ -1,0 +1,40 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { expect, test, vi } from 'vitest'
+import { server } from '../test/handlers'
+import { LarderSheet } from './LarderSheet'
+
+vi.mock('../components/plantThumbs', () => ({ plantThumb: async () => null }))
+
+const sheet = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LarderSheet onClose={() => {}} />
+    </QueryClientProvider>,
+  )
+
+test('the larder shelves its produce by kind, each line counted in its own unit since its first pick', async () => {
+  sheet()
+
+  const fruit = within(await screen.findByRole('region', { name: 'Fruit' }))
+  expect(fruit.getByRole('listitem')).toHaveTextContent('TomatoSince Jun 12, 20264fruit')
+  const leaves = within(screen.getByRole('region', { name: 'Leaves, herbs and roots' }))
+  expect(leaves.getAllByRole('listitem').map((line) => line.textContent)).toEqual([
+    'BasilSince Sep 20, 20257bunches',
+    'RadishSince Apr 30, 20262roots',
+  ])
+  expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+    'Fruit',
+    'Leaves, herbs and roots',
+  ])
+  expect(screen.queryByText('Picks from the garden land here')).not.toBeInTheDocument()
+})
+
+test('an empty larder says where its produce comes from', async () => {
+  server.use(http.get('/api/kitchen/larder', () => HttpResponse.json({ shelves: [] })))
+  sheet()
+
+  expect(await screen.findByText('Picks from the garden land here')).toBeInTheDocument()
+  expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+})

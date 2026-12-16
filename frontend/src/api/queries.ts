@@ -12,7 +12,10 @@ export const keys = {
   wrapUp: ['wrap-up'],
   postcards: ['postcards'],
   harvests: ['harvests'],
+  larder: ['larder'],
+  projects: ['projects'],
   almanac: ['almanac'],
+  plantCards: ['almanac', 'plants'],
   photos: (filter: PhotoFilter) => ['photos', filter],
   history: (potId: number) => ['history', potId],
   journal: (plantId: number) => ['journal', plantId],
@@ -29,7 +32,7 @@ export const defaultOptions: DefaultOptions = {
 }
 
 export const invalidateCoinsAndQuests = (client: QueryClient) =>
-  Promise.all([keys.today, keys.outlook, keys.farm, keys.wrapUp].map((queryKey) => client.invalidateQueries({ queryKey })))
+  Promise.all([keys.today, keys.outlook, keys.farm, keys.wrapUp, keys.projects].map((queryKey) => client.invalidateQueries({ queryKey })))
 
 export const invalidateGarden = (client: QueryClient) =>
   Promise.all([client.invalidateQueries({ queryKey: keys.garden }), invalidateCoinsAndQuests(client)])
@@ -48,7 +51,10 @@ export const useToday = () => useQuery({ queryKey: keys.today, queryFn: api.getT
 export const useFarm = () => useQuery({ queryKey: keys.farm, queryFn: api.getFarm })
 export const usePostcards = () => useQuery({ queryKey: keys.postcards, queryFn: api.getPostcards })
 export const useHarvests = () => useQuery({ queryKey: keys.harvests, queryFn: api.getHarvests })
+export const useLarder = () => useQuery({ queryKey: keys.larder, queryFn: api.getLarder })
+export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: api.getProjects })
 export const useAlmanac = () => useQuery({ queryKey: keys.almanac, queryFn: api.getAlmanac })
+export const usePlantCards = () => useQuery({ queryKey: keys.plantCards, queryFn: api.getPlantCards })
 export const usePhotos = (filter: PhotoFilter) =>
   useInfiniteQuery({
     queryKey: keys.photos(filter),

@@ -13,6 +13,7 @@ from app.garden.deps import get_plant
 from app.garden.service import lock_pot, remove_plant
 from app.ids import RowId
 from app.journal.almanac import AlmanacOut, read_almanac
+from app.journal.report_cards import PlantCardsOut, read_report_cards
 from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
 from app.journal.schemas import AmountIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, last_fed, noticed, stories
@@ -59,6 +60,15 @@ async def almanac(
     now: datetime = Depends(get_now),
 ) -> AlmanacOut:
     return await read_almanac(session, garden, now)
+
+
+@router.get("/almanac/plants", response_model=PlantCardsOut)
+async def report_cards(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> PlantCardsOut:
+    return await read_report_cards(session, garden, now)
 
 
 @router.get("/harvests", response_model=HarvestsOut)

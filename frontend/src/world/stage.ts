@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createLightRig, lightFor } from './light'
+import { moonAt } from './moon'
 import { now as clockNow, onMotion, runMotion } from './motion'
 import { type LightTone, SUMMER_LIGHT } from './palette'
 import { sunPhase } from './sun'
@@ -135,9 +136,12 @@ function stageOn(house: House, place: Place, { when = () => new Date(), tone = S
   const rig = createLightRig(scene)
   const sky = { cloud: 0, flash: 0, fog: 0, gloom: 0 }
   const relight = () => {
-    const sun = sunPhase(place.latitude, place.longitude, when())
+    const now = when()
+    const sun = sunPhase(place.latitude, place.longitude, now)
+    const moon = moonAt(place.latitude, place.longitude, now)
     scene.userData.sun = sun
-    rig.apply(lightFor(sun, sky, tone))
+    scene.userData.moon = moon
+    rig.apply(lightFor(sun, sky, tone, moon))
   }
   const draw = (view: THREE.Camera = camera) => {
     const { near, far } = fog

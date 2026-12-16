@@ -387,3 +387,13 @@ export function Card({ className = '', children, ...props }: ComponentProps<'sec
     </section>
   )
 }
+
+// A label and its value in a <dl>.
+export function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-1.5">
+      <dt className="text-sm font-semibold text-ink-soft">{label}</dt>
+      <dd className="tabular text-sm font-extrabold">{value}</dd>
+    </div>
+  )
+}

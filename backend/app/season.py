@@ -20,7 +20,11 @@ def season_on(day: date, latitude: float) -> Season:
 # As the front end's `seasonKey`: December's winter (summer in the south) runs into the next year and still counts as
 # one season.
 def season_key(day: date, latitude: float) -> str:
-    return f"{day.year - 1 if day.month < 3 else day.year}-{season_on(day, latitude)}"
+    return f"{season_year(day)}-{season_on(day, latitude)}"
+
+
+def season_year(day: date) -> int:
+    return day.year - 1 if day.month < 3 else day.year
 
 
 BLEND_DAYS = 7
