@@ -101,6 +101,18 @@ class LandmarkOut(ItemOut):
     project: str
 
 
+class MadeItemOut(ItemOut):
+    bundles: int
+
+
+# The gales whose sticks still lie under the trees, the bundles gathered into the shed and not yet made into a piece,
+# and the gust that brings sticks down.
+class WoodOut(BaseModel):
+    lying: list[date]
+    bundles: int
+    gale_mph: int
+
+
 class UpgradeOut(Out):
     key: str
     name: str
@@ -204,6 +216,8 @@ class FarmOut(Progress):
     indoor_pots: list[IndoorPot]
     catalogue: list[ItemOut]
     landmarks: list[LandmarkOut]
+    made: list[MadeItemOut]
+    wood: WoodOut
     decorations: list[DecorationOut]
     beds: list[BedOut]
     home_level: int

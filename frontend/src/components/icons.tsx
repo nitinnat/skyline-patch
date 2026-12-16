@@ -847,6 +847,30 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M8 17c-1.4-.2-2-1-2-1.8 1.2 0 1.9.6 2 1.8zM12 15.5c1.4-.2 2.2-1 2.3-2-1.4 0-2.2.8-2.3 2zM16 14c-1.5-.3-2.3-1.3-2.2-2.4 1.4.1 2.2 1 2.2 2.4z" fill="#7fa65a" stroke="#3f6b35" strokeWidth=".7" />
     </>
   ),
+  willow_obelisk: (
+    <>
+      <path d="M6 21.5L11.2 4M18 21.5L12.8 4M9.5 21.5L11.6 4M14.5 21.5L12.4 4" stroke="#6e5743" strokeWidth="1.5" />
+      <path d="M6.8 17.5h10.4M7.9 13.6h8.2M8.9 10h6.2" stroke="#9a7a52" strokeWidth="1.6" />
+      <path d="M10.6 5.2h2.8" stroke="#c2a46a" strokeWidth="1.8" />
+      <circle cx="12" cy="3.2" r="1.3" fill="#8c6a44" stroke="#5c4736" strokeWidth=".8" />
+    </>
+  ),
+  bean_tepee: (
+    <>
+      <path d="M3.5 21.5L13.6 2.5M20.5 21.5L10.4 2.5M8.5 21.5l3.8-19M15.5 21.5l-3.8-19" stroke="#6e5743" strokeWidth="1.5" />
+      <path d="M10.6 6.4h2.8" stroke="#c2a46a" strokeWidth="2" />
+      <path d="M6.2 16.5h11.6M8.6 12h6.8" stroke="#c2a46a" strokeWidth=".9" />
+    </>
+  ),
+  rustic_bench: (
+    <>
+      <path d="M3 13.5h18" stroke="#7d6650" strokeWidth="3" strokeLinecap="round" />
+      <path d="M4.5 21l1.3-7M7.5 21l-1.2-7M16.5 21l1.2-7M19.5 21l-1.3-7" stroke="#5c4736" strokeWidth="1.6" />
+      <path d="M5 13V7M12 13V6.8M19 13V7" stroke="#6e5743" strokeWidth="1.4" />
+      <path d="M3 7.2c3-.6 6 .3 9-.3s6 .2 9-.2" stroke="#7d6650" strokeWidth="2" strokeLinecap="round" />
+      <path d="M4.2 7.2h1.6M11.2 6.9h1.6M18.2 7.1h1.6" stroke="#c2a46a" strokeWidth="1.8" />
+    </>
+  ),
   pavilion_1: pavilion(1),
   pavilion_2: pavilion(2),
   pavilion_3: pavilion(3),

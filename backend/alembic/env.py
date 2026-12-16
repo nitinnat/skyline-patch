@@ -17,6 +17,7 @@ from app.kitchen import models as kitchen_models  # noqa: F401
 from app.push import models as push_models  # noqa: F401
 from app.projects import models as project_models  # noqa: F401
 from app.trials import models as trial_models  # noqa: F401
+from app.wood import models as wood_models  # noqa: F401
 from app.config import settings
 from app.db import Base
 

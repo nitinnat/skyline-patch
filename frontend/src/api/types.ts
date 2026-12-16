@@ -943,6 +943,28 @@ export interface Landmark extends CatalogueItem {
   project: string
 }
 
+// A piece made in the shed from `bundles` bundles of sticks gathered after gales, placed like any and never sold.
+export interface MadeItem extends CatalogueItem {
+  bundles: number
+}
+
+// The past gale days whose sticks still lie under the trees, oldest first, the bundles in the shed not yet made into
+// a piece, and the gust in mph that brings sticks down.
+export interface Wood {
+  lying: string[]
+  bundles: number
+  gale_mph: number
+}
+
+export interface WoodGathered extends Wood {
+  gathered: number
+}
+
+export interface MadeOut {
+  decoration: Decoration
+  wood: Wood
+}
+
 export interface HomeUpgrade {
   key: string
   name: string
@@ -1239,6 +1261,8 @@ export interface FarmOut extends Progress {
   indoor_pots: IndoorPot[]
   catalogue: CatalogueItem[]
   landmarks: Landmark[]
+  made: MadeItem[]
+  wood: Wood
   decorations: Decoration[]
   beds: FarmBed[]
   home_level: number

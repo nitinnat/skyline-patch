@@ -1,4 +1,5 @@
 import type { CatalogueItem, Decoration, FarmOut, FarmPot, Land, LandscapeLayer, LandscapeTile, Tiles } from '../api/types'
+import { sticksAt } from '../wood/sticks'
 import { footprint } from './turns'
 
 export type Point = { x: number; y: number }
@@ -14,6 +15,7 @@ export type Interaction =
   | { kind: 'bench'; key: string }
   | { kind: 'hive' }
   | { kind: 'henhouse' }
+  | { kind: 'wood' }
   | { kind: 'almanac' }
   | { kind: 'seedTin' }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
@@ -63,7 +65,7 @@ const potAt = (farm: FarmOut, at: Point) => farm.pots.find(({ tiles }) => tiles.
 // Each decoration with its catalogue item or landmark, a vegetable bed's at the size it is set to.
 export const owned = (farm: FarmOut): Owned[] =>
   farm.decorations.flatMap((decoration) => {
-    const item = [...farm.catalogue, ...farm.landmarks].find(({ key }) => key === decoration.item_key)
+    const item = [...farm.catalogue, ...farm.landmarks, ...farm.made].find(({ key }) => key === decoration.item_key)
     const bed = farm.beds.find(({ decoration_id }) => decoration_id === decoration.id)
     return item ? [{ decoration, item: bed ? { ...item, w: bed.w, h: bed.h } : item }] : []
   })
@@ -186,14 +188,16 @@ export const houses = ({ layout }: FarmOut) => [
   ...(layout.greenhouse ? [{ ...layout.greenhouse, kind: 'greenhouse' as const }] : []),
 ]
 
-// The building, hive, henhouse or land a tap lands on, by the building's whole footprint or door, any tile of the placed
-// hive or henhouse, or any tile of the land: the panel it opens straight away.
+// The building, hive, henhouse, fallen sticks or land a tap lands on, by the building's whole footprint or door, any
+// tile of the placed hive or henhouse, the tree the sticks lie under, or any tile of the land: the panel it opens
+// straight away.
 export function panelAt(farm: FarmOut, tap: Point): Interaction | null {
   const house = houses(farm).find(({ door, ...body }) => within(body, tap) || same(tap, pointOf(door)))
   if (house) return { kind: house.kind }
   const piece = placed(farm).find(({ tiles }) => tiles.some((tile) => same(tile, tap)))?.item.key
   if (piece === 'beehive') return { kind: 'hive' }
   if (piece === 'henhouse') return { kind: 'henhouse' }
+  if (sticksAt(farm, tap)) return { kind: 'wood' }
   const land = forSale(farm, tap, true)
   return land ? { kind: 'land', key: land.key } : null
 }

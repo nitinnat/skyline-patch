@@ -116,8 +116,22 @@ PAVILION = tuple(
     for stage, name in enumerate(("Pavilion footings", "Pavilion frame", "Roofed pavilion", "Garden pavilion"), 1)
 )
 LANDMARKS += PAVILION
+
+
+@dataclass(frozen=True)
+class Made(Item):
+    bundles: int = 0
+
+
+# Made in the shed from the bundles of sticks gathered after a gale (app.wood). Placed like any piece, never sold.
+MADE = (
+    Made("willow_obelisk", "Woven obelisk", 0, 0, False, bundles=2),
+    Made("bean_tepee", "Bean tepee", 0, 0, False, bundles=3),
+    Made("rustic_bench", "Rustic bench", 0, 0, False, 2, 1, bundles=4),
+)
+MADE_BY_KEY = {piece.key: piece for piece in MADE}
 SHOP = {item.key: item for item in CATALOGUE}
-ITEMS = SHOP | {landmark.key: landmark for landmark in LANDMARKS}
+ITEMS = SHOP | {landmark.key: landmark for landmark in LANDMARKS} | MADE_BY_KEY
 
 
 @dataclass(frozen=True)
