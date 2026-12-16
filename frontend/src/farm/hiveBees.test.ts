@@ -22,9 +22,9 @@ test('the entrance is over the landing board, on the face the hive turns to', ()
   ])
 
   expect(entrances).toHaveLength(2)
-  expect(entrances[0]).toEqual({ x: 5, y: 0.37, z: 5.36 })
+  expect(entrances[0]).toEqual({ x: 5, y: 0.33, z: 5.42 })
   expect(entrances[1].x).toBeCloseTo(9)
-  expect(entrances[1].z).toBeCloseTo(8.64)
+  expect(entrances[1].z).toBeCloseTo(8.58)
 })
 
 const run = (foragers: ReturnType<typeof createForagers>, seconds: number, flying: boolean) => {

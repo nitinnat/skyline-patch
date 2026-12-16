@@ -39,7 +39,7 @@ export interface Forager {
 }
 
 // Where each placed hive's bees come and go: the slot over its landing board, on the face it turns to.
-const SLOT = { y: 0.37, out: 0.36 }
+const SLOT = { y: 0.33, out: 0.42 }
 export const hiveEntrances = (decorations: Pick<PlannedDecoration, 'key' | 'x' | 'z' | 'turns'>[]): Spot[] =>
   decorations
     .filter(({ key }) => key === 'beehive')
