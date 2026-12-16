@@ -1682,6 +1682,7 @@ export const handlers = [
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
   http.get('/api/restoration', () => HttpResponse.json(demoRestoration)),
   http.get('/api/firsts', () => HttpResponse.json(demoFirsts)),
+  http.get('/api/trials/records', () => HttpResponse.json([])),
   http.get('/api/year-book', () => HttpResponse.json({ years: [2026, 2025] })),
   http.get('/api/year-book/:year', ({ params }) => HttpResponse.json(demoYearBooks[Number(params.year)])),
   http.get('/api/on-this-day', () => HttpResponse.json({ memories: [] })),

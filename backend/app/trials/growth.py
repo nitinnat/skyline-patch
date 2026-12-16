@@ -13,13 +13,16 @@ from app.weather.client import DayWeather
 @dataclass(frozen=True)
 class TrialGrowth:
     """`stage` is None until the trial is up. `grown_days` is how many full growing days its weather since it went in
-    has come to out of `days`: a day below its cold limit grows nothing and a cool one a share."""
+    has come to out of `days`: a day below its cold limit grows nothing and a cool one a share. `flowers_on` and
+    `harvest_on` are the days the growth model puts its milestones on, None where it has none."""
 
     stage: Stage | None
     up_on: date
     days: int
     grown_days: int
     expected: str | None
+    flowers_on: date | None = None
+    harvest_on: date | None = None
 
 
 def trial_growth(
@@ -36,7 +39,8 @@ def trial_growth(
     found = outlook(entry.growth, Stage.seedling, up_on, today, recorded, entry.min_temp_f, south, typical)
     stage = found.stage if found else Stage.seedling
     line = found and expected_line(found, stage, entry.category is Category.fruiting, today)
-    return TrialGrowth(stage, up_on, days, round(grown), line)
+    flowers_on, harvest_on = (found.flowers_on, found.harvest_on) if found else (None, None)
+    return TrialGrowth(stage, up_on, days, round(grown), line, flowers_on, harvest_on)
 
 
 def finished_on(entry: Entry, start: Start) -> date | None:
