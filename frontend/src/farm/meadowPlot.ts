@@ -1,16 +1,18 @@
 import * as THREE from 'three'
-import type { FarmOut, Native, PlotFuture, Tiles } from '../api/types'
+import type { FarmOut, Native, PlotFuture, Shrub, Tiles } from '../api/types'
 import type { WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
 import { buildMeadow, type Detail, type MeadowKind, meadowPlan, openGround, valueNoise } from './meadow'
 import { buildTrails } from './trail'
+import { buildWoodland } from './woodland'
 
-// The farm's sown native meadows and dug pond: the plots he chose a future for, the region's natives for a meadow and
-// for a pond's edge, and the garden's day.
+// The farm's sown native meadows, dug pond and woodland edges: the plots he chose a future for, the region's natives
+// for a meadow, for a pond's edge and for a woodland edge, and the garden's day.
 export interface Meadows {
   plots: PlotFuture[]
   natives: Native[]
   pondEdge: Native[]
+  shrubs: Shrub[]
   today: string
 }
 
@@ -168,11 +170,11 @@ function soil(farm: FarmOut, rects: { rect: Tiles; phase: MeadowPhase }[]) {
   return mesh
 }
 
-export const NO_MEADOWS: Meadows = { plots: [], natives: [], pondEdge: [], today: '' }
+export const NO_MEADOWS: Meadows = { plots: [], natives: [], pondEdge: [], shrubs: [], today: '' }
 
-// The meadow on every free grass tile, with each sown plot growing its native meadow in place of the lawn and natives
-// round a dug pond.
-export function buildFarmMeadow(farm: FarmOut, { plots, natives, pondEdge, today }: Meadows, look: WorldLook, parts: Tiles[]) {
+// The meadow on every free grass tile, with each sown plot growing its native meadow in place of the lawn, natives
+// round a dug pond and native shrubs along a woodland edge.
+export function buildFarmMeadow(farm: FarmOut, { plots, natives, pondEdge, shrubs, today }: Meadows, look: WorldLook, parts: Tiles[]) {
   const sown = plots.flatMap(({ plot_key, future, sown_on }) => {
     const rect = farm.land.find(({ key, owned }) => key === plot_key && owned)?.rect
     return rect && future === 'meadow' && sown_on ? [{ key: plot_key, rect, sownOn: sown_on, phase: meadowPhase(sown_on, today) }] : []
@@ -188,13 +190,15 @@ export function buildFarmMeadow(farm: FarmOut, { plots, natives, pondEdge, today
   const meadow = buildMeadow(details, look, undefined, parts)
   const ground = soil(farm, sown)
   const trails = buildTrails(farm, look, new Set(sown.flatMap(({ key, phase }) => (phase === 'sown' ? [] : [key]))))
-  meadow.group.add(ground, trails.group)
+  const woodland = buildWoodland(farm, plots, shrubs, today, look.mix)
+  meadow.group.add(ground, trails.group, woodland.group)
   return {
     ...meadow,
     details,
     dispose: () => {
       meadow.dispose()
       trails.dispose()
+      woodland.dispose()
       ground.geometry.dispose()
       ground.material.dispose()
     },

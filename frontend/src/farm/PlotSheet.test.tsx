@@ -123,3 +123,25 @@ test('digging a pond on Brook Clearing sends it and shows its sourced pond-edge 
   )
   expect(screen.queryByRole('region', { name: 'The mix' })).not.toBeInTheDocument()
 })
+
+test('every plot offers a woodland edge, which lists the region natives with their flowering and fruiting months and sources', async () => {
+  let sent: unknown
+  server.use(
+    http.put('/api/restoration/east_meadow', async ({ request }) => {
+      sent = await request.json()
+      return HttpResponse.json({ plot_key: 'east_meadow', future: 'woodland', sown_on: null })
+    }),
+  )
+  sheet({ plot_key: 'east_meadow', future: null, sown_on: null })
+
+  await userEvent.click(await screen.findByRole('radio', { name: /Woodland edge/ }))
+
+  expect(sent).toEqual({ future: 'woodland' })
+  const edge = await screen.findByRole('region', { name: 'The woodland edge' })
+  const [dogwood, elder] = demoRestoration.shrubs
+  expect(within(edge).getByText(dogwood.name)).toBeInTheDocument()
+  expect(within(edge).getByRole('img', { name: 'Flowers February, March, April, May, June; fruit August, September, October' })).toBeInTheDocument()
+  expect(within(edge).getByText('Turns yellow in autumn')).toBeInTheDocument()
+  expect(within(edge).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([...dogwood.sources, ...elder.sources])
+  expect(within(edge).getAllByRole('link', { name: 'wildflower.org' })).toHaveLength(2)
+})

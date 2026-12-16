@@ -177,6 +177,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         plots: restoration.plots,
         natives: restoration.natives,
         pondEdge: restoration.pond_edge,
+        shrubs: restoration.shrubs,
         today: gardenDay(timezone, new Date()),
       },
     [restoration, timezone],
@@ -927,7 +928,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           year={year}
           gardenName={garden.name}
           onPostcard={(shot) => snapPostcard(shot, 'season')}
-          onAlbum={() => openAlbum('postcards')}
+          onAlbum={openAlbum}
           onDone={next}
         />
       )}
