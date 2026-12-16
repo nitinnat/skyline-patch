@@ -421,8 +421,9 @@ async def test_batches_made_in_the_kitchen_count_for_the_kitchen_projects(client
 async def test_progress_reads_butterflies_raised_fledglings_and_honey_jars(client, session, garden, plant):
     session.add_all([
         Brood(garden_id=garden.id, kind="monarch", plant_id=plant.id, laid_on=TODAY - timedelta(days=40),
-              emerged_on=TODAY - timedelta(days=5)),
-        Brood(garden_id=garden.id, kind="cabbage_white", plant_id=plant.id, laid_on=TODAY - timedelta(days=3)),
+              laid_at=at(TODAY - timedelta(days=40)), emerged_on=TODAY - timedelta(days=5)),
+        Brood(garden_id=garden.id, kind="cabbage_white", plant_id=plant.id, laid_on=TODAY - timedelta(days=3),
+              laid_at=at(TODAY - timedelta(days=3))),
         Sighting(garden_id=garden.id, kind="house_wren_fledgling", first_seen_at=DEFAULT_NOW),
         Sighting(garden_id=garden.id, kind="house_wren", first_seen_at=DEFAULT_NOW),
         Hive(garden_id=garden.id, since=TODAY, honey=0.5, jars=4),
