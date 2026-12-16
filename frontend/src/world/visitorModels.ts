@@ -10,6 +10,8 @@ const WINGS = new Map([['LeftWing', -1], ['RightWing', 1]])
 export interface VisitorModel {
   body: Object3D
   wings: Object3D[]
+  // A frog's or toad's vocal sac, which swells as it calls.
+  throat: Object3D | null
 }
 
 export interface VisitorAsset {
@@ -29,10 +31,12 @@ async function load(key: string): Promise<VisitorAsset | null> {
       create() {
         const body = scene.clone()
         const wings: Object3D[] = []
+        let throat: Object3D | null = null
         body.traverse((part) => {
           if (WINGS.has(part.name)) wings.push(part)
+          if (part.name === 'Throat') throat = part
         })
-        return { body, wings }
+        return { body, wings, throat }
       },
     }
   } catch (error) {
@@ -53,10 +57,11 @@ export function visitorAsset(key: string) {
   return found
 }
 
-export function poseVisitor(wings: Object3D[], body: Body, flap: number, spread: number) {
+export function poseVisitor({ wings, throat }: VisitorModel, body: Body, { flap, spread, throat: full }: { flap: number; spread: number; throat: number }) {
   const fold = body === 'bird' ? (1 - spread) / 0.68 : 0
   for (const wing of wings) {
     const side = WINGS.get(wing.name) ?? 1
     wing.rotation.set(0, side * fold * 1.43, side * (flap - fold * 0.4), 'YZX')
   }
+  throat?.scale.setScalar(1 + 1.3 * full)
 }

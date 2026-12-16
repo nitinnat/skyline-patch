@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
-import { type CatHome, type CatMode, type CatSky, createCat, PACE } from './cat'
-import type { Spot } from './flock'
+import { createMeetings } from './behaviour'
+import { type CatHome, type CatMode, type CatSky, createCat, PACE, RUB_REACH, SPRING } from './cat'
+import { type Creature, createFlock, type Habitat, type Heard, type Sky, type Spot } from './flock'
 import { rng } from './plants/kit'
 
 const spot = (x: number, z: number): Spot => ({ x, y: 0, z })
@@ -18,7 +19,7 @@ function run(farm: ReturnType<typeof createCat>, seconds: number, sky: CatSky, h
   }
 }
 
-test('by day it wanders between sunny spots, sits, naps and stretches before moving on', () => {
+test('by day it wanders between sunny spots, sits, naps, grooms, rolls over and stretches before moving on', () => {
   const farm = createCat(home(), rng(4))
   const modes = new Set<CatMode>()
   const visited = new Set<string>()
@@ -27,7 +28,7 @@ test('by day it wanders between sunny spots, sits, naps and stretches before mov
     if (farm.cat.mode === 'sit') visited.add(`${Math.round(farm.cat.x)},${Math.round(farm.cat.z)}`)
   })
 
-  expect([...modes].sort()).toEqual(['nap', 'sit', 'stretch', 'walk'])
+  expect([...modes].sort()).toEqual(['groom', 'nap', 'roll', 'sit', 'stretch', 'walk'])
   expect(visited.size).toBeGreaterThan(2)
   for (const at of visited) expect(home().sunny.map(({ x, z }) => `${x},${z}`)).toContain(at)
 })
@@ -101,4 +102,89 @@ test('once there is a porch it naps there by day too, between its sunny spots', 
   })
 
   expect([...naps].sort()).toEqual(['porch', 'sunny'])
+})
+
+test('out of view it only sits, naps and wanders', () => {
+  const farm = createCat(home(), rng(4))
+  const modes = new Set<CatMode>()
+  for (let t = 0; t < 900; t += 1 / 30) {
+    farm.step(1 / 30, DAY, FAR, false)
+    modes.add(farm.cat.mode)
+  }
+  expect([...modes].sort()).toEqual(['nap', 'sit', 'stretch', 'walk'])
+})
+
+test('rolled over beside the gardener it takes a belly rub, and nowhere else', () => {
+  const farm = createCat({ ...home(), sunny: [spot(2, 2)] }, rng(4))
+  const beside = spot(2 + RUB_REACH - 0.2, 2)
+  expect(farm.rub(beside)).toBe(false)
+  for (let t = 0; t < 900 && farm.cat.mode !== 'roll'; t += 1 / 30) farm.step(1 / 30, DAY, FAR)
+  expect(farm.cat.mode).toBe('roll')
+  expect(farm.rub(spot(2 + RUB_REACH + 0.2, 2))).toBe(false)
+  expect(farm.rub(beside)).toBe(true)
+  expect(farm.cat.rub).toBeGreaterThan(0)
+  run(farm, 1, DAY, beside)
+  expect(farm.cat.mode).toBe('roll')
+})
+
+const grid = (y: number, step: number) =>
+  Array.from({ length: 11 / step }, (_, i) => i * step).flatMap((x) => Array.from({ length: 11 / step }, (_, k) => ({ x, y, z: k * step })))
+const WILD: Habitat = {
+  flowers: grid(0.35, 2),
+  blooms: grid(0.35, 2),
+  ground: grid(0, 1),
+  shelter: [],
+  perches: Array.from({ length: 12 }, (_, i) => ({ x: i, y: 0.8, z: -3 })),
+  lamps: [],
+  baths: [],
+  ponds: [],
+  arches: [],
+  hosts: new Map(),
+  banks: [],
+}
+const SKY: Sky = { dark: 0, wet: 0, gust: 1, cold: false, season: 'summer' }
+
+// The cat and the flock stepped together, as the farm does, sharing their meetings.
+function together(seed: number) {
+  const meetings = createMeetings()
+  const flock = createFlock(WILD, rng(seed), meetings)
+  const farm = createCat(home(), rng(seed + 1), { creatures: flock.all, meetings })
+  const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
+  const springs: { prey: Creature; was: string; then: string; flutter: boolean; far: number }[] = []
+  let caught = false
+  for (let t = 0; t < 1200; t += 1 / 30) {
+    const meeting = farm.cat.meeting
+    const prey = farm.cat.prey
+    const stalking = meeting?.phase === 'stalk'
+    farm.step(1 / 30, DAY, FAR)
+    flock.step(1 / 30, SKY, FAR, heard)
+    if (stalking && meeting?.phase !== 'stalk' && meeting?.phase !== 'gone' && prey)
+      springs.push({ prey, was: meeting.kind, then: prey.mode, flutter: heard.flutter, far: Math.hypot(prey.x - farm.cat.x, prey.z - farm.cat.z) })
+    if (farm.cat.mode === 'pounce' && prey && prey.mode === 'ground' && Math.hypot(prey.x - farm.cat.x, prey.z - farm.cat.z) < 0.2) caught = true
+  }
+  return { springs, caught, meetings }
+}
+
+test('it stalks a bird feeding on the ground and springs at it, and the bird always flushes as it springs', () => {
+  const { springs, caught } = together(5)
+  const chases = springs.filter(({ was }) => was === 'chase')
+  expect(chases.length).toBeGreaterThan(0)
+  for (const chase of chases) {
+    expect(chase.prey.kind).toBe('bird')
+    expect(chase.then).toBe('flying')
+    expect(chase.flutter).toBe(true)
+    expect(chase.far).toBeLessThan(SPRING + 0.3)
+  }
+  expect(caught).toBe(false)
+})
+
+test('it swats at a butterfly settled near it, and the butterfly flies off as the paw comes up', () => {
+  const { springs, meetings } = together(5)
+  const swats = springs.filter(({ was }) => was === 'swat')
+  expect(swats.length).toBeGreaterThan(0)
+  for (const swat of swats) {
+    expect(swat.prey.kind).toBe('butterfly')
+    expect(swat.then).toBe('flying')
+  }
+  expect(meetings.open.every(({ kind }) => kind === 'bath')).toBe(true)
 })
