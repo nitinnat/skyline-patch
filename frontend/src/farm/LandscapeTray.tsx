@@ -7,6 +7,7 @@ import { play } from '../components/sound'
 import { arrowKeys, Button, tabStop } from '../components/ui'
 import { bridge } from './bridge'
 import { type Group, type Stroke, SWATCH, type Tool } from './landscape'
+import { surfaceSample } from './surfaces'
 
 const TABS: { group: Group; label: string; clear: string; hint: string }[] = [
   { group: 'ground', label: 'Ground', clear: 'Grass', hint: 'Tap or drag to paint.' },
@@ -17,7 +18,8 @@ const TABS: { group: Group; label: string; clear: string; hint: string }[] = [
 
 const hex = (colour: number) => `#${colour.toString(16).padStart(6, '0')}`
 
-// A swatch's chip: the material's colour with a hint of its texture, so the tray reads like a box of samples.
+// A swatch's chip: a sample of the ground as the farm paints it, or for the rest, and without a canvas, the material's
+// colour with a hint of its texture, so the tray reads like a box of samples.
 const TEXTURE: Record<string, string> = {
   gravel: 'radial-gradient(circle at 30% 30%, #fff6 0 1.5px, transparent 2px) 0 0 / 7px 7px',
   gravel_path: 'radial-gradient(circle at 30% 30%, #fff8 0 1.5px, transparent 2px) 0 0 / 6px 6px',
@@ -41,9 +43,12 @@ function Chip({ kind, clear }: { kind: string | null; clear: boolean }) {
       </span>
     )
   const plant = !TEXTURE[kind] && kind !== 'edging'
-  const style: CSSProperties = plant
-    ? { background: `radial-gradient(circle at 50% 58%, ${hex(SWATCH[kind])} 0 42%, #0000 44%), #e8f1dd` }
-    : { background: `${TEXTURE[kind] ?? 'none'}, ${hex(SWATCH[kind])}` }
+  const sample = surfaceSample(kind)
+  const style: CSSProperties = sample
+    ? { background: `url(${sample}) center / cover, ${hex(SWATCH[kind])}` }
+    : plant
+      ? { background: `radial-gradient(circle at 50% 58%, ${hex(SWATCH[kind])} 0 42%, #0000 44%), #e8f1dd` }
+      : { background: `${TEXTURE[kind] ?? 'none'}, ${hex(SWATCH[kind])}` }
   return <span className="block size-full rounded-[0.7rem] shadow-[inset_0_-2px_0_#0000001f]" style={style} />
 }
 

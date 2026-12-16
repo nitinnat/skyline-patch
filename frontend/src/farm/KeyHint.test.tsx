@@ -23,6 +23,18 @@ test('the hint names the interact key and what he faces, over it, and fades when
   expect(hint).not.toHaveAttribute('data-shown')
 })
 
+test('a hint that would cover a HUD control such as the Today pill drops below it', () => {
+  const pill = document.createElement('button')
+  pill.setAttribute('data-hint-clear', '')
+  pill.getBoundingClientRect = () => DOMRect.fromRect({ x: 250, y: 180, width: 150, height: 50 })
+  document.body.append(pill)
+  render(<KeyHint />)
+  reach('Go inside')
+
+  expect(screen.getByText('Go inside').closest('div')?.style.transform).toBe('translate3d(300px, 242px, 0px) translate(-50%, -100%)')
+  pill.remove()
+})
+
 test('a thing panned out of view takes its hint with it, and the key no longer acts on it', () => {
   const acted = vi.fn()
   const off = bridge.on('act', acted)

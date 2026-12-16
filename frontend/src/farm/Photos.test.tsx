@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
-import { demoPhotos, server } from '../test/handlers'
+import { albumPhoto, demoPhotos, server } from '../test/handlers'
 import { PhotosPage } from './Photos'
 
 vi.mock('../components/plantThumbs', () => ({ plantThumb: async () => null }))
@@ -50,8 +50,28 @@ test('the filter narrows the photos to one plant', async () => {
   expect(asked).toEqual([null, '9'])
 })
 
+test('a photo of a pot that held two plants is filed and filtered under that pot', async () => {
+  const shared = { id: 4, name: 'Tomato, Marigold' }
+  const asked: (string | null)[] = []
+  server.use(
+    http.get('/api/photos', ({ request }) => {
+      const pot = new URL(request.url).searchParams.get('pot')
+      asked.push(pot)
+      const photos = [...demoPhotos.photos, albumPhoto(13, '2026-06-08', null, shared)]
+      return HttpResponse.json({ ...demoPhotos, photos: photos.filter((photo) => !pot || String(photo.pot?.id) === pot), pots: [shared] })
+    }),
+  )
+  page()
+
+  await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Show' }), 'Tomato, Marigold')
+
+  expect(await screen.findByRole('button', { name: 'Tomato, Marigold, Jun 8, 2026' })).toHaveTextContent('Tomato, Marigold')
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  expect(asked).toEqual([null, '4'])
+})
+
 test('with no photos the page says how to add one', async () => {
-  server.use(http.get('/api/photos', () => HttpResponse.json({ photos: [], next_offset: null, plants: [], areas: [] })))
+  server.use(http.get('/api/photos', () => HttpResponse.json({ photos: [], next_offset: null, plants: [], pots: [], areas: [] })))
   page()
 
   expect(await screen.findByText('No photos yet')).toBeInTheDocument()

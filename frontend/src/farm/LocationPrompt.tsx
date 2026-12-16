@@ -14,28 +14,36 @@ export const gardenPlace = (garden: Garden) =>
   placeholderLocation(garden.latitude, garden.longitude) ? null : garden.place_name
 
 // Storage that is blocked asks on every visit.
-const session = {
-  asked() {
+const flag = (storage: () => Storage, key: string) => ({
+  get() {
     try {
-      return window.sessionStorage.getItem(KEY) !== null
+      return storage().getItem(key) !== null
     } catch {
       return false
     }
   },
-  remember() {
+  set() {
     try {
-      window.sessionStorage.setItem(KEY, '1')
+      storage().setItem(key, '1')
     } catch {
       return
     }
   },
-}
+})
+const asked = flag(() => window.sessionStorage, KEY)
+const dismissed = flag(() => window.localStorage, 'garden.location-dismissed')
 
-// The card asks once per browser session; after that the location lives in the weather sheet.
+// The card asks once per browser session until it is dismissed; after that the location lives in the weather sheet.
 export function useLocationAsk() {
-  const [asking, setAsking] = useState(() => !session.asked())
-  useEffect(session.remember, [])
-  return { asking, dismiss: () => setAsking(false) }
+  const [asking, setAsking] = useState(() => !asked.get() && !dismissed.get())
+  useEffect(asked.set, [])
+  return {
+    asking,
+    dismiss: () => {
+      dismissed.set()
+      setAsking(false)
+    },
+  }
 }
 
 export function LocationPrompt({ onSet, onDismiss }: { onSet: () => void; onDismiss: () => void }) {

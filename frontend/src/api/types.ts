@@ -172,6 +172,8 @@ export interface TodayPot {
   sheltered: boolean
   rest_reason: string | null
   next_water_on: string | null
+  // The garden day its first live plant was added; no watering is taken before it.
+  planted_on: string | null
   plants: TodayPlant[]
 }
 
@@ -422,18 +424,21 @@ export interface AlbumPhoto {
   thumb_url: string
   day: string
   plant: Named | null
+  // A photo of a pot that held several plants then, named after them.
+  pot: Named | null
   area: Named | null
 }
 
-// `plants` and `areas` are every plant and area with a photo, for narrowing the list.
+// `plants`, `pots` and `areas` are every plant, shared pot and area with a photo, for narrowing the list.
 export interface PhotosPage {
   photos: AlbumPhoto[]
   next_offset: number | null
   plants: Named[]
+  pots: Named[]
   areas: Named[]
 }
 
-export type PhotoFilter = { plant?: number; area?: number }
+export type PhotoFilter = { plant?: number; pot?: number; area?: number }
 
 export interface Journal {
   plant: {

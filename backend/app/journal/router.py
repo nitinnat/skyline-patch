@@ -63,11 +63,12 @@ async def photos(
     offset: Annotated[int, Query(ge=0, le=2**31 - 1)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 60,
     plant: RowId | None = None,
+    pot: RowId | None = None,
     area: RowId | None = None,
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
 ) -> PhotosOut:
-    return await read_photos(session, garden, offset, limit, plant, area)
+    return await read_photos(session, garden, offset, limit, plant, pot, area)
 
 
 @router.post("/plants/{plant_id}/symptoms", response_model=SymptomOut)

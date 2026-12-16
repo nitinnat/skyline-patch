@@ -1004,6 +1004,12 @@ async def test_a_watering_before_the_plant_was_added_is_refused(client, session,
     assert (await water(client, on="2026-01-14")).status_code == 200
 
 
+async def test_today_gives_each_pot_the_day_its_first_plant_was_added(client, session, plant):
+    await planted_days_ago(session, 1)
+
+    assert (await client.get("/api/today")).json()["areas"][0]["pots"][0]["planted_on"] == "2026-01-14"
+
+
 async def test_watering_them_all_on_an_earlier_day_logs_each_on_that_day(client, session, garden, tender_pots):
     await planted_days_ago(session, 10)
     waters = await open_waters(client)

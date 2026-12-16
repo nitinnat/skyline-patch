@@ -351,6 +351,7 @@ export const demoToday: TodayOut = {
       ...pot,
       rest_reason: restReasons[pot.id] ?? null,
       next_water_on: null,
+      planted_on: null,
       plants: plants.map(({ pot_id, profile, ...plant }) => {
         const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
         const expected = expectations[plant.id] ?? null
@@ -812,7 +813,7 @@ export const demoFarm: FarmOut = {
     { key: 'edging', name: 'Stone edging', layer: 'edge', price: 2 },
     { key: 'hedge', name: 'Hedge', layer: 'edge', price: 8 },
     { key: 'box_shrub', name: 'Box ball', layer: 'plant', price: 15 },
-    { key: 'flowering_shrub', name: 'Flowering shrub', layer: 'plant', price: 20 },
+    { key: 'flowering_shrub', name: 'Bigleaf hydrangea', layer: 'plant', price: 20 },
     { key: 'conifer', name: 'Slim conifer', layer: 'plant', price: 25 },
     { key: 'ornamental_tree', name: 'Ornamental tree', layer: 'plant', price: 40 },
   ],
@@ -1031,12 +1032,15 @@ export const demoPostcards: Postcard[] = [
 
 const harvested = (profile: ProfileSummary, id: number, name: string, stage: Stage) => ({ ...profile, id, name, variety: null, stage })
 
-const albumPhoto = (id: number, day: string, plant: { id: number; name: string } | null) => ({
+type Named = { id: number; name: string }
+
+export const albumPhoto = (id: number, day: string, plant: Named | null, pot: Named | null = null) => ({
   id,
   url: `/media/${String(id).repeat(32).slice(0, 32)}.jpg`,
   thumb_url: `/media/${String(id).repeat(32).slice(0, 32)}.jpg?thumb=1`,
   day,
   plant,
+  pot,
   area: { id: 1, name: 'Front yard' },
 })
 
@@ -1053,6 +1057,7 @@ export const demoPhotos: PhotosPage = {
     { id: 9, name: 'Sweet basil' },
     { id: 2, name: 'Tomato' },
   ],
+  pots: [],
   areas: [{ id: 1, name: 'Front yard' }],
 }
 

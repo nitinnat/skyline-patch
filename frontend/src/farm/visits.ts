@@ -75,13 +75,19 @@ export function nearestFirst(
 // Where he stands to tend a pot from his tile, and which way he faces. The camera looks north, so in front of the pot
 // he steps up beside its nearer edge, clear of it and level with its front, when the next tile is free (a little
 // aside when it is not), and beside it he steps a little towards the camera: the pot shows next to him, never behind
-// him. Facing is the walker's turn: 0 looks south.
-export function stance(tile: Point, pot: Pick<FarmPot, 'tile_x' | 'tile_y' | 'w' | 'h'>, free: (at: Point) => boolean) {
+// him. Straight in front he takes the `prefer` side (1 east, -1 west) when it is free, so a sheet open on one side of
+// the screen leaves him in sight. Facing is the walker's turn: 0 looks south.
+export function stance(
+  tile: Point,
+  pot: Pick<FarmPot, 'tile_x' | 'tile_y' | 'w' | 'h'>,
+  free: (at: Point) => boolean,
+  prefer: 1 | -1 = 1,
+) {
   const centre = { x: pot.tile_x + pot.w / 2, z: pot.tile_y + pot.h / 2 }
   const at = { x: tile.x + 0.5, z: tile.y + 0.5 }
   if (tile.y >= pot.tile_y + pot.h) {
     const open = (side: number) => free({ x: tile.x + side, y: tile.y })
-    const side = Math.sign(at.x - centre.x) || (open(1) ? 1 : -1)
+    const side = Math.sign(at.x - centre.x) || (open(prefer) ? prefer : -prefer)
     const edge = side > 0 ? pot.tile_x + pot.w : pot.tile_x
     if (open(side)) {
       at.x = edge + side * 0.45

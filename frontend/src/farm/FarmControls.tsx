@@ -1,4 +1,4 @@
-import { type Ref, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type Ref, useEffect, useRef, useState } from 'react'
 import { SoundControl } from '../audio/SoundControl'
 import type { Garden, Progress, TodayOut, WeatherNow } from '../api/types'
 import { CoinCounter } from '../components/CoinCounter'
@@ -133,7 +133,7 @@ const swap = '[grid-area:1/1] transition-[opacity,scale,filter] duration-200 eas
 
 // One button frames the gardener; a second tap, or a long press, pulls back to the whole farm. Any touch on the world
 // frees the view again, so the next tap finds him. Zoom is pinch and the wheel; +/- show only where a pointer hovers.
-export function MapControls({ className = '' }: { className?: string }) {
+export function MapControls({ className = '', style }: { className?: string; style?: CSSProperties }) {
   const [limit, setLimit] = useState({ nearest: false, farthest: false })
   const [found, setFound] = useState(false)
   const self = useRef<HTMLDivElement>(null)
@@ -158,7 +158,7 @@ export function MapControls({ className = '' }: { className?: string }) {
     setFound(false)
   }
   return (
-    <div ref={self} className={`pointer-events-auto grid justify-items-end gap-2 ${className}`}>
+    <div ref={self} style={style} className={`pointer-events-auto grid justify-items-end gap-2 ${className}`}>
       <div className={`${hoverOnly} glass overflow-hidden rounded-full`}>
         <IconButton label="Zoom in" look="ghost" className="rounded-none" disabled={limit.nearest} onClick={zoom(1 / ZOOM)}>
           <PlusIcon size={22} />

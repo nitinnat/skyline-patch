@@ -91,6 +91,8 @@ class PotToday(Out):
     sheltered: bool
     rest_reason: str | None = None
     next_water_on: date | None = None
+    # The garden day of its first live plant: a watering logged before it is refused.
+    planted_on: date | None = None
     plants: list[PlantToday]
 
 

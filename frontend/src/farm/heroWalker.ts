@@ -23,7 +23,7 @@ export const legStep = (route: Point[]) =>
   route.length * STEP_S.stroll > ROUND_LEG_S
     ? Math.max(STEP_S.brisk, Math.min(STEP_S.hurry, ROUND_LEG_S / route.length))
     : STEP_S.stroll
-const HERO_SCALE = 1.45
+export const HERO_SCALE = 1.45
 export const FACING: Record<Direction, number> = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 }
 
 // He casts his shadow from each part's outline, riding the part through every pose: within the view's error of the
@@ -207,7 +207,7 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
     if (pose !== this.pose) this.hero?.play(pose)
     this.pose = pose
     this.body.rotation.y += shortestTurn(this.body.rotation.y, this.facing) * Math.min(1, dt * 14)
-    this.hero?.update(this.walking ? (dt * STEP_S.stroll) / this.stepS : dt)
+    this.hero?.update(dt, 1 / this.stepS)
   }
 
   private onward() {

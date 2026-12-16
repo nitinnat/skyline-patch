@@ -225,6 +225,23 @@ test('a visit under an open pot sheet keeps the view on the pot and never chases
   expect(at(cam)).toEqual(shown)
 })
 
+test('a zoom under an open sheet still keeps a later visit from chasing the hero away from it', () => {
+  const { cam } = camera({ left: 0, top: 0, width: 1280, height: 800 })
+  cam.setInset({ left: 0, right: 420, top: 0, bottom: 0 }, false)
+  cam.noteSheet(YARD)
+  run(cam, 3)
+  cam.zoomAt(430, 400, 0.6, false)
+  run(cam, 1)
+  const zoomed = at(cam)
+
+  cam.visit(YARD, 0, { x: 2, z: 36 }, false)
+  cam.follow()
+  run(cam, 3, { frozen: false, hero: { x: 2, z: 36 } })
+
+  expect(cam.mode.kind).not.toBe('follow')
+  expect(at(cam)).toEqual(zoomed)
+})
+
 test('with reduced motion a visit under an open sheet leaves the view on the sheet\'s piece', () => {
   const { cam } = camera()
   cam.noteSheet(YARD)
@@ -1187,6 +1204,30 @@ test('a round started from the phone\'s Today sheet follows him to a pot on the 
   cam.setInset(PHONE_HUD, false)
   run(cam, 4, { frozen: false, hero: to })
   near(at(cam), home)
+})
+
+test('a round held back by the phone\'s Today sheet follows on when the sheet closes, though the player zoomed under it', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([widened(WEST)], true)
+  cam.noteSheet(spanning([EAST, WEST]))
+  cam.setInset(TODAY_SHEET, false)
+  run(cam, 3)
+  cam.zoomAt(195, 200, 0.8, false)
+  const from = { x: 24.5, z: 12.5 }
+  const to = { x: 9.5, z: 11.5 }
+  const pothos = { x: 8, y: 9, w: 1, h: 1 }
+
+  cam.visit(pothos, HERO_TALL, from, false)
+  run(cam, 1, { frozen: false, hero: from })
+  expect(cam.mode.kind).not.toBe('follow')
+  cam.noteSheet(null)
+  cam.setInset(ROUND_CARD, false)
+  walking(cam, 6, from, to)
+  run(cam, 2, { frozen: false, hero: to })
+
+  expect(cam.mode.kind).toBe('follow')
+  for (const corner of cornersOf(pothos)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
 })
 
 test('a pot sheet opened and closed after the player pans away mid-round leaves the view where the player put it', () => {

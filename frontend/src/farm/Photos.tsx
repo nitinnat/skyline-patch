@@ -23,6 +23,8 @@ function byMonth(photos: AlbumPhoto[]) {
   return months
 }
 
+const subject = (photo: AlbumPhoto) => photo.plant?.name ?? photo.pot?.name ?? photo.area?.name ?? ''
+
 // Every photo of the garden by month, newest first, the cleared plants' among them. A photo of a plant that still
 // grows leads on to its journal.
 export function PhotosPage() {
@@ -42,6 +44,7 @@ export function PhotosPage() {
   const choices = first && {
     '': EVERYTHING,
     ...Object.fromEntries(first.plants.map((plant) => [`plant:${plant.id}`, plant.name])),
+    ...Object.fromEntries(first.pots.map((pot) => [`pot:${pot.id}`, pot.name])),
     ...Object.fromEntries(first.areas.map((area) => [`area:${area.id}`, `All in ${area.name}`])),
   }
   return (
@@ -70,12 +73,12 @@ export function PhotosPage() {
                 <Print
                   id={photo.id}
                   src={photo.thumb_url}
-                  label={`${photo.plant?.name ?? 'Photo'}, ${dayWords(photo.day)}`}
+                  label={`${photo.plant?.name ?? photo.pot?.name ?? 'Photo'}, ${dayWords(photo.day)}`}
                   className="w-full"
                   onOpen={() => setViewing(index)}
                 >
                   <span className="block truncate font-sans text-xs font-bold text-ink not-italic">
-                    {photo.plant?.name ?? photo.area?.name}
+                    {subject(photo)}
                   </span>
                   {onDay(photo.day, { month: 'short', day: 'numeric' })}
                 </Print>
@@ -94,7 +97,7 @@ export function PhotosPage() {
           title="Photos of the garden"
           photos={photos}
           start={viewing}
-          detail={(photo) => photo.plant?.name ?? photo.area?.name ?? ''}
+          detail={subject}
           action={({ plant }) =>
             plant &&
             growing.has(plant.id) && (
