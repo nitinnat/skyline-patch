@@ -534,6 +534,7 @@ export interface Memory {
 // The garden's firsts, from its own records. Frost and snow are the cold season's, which turns at midsummer;
 // `last_first_frost` is the season before's, given only where every day up to it was measured. The flower and harvest
 // are the calendar year's, and `bloom` the soonest flowering the growth outlooks expect, named as closely as they allow.
+// `due` are the recent firsts the farm has yet to mark.
 export interface Firsts {
   year: number
   first_frost: string | null
@@ -542,6 +543,15 @@ export interface Firsts {
   first_flower: PlantDay | null
   first_harvest: PlantDay | null
   bloom: (PlantDay & { around: string }) | null
+  due: DueFirst[]
+}
+
+// A first from the last week whose farm moment has not played yet. Frost and snow carry the cold season's year.
+export interface DueFirst {
+  kind: 'frost' | 'snow' | 'flower' | 'harvest'
+  year: number
+  on: string
+  name: string | null
 }
 
 // A batch made in the kitchen from the larder (epic #565), in the order it was made: what it is called, the method it
@@ -1129,8 +1139,18 @@ export interface Greenhouse extends HomeUpgrade {
   trays: Tray[]
 }
 
+// Seed he saved, labelled with the day and the plant; viability is how many years such seed typically keeps.
+export interface SeedPacket {
+  log_id: number
+  saved_on: string
+  parent: PropagationLog['plant']
+  viability: { low: number; high: number; sources: string[] } | null
+  sown: number
+}
+
 export interface SowIn {
-  catalogue_key: string
+  catalogue_key?: string
+  packet?: number
   variety?: string | null
   cells: number
   sown_on?: string

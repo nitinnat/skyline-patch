@@ -36,6 +36,7 @@ import { LevelUpCard } from './Level'
 import { gardenPlace, LocationPrompt, placeholderLocation, useLocationAsk } from './LocationPrompt'
 import { LocationSheet } from './LocationSheet'
 import { MilestoneMoment } from './MilestoneMoment'
+import { useYearFirsts, YearFirstMoment } from './YearFirst'
 import { milestones } from './milestones'
 import { farmReducer, startState } from './farmState'
 import { placingOf } from './placement'
@@ -222,6 +223,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     [saveCard, season.season, year],
   )
   const blocked = round.active || mode.kind !== 'idle' || overlay.kind !== 'none'
+  useYearFirsts(scene.game === 'ready' && !inside, add)
   const turning = useSeasonTurn(
     garden,
     season.season,
@@ -889,6 +891,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>
           {grewLine(current.name, current.stage)}
         </WorldLabel>
+      )}
+      {current?.kind === 'first' && (
+        <YearFirstMoment key={`${current.first.kind}-${current.first.year}`} first={current.first} onSnap={snapMoment} onDone={next} />
       )}
       {current?.kind === 'milestone' && (
         <MilestoneMoment key={current.plantId} moment={current} onSnap={snapMoment} onDone={next} />

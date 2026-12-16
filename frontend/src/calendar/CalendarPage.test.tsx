@@ -51,6 +51,7 @@ test('a garden with no records yet still has the sky, and says what its own even
         first_flower: null,
         first_harvest: null,
         bloom: null,
+        due: [],
       }),
     ),
   )
