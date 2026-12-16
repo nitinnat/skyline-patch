@@ -735,6 +735,38 @@ export interface Land {
   features: Feature[]
 }
 
+export type LandFuture = 'meadow'
+
+export interface PlotFuture {
+  plot_key: string
+  future: LandFuture | null
+  sown_on: string | null
+}
+
+export interface NativeRegion {
+  key: string
+  name: string
+  sow: number[]
+  summary: string
+  source: string
+}
+
+export interface Native {
+  symbol: string
+  name: string
+  latin: string
+  bloom: number[]
+  colours: string[]
+  source: string
+}
+
+export interface Restoration {
+  region: NativeRegion | null
+  natives: Native[]
+  sow_now: boolean
+  plots: PlotFuture[]
+}
+
 export type LandscapeLayer = 'ground' | 'plant' | 'edge_n' | 'edge_w'
 
 export interface Material {

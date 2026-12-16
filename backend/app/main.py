@@ -32,6 +32,7 @@ from app.push.router import router as push_router
 from app.push.shelter import keep_watch
 from app.quests.photos import router as photos_router
 from app.quests.router import router as quests_router
+from app.restoration.router import router as restoration_router
 from app.schema import ensure_schema
 from app.weather.router import router as weather_router
 
@@ -99,7 +100,8 @@ app.add_middleware(LimitBody)
 app.add_middleware(Admission)
 
 for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router,
-               pairing_router, journal_router, postcards_router, greenhouse_router, beds_router, push_router):
+               pairing_router, journal_router, postcards_router, greenhouse_router, beds_router, push_router,
+               restoration_router):
     app.include_router(router, prefix="/api")
 app.include_router(photos_router)
 

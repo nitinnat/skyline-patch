@@ -326,6 +326,8 @@ class LandPlot(Base):
     garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
     plot_key: Mapped[str]
     bought_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    future: Mapped[str | None]
+    sown_on: Mapped[date | None]
 
 
 class LandscapeTile(Base):

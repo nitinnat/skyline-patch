@@ -21,6 +21,7 @@ import type {
   UpgradeHomeOut,
   BuyPieceOut,
   Postcard,
+  Restoration,
   ActionOut,
   BuyOut,
   CareProfile,
@@ -1077,6 +1078,36 @@ export const demoPhotos: PhotosPage = {
 }
 
 // A year and a half of measured days: a settled 2025 frost year and a 2026 still running.
+export const demoRestoration: Restoration = {
+  region: {
+    key: 'great_plains',
+    name: 'Great Plains',
+    sow: [4, 5],
+    summary: 'Seed native prairie plants in April and early May, when a long wet spell is most likely.',
+    source: 'https://bookstore.ksre.ksu.edu/download/establishing-and-managing-native-prairie-plants-in-small-areas_MF3233',
+  },
+  natives: [
+    {
+      symbol: 'DAPU5',
+      name: 'Purple prairie clover',
+      latin: 'Dalea purpurea',
+      bloom: [6, 7, 8, 9],
+      colours: ['purple'],
+      source: 'https://www.wildflower.org/plants/result.php?id_plant=DAPU5',
+    },
+    {
+      symbol: 'RACO3',
+      name: 'Mexican hat',
+      latin: 'Ratibida columnifera',
+      bloom: [5, 6, 7, 8, 9, 10],
+      colours: ['orange', 'yellow', 'brown'],
+      source: 'https://www.wildflower.org/plants/result.php?id_plant=RACO3',
+    },
+  ],
+  sow_now: false,
+  plots: [],
+}
+
 export const demoAlmanac: Almanac = {
   measured_days: 420,
   since: '2025-02-10',
@@ -1224,6 +1255,7 @@ export const handlers = [
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
+  http.get('/api/restoration', () => HttpResponse.json(demoRestoration)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
