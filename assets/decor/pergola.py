@@ -6,7 +6,8 @@ from kit import IRON, Piece, lit, mix, rgb, species
 
 # A cedar pergola on four posts set on stone pads, each post braced to the beams that run along x, rafters with
 # curved ends laid across them and slim battens on top. Two climbing roses twine up opposite posts and ramble over
-# the top, trailing strands down between the rafters; their leaves and flowers are the `Sway` that moves in the wind.
+# the top, trailing strands down between the rafters. Their leaves stay still: `Sway` bends about its layer's foot on
+# the ground, which would throw leaves this high off the frame.
 WOOD = rgb(0xa2734a)
 LIGHT = rgb(0xb08356)
 STONE = rgb(0xa39a88)
@@ -48,7 +49,7 @@ for x in (-.9, .9):
 
 def leaf(at, spread=.5):
     a = pick.uniform(0, tau)
-    pergola.leaf(at, Vector((cos(a) * spread, pick.uniform(-.2, .6), sin(a) * spread)), pick.uniform(.085, .12), *LEAF, part="Sway",
+    pergola.leaf(at, Vector((cos(a) * spread, pick.uniform(-.2, .6), sin(a) * spread)), pick.uniform(.085, .12), *LEAF,
                  outline=species.CHERRY, spokes=3, rings=1, width=.9, droop=.25)
 
 
@@ -56,8 +57,8 @@ def rose(at):
     petal = ROSES[pick.random() < .35]
     facing = Vector((pick.uniform(-.4, .4), 1, pick.uniform(-.4, .4)))
     size = pick.uniform(.03, .042)
-    pergola.blob(at, (size, size * .75, size), lit(petal[0], .95), sides=6, rings=2, lumps=.2, part="Sway")
-    pergola.flower(at + Vector((0, size * .5, 0)), facing, size * 1.4, petal, HEART, part="Sway", petals=6, cup=.35, detail=1)
+    pergola.blob(at, (size, size * .75, size), lit(petal[0], .95), sides=6, rings=2, lumps=.2)
+    pergola.flower(at + Vector((0, size * .5, 0)), facing, size * 1.4, petal, HEART, petals=6, cup=.35, detail=1)
 
 
 # A rose's cane through `points`, with leaves along it and flowers here and there.
@@ -73,7 +74,7 @@ def climber(points, leaves, roses):
         leaf(at)
         if k % 3 == 0:
             size = pick.uniform(.06, .1)
-            pergola.blob(at + Vector((0, .02, 0)), (size, size * .6, size), mix(LEAF[0], LEAF[1], pick.uniform(0, .4)), sides=6, rings=2, lumps=.3, part="Sway")
+            pergola.blob(at + Vector((0, .02, 0)), (size, size * .6, size), mix(LEAF[0], LEAF[1], pick.uniform(0, .4)), sides=6, rings=2, lumps=.3)
     for k in range(roses):
         rose(along[int((k + .5) * len(along) / roses)] + Vector((pick.uniform(-.04, .04), .01, pick.uniform(-.04, .04))))
 
