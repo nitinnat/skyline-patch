@@ -433,6 +433,15 @@ export interface LarderLine {
 
 export interface Larder {
   shelves: { category: Category; lines: LarderLine[] }[]
+  honey: HoneyLine[]
+}
+
+// The farm's own honey in the larder, a line per variety: jars the hive made, never picked in the real garden.
+export interface HoneyLine {
+  variety: HoneyVariety
+  count: number
+  first_collected: string
+  last_collected: string
 }
 
 // A method of the kitchen's recipe book: what it takes by larder key, how many of it one batch takes, and its source.
@@ -1352,8 +1361,21 @@ export interface Hive {
   flying_today: boolean
   flight_f: number
   source: string
+  blend: Partial<Record<HoneyVarietyKey, number>>
+  variety: HoneyVariety
+}
+
+export type HoneyVarietyKey = 'citrus_blossom' | 'herb' | 'wildflower'
+
+// A honey named for the blooms most of it came from, with its sourced note.
+export interface HoneyVariety {
+  key: HoneyVarietyKey
+  name: string
+  note: string
+  source: string
 }
 
 export interface HoneyCollected extends Hive {
   taken: number
+  taken_variety: HoneyVariety | null
 }
