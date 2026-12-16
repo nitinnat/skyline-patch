@@ -44,18 +44,25 @@ export const DECOR = [
   'string_lights',
   'pond',
   'sundial_planter',
+  'deck_chair',
+  'hammock',
+  'citrus_crate',
+  'pumpkin_stack',
+  'leaf_pile',
+  'wheelbarrow',
 ] as const
 export const LANDMARKS = ['harvest_cairn', 'herb_drying_frame', 'skep_plinth', 'perch_post', 'keepers_lamp', 'milestone'] as const
 export const PAVILION = ['pavilion_1', 'pavilion_2', 'pavilion_3', 'pavilion_4'] as const
 
 // A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the `Sway` of leaves
 // and flowers that move in the wind, the `Ember` of a fire that brightens as the evening comes, each part named from
-// `Flame`, a tongue of that fire licking about its own foot, and each part named from `Hang`, a chime or feeder that
-// swings whole from the middle of the top of its bounds, where its hook must be. Glass named from `Light` is lamp glass
-// bright enough to throw a pool of light round the piece at night, and glass named from `Lamp` or `Light` with the
-// number of a hanging part swings with it. `Water` is a pond's surface, `Throat` a frog's throat that puffs when it
-// croaks, and `Dial` the gnomon's shadow, a unit long towards +z from its foot, which the sun turns and stretches.
-// Every geometry is shared by every placed copy and kept for the page.
+// `Flame`, a tongue of that fire licking about its own foot, each part named from `Hang`, a chime or feeder that
+// swings whole from the middle of the top of its bounds, where its hook must be, each named from `Rock`, a hammock that
+// rocks to and fro about the middle of its top, and each named from `Scatter`, a loose leaf that lifts about its own foot
+// when walked through. Glass named from `Light` is lamp glass bright enough to throw a pool of light round the piece at
+// night, and glass named from `Lamp` or `Light` with the number of a hanging part swings with it. `Water` is a pond's
+// surface, `Throat` a frog's throat that puffs when it croaks, and `Dial` the gnomon's shadow, a unit long towards +z
+// from its foot, which the sun turns and stretches. Every geometry is shared by every placed copy and kept for the page.
 const pieces = partsLoader<string>('models/decor', 'decorModels')
 const living = new Map<string, Baked>()
 
@@ -109,8 +116,8 @@ function middleOf(source: THREE.BufferGeometry, rise: number) {
 }
 
 // The authored piece `key` as the living decorations draw it, or undefined while it has none. Leaves and flowers bend
-// about the foot of their layer, and a hanging part swings from the middle of its top. A piece with a fire or a `Light`
-// casts a pool of light round it at night.
+// about the foot of their layer, a hanging part swings from the middle of its top, and a loose leaf lifts from its own
+// foot. A piece with a fire or a `Light` casts a pool of light round it at night.
 export function authoredLiving(key: string): Baked | undefined {
   const parts = pieces.parts(key)
   const body = parts?.get('Body')
@@ -119,13 +126,14 @@ export function authoredLiving(key: string): Baked | undefined {
   if (!found) {
     const footed = (name: string, code: number) => {
       const source = parts.get(name)
-      if (!source) return null
+      if (!source) return []
       const foot = boxOf(source).min.y
-      return keep(layer(source, code, (x, z) => [x, foot, z]))
+      return [layer(source, code, (x, z) => [x, foot, z])]
     }
+    const merged = (list: THREE.BufferGeometry[]) => (list.length > 1 ? mergeGeometries(list) : list[0])
+    const joined = (list: THREE.BufferGeometry[]) => (list.length ? keep(merged(list)) : null)
     const whole = (prefix: string, code: number, rise: number) =>
       [...parts].flatMap(([name, source]) => (name.startsWith(prefix) ? [layer(source, code, () => middleOf(source, rise))] : []))
-    const hung = whole('Hang', MOVE.hang, 1)
     const lamps = [...parts].flatMap(([name, source]) => {
       const lit = /^(Lamp|Light)(.*)$/.exec(name)
       if (!lit) return []
@@ -133,27 +141,25 @@ export function authoredLiving(key: string): Baked | undefined {
       const foot = boxOf(source).min.y
       return [hook ? layer(source, MOVE.hang, () => middleOf(hook, 1)) : layer(source, MOVE.still, (x, z) => [x, foot, z])]
     })
-    const still = layer(body, MOVE.still, (x, z) => [x, 0, z])
-    const solid = keep(hung.length ? mergeGeometries([still, ...hung]) : still)
+    const solid = keep(merged([layer(body, MOVE.still, (x, z) => [x, 0, z]), ...whole('Hang', MOVE.hang, 1), ...whole('Rock', MOVE.rock, 1)]))
     solid.computeBoundingBox()
     const dial = parts.get('Dial')
     const gnomon = dial && boxOf(dial)
-    const fine = [
-      footed('Sway', MOVE.stalk),
+    const detail = joined([
+      ...footed('Sway', MOVE.stalk),
       ...whole('Throat', MOVE.throat, 0.5),
-      dial && gnomon && layer(dial, MOVE.shadow, () => [(gnomon.min.x + gnomon.max.x) / 2, gnomon.min.y, gnomon.min.z]),
-    ].filter((part) => part !== undefined && part !== null)
-    const detail = fine.length ? keep(fine.length > 1 ? mergeGeometries(fine) : fine[0]) : null
+      ...(dial && gnomon ? [layer(dial, MOVE.shadow, () => [(gnomon.min.x + gnomon.max.x) / 2, gnomon.min.y, gnomon.min.z])] : []),
+      ...whole('Scatter', MOVE.scatter, 0),
+    ])
     detail?.computeBoundingBox()
     const coals = footed('Ember', MOVE.flame)
-    const flames = whole('Flame', MOVE.flame, 0)
-    const ember = coals && keep(flames.length ? mergeGeometries([coals, ...flames]) : coals)
+    const ember = coals.length ? joined([...coals, ...whole('Flame', MOVE.flame, 0)]) : null
     found = {
       solid,
       detail,
       shadow: keep(outline(solid)),
-      water: footed('Water', MOVE.still),
-      glass: lamps.length ? keep(lamps.length > 1 ? mergeGeometries(lamps) : lamps[0]) : null,
+      water: joined(footed('Water', MOVE.still)),
+      glass: joined(lamps),
       ember,
       pool: ember || [...parts.keys()].some((name) => name.startsWith('Light')) ? keep(lightPool()) : null,
       height: Math.max(solid.boundingBox?.max.y ?? 0, detail?.boundingBox?.max.y ?? 0),
