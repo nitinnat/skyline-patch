@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { sunPhase } from './sun'
+import { sunPhase, sunPosition, sunsetBefore } from './sun'
 
 const LAT = 40
 const LON = -100
@@ -62,5 +62,21 @@ describe('sunPhase', () => {
       Array.from({ length: 96 }, (_, k) => sunPhase(LAT, LON, new Date(Date.UTC(2026, 8, 10, 0, k * 15))).phase),
     )
     expect(phases).toEqual(new Set(['day', 'dusk', 'night']))
+  })
+})
+
+describe('sunsetBefore', () => {
+  test('finds the evening sunset, the sun setting through it', () => {
+    const now = new Date('2026-06-22T04:00:00Z')
+    const sunset = sunsetBefore(LAT, LON, now)
+    if (!sunset) throw new Error('no sunset found')
+    expect(now.getTime() - sunset.getTime()).toBeGreaterThan(60 * 60000)
+    expect(sunPosition(LAT, LON, new Date(sunset.getTime() - 60000)).elevation).toBeGreaterThan(-0.833)
+    expect(sunPosition(LAT, LON, new Date(sunset.getTime() + 60000)).elevation).toBeLessThan(-0.833)
+  })
+
+  test('is null by day and long after dark', () => {
+    expect(sunsetBefore(LAT, LON, new Date('2026-06-21T18:42:00Z'))).toBeNull()
+    expect(sunsetBefore(LAT, LON, new Date('2026-06-22T10:00:00Z'), 60)).toBeNull()
   })
 })

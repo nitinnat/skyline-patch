@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
-import { census, spotsFor } from './flock'
+import { census, type Kind, spotsFor } from './flock'
 import { hostsOf } from './hosts'
 import { SEASONS, type Season } from './season'
-import { type Body, drewIt, type Habitat, hint, nocturnal, type Sky, type Spot, VISITORS, visitorsOf, weight, welcome } from './visitors'
+import { type Body, drewIt, type Habitat, hint, nocturnal, type Sky, type Spot, type Visitor, VISITORS, visitorsOf, weight, welcome } from './visitors'
 
 const spots = (n: number, y = 0): Spot[] => Array.from({ length: n }, (_, i) => ({ x: i, y, z: 0 }))
 
@@ -27,6 +27,8 @@ const blooming: Habitat = { ...bare, blooms: spots(3, 0.6) }
 const full: Habitat = { ...blooming, lamps: spots(1, 2.3), baths: spots(3, 0.78), ponds: spots(4, 0.35), arches: spots(3, 1.2), banks: spots(4, 0.03) }
 const pieces = { nests: spots(2, 1.2), hotels: spots(2, 0.9), logs: spots(3, 0.36), feeders: spots(3, 1.22) }
 const wild: Habitat = { ...full, ...pieces }
+// The visitors the census sends out one by one; the firefly comes only as the evening swarm.
+const flown = VISITORS.filter((visitor): visitor is Visitor & { body: Kind } => visitor.body !== 'beetle')
 const by = (key: string) => VISITORS.find((visitor) => visitor.key === key) ?? VISITORS[0]
 
 const MIDDLE: Record<Season, number> = { spring: 4, summer: 7, autumn: 10, winter: 1 }
@@ -37,9 +39,9 @@ const allowed = (body: Body, habitat: Habitat, sky: Sky) =>
     .filter((visitor) => welcome(visitor, habitat, sky))
     .map(({ key }) => key)
 
-test('the guide holds thirty-six visitors, each with its own key', () => {
-  expect(VISITORS).toHaveLength(36)
-  expect(new Set(VISITORS.map(({ key }) => key)).size).toBe(36)
+test('the guide holds thirty-seven visitors, each with its own key', () => {
+  expect(VISITORS).toHaveLength(37)
+  expect(new Set(VISITORS.map(({ key }) => key)).size).toBe(37)
   expect(VISITORS.every(({ key }) => /^[a-z_]+$/.test(key))).toBe(true)
 })
 
@@ -120,7 +122,7 @@ test('a fuller garden brings more visitors, never more than today at once', () =
 })
 
 const kinds = (habitat: Habitat, sky: Sky) =>
-  VISITORS.filter((visitor) => welcome(visitor, habitat, sky) && census(habitat, sky)[visitor.body] > 0 && spotsFor(visitor, habitat, sky.month).length)
+  flown.filter((visitor) => welcome(visitor, habitat, sky) && census(habitat, sky)[visitor.body] > 0 && spotsFor(visitor, habitat, sky.month).length)
 
 test('two or three kinds of visitor can turn up on a starter farm in every season, by day and by night, warm or cold', () => {
   for (const season of SEASONS)
@@ -149,7 +151,7 @@ test('owls come only after dark, and the day birds only by day', () => {
 
 test('every visitor can be met in a year, by its seasons, months and weather alone, with no special dates', () => {
   const rules = ['key', 'name', 'body', 'seasons', 'months', 'haunts', 'lure', 'rarity', 'size', 'rain', 'night', 'dusk', 'hardy', 'speed', 'source']
-  for (const visitor of VISITORS) {
+  for (const visitor of flown) {
     expect(Object.keys(visitor).every((field) => rules.includes(field))).toBe(true)
     const met = SEASONS.some((season) => {
       const sky = nocturnal(visitor) ? night(season) : day(season)
@@ -165,6 +167,8 @@ test('an unseen visitor has a hint of when and where to look; a seen one, a line
   expect(hint(by('black_capped_chickadee'))).toBe('Any day of the year, on open grass')
   expect(hint(by('green_darner'))).toBe('Spring to autumn days, over a pond')
   expect(hint(by('mourning_cloak'))).toBe('Spring and autumn days, over meadow flowers')
+  expect(hint(by('common_eastern_firefly'))).toBe('Summer evenings, over long grass')
+  expect(drewIt(by('common_eastern_firefly'))).toBe('Flashes over your long grass and meadow after sunset.')
   expect(drewIt(by('northern_cardinal'))).toBe('Came to bathe in your bird bath. Feeds at your feeder, November to April.')
   expect(VISITORS.map(hint).join(' ')).not.toMatch(/miss|streak|late|lost/i)
 })
@@ -265,7 +269,7 @@ test('the guide says which pieces a visitor seeks out, and when', () => {
   expect(drewIt(by('mourning_cloak'))).toBe('Drifted in over the meadow flowers. Shelters by your log pile, March to April and October.')
 })
 
-const out = (body: Body, habitat: Habitat, sky: Sky) => (census(habitat, sky)[body] > 0 ? allowed(body, habitat, sky) : [])
+const out = (body: Kind, habitat: Habitat, sky: Sky) => (census(habitat, sky)[body] > 0 ? allowed(body, habitat, sky) : [])
 const dusk = (season: Season): Sky => ({ ...day(season), dark: 0.3 })
 
 test('the cottontail grazes the grass from dusk through the night all year, never at noon', () => {
