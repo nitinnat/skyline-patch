@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Checks that an archive from bin/backup restores: its parts, format and checksums as bin/restore checks them, its dump
+# loaded by pg_restore into a throwaway database on the same stack's Postgres, which must hold the manifest's revision
+# and counts, and its photos. The garden's own database is never written, and the throwaway one is always dropped. A
+# pass is recorded beside the archive as <archive>.verified, readable by the owner only, which bin/schedule-backup
+# --status looks for; a failure removes it. Host: bash 3.2, Docker Compose, jq, perl and shasum.
+set -euo pipefail
+umask 077
+
+usage() {
+  cat <<'USAGE' >&2
+Usage: bin/verify-backup [--dev] <archive>
+  --dev      verify against the development stack (garden-dev) instead of the game
+USAGE
+  exit 1
+}
+
+# shellcheck source=bin/garden-stack.sh
+source "$(dirname "${BASH_SOURCE[0]}")/garden-stack.sh"
+
+dev="" archive=""
+while (($#)); do
+  case $1 in
+    --dev) dev=1 ;;
+    -*) usage ;;
+    *)
+      [[ -z $archive ]] || usage
+      archive=$1
+      ;;
+  esac
+  shift
+done
+[[ -n $archive ]] || usage
+target_stack "$dev"
+lock_stack new
+
+refuse() {
+  die "NOT VERIFIED: $archive: $*."
+}
+
+record=$archive.verified
+rm -f -- "$record"
+stage=$(mktemp -d)
+database=garden_verify_$(date -u +%Y%m%d%H%M%S)_$$
+# bash 3.2 exits 0 from an unset variable once an EXIT trap is set, so a pass is said outright, never assumed.
+verified=""
+trap 'rm -rf "$stage" "$record.partial"; sql "DROP DATABASE IF EXISTS $database WITH (FORCE)" postgres || verified=""; [[ -n $verified ]] || exit 1' EXIT
+
+unpack_archive "$archive" "$stage" || refuse "$archive_problem"
+sql "CREATE DATABASE $database TEMPLATE template0" postgres
+dc exec -T postgres pg_restore -U garden -d "$database" --no-owner --exit-on-error <"$stage/garden.dump" ||
+  refuse "pg_restore could not load garden.dump"
+read_garden_state "$database" || refuse "the restored database's revision and counts could not be read"
+[[ "$revision_now $plants_now $care_logs_now" == "$revision $plants $care_logs" ]] ||
+  refuse "the restored database holds $plants_now plants and $care_logs_now care log rows at revision $revision_now, and the manifest says $plants and $care_logs at $revision"
+
+jq -n --arg verified_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg revision "$revision" \
+  --argjson plants "$plants" --argjson care_logs "$care_logs" --argjson photo_files "$photos" \
+  '{verified_at: $verified_at, alembic_revision: $revision, counts: {plants: $plants, care_logs: $care_logs, photo_files: $photo_files}}' \
+  >"$record.partial"
+mv "$record.partial" "$record"
+verified=1
+echo "Verified $archive: it restores with $plants plants, $care_logs care log rows and $photos photos at revision $revision"

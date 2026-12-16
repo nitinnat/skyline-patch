@@ -64,7 +64,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - run: shellcheck -x bin/backup bin/restore bin/clean-photos bin/schedule-backup bin/check-stack bin/open-game tests/backup/run.sh tests/backup/schedule.sh tests/stack/run.sh tests/laptop/run.sh
+      - run: shellcheck -x bin/backup bin/restore bin/clean-photos bin/schedule-backup bin/verify-backup bin/check-stack bin/open-game tests/backup/run.sh tests/backup/schedule.sh tests/stack/run.sh tests/laptop/run.sh
       - run: tests/stack/run.sh
       - run: tests/backup/run.sh
 

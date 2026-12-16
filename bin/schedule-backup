@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Schedules bin/backup --keep 14 once a day as a per-user launchd agent for the game's Compose project. launchd runs a
-# run the laptop slept through when it wakes (several missed runs become one), which cron does not; a run missed while
-# the laptop was off is not made up, which --status shows. Host: macOS, bash 3.2, Docker Compose, jq and perl.
+# Schedules bin/backup --keep 14 once a day as a per-user launchd agent for the game's Compose project, then
+# bin/verify-backup on the archive it wrote. launchd runs a run the laptop slept through when it wakes (several missed
+# runs become one), which cron does not; a run missed while the laptop was off is not made up, which --status shows.
+# Host: macOS, bash 3.2, Docker Compose, jq and perl.
 #
 # macOS keeps jobs that launchd starts out of Desktop, Documents, Downloads and iCloud Drive, so the job never reads
 # this folder: --install copies the scripts and the resolved Compose settings to a runner folder under Application
@@ -13,10 +14,12 @@ umask 077
 usage() {
   cat <<'USAGE' >&2
 Usage: bin/schedule-backup --install | --remove | --status [--max-age HOURS]
-  --install         install the daily backup (21:00) for the game's Compose project, replacing an earlier one
+  --install         install the daily backup and its verification (21:00) for the game's Compose project,
+                    replacing an earlier one
   --remove          unload it and delete its plist and runner; archives and the log are left as they are
   --status          print whether it is loaded, whether its copies match this folder, and the newest archive's
-                    age; exit 1 on any problem, or if that is older than --max-age hours (default 36) or there is none
+                    age and verification; exit 1 on any problem, if that is older than --max-age hours (default 36),
+                    has not passed bin/verify-backup, or there is none
 USAGE
   exit 1
 }
@@ -39,7 +42,7 @@ while (($#)); do
 done
 [[ -n $action ]] || usage
 
-# What the job itself runs, from the runner folder: it keeps the log to its last 1000 lines, then backs up.
+# What the job itself runs, from the runner folder: it keeps the log to its last 1000 lines, backs up, then verifies.
 if [[ $action == run ]]; then
   log=$backup_dir/backup.log
   if [[ -f $log && $(wc -l <"$log") -gt 2000 ]]; then
@@ -48,14 +51,16 @@ if [[ $action == run ]]; then
   fi
   exec >>"$log" 2>&1
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) scheduled backup"
-  exec "$root/bin/backup" --keep 14
+  "$root/bin/backup" --keep 14
+  game_project
+  exec "$root/bin/verify-backup" "$(newest_archive)"
 fi
 
 game_project
 label=com.skyline-patch.backup.$project
 plist=$HOME/Library/LaunchAgents/$label.plist
 runner=$HOME/Library/Application\ Support/skyline-patch/$project
-runner_files=(backup garden-stack.sh schedule-backup)
+runner_files=(backup garden-stack.sh schedule-backup verify-backup)
 domain=gui/$(id -u)
 
 # launchd gives a job a bare PATH, so the plist names the folders this shell finds docker, jq and perl in.
@@ -222,13 +227,18 @@ No job was installed."
     [[ -z $stale ]] ||
       warn "The job runs copies of bin/ and the Compose settings that differ from this folder's: run bin/schedule-backup --install again."
     echo "Archives: $backup_dir"
-    newest=$(find "$backup_dir" -maxdepth 1 -name "$project-[0-9]*Z.tar" 2>/dev/null | sort | tail -n 1)
+    newest=$(newest_archive)
     if [[ -z $newest ]]; then
       warn "No archive of $project in $backup_dir."
     else
       hours=$(perl -e 'print int((time - (stat shift)[9]) / 3600)' "$newest")
       echo "Newest archive: $newest ($(du -h "$newest" | cut -f1 | tr -d ' ')), $hours hours old"
       ((hours < max_age)) || warn "It is older than $max_age hours."
+      if verification=$(jq -r '"Verified at \(.verified_at): it restores with \(.counts.plants) plants, \(.counts.care_logs) care log rows and \(.counts.photo_files) photos"' "$newest.verified" 2>/dev/null); then
+        echo "$verification"
+      else
+        warn "It has not passed verification: the last run in $backup_dir/backup.log says why, and bin/verify-backup \"$newest\" checks it again."
+      fi
     fi
     [[ -z $problems ]]
     ;;
