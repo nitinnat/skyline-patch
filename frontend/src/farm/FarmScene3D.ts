@@ -64,6 +64,8 @@ import { createInput, type Drop, type Surface, type Thing } from './farmInput'
 import { buildLand, drawnFrom, groundShadows, potModel, standBuilding } from './farmLand'
 import { decoration } from './decorModels'
 import { addHiveBees, beeWeather, hiveEntrances } from './hiveBees'
+import { addHens } from './henBody'
+import { coops } from './hens'
 import { contactShadows, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
@@ -282,6 +284,7 @@ export class FarmScene3D implements Surface {
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
   private bees: ReturnType<typeof addHiveBees> | null = null
+  private hens: ReturnType<typeof addHens> | null = null
   private cat: ReturnType<typeof addCat> | null = null
   // The cat keeps this object and reads its porch afresh each time, so building the porch moves it there.
   private readonly catPlace: CatHome = { sunny: [], porch: { x: 0, y: 0, z: 0 }, route: () => null }
@@ -628,7 +631,7 @@ export class FarmScene3D implements Surface {
   setWeather(now: WeatherNow) {
     this.weatherNow = now
     this.weather?.set(now)
-    this.life?.feel(now.temperature_f)
+    this.life?.feel(now.temperature_f, now.dry_days)
   }
 
   setGround(ground: Ground) {
@@ -1939,6 +1942,7 @@ export class FarmScene3D implements Surface {
     const habitat = this.habitat()
     this.life?.inhabit(habitat)
     this.bees?.inhabit(hiveEntrances(this.plan.decorations), habitat.blooms)
+    this.hens?.inhabit(coops(this.plan.decorations))
     this.placeBroods()
   }
 
@@ -2155,7 +2159,7 @@ export class FarmScene3D implements Surface {
       laid: ({ key }, { plant, plantId }) => bridge.emit('visitor-laid', { key, plant, plantId }),
       sight: sightOf(this.stage.camera),
     })
-    this.life.feel(this.weatherNow?.temperature_f ?? null)
+    this.life.feel(this.weatherNow?.temperature_f ?? null, this.weatherNow?.dry_days ?? null)
     this.bees?.dispose()
     this.bees = addHiveBees(
       scene,
@@ -2165,6 +2169,8 @@ export class FarmScene3D implements Surface {
       },
       { season: this.season.season, hero: this.walker.body.position, sound: (name, options) => sfx.play(name, options) },
     )
+    this.hens?.dispose()
+    this.hens = addHens(scene)
     if (this.known) this.life.know(this.known)
     this.placeBroods()
     this.homestead?.dispose()
@@ -2286,6 +2292,7 @@ export class FarmScene3D implements Surface {
     this.greenhouse.dispose()
     this.life?.dispose()
     this.bees?.dispose()
+    this.hens?.dispose()
     this.broodLayer?.dispose()
     this.cat?.dispose()
     this.homestead?.dispose()

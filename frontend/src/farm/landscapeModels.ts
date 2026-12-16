@@ -196,6 +196,9 @@ function drawable([file, part, build]: (typeof PARTS)[string]) {
   return geometry
 }
 
+// A part as the farm draws it, for the farm seen from somewhere else.
+export const landscapePart = (key: string) => drawable(PARTS[key])
+
 // By night foliage glows faintly in its own colour, so a hedge's or a shrub's sides do not go black. By day it does not
 // glow at all: `glow` follows the scene's night glow.
 function foliage() {

@@ -4,15 +4,20 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 
+from app.beds.rules import Start
+from app.catalogue import get
 from app.farm.visitors import Body
 from app.models import (
-    Category, Garden, Limit, LogAction, OwnedDecoration, Plant, Quest, QuestKind, QuestStatus, Sighting, Stage,
+    Category, Garden, LandPlot, Limit, LogAction, OwnedDecoration, Plant, Quest, QuestKind, QuestStatus, Sighting,
+    Stage,
 )
 from app.projects.catalogue import PROJECTS, Step, StepKind
 from app.farm.landmarks import raise_pavilion
 from app.projects.models import ProjectClaim
 from app.projects.progress import Facts, have, last_run, seasons_kept, status
 from app.season import Season
+from app.trials.growth import finished_on
+from app.trials.models import TrialBed, TrialPlanting, TrialRecord
 from tests.conftest import DEFAULT_NOW
 from tests.test_farm_api import spots
 from tests.test_journal import at, log
@@ -73,6 +78,31 @@ def test_plants_logged_counts_each_plant_once_by_its_actions_and_category():
         Step(StepKind.plants_logged, 3, "", category=Category.fruiting, actions=(LogAction.picked, LogAction.sown)),
         facts(logs=logs), None,
     ) == 3
+
+
+def test_meadows_sown_and_trials_finished_count_within_the_window():
+    window = (date(2026, 6, 1), date(2026, 9, 1))
+    days = (date(2026, 5, 31), date(2026, 6, 1), date(2026, 8, 31), date(2026, 9, 1))
+
+    assert have(Step(StepKind.meadow_sown, 1, ""), facts(meadows=days), window) == 2
+    assert have(Step(StepKind.meadow_sown, 1, ""), facts(meadows=days), None) == 4
+    assert have(Step(StepKind.trials_finished, 2, ""), facts(trials=days[1:]), window) == 2
+    assert have(Step(StepKind.trials_finished, 2, ""), facts(trials=days[1:]), None) == 3
+
+
+def test_a_trial_finishes_at_its_plants_harvest_age_or_else_its_first_flowers_from_the_day_it_went_in():
+    assert finished_on(get("okra"), Start(TODAY, None)) == TODAY + timedelta(days=62)
+    assert finished_on(get("okra"), Start(None, TODAY)) == TODAY + timedelta(days=62)
+    assert finished_on(get("chayote"), Start(TODAY, None)) == TODAY + timedelta(days=45)
+    assert finished_on(get("ajwain"), Start(TODAY, None)) is None
+
+
+def test_seed_keeper_counts_each_plant_saved_from_once():
+    saved = tuple((plant, Category.flowering, LogAction.seed_saved, TODAY) for plant in (1, 1, 2, 3))
+    picked = ((4, Category.flowering, LogAction.picked, TODAY),)
+
+    assert status(PROJECTS["seed_keeper"], facts(logs=saved[:3] + picked), TODAY).steps == ((2, 3),)
+    assert status(PROJECTS["seed_keeper"], facts(logs=saved), TODAY).complete is True
 
 
 def test_jars_made_counts_every_batch_and_methods_made_each_method_once_within_the_window():
@@ -148,7 +178,7 @@ def test_projects_without_a_season_run_once_and_cap_their_count_at_the_target():
 def test_the_starter_seasonal_and_kitchen_projects_each_have_a_purse_of_60_to_400():
     seasons = Counter(project.season for project in PROJECTS.values())
 
-    assert seasons == {None: 6, Season.spring: 3, Season.summer: 4, Season.autumn: 3, Season.winter: 3}
+    assert seasons == {None: 9, Season.spring: 3, Season.summer: 4, Season.autumn: 3, Season.winter: 3}
     assert all(60 <= project.purse <= 400 and len(key) <= 40 for key, project in PROJECTS.items())
 
 
@@ -202,8 +232,64 @@ async def test_progress_reads_picks_sightings_pieces_and_frost_nights(client, se
         "first_fruits": [2], "herb_shelf": [2], "pollinator_patch": [0], "bird_table": [1], "winter_keeper": [2],
         "settled_in": [1], "seed_tray": [0, 0], "moving_on": [0], "spring_blossom": [0], "summer_basket": [0],
         "fruit_bowl": [0], "cut_and_come_again": [0], "seed_heads": [0], "first_frost": [0], "last_of_the_harvest": [0],
-        "windowsill_herbs": [2], "early_starts": [0], "shelf_of_summer": [0], "well_stocked": [0],
+        "windowsill_herbs": [2], "early_starts": [0], "shelf_of_summer": [0], "well_stocked": [0], "wild_acre": [0],
+        "seed_keeper": [0], "tested_first": [0],
     }
+
+
+async def trial(session, garden, key: str, sown_on: date) -> None:
+    bed = OwnedDecoration(garden_id=garden.id, item_key="veg_bed_4x4", x=0, y=0)
+    session.add(bed)
+    await session.flush()
+    session.add(TrialBed(decoration_id=bed.id))
+    await session.flush()
+    session.add(TrialPlanting(decoration_id=bed.id, catalogue_key=key, x=0, y=0, w=1, h=1, count=1, sown_on=sown_on))
+    await session.commit()
+
+
+async def test_progress_reads_meadows_sown_seed_saved_and_trials_at_harvest_age(client, session, garden, pot, plant):
+    session.add_all([
+        LandPlot(garden_id=garden.id, plot_key="east_meadow", bought_at=DEFAULT_NOW, future="meadow", sown_on=TODAY),
+        LandPlot(garden_id=garden.id, plot_key="brook_clearing", bought_at=DEFAULT_NOW, future="meadow"),
+    ])
+    await log(session, pot, LogAction.seed_saved, at(TODAY - timedelta(days=3)), plant=plant)
+    await log(session, pot, LogAction.seed_saved, at(TODAY - timedelta(days=2)), plant=plant)
+    for key, days in (("okra", 62), ("okra", 61), ("ajwain", 400)):
+        await trial(session, garden, key, TODAY - timedelta(days=days))
+
+    listed = await projects(client)
+
+    assert [listed[key]["steps"][0]["have"] for key in ("wild_acre", "seed_keeper", "tested_first")] == [1, 1, 1]
+
+
+async def test_an_ended_trial_counts_from_its_record_if_it_reached_harvest_age_before_it_was_ended(
+    client, session, garden
+):
+    sown = TODAY - timedelta(days=100)
+    session.add_all([
+        TrialRecord(
+            garden_id=garden.id, catalogue_key="okra", name="Okra", count=1, sown_on=sown, ended_on=ended,
+            verdict="well", reasons=[],
+        )
+        for ended in (sown + timedelta(days=62), sown + timedelta(days=61), TODAY)
+    ])
+    await session.commit()
+
+    assert (await projects(client))["tested_first"]["steps"][0]["have"] == 2
+
+
+async def test_tested_first_pays_its_purse_once_and_puts_the_trial_board_in_the_shed(client, session, garden):
+    for days in (70, 90):
+        await trial(session, garden, "okra", TODAY - timedelta(days=days))
+
+    first = await client.post("/api/projects/tested_first/claim")
+    second = await client.post("/api/projects/tested_first/claim")
+
+    assert first.status_code == 200, first.text
+    assert (first.json()["coins_earned"], first.json()["message"]) == (300, "Tested First done. +300 coins.")
+    assert second.status_code == 409
+    assert await session.scalar(select(Garden.coins)) == 300
+    assert "trial_board" in (await session.scalars(select(OwnedDecoration.item_key))).all()
 
 
 async def test_batches_made_in_the_kitchen_count_for_the_kitchen_projects(client, session, pot):

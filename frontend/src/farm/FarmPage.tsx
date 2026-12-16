@@ -28,6 +28,7 @@ import { useBroodKeeper } from './useBroodKeeper'
 import { type Answered, bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, headerEnd, headerGap, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
+import { HenhouseSheet } from './HenhouseCard'
 import { HiveSheet } from './HiveCard'
 import { LandCard, LandSheet } from './LandSheet'
 import { LandTags } from './LandTags'
@@ -52,6 +53,7 @@ import { GreenhouseSheet } from '../greenhouse/GreenhouseSheet'
 import { SeedTinSheet } from '../greenhouse/SeedTinSheet'
 import { LarderSheet } from '../kitchen/LarderSheet'
 import { GatherCard, type GatherOffer } from '../workshop/GatherCard'
+import { WorkshopFrames } from '../workshop/WorkshopFrames'
 import { WorkshopSheet } from '../workshop/WorkshopSheet'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
@@ -830,6 +832,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           <HiveSheet onClose={() => dispatch({ type: 'close', kind: 'hive' })} onCover={setCover} />
         </ErrorBoundary>
       )}
+      {overlay.kind === 'henhouse' && (
+        <ErrorBoundary label="The henhouse" className={sheetFallback}>
+          <HenhouseSheet onClose={() => dispatch({ type: 'close', kind: 'henhouse' })} onCover={setCover} />
+        </ErrorBoundary>
+      )}
       {overlay.kind === 'album' && (
         <ErrorBoundary label="Your album" className={sheetFallback}>
           <AlbumSheet
@@ -923,6 +930,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {inside && !arranging && <OutsideTag />}
       <PantryJars />
+      <WorkshopFrames />
       <CuttingLabel />
       {scene.game === 'ready' && !sheeted && !arranging && <KeyHint />}
       {current?.kind === 'grow' && (

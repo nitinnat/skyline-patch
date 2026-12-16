@@ -51,15 +51,18 @@ const rooms = partsLoader<RoomKey>('models/interiors', 'roomModels')
 const pieces = partsLoader<string>('models/furniture', 'furnitureModels')
 // The kitchen's own pieces authored in Blender by `assets/kitchen/rebuild.sh`, each a file under `models/kitchen`.
 const kitchen = partsLoader<'larder'>('models/kitchen', 'kitchenModels')
-// The shed's pressing bench and flower press, and its drying rack with the bunches hung on it, authored by
-// `assets/workshop/rebuild.sh` under `models/workshop`.
-const workshop = partsLoader<'press' | 'rack'>('models/workshop', 'workshopModels')
+// The shed's pressing bench and flower press, its drying rack with the bunches hung on it, and the pieces made at the
+// bench, authored by `assets/workshop/rebuild.sh` under `models/workshop`.
+const workshop = partsLoader<'press' | 'rack' | 'frame'>('models/workshop', 'workshopModels')
+// The pieces of furniture he makes at the workshop bench, by their files there.
+const MADE: Record<string, 'frame'> = { pressed_frame: 'frame' }
 
 // The pieces authored with the furniture but never sold: the almanac on its reading slope, the seed tin on its shelf.
 const UNSOLD = ['almanac', 'seed_tin'] as const
 
 // Settles once every authored piece of furniture has loaded or could not be. The Shop's Cottage cards wait for it.
-export const loadFurnitureModels = () => Promise.all([...FURNITURE].map(pieces.ready)).then(() => undefined)
+export const loadFurnitureModels = () =>
+  Promise.all([...[...FURNITURE].map(pieces.ready), ...Object.values(MADE).map(workshop.ready)]).then(() => undefined)
 
 // Settles once every authored room, piece and pantry vessel has loaded or could not be. The farm waits for it, so a room or a piece
 // built in code shows only when its file could not be had.
@@ -85,6 +88,11 @@ export function roomParts(key: RoomKey) {
 
 // The same for the piece of furniture `key`, for those authored.
 export function pieceParts(key: string) {
+  if (Object.hasOwn(MADE, key)) {
+    const parts = workshop.parts(MADE[key])
+    if (!parts) void workshop.ready(MADE[key])
+    return parts
+  }
   const parts = pieces.parts(key)
   if (!parts && FURNITURE.has(key)) void pieces.ready(key)
   return parts

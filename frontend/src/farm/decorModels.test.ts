@@ -111,7 +111,7 @@ test.each(DECOR.filter((key) => !isAnimated(key) && !HABITAT.includes(key)))('th
   else expect(shadows.map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
 })
 
-test.each([...LANDMARKS, ...WORKING])('the piece %s is authored, stands on its one tile and draws cheaply', async (key) => {
+test.each([...LANDMARKS, ...WORKING.filter((key) => key !== 'henhouse')])('the piece %s is authored, stands on its one tile and draws cheaply', async (key) => {
   expect(new TextDecoder().decode(new Uint8Array(readFileSync(`public/models/decor/${key}.glb`)))).toContain('meshopt_compression')
   await loadDecorModels()
   const authored = decoration(key, new Glow())
@@ -124,6 +124,22 @@ test.each([...LANDMARKS, ...WORKING])('the piece %s is authored, stands on its o
   for (const axis of ['x', 'z'] as const) expect(Math.max(-box.min[axis], box.max[axis]), axis).toBeLessThanOrEqual(0.5)
   expect(box.min.y).toBeGreaterThan(-0.05)
   expect(meshes(authored).filter((mesh) => mesh.castShadow).map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
+})
+
+test('the henhouse is authored, stands on its 3 by 2 tiles and draws within the budget', async () => {
+  expect(new TextDecoder().decode(new Uint8Array(readFileSync('public/models/decor/henhouse.glb')))).toContain('meshopt_compression')
+  await loadDecorModels()
+  const authored = decoration('henhouse', new Glow())
+
+  const { calls, view } = cost(authored)
+  const box = new THREE.Box3().setFromObject(authored)
+  console.info(`[budget] henhouse: ${calls} calls, ${view} triangles`)
+  expect(meshes(authored)[0].material).toBe(TINT)
+  expect(calls).toBeLessThanOrEqual(3)
+  expect(view).toBeLessThanOrEqual(12000)
+  expect(Math.max(-box.min.x, box.max.x)).toBeLessThanOrEqual(1.5)
+  expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(1)
+  expect(box.min.y).toBeGreaterThan(-0.05)
 })
 
 test.each(AUTHORED_ONLY)('the Shop piece %s is authored, stands within its two tiles and draws cheaply', async (key) => {

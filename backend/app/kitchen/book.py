@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalogue.service import get
 from app.clock import garden_today
 from app.farm.service import lock_farm
+from app.hens.service import EGG_COLOR, EGG_NAME, EGGS
 from app.kitchen.larder import read_larder
 from app.kitchen.methods import BY_KEY, METHODS, Kind, MethodKey, Vessel
 from app.kitchen.models import LarderUse, PantryItem
@@ -75,9 +76,17 @@ class BookOut(BaseModel):
     methods: list[PageOut]
 
 
+# The name and colour of what a batch was made from: a catalogue plant's, or the farm's eggs.
+def produce(plant_key: str) -> tuple[str, str]:
+    if plant_key == EGGS:
+        return EGG_NAME, EGG_COLOR
+    entry = get(plant_key)
+    return entry.name, entry.look.fruit_color or entry.look.leaf_color
+
+
 def made_out(item: PantryItem, zone: ZoneInfo) -> MadeOut:
     return MadeOut(
-        id=item.id, produce=get(item.plant_key).name, made_on=item.made_on,
+        id=item.id, produce=produce(item.plant_key)[0], made_on=item.made_on,
         made_real_on=item.made_real_at and item.made_real_at.astimezone(zone).date(),
         photo_url=item.photo_path and photo_url(item.photo_path),
     )
@@ -126,10 +135,10 @@ async def read_pantry(session: AsyncSession, garden: Garden) -> list[JarOut]:
     items = await session.scalars(select(PantryItem).where(PantryItem.garden_id == garden.id).order_by(PantryItem.id))
     jars = []
     for item in items:
-        method, look = BY_KEY[item.method], get(item.plant_key).look
+        method = BY_KEY[item.method]
         jars.append(JarOut(
             id=item.id, name=method.name, method=item.method, vessel=method.vessel, plant_key=item.plant_key,
-            color=look.fruit_color or look.leaf_color, made_on=item.made_on, made_real=item.made_real_at is not None,
+            color=produce(item.plant_key)[1], made_on=item.made_on, made_real=item.made_real_at is not None,
         ))
     logger.info("[read_pantry] garden=%s jars=%s", garden.id, len(jars))
     return jars

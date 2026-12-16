@@ -1,8 +1,9 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 import httpx
 import pytest
 
+from app.models import WeatherDay
 from app.weather.conditions import Condition, condition_for
 from tests.conftest import DEFAULT_NOW
 from tests.fakes import HANDLERS, WEATHER_HOST, forecast, refuse
@@ -11,9 +12,9 @@ OBSERVED = DEFAULT_NOW - timedelta(minutes=15)
 CURRENT = {"time": int(OBSERVED.timestamp()), "interval": 900, "weather_code": 61, "temperature_2m": 48.2,
            "cloud_cover": 96, "precipitation": 0.04, "wind_speed_10m": 12.3, "wind_direction_10m": 225, "is_day": 1}
 RAINY = {"condition": "rain", "temperature_f": 48.2, "cloud_cover": 96, "precipitation_in": 0.04, "wind_mph": 12.3,
-         "wind_direction_deg": 225, "is_day": True, "observed_at": "2026-01-15T17:45:00Z"}
+         "wind_direction_deg": 225, "is_day": True, "observed_at": "2026-01-15T17:45:00Z", "dry_days": None}
 UNKNOWN = {"condition": "unknown", "temperature_f": None, "cloud_cover": None, "precipitation_in": None,
-           "wind_mph": None, "wind_direction_deg": None, "is_day": None, "observed_at": None}
+           "wind_mph": None, "wind_direction_deg": None, "is_day": None, "observed_at": None, "dry_days": None}
 
 
 @pytest.mark.parametrize(
@@ -126,6 +127,19 @@ async def test_a_name_change_keeps_the_current_conditions(client, garden, open_m
     await now(client)
 
     assert len(seen) == 1
+
+
+@pytest.mark.parametrize(("rain", "dry"), [((0.0, 0.0, 0.3, 0.0, 0.005), 2), ((0.0, 0.0, 0.0, 0.0, 0.2), 0), ((0.0,), 1)])
+async def test_dry_days_count_back_from_yesterday(client, session, garden, open_meteo_now, rain, dry):
+    yesterday = date(2026, 1, 14)
+    for back, inches in enumerate(reversed(rain)):
+        session.add(WeatherDay(garden_id=garden.id, day=yesterday - timedelta(days=back), temp_min_f=30.0,
+                               temp_max_f=45.0, precip_in=inches, wind_gust_mph=5.0, fetched_at=DEFAULT_NOW))
+    session.add(WeatherDay(garden_id=garden.id, day=yesterday + timedelta(days=1), temp_min_f=30.0, temp_max_f=45.0,
+                           precip_in=0.5, wind_gust_mph=5.0, fetched_at=DEFAULT_NOW))
+    await session.commit()
+
+    assert (await now(client))["dry_days"] == dry
 
 
 async def test_current_conditions_need_a_garden(client):

@@ -1,7 +1,7 @@
 """the workshop's drying rack and the wreaths and hanging bunches made from it
 
 Revision ID: 0050
-Revises: 0046
+Revises: 0049
 Create Date: 2026-12-16 23:30:00
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = '0050'
-down_revision: str | Sequence[str] | None = '0046'
+down_revision: str | Sequence[str] | None = '0049'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

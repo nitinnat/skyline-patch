@@ -256,6 +256,7 @@ export interface WeatherNow {
   wind_direction_deg: number | null
   is_day: boolean | null
   observed_at: string | null
+  dry_days: number | null
 }
 
 export type Limit = 'cold' | 'heat' | 'wind'
@@ -428,11 +429,12 @@ export interface LarderLine {
   count: number
   first_picked: string
   last_picked: string
-  plant: HarvestedPlant
+  plant: HarvestedPlant | null
 }
 
+// The farm's own shelf holds what its animals give, such as the eggs collected from the henhouse.
 export interface Larder {
-  shelves: { category: Category; lines: LarderLine[] }[]
+  shelves: { category: Category | 'farm'; lines: LarderLine[] }[]
   honey: HoneyLine[]
 }
 
@@ -968,6 +970,8 @@ export interface Piece {
   spot: PieceSpot
   w: number
   h: number
+  // Made at the workshop bench, never sold.
+  made: boolean
 }
 
 // An indoor piece: stored while `interior` is null, otherwise at a tile inside it, turned `turn` quarters from facing
@@ -1175,6 +1179,20 @@ export interface TrialPlanting extends Pick<Crop, 'name' | 'category' | 'model' 
   expected: string | null
   stress: TrialStress[]
   stressed: Limit | null
+  // Set once it reaches harvest age, drawn from its own milestones and the stored days that went past its limits.
+  verdict: TrialVerdict | null
+  reasons: string[]
+}
+
+export type TrialVerdict = 'well' | 'slow' | 'cold' | 'heat' | 'wind' | 'unfinished'
+
+// A trial he ended, kept as the farm's. `look` is null for a plant since gone from the catalogue.
+export interface TrialRecord extends Pick<TrialPlanting, 'id' | 'catalogue_key' | 'name' | 'count' | 'sown_on' | 'planted_out_on' | 'reasons'> {
+  model: ModelId | null
+  form: PlantForm | null
+  look: PlantLook | null
+  ended_on: string
+  verdict: TrialVerdict
 }
 
 // A day's low, high or strongest gust, `figure`, past the trial's limit, `bound`.
@@ -1482,10 +1500,19 @@ export interface Pressing {
   ready: boolean
 }
 
+// Pressings mounted in a frame: the wall piece `furniture_id`, in the shed or hung in the cottage.
+export interface PressedFrame {
+  id: number
+  furniture_id: number
+  made_on: string
+  flowers: Bunch[]
+}
+
 export interface Workshop {
   sources: GatherSource[]
   basket: Bunch[]
   pressings: Pressing[]
+  frames: PressedFrame[]
   press_days: number
   source: string
 }
@@ -1519,4 +1546,21 @@ export interface Rack {
   season: string
   dry_days: number
   source: string
+}
+
+// The placed henhouse: the eggs in its nest boxes, the eggs collected into the larder, and today's real day length with
+// the eggs a day of it gives.
+export interface Coop {
+  eggs: number
+  holds: number
+  collected: number
+  hens: number
+  daylight: number
+  daily: number
+  steady_hours: number
+  source: string
+}
+
+export interface EggsCollected extends Coop {
+  taken: number
 }

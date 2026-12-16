@@ -6,11 +6,14 @@ import type {
   Bunch,
   GatherKind,
   Pressing,
+  PressedFrame,
   Workshop,
   DriedKind,
   DriedPiece,
   Drying,
   Rack,
+  Coop,
+  EggsCollected,
   HoneyCollected,
   AnswerAllOut,
   Area,
@@ -92,6 +95,7 @@ import type {
   TodayOut,
   Town,
   TrialPlantingIn,
+  TrialRecord,
   UndoOut,
   UpgradeHomeOut,
   WaterIn,
@@ -243,6 +247,9 @@ export const api = {
   hang: (bunch_id: number) => json<Drying>('/workshop/rack/hang', jsonBody('POST', { bunch_id })),
   makeDried: (kind: DriedKind, drying_ids: number[]) =>
     json<DriedPiece>('/workshop/rack/make', jsonBody('POST', { kind, drying_ids })),
+  frame: (pressing_ids: number[]) => json<PressedFrame>('/workshop/frames', jsonBody('POST', { pressing_ids })),
+  getCoop: () => json<Coop>('/farm/henhouse'),
+  collectEggs: () => json<EggsCollected>('/farm/henhouse/collect', { method: 'POST' }),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getLessons: () => json<SeasonLessons>('/almanac/lessons'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
@@ -278,6 +285,10 @@ export const api = {
     await request(`/trials/${id}/plantings`, jsonBody('POST', body))
   },
   clearTrial: (id: number, trialId: number) => remove(`/trials/${id}/plantings/${trialId}`),
+  endTrial: async (id: number, trialId: number) => {
+    await request(`/trials/${id}/plantings/${trialId}/end`, { method: 'POST' })
+  },
+  trialRecords: () => json<TrialRecord[]>('/trials/records'),
   buyPiece: oncePerWish((item_key, request_id) =>
     send<BuyPieceOut>('POST', '/farm/furniture/buy', { item_key, request_id }),
   ),

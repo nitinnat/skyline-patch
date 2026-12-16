@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
-import { demoRack, demoWorkshop, server } from '../test/handlers'
+import { demoFarm, demoRack, demoWorkshop, server } from '../test/handlers'
 import { WorkshopSheet } from './WorkshopSheet'
 
 vi.mock('../components/plantThumbs', () => ({ plantThumb: async () => null, pressedThumb: async () => null }))
@@ -98,4 +98,57 @@ test('a bunch that does not dry well has only the press', async () => {
 
   await screen.findByRole('region', { name: 'Basket' })
   expect(screen.queryByRole('button', { name: 'Hang' })).not.toBeInTheDocument()
+})
+
+test('choosing pressed flowers and making a frame mounts them, and drying ones cannot be chosen', async () => {
+  const framed: unknown[] = []
+  server.use(
+    http.post('/api/workshop/frames', async ({ request }) => {
+      framed.push(await request.json())
+      return HttpResponse.json(demoWorkshop.frames[0], { status: 201 })
+    }),
+  )
+  sheet()
+
+  const make = await screen.findByRole('button', { name: 'Make a frame' })
+  expect(make).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Frame the pressed Tomato' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Frame the pressed Wildflowers' }))
+  expect(screen.getByRole('button', { name: 'Frame the pressed Wildflowers' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByText('1 of up to 3 chosen for a frame.')).toBeInTheDocument()
+  await userEvent.click(make)
+
+  await vi.waitFor(() => expect(framed).toEqual([{ pressing_ids: [1] }]))
+})
+
+test('no more than three pressings can be chosen for one frame', async () => {
+  const ready = (id: number) => ({ ...demoWorkshop.pressings[0], id, bunch: { ...demoWorkshop.pressings[0].bunch, id, name: `Bunch ${id}` } })
+  server.use(http.get('/api/workshop', () => HttpResponse.json({ ...demoWorkshop, pressings: [1, 2, 3, 4].map(ready) })))
+  sheet()
+
+  for (const id of [1, 2, 3]) await userEvent.click(await screen.findByRole('button', { name: `Frame the pressed Bunch ${id}` }))
+
+  expect(screen.getByRole('button', { name: 'Frame the pressed Bunch 4' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Frame the pressed Bunch 1' }))
+  expect(screen.getByRole('button', { name: 'Frame the pressed Bunch 4' })).toBeEnabled()
+})
+
+test('each frame lists its flowers with the days they were gathered and where it is', async () => {
+  sheet()
+
+  const region = await screen.findByRole('region', { name: 'Frames' })
+  const flowers = within(region).getAllByText(/, gathered /).map((line) => line.parentElement?.textContent)
+  expect(flowers).toEqual(['Tomato, gathered May 12, 2026', 'Wildflowers, gathered May 13, 2026'])
+  expect(await within(region).findByText('In the shed, ready to hang in the cottage')).toBeInTheDocument()
+})
+
+test('a frame hung in the cottage says so', async () => {
+  server.use(
+    http.get('/api/farm', () =>
+      HttpResponse.json({ ...demoFarm, furniture: [...demoFarm.furniture, { id: 5, item_key: 'pressed_frame', interior: 'cottage', x: 0, y: 1, turns: 3 }] }),
+    ),
+  )
+  sheet()
+
+  expect(await screen.findByText('On the cottage wall')).toBeInTheDocument()
 })

@@ -27,6 +27,9 @@ OUTLOOK_DAYS = FORECAST_DAYS - 1
 # Hours are kept from the start of today for four days, so tomorrow night is still whole after midnight and
 # through a day of failed fetches.
 HOURLY_FOR = timedelta(days=4)
+# A day with less than this is dry: the National Weather Service's smallest measurable amount, in inches.
+MEASURABLE_IN = 0.01
+DRY_LOOKBACK = 14
 
 # Garden id to the earliest next attempt after a failed fetch. Process memory only: a restart allows one attempt.
 retry_at: dict[int, datetime] = {}
@@ -181,3 +184,15 @@ async def current_weather(garden: Garden, now: datetime, http: httpx.AsyncClient
         logger.info("[current_weather] garden=%s code=%s observed=%s", garden.id, current.weather_code,
                     current.time.isoformat())
     return current
+
+
+async def dry_days(session: AsyncSession, garden: Garden, now: datetime) -> int | None:
+    """Whole days in a row before today without measurable rain, from the stored days; None with no day stored."""
+    yesterday = garden_today(garden.timezone, now) - timedelta(days=1)
+    days = await stored_days(session, garden, yesterday - timedelta(days=DRY_LOOKBACK - 1), yesterday, measured_here(garden))
+    if not days:
+        return None
+    dry = 0
+    while (day := days.get(yesterday - timedelta(days=dry))) is not None and day.precip_in < MEASURABLE_IN:
+        dry += 1
+    return dry

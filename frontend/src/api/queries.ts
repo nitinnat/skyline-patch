@@ -20,6 +20,7 @@ export const keys = {
   hive: ['hive'],
   workshop: ['workshop'],
   rack: ['workshop', 'rack'],
+  coop: ['coop'],
   restoration: ['restoration'],
   firsts: ['firsts'],
   yearBooks: ['year-book'],
@@ -76,6 +77,7 @@ export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.ge
 export const useHive = () => useQuery({ queryKey: keys.hive, queryFn: api.getHive })
 export const useWorkshop = () => useQuery({ queryKey: keys.workshop, queryFn: api.getWorkshop })
 export const useRack = () => useQuery({ queryKey: keys.rack, queryFn: api.getRack })
+export const useCoop = () => useQuery({ queryKey: keys.coop, queryFn: api.getCoop })
 export const useYearBooks = () => useQuery({ queryKey: keys.yearBooks, queryFn: api.getYearBooks })
 export const useYearBook = (year: number) =>
   useQuery({ queryKey: keys.yearBook(year), queryFn: () => api.getYearBook(year) })
