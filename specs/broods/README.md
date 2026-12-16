@@ -26,4 +26,4 @@ Setting `DormancyDated = FALSE` gives #611 as written, where a dormancy is only 
 
 ## Conformance
 
-`backend/tests/test_tla_broods.py` replays the graph against `POST /api/farm/broods`, `GET /api/farm/broods` and the plant routes, with each day's weather stored as it passes and the requests a minute apart. It found a dormancy logged earlier on the laying day, before the plant woke, ending the brood laid after it: listing compared days. A brood now keeps the moment it was laid (`laid_at`, migration 0044), and only a dormancy logged after it counts.
+`backend/tests/test_tla_broods.py` replays the graph against `POST /api/farm/broods`, `GET /api/farm/broods` and the plant routes, with each day's weather stored as it passes and the requests a minute apart. It found a dormancy logged earlier on the laying day, before the plant woke, ending the brood laid after it: listing compared days. A brood now keeps the moment it was laid (`laid_at`, migration 0045), and only a dormancy logged after it counts.

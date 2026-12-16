@@ -9,7 +9,7 @@ from sqlalchemy import delete, select
 
 from app.clock import garden_today
 from app.hive import service
-from app.hive.models import Hive
+from app.hive.models import Hive, HoneyJar
 from app.models import OwnedDecoration, Stage, WeatherDay
 from app.weather.client import DayWeather
 from tests.conftest import DEFAULT_NOW
@@ -35,7 +35,7 @@ class Hives:
     async def reset(self, _: dict) -> None:
         self.today = 1
         self.set_now(DEFAULT_NOW)
-        for table in (Hive, WeatherDay):
+        for table in (Hive, HoneyJar, WeatherDay):
             await self.session.execute(delete(table))
         await self.session.commit()
         await self.client.get("/api/farm/hive")
