@@ -388,6 +388,31 @@ export interface Larder {
   shelves: { category: Category; lines: LarderLine[] }[]
 }
 
+// A method of the kitchen's recipe book: what it takes by larder key, how many of it one batch takes, and its source.
+export interface RecipePage {
+  key: string
+  name: string
+  kind: 'dry' | 'pickle' | 'preserve' | 'freeze' | 'infuse' | 'ferment'
+  vessel: 'jar' | 'bottle' | 'crock' | 'bunch'
+  produce: string
+  takes: string[]
+  amount: number
+  source: { title: string; url: string }
+  batches: number
+  first_made: string | null
+}
+
+export interface RecipeBook {
+  methods: RecipePage[]
+}
+
+export interface Batch {
+  id: number
+  method: string
+  plant_key: string
+  made_on: string
+}
+
 export type PostcardKind = 'season' | 'manual' | 'moment'
 
 export interface Postcard {

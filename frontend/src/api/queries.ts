@@ -12,6 +12,7 @@ export const keys = {
   postcards: ['postcards'],
   harvests: ['harvests'],
   larder: ['larder'],
+  recipeBook: ['recipe-book'],
   photos: (filter: PhotoFilter) => ['photos', filter],
   history: (potId: number) => ['history', potId],
   journal: (plantId: number) => ['journal', plantId],
@@ -48,6 +49,7 @@ export const useFarm = () => useQuery({ queryKey: keys.farm, queryFn: api.getFar
 export const usePostcards = () => useQuery({ queryKey: keys.postcards, queryFn: api.getPostcards })
 export const useHarvests = () => useQuery({ queryKey: keys.harvests, queryFn: api.getHarvests })
 export const useLarder = () => useQuery({ queryKey: keys.larder, queryFn: api.getLarder })
+export const useRecipeBook = () => useQuery({ queryKey: keys.recipeBook, queryFn: api.getRecipeBook })
 export const usePhotos = (filter: PhotoFilter) =>
   useInfiniteQuery({
     queryKey: keys.photos(filter),
