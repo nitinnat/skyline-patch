@@ -943,6 +943,19 @@ export interface Sighting {
   first_seen_at: string
 }
 
+export type BroodPhase = 'egg' | 'caterpillar' | 'chrysalis' | 'emerged'
+
+// Eggs a butterfly laid on one of his plants on the farm, and what they have become: the farm's own, never real care.
+export interface Brood {
+  id: number
+  kind: string
+  plant_id: number | null
+  pot_id: number | null
+  laid_on: string
+  phase: BroodPhase
+  emerged_on: string | null
+}
+
 // The squares one planting covers from the bed's corner in its unturned frame, and how many plants grow there.
 export interface BedPlanting {
   plant_id: number

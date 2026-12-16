@@ -87,6 +87,18 @@ export const CameraIcon = (p: IconProps) => (
   </Line>
 )
 
+export const PlayIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />
+  </Line>
+)
+
+export const PauseIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M8.5 5.5v13M15.5 5.5v13" strokeWidth={3} />
+  </Line>
+)
+
 export const PostcardIcon = (p: IconProps) => (
   <Line {...p}>
     <rect x="3" y="5" width="18" height="14" rx="2" />

@@ -8,6 +8,7 @@ import type {
   AreaPatch,
   Asking,
   Batch,
+  Brood,
   CodeLeft,
   BuyOut,
   BuyPieceOut,
@@ -242,6 +243,8 @@ export const api = {
     send<{ plant_id: number; planted: number; left: number }>('POST', `/greenhouse/sowings/${plantId}/plant-out`, body),
   getSightings: () => json<Sighting[]>('/farm/sightings'),
   recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
+  getBroods: () => json<Brood[]>('/farm/broods'),
+  layBrood: (kind: string, plantId: number) => send<Brood[]>('POST', '/farm/broods', { kind, plant_id: plantId }),
   getAccess: async () => {
     const asking = await json<Asking>('/pairing')
     keepReadPass(asking.read_pass)
