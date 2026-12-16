@@ -137,10 +137,14 @@ export function RoundCard({
 }) {
   const { at, of } = progress(round)
   const kept = useKept(round.phase === 'asking' ? round.potId : null)
+  const quests = round.phase === 'asking' ? asked(round) : []
+  const paired = quests.length > 1
+  // On a wide screen a stop's quests sit side by side, so a tall card never leaves the farm only a sliver to frame
+  // the plant in.
   return (
     <section
       aria-label="Morning round"
-      className="glass pointer-events-auto grid w-full max-w-md gap-2.5 rounded-panel p-3 animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none"
+      className={`glass pointer-events-auto grid w-full max-w-md gap-2.5 rounded-panel p-3 transition-[max-width] duration-300 ease-(--ease-out) animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none ${paired ? 'lg:max-w-4xl' : ''}`}
     >
       <div className="flex items-center gap-2 pl-1">
         <div className="grid flex-1 gap-1.5">
@@ -172,9 +176,11 @@ export function RoundCard({
                   {kept}
                 </p>
               )}
-              {asked(round).map((quest) => (
-                <RoundQuest key={quest.id} quest={quest} events={events} />
-              ))}
+              <div className={`grid gap-1.5 ${paired ? 'lg:grid-cols-2' : ''}`}>
+                {quests.map((quest) => (
+                  <RoundQuest key={quest.id} quest={quest} events={events} />
+                ))}
+              </div>
               <Button look="ghost" size="sm" className="justify-self-center" onClick={onSkip}>
                 Not now, next plant
               </Button>

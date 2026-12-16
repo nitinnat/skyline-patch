@@ -1458,3 +1458,41 @@ test.each([
     }
   }
 })
+
+// A laptop's round card as measured at 1280 by 800: two quests side by side are as short as one, so a stop at the
+// greenhouse door or at a bed shows him and it well inside the farm left above the card and the location banner.
+const VEG_BED = { x: 5, y: 13, w: 6, h: 3 }
+const DOOR = { x: 24, y: 4, w: 1, h: 1 }
+const ROUND_LAPTOP = { left: 0, right: 0, top: 102 }
+
+test.each([
+  ['bed, two quests, banner', VEG_BED, { x: 11.5, z: 14.5 }, 431],
+  ['bed, two quests', VEG_BED, { x: 11.5, z: 14.5 }, 355],
+  ['bed, one quest, banner', VEG_BED, { x: 11.5, z: 14.5 }, 353],
+  ['greenhouse door, two quests, banner', DOOR, { x: 24.5, z: 5.5 }, 431],
+])('a laptop round stop at the %s frames him and it near the middle of the open farm, closer than the overview', (_, stop, to, bottom) => {
+  const farm = [EAST, WEST, COTTAGE, SHED, SHOP]
+  const cam = roundSeven(LAPTOP)
+  cam.setInset(LAPTOP_HUD, false)
+  cam.lookAt([EAST, WEST], true)
+  const overview = roundSeven(LAPTOP)
+  overview.setInset(LAPTOP_HUD, false)
+  overview.overview(farm, true)
+  const from = { x: 20.5, z: 8.5 }
+
+  cam.setInset({ ...ROUND_LAPTOP, bottom }, false)
+  cam.visit(stop, HERO_TALL, from, false)
+  walking(cam, 5, from, to)
+  run(cam, 3, { frozen: false, hero: to })
+
+  const open = { top: ROUND_LAPTOP.top, bottom: LAPTOP.height - bottom }
+  const margin = 0.1 * (open.bottom - open.top)
+  for (const point of [...cornersOf(stop), { ...to, y: HERO_TALL }]) {
+    const { x, y } = pixel(cam, LAPTOP, point)
+    expect(y).toBeGreaterThan(open.top + margin)
+    expect(y).toBeLessThan(open.bottom - margin)
+    expect(x).toBeGreaterThan(0.2 * LAPTOP.width)
+    expect(x).toBeLessThan(0.8 * LAPTOP.width)
+  }
+  expect(cam.distance).toBeLessThan(0.9 * overview.distance)
+})
