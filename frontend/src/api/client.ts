@@ -70,6 +70,7 @@ import type {
   SymptomOut,
   TodayOut,
   Town,
+  TrialPlantingIn,
   UndoOut,
   UpgradeHomeOut,
   WaterIn,
@@ -219,6 +220,15 @@ export const api = {
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
   bedCrops: () => json<Crop[]>('/beds/crops'),
   plantBed: (id: number, body: PlantingIn) => send<FarmBed>('POST', `/beds/${id}/plantings`, body),
+  trialPlants: (q: string) => json<Crop[]>(`/trials/plants?${new URLSearchParams({ q })}`),
+  startTrials: async (id: number) => {
+    await request(`/trials/${id}`, { method: 'PUT' })
+  },
+  endTrials: (id: number) => remove(`/trials/${id}`),
+  sowTrial: async (id: number, body: TrialPlantingIn) => {
+    await request(`/trials/${id}/plantings`, jsonBody('POST', body))
+  },
+  clearTrial: (id: number, trialId: number) => remove(`/trials/${id}/plantings/${trialId}`),
   buyPiece: oncePerWish((item_key, request_id) =>
     send<BuyPieceOut>('POST', '/farm/furniture/buy', { item_key, request_id }),
   ),

@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from app.catalogue.schemas import Form, Look
 from app.garden.schemas import Out
 from app.models import Category, Stage, Sun
+from app.trials.schemas import TrialOut
 
 
 class PlantingOut(Out):
@@ -20,7 +21,8 @@ class PlantingOut(Out):
 
 
 class BedOut(BaseModel):
-    """`w` and `h` are the bed's size in its unturned frame, and `max_w` and `max_h` the size bought."""
+    """`w` and `h` are the bed's size in its unturned frame, and `max_w` and `max_h` the size bought. A trial bed has
+    its `trial`, and no `plantings`."""
 
     decoration_id: int
     pot_id: int
@@ -32,6 +34,7 @@ class BedOut(BaseModel):
     max_w: int
     max_h: int
     plantings: list[PlantingOut]
+    trial: TrialOut | None = None
 
 
 class CropOut(BaseModel):
