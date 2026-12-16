@@ -1,7 +1,7 @@
 """beeswax candles poured at the workshop bench
 
-Revision ID: 0060
-Revises: 0048
+Revision ID: 0055
+Revises: 0054
 Create Date: 2026-12-16 23:30:00
 
 """
@@ -10,8 +10,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = '0060'
-down_revision: str | Sequence[str] | None = '0048'
+revision: str = '0055'
+down_revision: str | Sequence[str] | None = '0054'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

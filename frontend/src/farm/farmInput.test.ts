@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { bridge } from './bridge'
 import { keyBindings } from '../controls'
 import { rebind } from '../controls/bindings'
-import { createInput, type Drop, forInteract, LONG_PRESS_MS, type Surface, type Thing } from './farmInput'
+import { createInput, type Drop, forInteract, type Lamp, LONG_PRESS_MS, type Surface, type Thing } from './farmInput'
 import { farthestFor, nearestFor } from './follow'
 import type { GatherSpot } from '../workshop/gather'
 
@@ -11,6 +11,8 @@ const BENCH: Thing = { kind: 'decoration', id: 4 }
 const AT_POT = { x: 100, y: 100 }
 const AT_BENCH = { x: 220, y: 100 }
 const AT_GROUND = { x: 300, y: 300 }
+const LAMP: Lamp = { id: 5, lit: true }
+const AT_LAMP = { x: 450, y: 300 }
 
 const STROKE = { kind: 'gravel', spots: [{ x: 3, y: 4, layer: 'ground' as const }] }
 
@@ -19,8 +21,10 @@ function fakeSurface(drop: Drop = { kind: 'moved', thing: POT, x: 2, y: 1 }, bru
     thingUnder: vi.fn((x: number) => (x < 200 ? POT : x < 250 ? BENCH : null)),
     tileUnder: vi.fn(() => ({ x: 3, y: 4 })),
     plantable: vi.fn(() => true),
+    visitorUnder: vi.fn((): { slot: number; key: string } | null => null),
     gatherUnder: vi.fn((): GatherSpot | null => null),
     buildingUnder: vi.fn(() => false),
+    lampUnder: vi.fn((x: number): Lamp | null => (x > 400 ? LAMP : null)),
     hover: vi.fn(),
     aim: vi.fn(),
     grabPreview: vi.fn(() => preview),
@@ -64,6 +68,8 @@ const heard = (
     | 'pot-long-press'
     | 'landscape-stroke'
     | 'quick-add'
+    | 'visitor-menu'
+    | 'switch-lamp'
     | 'gather-offer',
 ) => {
   const listener = vi.fn()
@@ -451,6 +457,25 @@ test('a right-click offers a plant for the tile under it, in Arrange too, and a 
   }
 })
 
+test('a right-click or a held finger on a lamp switches it, and offers no plant', () => {
+  const surface = fakeSurface()
+  const input = createInput(surface)
+  const switched = heard('switch-lamp')
+  const offered = heard('quick-add')
+  const mouse = { button: 2, pointerType: 'mouse' }
+
+  input.down(pointer('pointerdown', AT_LAMP, mouse))
+  input.up(pointer('pointerup', AT_LAMP, mouse))
+  surface.lampUnder.mockReturnValue({ id: 5, lit: false })
+  input.down(pointer('pointerdown', AT_LAMP))
+  vi.advanceTimersByTime(LONG_PRESS_MS)
+  input.up(pointer('pointerup', AT_LAMP))
+
+  expect(switched.mock.calls).toEqual([[{ id: 5, lit: false }], [{ id: 5, lit: true }]])
+  expect(offered).not.toHaveBeenCalled()
+  expect(surface.tap).not.toHaveBeenCalled()
+})
+
 test('a right-click or a held finger on a pot in flower offers to gather there instead of planting or arranging', () => {
   for (const [init, held] of [[{ button: 2, pointerType: 'mouse' }, 0], [{}, LONG_PRESS_MS]] as const) {
     const surface = fakeSurface()
@@ -523,6 +548,23 @@ test('a held finger that moves pans, a held mouse button or a finger in Arrange 
   arranging.up(pointer('pointerup', AT_GROUND))
 
   expect(panned.panMove).toHaveBeenCalled()
+  expect(offered).not.toHaveBeenCalled()
+})
+
+test('a right-click or a held finger on a visitor offers to watch it instead of a plant', () => {
+  const offered = heard('quick-add')
+  const menu = heard('visitor-menu')
+  for (const [init, held] of [[{ button: 2, pointerType: 'mouse' }, 0], [{}, LONG_PRESS_MS]] as const) {
+    const surface = fakeSurface()
+    surface.visitorUnder.mockReturnValue({ slot: 5, key: 'american_robin' })
+    const input = createInput(surface)
+    input.down(pointer('pointerdown', AT_GROUND, init))
+    vi.advanceTimersByTime(held)
+    input.up(pointer('pointerup', AT_GROUND, init))
+  }
+
+  const robin = { slot: 5, key: 'american_robin', ...AT_GROUND }
+  expect(menu.mock.calls).toEqual([[robin], [robin]])
   expect(offered).not.toHaveBeenCalled()
 })
 

@@ -121,6 +121,8 @@ CANDLES = Item("beeswax_candles", "Beeswax candles", 0, 0, False)
 MADE = (CANDLES,)
 SHOP = {item.key: item for item in CATALOGUE}
 ITEMS = SHOP | {piece.key: piece for piece in (*LANDMARKS, *MADE)}
+# The pieces that light at dusk and that he can switch off and on.
+LAMPS = frozenset({"lantern", "lamp_post", "lantern_trio", "string_lights", CANDLES.key})
 
 
 @dataclass(frozen=True)

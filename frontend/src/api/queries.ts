@@ -8,7 +8,9 @@ export const keys = {
   outlook: ['outlook'],
   farm: ['farm'],
   sightings: ['sightings'],
+  sketches: ['sketches'],
   broods: ['broods'],
+  counts: ['counts'],
   wrapUp: ['wrap-up'],
   postcards: ['postcards'],
   harvests: ['harvests'],
@@ -20,6 +22,7 @@ export const keys = {
   hive: ['hive'],
   workshop: ['workshop'],
   candles: ['workshop', 'candles'],
+  rack: ['workshop', 'rack'],
   coop: ['coop'],
   restoration: ['restoration'],
   firsts: ['firsts'],
@@ -77,6 +80,7 @@ export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.ge
 export const useHive = () => useQuery({ queryKey: keys.hive, queryFn: api.getHive })
 export const useWorkshop = () => useQuery({ queryKey: keys.workshop, queryFn: api.getWorkshop })
 export const useCandles = () => useQuery({ queryKey: keys.candles, queryFn: api.getCandles })
+export const useRack = () => useQuery({ queryKey: keys.rack, queryFn: api.getRack })
 export const useCoop = () => useQuery({ queryKey: keys.coop, queryFn: api.getCoop })
 export const useYearBooks = () => useQuery({ queryKey: keys.yearBooks, queryFn: api.getYearBooks })
 export const useYearBook = (year: number) =>
@@ -96,6 +100,8 @@ export const usePhotos = (filter: PhotoFilter) =>
     getNextPageParam: (page) => page.next_offset ?? undefined,
   })
 export const useSightings = () => useQuery({ queryKey: keys.sightings, queryFn: api.getSightings })
+export const useCounts = () => useQuery({ queryKey: keys.counts, queryFn: api.getCounts })
+export const useSketches = () => useQuery({ queryKey: keys.sketches, queryFn: api.getSketches })
 export const useBroods = () => useQuery({ queryKey: keys.broods, queryFn: api.getBroods })
 export const useJournal = (plantId: number) =>
   useQuery({ queryKey: keys.journal(plantId), queryFn: () => api.getJournal(plantId) })

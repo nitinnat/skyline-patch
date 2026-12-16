@@ -5,7 +5,7 @@ import type { Point } from '../farm/grid'
 import { miniature } from './miniature'
 import type { InteriorPlan, Opens, Station } from './plan'
 import type { Fixtures, Glows } from './registry'
-import { authoredFittings, pressParts, roomParts } from './roomModels'
+import { authoredFittings, roomParts, workshopParts } from './roomModels'
 import { block, faceOf, type Finishes, onFace, sizeOn } from './shell'
 
 // The shed inside: one board-lined potting workshop on a brick floor. The workbench stands under the north window
@@ -210,13 +210,45 @@ function built(group: THREE.Group, f: Finishes, glows: Glows) {
 // the floor beside it where he stands to use the flower press on it.
 export const PRESS: Station = { at: { x: 6, y: 2 }, by: [{ x: 7, y: 1 }, { x: 7, y: 2 }], opens: { kind: 'press' }, stand: { x: 6.9, z: 2.2 } }
 
-function pressBench(f: Finishes, glows: Glows) {
-  const group = new THREE.Group()
-  const parts = pressParts()
-  if (parts) group.add(...authoredFittings(parts, [''], f, glows))
-  group.position.set(SHED.rooms[0].w - 0.3, 0, 2)
+// The east wall's pieces in the frame they are authored in: x along the wall, turned to face into the room.
+function onEastWall(group: THREE.Group, x: number, z: number) {
+  group.position.set(x, 0, z)
   group.rotation.y = -Math.PI / 2
   return group
+}
+
+function pressBench(f: Finishes, glows: Glows) {
+  const group = new THREE.Group()
+  const parts = workshopParts('press')
+  if (parts) group.add(...authoredFittings(parts, [''], f, glows))
+  return onEastWall(group, SHED.rooms[0].w - 0.3, 2)
+}
+
+// The drying rack is a peg rail on the east wall over the sacks, its pegs' tips along x as `assets/workshop/rack.py`
+// spaces them; bunches hang from them, drying or tied, as many as there are pegs.
+const RACK_Z = 4
+const PEG_TIPS = Array.from({ length: 6 }, (_, k) => [-0.6 + k * 0.24, 2.06, 0.12] as const)
+export const HUNG = 'hung-bunch'
+
+function dryingRack(f: Finishes, glows: Glows) {
+  const group = new THREE.Group()
+  const parts = workshopParts('rack')
+  if (parts) group.add(...authoredFittings(parts, [''], f, glows))
+  return onEastWall(group, SHED.rooms[0].w, RACK_Z)
+}
+
+function hungBunches(count: number, f: Finishes) {
+  const group = new THREE.Group()
+  const parts = workshopParts('rack')
+  PEG_TIPS.slice(0, count).forEach(([x, y, z], k) => {
+    const geometry = parts?.get(`Bunch${k % 3}_Body`)
+    if (!geometry) return
+    const mesh = new THREE.Mesh(geometry, f.matte)
+    mesh.position.set(x, y, z)
+    mesh.castShadow = true
+    group.add(mesh)
+  })
+  return onEastWall(group, SHED.rooms[0].w, RACK_Z)
 }
 
 // The workbench, shelves, tool wall, sacks, crates and lamps. They are authored, and built here in code only while the
@@ -226,7 +258,7 @@ export function furnishShed(_level: number, f: Finishes, glows: Glows): Fixtures
   const parts = roomParts('shed')
   if (parts) group.add(...authoredFittings(parts, [''], f, glows))
   else built(group, f, glows)
-  group.add(pressBench(f, glows))
+  group.add(pressBench(f, glows), dryingRack(f, glows))
   const opens: Opens = { kind: 'shed' }
   return {
     group,
@@ -243,13 +275,16 @@ export function furnishShed(_level: number, f: Finishes, glows: Glows): Fixtures
   }
 }
 
-// The decorations kept in the shed, as many as its shelves hold.
-export const storedIn = (farm: FarmOut) =>
-  farm.decorations.filter(({ x }) => x === null).map(({ item_key }) => item_key).slice(0, SHELF_SLOTS)
+// The decorations kept in the shed, as many as its shelves hold, then a key for each bunch hung on the rack.
+export const storedIn = (farm: FarmOut) => [
+  ...farm.decorations.filter(({ x }) => x === null).map(({ item_key }) => item_key).slice(0, SHELF_SLOTS),
+  ...Array<string>(Math.min(farm.hung_bunches, PEG_TIPS.length)).fill(HUNG),
+]
 
 export function displayShed(keys: string[], f: Finishes): { group: THREE.Group; stations: Station[] } {
-  const group = new THREE.Group()
-  keys.forEach((key, k) => {
+  const stored = keys.filter((key) => key !== HUNG)
+  const group = new THREE.Group().add(hungBunches(keys.length - stored.length, f))
+  stored.forEach((key, k) => {
     const mesh = new THREE.Mesh(miniature(key, SLOT), f.matte)
     mesh.position.set(...slotAt(k))
     mesh.castShadow = true

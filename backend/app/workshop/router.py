@@ -9,8 +9,18 @@ from app.deps import current_garden, get_now, get_session
 from app.ids import RowId
 from app.models import Garden
 from app.workshop.candles import candles_view, pour, set_out
-from app.workshop.schemas import BunchOut, CandleOut, CandlesOut, GatherIn, PressIn, PressingOut, WorkshopOut
-from app.workshop.service import gather, press, workshop_view
+from app.workshop.schemas import (
+    BunchOut,
+    CandleOut,
+    CandlesOut,
+    FrameIn,
+    FrameOut,
+    GatherIn,
+    PressIn,
+    PressingOut,
+    WorkshopOut,
+)
+from app.workshop.service import gather, make_frame, press, workshop_view
 
 router = APIRouter(prefix="/workshop")
 
@@ -46,6 +56,18 @@ async def press_bunch(
     pressing = await press(session, garden, body.bunch_id, garden_today(garden.timezone, now))
     await session.commit()
     return pressing
+
+
+@router.post("/frames", response_model=FrameOut, status_code=201)
+async def frame_pressings(
+    body: FrameIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> dict[str, Any]:
+    frame = await make_frame(session, garden, body.pressing_ids, garden_today(garden.timezone, now))
+    await session.commit()
+    return frame
 
 
 @router.get("/candles", response_model=CandlesOut)

@@ -122,7 +122,7 @@ export function InteriorShop({ farm, onPlace }: { farm: FarmOut; onPlace: () => 
             {title}
           </ShelfTitle>
           <p className="px-1 text-sm font-semibold text-ink-soft">{line}</p>
-          <ul className="mt-2 grid grid-cols-2 gap-2.5">{farm.pieces.filter((piece) => piece.spot === spot).sort(order).map(card)}</ul>
+          <ul className="mt-2 grid grid-cols-2 gap-2.5">{farm.pieces.filter((piece) => piece.spot === spot && !piece.made).sort(order).map(card)}</ul>
         </section>
       ))}
     </>
