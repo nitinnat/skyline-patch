@@ -4,11 +4,14 @@ import { play, reducedMotion, spring } from '../world/motion'
 const RISE_S = 0.3
 const HELD_S = 1.3
 const DOWN_S = 0.6
+// Where each bell stands at rest, read before its first lift, so a second watering mid-lift sets it back there too.
+const resting = new WeakMap<THREE.Object3D, number>()
 
 // A sheltered pot is watered with its glass bell lifted clear while the water falls, then set back down; with reduced
 // motion it is only gone while the water shows.
 export function liftClocheToWater(cloche: THREE.Object3D) {
-  const { y } = cloche.position
+  const y = resting.get(cloche) ?? cloche.position.y
+  resting.set(cloche, y)
   if (reducedMotion()) {
     cloche.visible = false
     return play((t) => {

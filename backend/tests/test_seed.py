@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -10,7 +10,7 @@ from app.catalogue import match_name
 from app.config import settings
 from app.dev import seed as seed_module
 from app.dev.established import COINS, FURNITURE, LEVEL, WEEKS
-from app.dev.seed import DEV_SERVER, GardenExists, NotDevelopment, require_development, seed
+from app.dev.seed import ALLOWED, DEV_MARK, DEV_SERVER, GardenExists, NotDevelopment, require_development, seed
 from app.farm.catalogue import HOME
 from app.greenhouse.models import Sowing
 from app.interior.models import OwnedFurniture
@@ -149,9 +149,17 @@ def network(**hosts: str):
     return lambda host: {hosts[host]} if host in hosts else set()
 
 
+DEV_NETWORK = network(postgres="10.0.0.2", **{DEV_SERVER: "10.0.0.2"})
+
+
+def test_reset_is_refused_without_the_development_flag():
+    with pytest.raises(NotDevelopment, match=f"only where {ALLOWED}=1"):
+        require_development(DEV_URL, False, DEV_NETWORK)
+
+
 def test_reset_is_refused_on_any_other_database_name():
     with pytest.raises(NotDevelopment, match="not 'garden_year'. Nothing was changed."):
-        require_development(DEV_URL.replace("/garden", "/garden_year"), network(postgres="10.0.0.2", **{DEV_SERVER: "10.0.0.2"}))
+        require_development(DEV_URL.replace("/garden", "/garden_year"), True, DEV_NETWORK)
 
 
 @pytest.mark.parametrize(
@@ -161,39 +169,95 @@ def test_reset_is_refused_on_any_other_database_name():
 )
 def test_reset_is_refused_unless_the_server_is_the_development_stacks(resolve):
     with pytest.raises(NotDevelopment, match=f"{DEV_SERVER}, and 'postgres' is not it. Nothing was changed."):
-        require_development(DEV_URL, resolve)
+        require_development(DEV_URL, True, resolve)
 
 
 def test_reset_is_allowed_on_the_development_database():
-    require_development(DEV_URL, network(postgres="10.0.0.2", **{DEV_SERVER: "10.0.0.2"}))
+    require_development(DEV_URL, True, DEV_NETWORK)
 
 
-async def test_reset_on_a_test_database_exits_before_connecting(session, seeded, monkeypatch):
-    monkeypatch.setattr(settings, "database_url", settings.test_database_url)
-    monkeypatch.setattr(seed_module, "SessionLocal", None)
-    before = await counts(session)
+async def the_mark(session) -> str | None:
+    return await session.scalar(
+        text("SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()")
+    )
 
-    with pytest.raises(SystemExit, match="Refused: --reset works only on the development database"):
-        await seed_module.main(["--reset"])
 
-    assert await counts(session) == before
+async def test_seeding_marks_the_database(session, seeded):
+    assert await the_mark(session) == DEV_MARK
 
 
 @pytest.fixture
-def development(session, monkeypatch):
-    """Points the command at the test database and passes the guard, as on the development stack."""
-    monkeypatch.setattr(settings, "database_url", settings.test_database_url)
-    monkeypatch.setattr(seed_module, "require_development", lambda url: None)
+async def unmarked(session):
+    name = session.bind.dialect.identifier_preparer.quote(await session.scalar(text("SELECT current_database()")))
+    await session.execute(text(f"COMMENT ON DATABASE {name} IS NULL"))
+    await session.commit()
+
+
+@pytest.fixture
+def command(session, monkeypatch):
+    """Runs the command against the test database. `stack(flag, names)` makes it look like the development stack's
+    by its flag and by its names, each independently."""
     monkeypatch.setattr(seed_module, "SessionLocal", lambda: AsyncSession(session.bind, expire_on_commit=False))
     monkeypatch.setattr(seed_module, "engine", session.bind)
 
+    def stack(flag: bool = True, names: bool = True) -> None:
+        if flag:
+            monkeypatch.setenv(ALLOWED, "1")
+        else:
+            monkeypatch.delenv(ALLOWED, raising=False)
+        monkeypatch.setattr(settings, "database_url", DEV_URL if names else settings.test_database_url)
+        monkeypatch.setattr(seed_module, "addresses", DEV_NETWORK)
 
-async def test_without_reset_a_garden_still_refuses(session, seeded, development):
+    return stack
+
+
+@pytest.fixture
+async def real_garden(session, unmarked, media_dir):
+    session.add(Garden(name="Back garden", latitude=40.0, longitude=-100.0, timezone="America/Chicago", coins=7))
+    await session.flush()
+    session.add(CareLog(garden_id=1, action=LogAction.photo, photo_path="kept.jpg", created_at=DEFAULT_NOW))
+    await session.commit()
+    (media_dir / "thumbs").mkdir()
+    (media_dir / "thumbs" / "kept.jpg").write_bytes(b"x")
+    (media_dir / "kept.jpg").write_bytes(b"x")
+
+
+def files(media_dir) -> list[str]:
+    return sorted(str(path.relative_to(media_dir)) for path in media_dir.rglob("*"))
+
+
+@pytest.mark.parametrize("flag", [False, True], ids=["no-flag", "flag"])
+@pytest.mark.parametrize("names", [False, True], ids=["other-names", "dev-names"])
+async def test_reset_never_touches_a_garden_the_seed_did_not_make(session, real_garden, command, media_dir, flag, names):
+    command(flag, names)
+
+    with pytest.raises(SystemExit, match="Refused"):
+        await seed_module.main(["--reset"])
+
+    assert await counts(session) == [1, 0, 0, 0, 0, 0, 1]
+    assert await session.scalar(select(Garden.name)) == "Back garden"
+    assert files(media_dir) == ["kept.jpg", "thumbs", "thumbs/kept.jpg"]
+
+
+@pytest.mark.parametrize(("flag", "names"), [(False, True), (True, False)], ids=["no-flag", "other-names"])
+async def test_reset_of_a_marked_database_still_needs_the_flag_and_names(session, seeded, command, media_dir, flag, names):
+    command(flag, names)
+
+    with pytest.raises(SystemExit, match="Refused"):
+        await seed_module.main(["--reset"])
+
+    assert await counts(session) == [1, 2, 6, 7, 7, 0, 0]
+
+
+async def test_without_reset_a_garden_still_refuses(session, seeded, command):
+    command()
+
     with pytest.raises(SystemExit, match="A garden already exists. Nothing was seeded."):
         await seed_module.main([])
 
 
-async def test_reset_empties_the_garden_and_its_photos_then_seeds(session, seeded, development, media_dir):
+async def test_reset_empties_a_marked_garden_and_its_photos_then_seeds(session, seeded, command, media_dir):
+    command()
     (media_dir / "thumbs").mkdir()
     (media_dir / "thumbs" / "old.jpg").write_bytes(b"x")
     (media_dir / "old.jpg").write_bytes(b"x")
@@ -205,6 +269,42 @@ async def test_reset_empties_the_garden_and_its_photos_then_seeds(session, seede
     assert await counts(session) == [1, 2, 6, 7, 7, 0, 0]
     assert await session.scalar(select(Garden.id)) == 1
     assert list(media_dir.iterdir()) == []
+
+
+async def test_reset_seeds_an_empty_unmarked_database(session, unmarked, command, media_dir):
+    command()
+
+    await seed_module.main(["--reset"])
+
+    assert await counts(session) == [1, 2, 6, 7, 7, 0, 0]
+    assert await the_mark(session) == DEV_MARK
+
+
+async def test_reset_keeps_the_new_established_photos(session, seeded, command, media_dir):
+    command()
+    (media_dir / "old.jpg").write_bytes(b"x")
+
+    await seed_module.main(["--reset", "--profile", "established"])
+
+    stored = set(await session.scalars(select(CareLog.photo_path).where(CareLog.action == LogAction.photo)))
+    assert len(stored) == 3
+    assert {path.name for path in media_dir.iterdir()} == stored
+
+
+async def test_a_failed_reset_keeps_the_rows_and_their_photos(session, seeded, command, media_dir, monkeypatch):
+    command()
+    (media_dir / "old.jpg").write_bytes(b"x")
+
+    async def broken(*args):
+        raise RuntimeError("seed failed")
+
+    monkeypatch.setattr(seed_module, "seed", broken)
+
+    with pytest.raises(RuntimeError):
+        await seed_module.main(["--reset"])
+
+    assert await counts(session) == [1, 2, 6, 7, 7, 0, 0]
+    assert files(media_dir) == ["old.jpg"]
 
 
 @pytest.fixture

@@ -361,7 +361,7 @@ export class FarmCamera {
   // sheet held back, as a round started from the phone's Today sheet, then follows on at that view's zoom and comes
   // back to it after the last visit.
   noteSheet(pot: Box | null, tall = 0) {
-    const [before, open] = [this.beforeSheet, this.sheetPot]
+    const [before, wasOpen] = [this.beforeSheet, this.sheetOpen]
     this.sheetPot = pot && { box: pot, tall }
     this.sheetOpen = !!pot
     if (pot) {
@@ -370,7 +370,7 @@ export class FarmCamera {
     }
     this.beforeSheet = null
     if (before) this.aim(before, false)
-    if (!open || !this.alongside || !this.heldVisit) return
+    if (!wasOpen || !this.alongside || !this.heldVisit) return
     this.heldVisit = false
     this.beforeVisit ??= this.back()
     this.follow()

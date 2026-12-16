@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import os
 import shutil
 import socket
 from collections.abc import Callable
@@ -55,11 +56,15 @@ AREAS = [
 ]
 
 
-# --reset empties the database, so it runs only on the development stack's: the database it names must be
-# DEV_DATABASE, on a server that is the container DEV_SERVER. That name resolves only on the garden-dev Compose
-# network, never from the game's containers.
+# --reset empties the database, so it runs only on the development stack's. Names alone can be borrowed (the dev
+# Compose file started under the game's project name mounts the real garden under the dev names), so it needs all of:
+# ALLOWED set to 1, which only docker-compose.dev.yml does; the database named DEV_DATABASE on the server DEV_SERVER,
+# a name that resolves only on the garden-dev network; and a database that holds no garden or carries DEV_MARK, the
+# comment only this seed writes. All are checked before any row or photo is touched.
+ALLOWED = "GARDEN_DEV_SEED_ALLOWED"
 DEV_DATABASE = "garden"
 DEV_SERVER = "garden-dev-postgres"
+DEV_MARK = "skyline-patch development seed"
 PROFILES_SEEDED = ("demo", "established")
 
 
@@ -78,7 +83,11 @@ def addresses(host: str) -> set[str]:
         return set()
 
 
-def require_development(database_url: str, resolve: Callable[[str], set[str]] = addresses) -> None:
+def require_development(database_url: str, allowed: bool, resolve: Callable[[str], set[str]] = addresses) -> None:
+    if not allowed:
+        raise NotDevelopment(
+            f"Refused: --reset works only where {ALLOWED}=1, which only docker-compose.dev.yml sets. Nothing was changed."
+        )
     url = make_url(database_url)
     if url.database != DEV_DATABASE:
         raise NotDevelopment(
@@ -93,6 +102,23 @@ def require_development(database_url: str, resolve: Callable[[str], set[str]] = 
         )
 
 
+async def require_seeded_here(session: AsyncSession) -> None:
+    if await session.scalar(select(Garden.id).limit(1)) is None:
+        return
+    mark = await session.scalar(
+        text("SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()")
+    )
+    if mark != DEV_MARK:
+        raise NotDevelopment(
+            "Refused: this database holds a garden that the development seed did not make. Nothing was changed."
+        )
+
+
+async def mark(session: AsyncSession) -> None:
+    name = session.bind.dialect.identifier_preparer.quote(await session.scalar(text("SELECT current_database()")))
+    await session.execute(text(f"COMMENT ON DATABASE {name} IS '{DEV_MARK}'"))
+
+
 async def wipe(session: AsyncSession) -> None:
     tables = await session.scalars(
         text("SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename <> 'alembic_version'")
@@ -101,12 +127,13 @@ async def wipe(session: AsyncSession) -> None:
     await session.execute(text(f"TRUNCATE {', '.join(map(quote, tables))} RESTART IDENTITY CASCADE"))
 
 
-def clear_photos(media: Path) -> None:
-    if not media.is_dir():
-        return
-    for entry in media.iterdir():
-        if entry.is_file() or entry.is_symlink():
-            entry.unlink()
+def photos(media: Path) -> list[Path]:
+    return [entry for entry in media.iterdir() if entry.is_file() or entry.is_symlink()] if media.is_dir() else []
+
+
+def clear_photos(media: Path, old: list[Path]) -> None:
+    for entry in old:
+        entry.unlink(missing_ok=True)
     shutil.rmtree(media / "thumbs", ignore_errors=True)
 
 
@@ -172,6 +199,7 @@ async def seed(session: AsyncSession, now: datetime, profile: str = "demo") -> N
     if established:
         await establish(session, garden, now)
         await session.flush()
+    await mark(session)
 
 
 async def main(argv: list[str] | None = None) -> None:
@@ -179,15 +207,19 @@ async def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--reset", action="store_true", help="empty the development garden and its photos first")
     parser.add_argument("--profile", choices=PROFILES_SEEDED, default="demo")
     args = parser.parse_args(argv)
+    old = []
     try:
         if args.reset:
-            require_development(settings.database_url)
-            clear_photos(settings.media_dir)
+            require_development(settings.database_url, os.environ.get(ALLOWED) == "1")
         async with SessionLocal() as session:
             if args.reset:
+                await require_seeded_here(session)
+                old = photos(settings.media_dir)
                 await wipe(session)
             await seed(session, get_now(), args.profile)
             await session.commit()
+        if args.reset:
+            clear_photos(settings.media_dir, old)
     except (NotDevelopment, GardenExists) as refusal:
         raise SystemExit(str(refusal)) from None
     finally:

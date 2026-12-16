@@ -1206,6 +1206,30 @@ test('a round started from the phone\'s Today sheet follows him to a pot on the 
   near(at(cam), home)
 })
 
+test('a round held back by the phone\'s Today sheet follows on when the sheet closes, though the player zoomed under it', () => {
+  const cam = garden(TALL_PHONE)
+  cam.setInset(PHONE_HUD, false)
+  cam.lookAt([widened(WEST)], true)
+  cam.noteSheet(spanning([EAST, WEST]))
+  cam.setInset(TODAY_SHEET, false)
+  run(cam, 3)
+  cam.zoomAt(195, 200, 0.8, false)
+  const from = { x: 24.5, z: 12.5 }
+  const to = { x: 9.5, z: 11.5 }
+  const pothos = { x: 8, y: 9, w: 1, h: 1 }
+
+  cam.visit(pothos, HERO_TALL, from, false)
+  run(cam, 1, { frozen: false, hero: from })
+  expect(cam.mode.kind).not.toBe('follow')
+  cam.noteSheet(null)
+  cam.setInset(ROUND_CARD, false)
+  walking(cam, 6, from, to)
+  run(cam, 2, { frozen: false, hero: to })
+
+  expect(cam.mode.kind).toBe('follow')
+  for (const corner of cornersOf(pothos)) expect(inOpen(cam, TALL_PHONE, corner)).toBe(true)
+})
+
 test('a pot sheet opened and closed after the player pans away mid-round leaves the view where the player put it', () => {
   const cam = garden(TALL_PHONE)
   cam.setInset(PHONE_HUD, false)
