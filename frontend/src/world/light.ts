@@ -71,6 +71,13 @@ export const moonward = ({ azimuth }: Moon) => {
   return toward(THREE.MathUtils.clamp(north, -MOON_SWING, MOON_SWING), 50)
 }
 
+// On a solstice the sun's last hours turn gold: the light, the sky and the haze warm from the afternoon on, the more
+// the lower the western sun stands, and stay warm until it is gone.
+const GOLD = { sun: 0xffad55, sky: 0xffd8a6, fog: 0xf0c193 }
+export const goldenEvening = ({ azimuth, elevation }: SunPhase, golden: number) =>
+  azimuth > 180 ? golden * THREE.MathUtils.smoothstep(elevation, -6, 0) * (1 - THREE.MathUtils.smoothstep(elevation, 10, 32)) : 0
+const gild = (hex: number, gold: number, by: number) => color.setHex(hex).lerp(part.setHex(gold), by).getHex()
+
 // How much of a full moon's night light, sun and sky, is left on a moonless night.
 const DARK = { power: 0.35, hemi: 0.7 }
 
@@ -79,7 +86,9 @@ export function lightFor(
   { cloud, flash, gloom = 0 }: Sky = { cloud: 0, flash: 0 },
   tone: LightTone = SUMMER_LIGHT,
   moon: Moon = opposite(sun),
+  golden = 0,
 ): Light {
+  const evening = goldenEvening(sun, golden)
   const solar = sunward(sun, tone)
   const lunar = moonward(moon)
   const direction = solar.map((v, i) => v * (1 - sun.night) + lunar[i] * sun.night)
@@ -87,10 +96,10 @@ export function lightFor(
   const moonlit = (part: number) => 1 - sun.night * (1 - part) * (1 - shed)
   const length = Math.hypot(...direction)
   return {
-    sky: overcast(mixColor(sun, tone, (p) => p.sky), cloud, flash, gloom),
+    sky: overcast(gild(mixColor(sun, tone, (p) => p.sky), GOLD.sky, 0.3 * evening), cloud, flash, gloom),
     ground: overcast(mixColor(sun, tone, (p) => p.ground), cloud),
-    sun: overcast(mixColor(sun, tone, (p) => p.sun), cloud),
-    fog: overcast(mixColor(sun, tone, (p) => p.fog), Math.min(1, cloud * 1.3), flash, gloom),
+    sun: overcast(gild(mixColor(sun, tone, (p) => p.sun), GOLD.sun, 0.6 * evening), cloud),
+    fog: overcast(gild(mixColor(sun, tone, (p) => p.fog), GOLD.fog, 0.35 * evening), Math.min(1, cloud * 1.3), flash, gloom),
     hemi: mix(sun, tone, (p) => p.hemi) * moonlit(DARK.hemi) * (1 - 0.15 * cloud) * (1 - 0.35 * gloom) + flash * 2.5,
     power: mix(sun, tone, (p) => p.power) * moonlit(DARK.power) * (1 - 0.75 * cloud * (1 - 0.5 * sun.night)) * (1 - 0.3 * gloom) + flash * 1.5,
     env: mix(sun, tone, (p) => p.env) * (1 - 0.35 * cloud),

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
-import { lightFor, moonward, skyTint, sunward } from './light'
+import { goldenEvening, lightFor, moonward, skyTint, sunward } from './light'
 import { type Moon, opposite, risen } from './moon'
+import { NO_OCCASION, type Occasion } from './occasion'
 import { type LightTone, SUMMER_LIGHT } from './palette'
 import type { SunPhase } from './sun'
 
@@ -40,6 +41,8 @@ export interface SkyLook {
   moon: Disc
   // How far round from new the moon is, which draws its lit part.
   phase: number
+  // Meteors a minute across the band: only on a shower's peak night, in the dark, under clear sky.
+  meteors: number
 }
 
 const ZENITH: [number, number, number] = [0x4f9be6, 0x35327a, 0x0b0e2c]
@@ -56,6 +59,9 @@ const disc = ([x, , z]: number[], y: number, shine: number): Disc => ({
 // How high in the band a disc stands for its elevation, in degrees.
 const height = (elevation: number) => 0.15 + THREE.MathUtils.clamp(elevation, -6, 35) / 50
 
+// How starry the sky must be for meteors to show: a clear night well after dusk.
+const STARRY = 0.5
+
 // The sky for this sun, moon and weather under a season's light. Its horizon is the fog's own colour, so far ground under
 // the haze melts into it.
 export function skyFor(
@@ -63,21 +69,24 @@ export function skyFor(
   { cloud, fog, flash, gloom }: SkyWeather,
   tone: LightTone = SUMMER_LIGHT,
   moon: Moon = opposite(sun),
+  { golden, meteors }: Occasion = NO_OCCASION,
 ): SkyLook {
-  const light = lightFor(sun, { cloud, flash, gloom }, tone, moon)
+  const light = lightFor(sun, { cloud, flash, gloom }, tone, moon, golden)
   const clear = (1 - cloud) * (1 - fog)
+  const stars = sun.night ** 2 * clear ** 2
   return {
     horizon: light.fog,
     zenith: skyTint(sun, ZENITH, { cloud, flash, gloom }),
     cloudTint: skyTint(sun, CLOUDS, { cloud: cloud * 0.8, flash, gloom }),
     glowTint: light.sun,
     cloud,
-    stars: sun.night ** 2 * clear ** 2,
+    stars,
     mist: fog,
-    warmth: sun.dusk * (1 - cloud),
+    warmth: Math.max(sun.dusk, 0.8 * goldenEvening(sun, golden)) * (1 - cloud),
     sun: disc(sunward(sun, tone), height(sun.elevation), (1 - sun.night) * (1 - 0.85 * cloud) * (1 - fog)),
     moon: disc(moonward(moon), height(moon.elevation), sun.night * risen(moon) * (1 - 0.8 * cloud) * (1 - fog)),
     phase: moon.phase,
+    meteors: stars > STARRY ? Math.sqrt(meteors) : 0,
   }
 }
 
@@ -179,6 +188,8 @@ uniform float uMist;
 uniform float uWarmth;
 uniform float uDrift;
 uniform float uTime;
+uniform vec4 uStreak;
+uniform vec2 uStreakAt;
 varying vec2 vSky;
 varying float vWide;
 varying float vPan;
@@ -224,6 +235,14 @@ void main() {
   float twinkle = 0.72 + 0.28 * sin(uTime * (0.5 + 1.6 * hash(cell + 5.5)) + 40.0 * chosen);
   color += step(0.8, chosen) * smoothstep(size, size * 0.25, distance(grid, star)) * (0.4 + 3.0 * (chosen - 0.8)) * twinkle * uStars * smoothstep(0.08, 0.35, y);
 
+  // A meteor: a short bright trail whose head runs from uStreak.xy along uStreak.zw, brightest at the head.
+  vec2 head = uStreak.xy + uStreak.zw * uStreakAt.x;
+  vec2 tail = uStreak.xy + uStreak.zw * max(0.0, uStreakAt.x - 0.4);
+  vec2 run = head - tail;
+  float along = clamp(dot(vSky - tail, run) / max(dot(run, run), 1e-6), 0.0, 1.0);
+  float off = distance(vSky, tail + run * along);
+  color += vec3(1.0, 0.96, 0.86) * uStreakAt.y * along * along * smoothstep(0.003 + soft, 0.0, off) * smoothstep(0.08, 0.3, y);
+
   // The moon lit from the sun's side: from new, its light sweeps across from the west, the band's left, to full and on.
   float moonFar = distance(vSky, uMoon.xy);
   vec2 face = (vSky - uMoon.xy) / ${MOON_SIZE};
@@ -244,9 +263,9 @@ void main() {
   vec3 lit = mix(uCloudTint, uHorizon, 0.6 * uCloud) * (0.84 + 0.16 * smoothstep(edge, edge + 0.45, billow));
   color = mix(color, lit, cloud * 0.94);
 
-  float along = vSky.x + vPan;
-  color = hill(color, 0.1 + 0.08 * noise(vec2(along * 0.6, 3.0)) + 0.025 * noise(vec2(along * 2.3, 9.0)), 0.3, y, soft);
-  color = hill(color, 0.03 + 0.045 * noise(vec2(along * 1.2 + 40.0, 5.0)) + 0.012 * noise(vec2(along * 9.0, 1.0)), 0.55, y, soft);
+  float ridge = vSky.x + vPan;
+  color = hill(color, 0.1 + 0.08 * noise(vec2(ridge * 0.6, 3.0)) + 0.025 * noise(vec2(ridge * 2.3, 9.0)), 0.3, y, soft);
+  color = hill(color, 0.03 + 0.045 * noise(vec2(ridge * 1.2 + 40.0, 5.0)) + 0.012 * noise(vec2(ridge * 9.0, 1.0)), 0.55, y, soft);
   color = mix(color, uHorizon, 0.92 * uMist);
 
   gl_FragColor = vGround < 0.5 ? vec4(color, 1.0) : vec4(uHorizon, smoothstep(0.0, 1.0, vHaze));
@@ -273,6 +292,8 @@ export function createSky(tone: LightTone) {
     uWarmth: { value: 0 },
     uDrift: { value: 0 },
     uTime: { value: 0 },
+    uStreak: { value: new THREE.Vector4() },
+    uStreakAt: { value: new THREE.Vector2() },
     uEdge: { value: 0 },
     uDepth: { value: 1 },
     uRoom: { value: new THREE.Vector2(1, 1) },
@@ -315,6 +336,32 @@ export function createSky(tone: LightTone) {
     place(shownLook.sun, open, uniforms.uSun.value)
     place(shownLook.moon, open, uniforms.uMoon.value)
   }
+  // A meteor crosses a stretch of the open sky in under a second, at random about `meteors` times a minute.
+  const streak = { wait: 0, left: 0, span: 1 }
+  const meteor = (dt: number) => {
+    const at = uniforms.uStreakAt.value
+    if (streak.left > 0) {
+      streak.left = Math.max(0, streak.left - dt)
+      const run = 1 - streak.left / streak.span
+      at.set(run, 1.6 * Math.sin(Math.PI * run))
+      return
+    }
+    at.set(0, 0)
+    const rate = shownLook?.meteors ?? 0
+    streak.wait -= dt
+    if (!rate || streak.wait > 0) return
+    streak.wait = (-60 * Math.log(1 - Math.random())) / rate
+    streak.span = streak.left = 0.5 + 0.4 * Math.random()
+    const fall = THREE.MathUtils.degToRad(20 + 30 * Math.random())
+    const length = (0.3 + 0.25 * Math.random()) * (Math.random() < 0.5 ? -1 : 1)
+    const low = Math.max(0.25, open.bottom)
+    uniforms.uStreak.value.set(
+      THREE.MathUtils.lerp(open.west, open.east, 0.15 + 0.7 * Math.random()),
+      THREE.MathUtils.lerp(low, open.top, 0.55 + 0.35 * Math.random()),
+      Math.cos(fall) * length,
+      -Math.sin(fall) * Math.abs(length),
+    )
+  }
   const ground = new THREE.Vector3()
   const frame = (camera: THREE.Camera) => {
     const wide = camera.projectionMatrix.elements[5] / camera.projectionMatrix.elements[0] / SPAN
@@ -351,16 +398,17 @@ export function createSky(tone: LightTone) {
       stand()
     },
     // The sky is drawn afresh only when the sun or the weather has moved. `wind` is how fast the air blows east.
-    tick(dt: number, sun: SunPhase | undefined, weather: SkyWeather, wind: number, still: boolean, moon?: Moon) {
+    tick(dt: number, sun: SunPhase | undefined, weather: SkyWeather, wind: number, still: boolean, moon?: Moon, occasion?: Occasion) {
       if (sun && (sun !== lit || moved(weather))) {
         lit = sun
         Object.assign(shown, weather)
-        show(skyFor(sun, weather, tone, moon))
+        show(skyFor(sun, weather, tone, moon, occasion))
         stand()
       }
       if (still) return
       uniforms.uDrift.value += dt * (DRIFT + BLOWN * wind)
       uniforms.uTime.value += dt
+      meteor(dt)
     },
     dispose() {
       geometry.dispose()

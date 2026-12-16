@@ -3,7 +3,7 @@ import { RAD, sinceJ2000, sunCoords } from '../world/sun'
 const DAY_MS = 86_400_000
 const DEGREES_A_DAY = 360 / 365.2422
 
-const sunLongitude = (ms: number) => (((sunCoords(sinceJ2000(new Date(ms))).longitude / RAD) % 360) + 360) % 360
+export const sunLongitude = (ms: number) => (((sunCoords(sinceJ2000(new Date(ms))).longitude / RAD) % 360) + 360) % 360
 
 // When the sun next stands at `longitude` degrees along the ecliptic of the date after `from`, to the minute: a guess
 // from its mean pace, then halving the two days either side of it.
@@ -63,11 +63,14 @@ export const SHOWERS: Shower[] = [
 const LOWEST_RADIANT = 20
 
 // J2000 longitudes move with the equinox by about 1.397 degrees a century (Meeus, chapter 21).
-const ofDate = (longitude: number, at: Date) => longitude + (1.3969713 * sinceJ2000(at)) / 36525
+export const ofDate = (longitude: number, at: Date) => longitude + (1.3969713 * sinceJ2000(at)) / 36525
+
+// The showers whose radiant rises well above a horizon at `latitude`.
+export const showersSeen = (latitude: number) => SHOWERS.filter(({ declination }) => 90 - Math.abs(latitude - declination) >= LOWEST_RADIANT)
 
 // The next shower peak after `from` whose radiant rises well above his horizon.
 export function nextShower(latitude: number, from: Date) {
-  return SHOWERS.filter(({ declination }) => 90 - Math.abs(latitude - declination) >= LOWEST_RADIANT)
+  return showersSeen(latitude)
     .map((shower) => ({ shower, at: sunReaches(ofDate(shower.peak, from), from) }))
     .reduce<{ shower: Shower; at: Date } | null>((soonest, next) => (soonest && soonest.at <= next.at ? soonest : next), null)
 }
