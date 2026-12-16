@@ -8,6 +8,7 @@ export const keys = {
   outlook: ['outlook'],
   farm: ['farm'],
   sightings: ['sightings'],
+  sketches: ['sketches'],
   broods: ['broods'],
   wrapUp: ['wrap-up'],
   postcards: ['postcards'],
@@ -96,6 +97,7 @@ export const usePhotos = (filter: PhotoFilter) =>
     getNextPageParam: (page) => page.next_offset ?? undefined,
   })
 export const useSightings = () => useQuery({ queryKey: keys.sightings, queryFn: api.getSightings })
+export const useSketches = () => useQuery({ queryKey: keys.sketches, queryFn: api.getSketches })
 export const useBroods = () => useQuery({ queryKey: keys.broods, queryFn: api.getBroods })
 export const useJournal = (plantId: number) =>
   useQuery({ queryKey: keys.journal(plantId), queryFn: () => api.getJournal(plantId) })

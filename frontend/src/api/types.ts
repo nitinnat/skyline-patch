@@ -1,5 +1,6 @@
 import type { Season } from '../world/season'
 import type { ModelId, Outfit, PlantForm, PlantLook } from '../world/types'
+import type { SketchAct } from '../world/sketches'
 
 export type Sun = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
 export type PotSize = 'S' | 'M' | 'L'
@@ -1116,6 +1117,15 @@ export interface Sighting {
   real_count: number
   real_last_seen_on: string | null
   real_photo_url: string | null
+}
+
+// An act he watched a visitor do, with the stored temperature of that hour and the rain of that day.
+export interface Sketch {
+  visitor_key: string
+  act: SketchAct
+  seen_at: string
+  temp_f: number | null
+  precip_in: number | null
 }
 
 export type BroodPhase = 'egg' | 'caterpillar' | 'chrysalis' | 'emerged'

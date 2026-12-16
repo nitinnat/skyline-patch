@@ -5,6 +5,7 @@ import type { Spot as FurnishSpot } from '../interior/furniture'
 import type { InteriorKey } from '../interior/plan'
 import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
+import type { SketchAct } from '../world/sketches'
 import type { Meadows } from './meadowPlot'
 import type { Stroke, Tool } from './landscape'
 import type { GatherSpot } from '../workshop/gather'
@@ -117,6 +118,12 @@ type Events = {
   'hold-home': null
   'show-upgrade': number
   'visitor-at': { x: number; y: number }
+  'visitor-menu': { slot: number; key: string; x: number; y: number }
+  'watch-visitor': number
+  'watch-at': { x: number; y: number; ring: number }
+  'watch-ended': 'left' | 'walked' | 'unreachable'
+  sketched: { key: string; act: SketchAct }
+  'set-sketched': string[]
   'land-at': { key: string; at: { x: number; y: number } | null }
   'set-view-inset': ViewInset
   'set-sky-gap': SkyGap
@@ -223,6 +230,12 @@ const listeners: Listeners = {
   'hold-home': new Set(),
   'show-upgrade': new Set(),
   'visitor-at': new Set(),
+  'visitor-menu': new Set(),
+  'watch-visitor': new Set(),
+  'watch-at': new Set(),
+  'watch-ended': new Set(),
+  sketched: new Set(),
+  'set-sketched': new Set(),
   'land-at': new Set(),
   'set-view-inset': new Set(),
   'set-sky-gap': new Set(),

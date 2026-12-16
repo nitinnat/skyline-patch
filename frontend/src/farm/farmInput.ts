@@ -28,6 +28,7 @@ export interface Surface {
   thingUnder(x: number, y: number): Thing | null
   tileUnder(x: number, y: number): Point | null
   plantable(tile: Point): boolean
+  visitorUnder(x: number, y: number): { slot: number; key: string } | null
   gatherUnder(x: number, y: number): GatherSpot | null
   buildingUnder(x: number, y: number): boolean
   lampUnder(x: number, y: number): Lamp | null
@@ -205,9 +206,11 @@ export function createInput(surface: Surface, editing = false) {
     return spot !== null
   }
 
-  // A right-click, or a finger held still outside Arrange, switches the lamp under it off or on, offers to gather where
-  // something is in flower, and on open ground offers a plant for that spot.
+  // A right-click, or a finger held still outside Arrange, offers to watch a visitor there, switches the lamp under it
+  // off or on, offers to gather where something is in flower, and on open ground offers a plant for that spot.
   const quickAdd = (x: number, y: number) => {
+    const visitor = surface.visitorUnder(x, y)
+    if (visitor) return bridge.emit('visitor-menu', { ...visitor, x, y })
     const lamp = surface.lampUnder(x, y)
     if (lamp) return bridge.emit('switch-lamp', { id: lamp.id, lit: !lamp.lit })
     if (!editing && offerGather(x, y)) return

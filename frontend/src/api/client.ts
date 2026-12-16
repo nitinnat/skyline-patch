@@ -88,6 +88,7 @@ import type {
   SeasonLessons,
   SeedPacket,
   Sighting,
+  Sketch,
   SowIn,
   SowingCalendar,
   Symptom,
@@ -105,6 +106,7 @@ import type {
   WrapUp,
 } from './types'
 import type { InteriorKey } from '../interior/plan'
+import type { SketchAct } from '../world/sketches'
 import { oncePerWish } from './buyRequests'
 import { KEY_HEADER, keepLaptopKey, keepReadPass, laptopKey } from './laptop'
 
@@ -315,6 +317,8 @@ export const api = {
     if (photo) body.append('file', photo)
     return json<Sighting>(`/farm/sightings/${kind}/real`, { method: 'POST', body })
   },
+  getSketches: () => json<Sketch[]>('/farm/sketches'),
+  keepSketch: (body: { visitor_key: string; act: SketchAct }) => send<Sketch>('POST', '/farm/sketches', body),
   getBroods: () => json<Brood[]>('/farm/broods'),
   layBrood: (kind: string, plantId: number) => send<Brood[]>('POST', '/farm/broods', { kind, plant_id: plantId }),
   getAccess: async () => {

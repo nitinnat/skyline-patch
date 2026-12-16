@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, computed_field
 
 from app.beds.schemas import BedOut
 from app.farm.broods import Phase
+from app.farm.sketches import Act, VisitorKey
 from app.catalogue import get as catalogue_entry
 from app.garden.schemas import Out, PlantCreate, PlantLook, Progress
 from app.greenhouse.schemas import GreenhouseOut
@@ -304,3 +305,16 @@ class BroodOut(Out):
 class LayIn(BaseModel):
     kind: str = Field(max_length=40)
     plant_id: RowId
+
+
+class SketchIn(BaseModel):
+    visitor_key: VisitorKey
+    act: Act
+
+
+class SketchOut(Out):
+    visitor_key: str
+    act: str
+    seen_at: datetime
+    temp_f: float | None
+    precip_in: float | None

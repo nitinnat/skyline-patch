@@ -21,6 +21,7 @@ function fakeSurface(drop: Drop = { kind: 'moved', thing: POT, x: 2, y: 1 }, bru
     thingUnder: vi.fn((x: number) => (x < 200 ? POT : x < 250 ? BENCH : null)),
     tileUnder: vi.fn(() => ({ x: 3, y: 4 })),
     plantable: vi.fn(() => true),
+    visitorUnder: vi.fn((): { slot: number; key: string } | null => null),
     gatherUnder: vi.fn((): GatherSpot | null => null),
     buildingUnder: vi.fn(() => false),
     lampUnder: vi.fn((x: number): Lamp | null => (x > 400 ? LAMP : null)),
@@ -67,6 +68,7 @@ const heard = (
     | 'pot-long-press'
     | 'landscape-stroke'
     | 'quick-add'
+    | 'visitor-menu'
     | 'switch-lamp'
     | 'gather-offer',
 ) => {
@@ -546,6 +548,23 @@ test('a held finger that moves pans, a held mouse button or a finger in Arrange 
   arranging.up(pointer('pointerup', AT_GROUND))
 
   expect(panned.panMove).toHaveBeenCalled()
+  expect(offered).not.toHaveBeenCalled()
+})
+
+test('a right-click or a held finger on a visitor offers to watch it instead of a plant', () => {
+  const offered = heard('quick-add')
+  const menu = heard('visitor-menu')
+  for (const [init, held] of [[{ button: 2, pointerType: 'mouse' }, 0], [{}, LONG_PRESS_MS]] as const) {
+    const surface = fakeSurface()
+    surface.visitorUnder.mockReturnValue({ slot: 5, key: 'american_robin' })
+    const input = createInput(surface)
+    input.down(pointer('pointerdown', AT_GROUND, init))
+    vi.advanceTimersByTime(held)
+    input.up(pointer('pointerup', AT_GROUND, init))
+  }
+
+  const robin = { slot: 5, key: 'american_robin', ...AT_GROUND }
+  expect(menu.mock.calls).toEqual([[robin], [robin]])
   expect(offered).not.toHaveBeenCalled()
 })
 
