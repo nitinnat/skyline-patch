@@ -8,7 +8,7 @@ from sqlalchemy.pool import NullPool
 
 from app import models  # noqa: F401
 from app.beds import models as bed_models  # noqa: F401
-from app.farm import broods, sketches  # noqa: F401
+from app.farm import broods, counts, sketches  # noqa: F401
 from app.interior import models as interior_models  # noqa: F401
 from app.greenhouse import models as greenhouse_models  # noqa: F401
 from app.hive import models as hive_models  # noqa: F401

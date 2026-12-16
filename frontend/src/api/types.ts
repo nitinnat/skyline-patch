@@ -1119,6 +1119,29 @@ export interface Sighting {
   real_photo_url: string | null
 }
 
+export type Tally = Record<string, number>
+
+export interface VisitorCount {
+  id: number
+  counted_on: string
+  seconds: number
+  tally: Tally
+}
+
+export interface SeasonCount {
+  year: number
+  counts: number
+  days: number
+  visitors: number
+  kinds: Tally
+}
+
+export interface CountsBySeason {
+  season: Season
+  now: SeasonCount
+  before: SeasonCount
+}
+
 // An act he watched a visitor do, with the stored temperature of that hour and the rain of that day.
 export interface Sketch {
   visitor_key: string

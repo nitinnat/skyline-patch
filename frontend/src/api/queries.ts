@@ -10,6 +10,7 @@ export const keys = {
   sightings: ['sightings'],
   sketches: ['sketches'],
   broods: ['broods'],
+  counts: ['counts'],
   wrapUp: ['wrap-up'],
   postcards: ['postcards'],
   harvests: ['harvests'],
@@ -97,6 +98,7 @@ export const usePhotos = (filter: PhotoFilter) =>
     getNextPageParam: (page) => page.next_offset ?? undefined,
   })
 export const useSightings = () => useQuery({ queryKey: keys.sightings, queryFn: api.getSightings })
+export const useCounts = () => useQuery({ queryKey: keys.counts, queryFn: api.getCounts })
 export const useSketches = () => useQuery({ queryKey: keys.sketches, queryFn: api.getSketches })
 export const useBroods = () => useQuery({ queryKey: keys.broods, queryFn: api.getBroods })
 export const useJournal = (plantId: number) =>

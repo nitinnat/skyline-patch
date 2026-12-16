@@ -67,6 +67,7 @@ import { isOpen, todayJobs, useFolded } from './jobs'
 import { useFurnish } from '../interior/useFurnish'
 import { CuttingLabel } from '../kitchen/CuttingLabel'
 import { PantryJars } from '../kitchen/PantryJars'
+import { QuietCountChip } from './QuietCount'
 import { VisitorHint } from './VisitorHint'
 import { OutsideTag } from '../interior/OutsideTag'
 import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
@@ -486,7 +487,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   ) : locationAsk.asking && placeholderLocation(latitude, longitude) && !editing && !sheeted ? (
     <LocationPrompt onSet={openLocation} onDismiss={locationAsk.dismiss} />
   ) : !inside && !arranging && !sheeted ? (
-    <VisitorHint />
+    <QuietCountChip>
+      <VisitorHint />
+    </QuietCountChip>
   ) : null
   const { start } = round
   const startRound =

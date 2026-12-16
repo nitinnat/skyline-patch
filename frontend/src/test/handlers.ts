@@ -9,6 +9,8 @@ import type {
   Area,
   Brood,
   CodeLeft,
+  CountsBySeason,
+  VisitorCount,
   Decoration,
   Furniture,
   Harvests,
@@ -368,6 +370,9 @@ export const basilPropagation: Propagation = {
 }
 
 export const unseen = { real_count: 0, real_last_seen_on: null, real_photo_url: null }
+
+const uncounted = (year: number) => ({ year, counts: 0, days: 0, visitors: 0, kinds: {} })
+export const noCounts: CountsBySeason = { season: 'winter', now: uncounted(2025), before: uncounted(2024) }
 
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
@@ -1736,6 +1741,11 @@ export const handlers = [
   ),
   http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
   http.get('/api/farm/broods', () => HttpResponse.json([] satisfies Brood[])),
+  http.get('/api/farm/counts', () => HttpResponse.json(noCounts)),
+  http.post('/api/farm/counts', () => HttpResponse.json({ id: 1, counted_on: '2026-01-15', seconds: 0, tally: {} } satisfies VisitorCount)),
+  http.put<{ id: string }, Pick<VisitorCount, 'tally'>>('/api/farm/counts/:id', async ({ params, request }) =>
+    HttpResponse.json({ id: idOf(params), counted_on: '2026-01-15', seconds: 60, ...(await request.json()) } satisfies VisitorCount),
+  ),
   http.get('/api/farm/sketches', () => HttpResponse.json([] satisfies Sketch[])),
   http.post<never, Pick<Sketch, 'visitor_key' | 'act'>>('/api/farm/sketches', async ({ request }) =>
     HttpResponse.json({ ...(await request.json()), seen_at: '2026-01-15T18:00:00Z', temp_f: 41.5, precip_in: 0.3 } satisfies Sketch, { status: 201 }),

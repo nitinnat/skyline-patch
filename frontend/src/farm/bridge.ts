@@ -111,6 +111,8 @@ type Events = {
   'set-meadows': Meadows
   'visitor-met': { key: string; name: string; slot: number }
   'visitors-about': string[]
+  'visitor-near': string
+  'count-began': null
   'visitor-laid': { key: string; plant: string; plantId: number }
   'set-broods': Brood[]
   'brood-emerged': { key: string; plant: string }
@@ -223,6 +225,8 @@ const listeners: Listeners = {
   'set-meadows': new Set(),
   'visitor-met': new Set(),
   'visitors-about': new Set(),
+  'visitor-near': new Set(),
+  'count-began': new Set(),
   'visitor-laid': new Set(),
   'set-broods': new Set(),
   'brood-emerged': new Set(),
