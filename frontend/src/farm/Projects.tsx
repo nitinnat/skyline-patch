@@ -15,6 +15,8 @@ export const stateOf = ({ claimed, complete, in_season }: Project): State =>
 
 export const readyToClaim = (project: Project) => stateOf(project) === 'ready'
 
+const resting = (project: Project) => Number(stateOf(project) === 'resting')
+
 export function ProjectCard({
   project,
   claiming = false,
@@ -61,7 +63,7 @@ export function ProjectCard({
         )}
       </div>
       {state === 'resting' && project.season ? (
-        <p className="text-sm font-bold text-ink-soft">Comes back in {project.season}</p>
+        <p className="text-sm font-bold text-ink-soft">Comes back next {project.season}</p>
       ) : (
         <ul className="grid gap-2">
           {project.steps.map(({ label, have, need }) => (
@@ -130,7 +132,7 @@ export function ProjectsPage({ onClaimed }: { onClaimed: (paid: ClaimOut, from: 
       </p>
       <ErrorText error={projects.error ?? claim.error} />
       <ul className="grid gap-2.5">
-        {projects.data?.map((project) => (
+        {[...(projects.data ?? [])].sort((a, b) => resting(a) - resting(b)).map((project) => (
           <ProjectCard
             key={project.key}
             project={project}
