@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from app.journal.tips import Symptom
-from app.models import Stage
+from app.models import FirstKind, Stage
 
 Outcome = Literal["better", "same", "worse"]
 MilestoneKind = Literal[
@@ -14,6 +14,11 @@ MilestoneKind = Literal[
 Celebrated = Literal["first_flower", "first_fruit", "first_harvest"]
 # How many fruit one pick took. Only fruit is counted, and the count never changes what a pick pays.
 Amount = Annotated[int, Field(strict=True, ge=1, le=999)]
+
+
+class FirstSeenIn(BaseModel):
+    kind: FirstKind
+    year: Annotated[int, Field(ge=2000, le=2999)]
 
 
 class JournalPlant(BaseModel):

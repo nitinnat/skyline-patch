@@ -13,6 +13,7 @@ const NONE: Firsts = {
   first_flower: null,
   first_harvest: null,
   bloom: null,
+  due: [],
 }
 
 const coming = (firsts: Firsts | undefined, latitude = 40, now = NOW) =>

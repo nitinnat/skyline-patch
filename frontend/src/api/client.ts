@@ -20,6 +20,7 @@ import type {
   Decoration,
   FarmOut,
   FedOut,
+  DueFirst,
   Firsts,
   Furniture,
   Garden,
@@ -197,6 +198,7 @@ export const api = {
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
   getAlmanac: () => json<Almanac>('/almanac'),
   getFirsts: () => json<Firsts>('/firsts'),
+  markFirstSeen: ({ kind, year }: DueFirst) => request('/firsts/seen', jsonBody('POST', { kind, year })),
   getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getPhotos: (filter: PhotoFilter, offset: number) =>

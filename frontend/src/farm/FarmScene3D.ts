@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { CareAction, Celebrated, FarmOut, Stage as Growth, QuestKind, WeatherNow, Yard } from '../api/types'
+import type { CareAction, Celebrated, DueFirst, FarmOut, Stage as Growth, QuestKind, WeatherNow, Yard } from '../api/types'
 import { sfx } from '../audio'
 import { GreenhouseOnFarm } from '../greenhouse/exterior'
 import { interiorFor } from '../interior/scenes'
@@ -27,7 +27,7 @@ import { hostsOf } from '../world/hosts'
 import { playMilestone } from '../world/milestone'
 import { reducedMotion, sightOf } from '../world/motion'
 import { onPlantModel } from '../world/plantModels'
-import { playSeasonFlourish } from '../world/seasonFlourish'
+import { type Flourish, playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
 import { monthOf, type SeasonNow } from '../world/season'
@@ -181,6 +181,9 @@ const nearPot = ({ x, z }: THREE.Vector3) => ({
   bottom: z + MOMENT_REACH,
 })
 const HOME_LABEL = 3
+const FIRST_LABEL = 3
+const FIRST_FLOURISH: Record<DueFirst['kind'], Flourish> = { frost: 'frost', snow: 'winter', flower: 'spring', harvest: 'harvest' }
+const flourishArea = ({ left, right, top, bottom }: ReturnType<typeof groundBox>) => ({ x: left, z: top, w: right - left, d: bottom - top })
 const ROOF_TOP = 4.4
 // The top of a yard's gate sign, the tallest thing on its fence line.
 const YARD_TOP = 1.35
@@ -777,17 +780,25 @@ export class FarmScene3D implements Surface {
     const end = this.camera.framing(this.homeView())
     const yards = [...this.farm.layout.yards].sort((a, b) => a.x + a.y - (b.x + b.y)).slice(0, TOUR_YARDS)
     const sights = yards.map((yard) => this.camera.framing([widened(yard)]))
-    const box = groundBox(this.farm.layout.yards.length ? this.farm.layout.yards : this.farmBoxes())
+    const box = this.yardsBox()
     const opening = { focus: { x: (box.left + box.right) / 2, z: (box.top + box.bottom) / 2 }, distance: end.distance * 1.45 }
     this.flourish?.dispose()
-    this.flourish = playSeasonFlourish(this.stage.scene, this.season.season, {
-      x: box.left,
-      z: box.top,
-      w: box.right - box.left,
-      d: box.bottom - box.top,
-    })
+    this.flourish = playSeasonFlourish(this.stage.scene, this.season.season, flourishArea(box))
     if (reducedMotion()) return this.crossfade(end)
     this.camera.tour({ stops: [opening, ...sights, end], seconds: TOUR_SECONDS })
+  }
+
+  private yardsBox() {
+    return groundBox(this.farm.layout.yards.length ? this.farm.layout.yards : this.farmBoxes())
+  }
+
+  // One of the garden's firsts of the year: its flourish over the yards where the camera already is, named over the
+  // cottage.
+  showFirst(kind: DueFirst['kind']) {
+    this.flourish?.dispose()
+    this.flourish = playSeasonFlourish(this.stage.scene, FIRST_FLOURISH[kind], flourishArea(this.yardsBox()))
+    const building = this.plan.buildings[COTTAGE]
+    this.floating = { event: 'home-at', anchor: new THREE.Vector3(building.x, ROOF_TOP, building.z), until: this.time + FIRST_LABEL }
   }
 
   // A scene built while the page's moment was up never started the pan, and answers a skip all the same.
@@ -2320,6 +2331,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     bridge.on('snap-moment', ({ potId, take }) => take(scene.postcard(potId))),
     bridge.on('offer-plant', ({ potId, plantId }) => scene.offerPlant(potId, plantId)),
     bridge.on('show-milestone', ({ potId, plantId, milestone }) => scene.showMilestone(potId, plantId, milestone)),
+    bridge.on('show-first', (kind) => scene.showFirst(kind)),
     bridge.on('clear-land', (key) => scene.clearLand(key)),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-sightings', (keys) => scene.setSightings(keys)),

@@ -381,6 +381,26 @@ class Postcard(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class FirstKind(StrEnum):
+    frost = "frost"
+    snow = "snow"
+    flower = "flower"
+    harvest = "harvest"
+
+
+# A first of the year the farm has marked with its moment: frost and snow keyed by the cold season's year, flower and
+# harvest by the calendar year.
+class YearFirst(Base):
+    __tablename__ = "year_firsts"
+    __table_args__ = (UniqueConstraint("garden_id", "kind", "year"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
+    kind: Mapped[FirstKind] = mapped_column(str_enum(FirstKind))
+    year: Mapped[int]
+    marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class PairedDevice(Base):
     __tablename__ = "paired_devices"
 

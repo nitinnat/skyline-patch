@@ -1159,6 +1159,7 @@ export const demoFirsts: Firsts = {
   first_flower: { name: 'basil', on: '2026-05-20' },
   first_harvest: { name: 'tomato', on: '2026-07-04' },
   bloom: { name: 'rosemary', on: '2027-06-01', around: 'June 2027' },
+  due: [],
 }
 
 const noTiming = { on: null, days: null, books: null, months: null, against: null }
@@ -1439,6 +1440,7 @@ export const handlers = [
   http.get('/api/wrap-up', () => HttpResponse.json(demoWrapUp)),
   http.post('/api/wrap-up/seen', noContent),
   http.post('/api/season/seen', noContent),
+  http.post('/api/firsts/seen', noContent),
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
   http.get('/api/kitchen/larder', () => HttpResponse.json(demoLarder)),

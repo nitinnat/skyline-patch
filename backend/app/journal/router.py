@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
@@ -17,11 +18,11 @@ from app.journal.almanac import AlmanacOut, read_almanac
 from app.journal.firsts import FirstsOut, read_firsts
 from app.journal.report_cards import PlantCardsOut, read_report_cards
 from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
-from app.journal.schemas import AmountIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
+from app.journal.schemas import AmountIn, FirstSeenIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, last_fed, noticed, stories
 from app.journal.sowing_calendar import SowingCalendarOut, read_sowing_calendar
 from app.kitchen.larder import refuse_overdrawn
-from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot
+from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot, YearFirst
 from app.quests.actions import add_answer, add_log, countable
 from app.quests.sync import UNDER_GLASS
 
@@ -73,6 +74,28 @@ async def firsts(
     now: datetime = Depends(get_now),
 ) -> FirstsOut:
     return await read_firsts(session, garden, now)
+
+
+@router.post("/firsts/seen", status_code=204)
+async def mark_first_seen(
+    body: FirstSeenIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> None:
+    due = (await read_firsts(session, garden, now)).due
+    if not any((first.kind, first.year) == (body.kind, body.year) for first in due):
+        raise HTTPException(409, "That first has not happened recently, or the farm has already marked it.")
+    marked = await session.scalar(
+        insert(YearFirst)
+        .values(garden_id=garden.id, kind=body.kind, year=body.year, marked_at=now)
+        .on_conflict_do_nothing()
+        .returning(YearFirst.id)
+    )
+    if marked is None:
+        raise HTTPException(409, "The farm has already marked that first.")
+    await session.commit()
+    logger.info("[first_seen] garden=%s kind=%s year=%s", garden.id, body.kind, body.year)
 
 
 @router.get("/almanac/plants", response_model=PlantCardsOut)

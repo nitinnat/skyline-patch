@@ -18,11 +18,15 @@ interface Look {
   sway: number
   spin: number
   gust: number
-  // Fireflies rise from the grass and glow, and only come out for the last part of the moment.
-  glow?: boolean
+  // Fireflies and glints glow near the grass, coming out from this part of the moment on.
+  glow?: { from: number }
 }
 
-const LOOKS: Record<Season, Look> = {
+// A season's turn, or one of the garden's firsts of the year: the first frost glinting on the grass, or warm motes over
+// the first harvest. The first snow and the first flower borrow winter's snow and spring's petals.
+export type Flourish = Season | 'frost' | 'harvest'
+
+const LOOKS: Record<Flourish, Look> = {
   spring: { count: 240, shape: () => new THREE.PlaneGeometry(0.15, 0.1), colors: PETALS, fall: 0.5, sway: 0.5, spin: 2.2, gust: 0.25 },
   summer: {
     count: 110,
@@ -32,7 +36,7 @@ const LOOKS: Record<Season, Look> = {
     sway: 0.4,
     spin: 0,
     gust: 0,
-    glow: true,
+    glow: { from: 0.45 },
   },
   autumn: { count: 180, shape: () => new THREE.PlaneGeometry(0.22, 0.13), colors: LITTER, fall: 0.85, sway: 0.9, spin: 3.4, gust: 2.4 },
   winter: {
@@ -43,6 +47,26 @@ const LOOKS: Record<Season, Look> = {
     sway: 0.25,
     spin: 0,
     gust: 0.15,
+  },
+  frost: {
+    count: 260,
+    shape: () => new THREE.OctahedronGeometry(0.04, 0),
+    colors: [0xffffff, 0xdff1ff, 0xc4e4ff],
+    fall: -0.03,
+    sway: 0.08,
+    spin: 1.6,
+    gust: 0,
+    glow: { from: 0 },
+  },
+  harvest: {
+    count: 140,
+    shape: () => new THREE.SphereGeometry(0.05, 6, 4),
+    colors: [0xffd36e, 0xffb347, 0xfff0b3],
+    fall: -0.3,
+    sway: 0.35,
+    spin: 0,
+    gust: 0,
+    glow: { from: 0 },
   },
 }
 
@@ -64,10 +88,11 @@ const turn = new THREE.Quaternion()
 const tumble = new THREE.Euler()
 const size = new THREE.Vector3()
 
-// The season arriving over the yards: blossom petals drifting, fireflies rising, a gust of leaves or the first snow.
+// The season arriving over the yards: blossom petals drifting, fireflies rising, a gust of leaves or the first snow; or a
+// first of the year, the same way.
 // One instanced mesh, gone once it has faded out; `end` fades it out early.
-export function playSeasonFlourish(parent: THREE.Object3D, season: Season, area: Area) {
-  const look = LOOKS[season]
+export function playSeasonFlourish(parent: THREE.Object3D, flourish: Flourish, area: Area) {
+  const look = LOOKS[flourish]
   const reduced = reducedMotion()
   const count = Math.round(look.count * (reduced ? 0.35 : 1))
   const pace = reduced ? 0.5 : 1
@@ -85,7 +110,7 @@ export function playSeasonFlourish(parent: THREE.Object3D, season: Season, area:
     phase: rand(i + 4) * Math.PI * 2,
     speed: 0.7 + rand(i + 5) * 0.6,
     scale: 0.8 + rand(i + 6) * 0.5,
-    delay: look.glow ? FLOURISH_SECONDS * (0.45 + rand(i + 7) * 0.3) : rand(i + 7) * 1.5,
+    delay: look.glow ? FLOURISH_SECONDS * (look.glow.from + rand(i + 7) * 0.3) : rand(i + 7) * 1.5,
   }))
   const color = new THREE.Color()
   seeds.forEach((_, i) => mesh.setColorAt(i, color.setHex(look.colors[i % look.colors.length])))
