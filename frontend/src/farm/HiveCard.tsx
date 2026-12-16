@@ -7,6 +7,7 @@ import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { count } from '../labels'
+import { blendBands, HONEY_COLORS, HoneySwatch, VarietyNote } from './honey'
 
 const jars = (honey: number) => (honey < 10 ? honey.toFixed(1) : Math.floor(honey).toString())
 
@@ -23,6 +24,7 @@ export function HiveCard() {
     onSuccess: (collected) => {
       play('collected')
       client.setQueryData(keys.hive, collected)
+      void client.invalidateQueries({ queryKey: keys.larder })
     },
   })
   if (!hive) return null
@@ -52,14 +54,29 @@ export function HiveCard() {
           aria-valuemin={0}
           aria-valuemax={hive.holds}
           aria-valuenow={hive.honey}
-          className="h-2.5 overflow-hidden rounded-full bg-ink/8"
+          className="flex h-2.5 overflow-hidden rounded-full bg-ink/8"
         >
-          <div
-            className="h-full rounded-full bg-linear-to-r from-[#e8a531] to-[#f6cf3a] transition-[width] duration-500 ease-out"
-            style={{ width: `${(100 * hive.honey) / hive.holds}%` }}
-          />
+          {blendBands(hive).map(({ key, amount }) => (
+            <div
+              key={key}
+              data-variety={key}
+              className="h-full transition-[width] duration-500 ease-out first:rounded-l-full last:rounded-r-full"
+              style={{ width: `${(100 * amount) / hive.holds}%`, background: HONEY_COLORS[key] }}
+            />
+          ))}
         </div>
       </div>
+      {hive.honey > 0 && (
+        <div className="grid gap-0.5 rounded-xl bg-coin-soft/60 px-2.5 py-2 ring-1 ring-line">
+          <p className="flex items-center gap-2 text-sm font-extrabold">
+            <HoneySwatch variety={hive.variety.key} />
+            {hive.variety.name} in the hive
+          </p>
+          <p className="text-xs text-pretty text-ink-soft">
+            <VarietyNote variety={hive.variety} />
+          </p>
+        </div>
+      )}
       <p className="px-1 text-xs text-pretty text-ink-soft">
         Bees fly from {hive.flight_f}°F and sit out the rain; each flying day adds a tenth of a jar for every plant in bloom,
         up to a jar a day. Source:{' '}
@@ -69,7 +86,11 @@ export function HiveCard() {
         .
       </p>
       <div className="flex items-center justify-between gap-2 px-1">
-        <span className="text-xs font-extrabold text-ink-soft">{count(hive.jars, 'jar')} taken so far</span>
+        <span className="text-xs font-extrabold text-ink-soft" aria-live="polite">
+          {collect.data?.taken_variety
+            ? `${count(collect.data.taken, 'jar')} of ${collect.data.taken_variety.name.toLowerCase()} to the larder`
+            : `${count(hive.jars, 'jar')} taken so far`}
+        </span>
         <Button look="coin" size="sm" disabled={hive.honey < 1 || collect.isPending} onClick={() => collect.mutate()}>
           Collect honey
         </Button>
