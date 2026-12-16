@@ -16,6 +16,7 @@ from app.garden.service import catalogue_entry, lock_pot, remove_plant
 from app.ids import RowId
 from app.journal.almanac import AlmanacOut, read_almanac
 from app.journal.firsts import FirstsOut, read_firsts
+from app.journal.on_this_day import OnThisDayOut, read_on_this_day
 from app.journal.report_cards import PlantCardsOut, read_report_cards
 from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
 from app.journal.schemas import AmountIn, FirstSeenIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
@@ -96,6 +97,15 @@ async def mark_first_seen(
         raise HTTPException(409, "The farm has already marked that first.")
     await session.commit()
     logger.info("[first_seen] garden=%s kind=%s year=%s", garden.id, body.kind, body.year)
+
+
+@router.get("/on-this-day", response_model=OnThisDayOut)
+async def on_this_day(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> OnThisDayOut:
+    return await read_on_this_day(session, garden, now)
 
 
 @router.get("/almanac/plants", response_model=PlantCardsOut)

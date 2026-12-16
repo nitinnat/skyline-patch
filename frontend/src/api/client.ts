@@ -2,12 +2,15 @@ import type {
   AccessOut,
   ActionOut,
   Almanac,
+  Hive,
+  HoneyCollected,
   AnswerAllOut,
   Area,
   AreaCreate,
   AreaPatch,
   Asking,
   Batch,
+  Brood,
   CodeLeft,
   BuyOut,
   BuyPieceOut,
@@ -34,6 +37,7 @@ import type {
   Landscaped,
   LandscapeTile,
   Larder,
+  Memory,
   OnlinePlant,
   PantryJar,
   Opened,
@@ -199,7 +203,10 @@ export const api = {
   getAlmanac: () => json<Almanac>('/almanac'),
   getFirsts: () => json<Firsts>('/firsts'),
   markFirstSeen: ({ kind, year }: DueFirst) => request('/firsts/seen', jsonBody('POST', { kind, year })),
+  getOnThisDay: () => json<{ memories: Memory[] }>('/on-this-day'),
   getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
+  getHive: () => json<Hive>('/farm/hive'),
+  collectHoney: () => json<HoneyCollected>('/farm/hive/collect', { method: 'POST' }),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
@@ -240,6 +247,8 @@ export const api = {
     send<{ plant_id: number; planted: number; left: number }>('POST', `/greenhouse/sowings/${plantId}/plant-out`, body),
   getSightings: () => json<Sighting[]>('/farm/sightings'),
   recordSighting: (kind: string) => json<Sighting>(`/farm/sightings/${kind}`, { method: 'POST' }),
+  getBroods: () => json<Brood[]>('/farm/broods'),
+  layBrood: (kind: string, plantId: number) => send<Brood[]>('POST', '/farm/broods', { kind, plant_id: plantId }),
   getAccess: async () => {
     const asking = await json<Asking>('/pairing')
     keepReadPass(asking.read_pass)

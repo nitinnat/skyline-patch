@@ -32,14 +32,14 @@ test('every butterfly and the sourced moths have their caterpillars’ hosts, ea
 test('his plants in leaf host by genus; dormant plants and plants without a scientific name do not', () => {
   const at = { x: 1, y: 0.6, z: 2 }
   const hosts = hostsOf([
-    { name: 'Kale', scientific_name: 'Brassica oleracea var. sabellica', stage: 'growing', at },
-    { name: 'Cabbage', scientific_name: 'Brassica oleracea var. capitata', stage: 'seedling', at: { ...at, x: 4 } },
-    { name: 'Radish', scientific_name: 'Raphanus sativus', stage: 'dormant', at },
-    { name: 'Milkweed', scientific_name: null, stage: 'blooming', at },
+    { id: 1, name: 'Kale', scientific_name: 'Brassica oleracea var. sabellica', stage: 'growing', at },
+    { id: 2, name: 'Cabbage', scientific_name: 'Brassica oleracea var. capitata', stage: 'seedling', at: { ...at, x: 4 } },
+    { id: 3, name: 'Radish', scientific_name: 'Raphanus sativus', stage: 'dormant', at },
+    { id: 4, name: 'Milkweed', scientific_name: null, stage: 'blooming', at },
   ])
   expect([...hosts.keys()]).toEqual(['Brassica'])
   expect(hosts.get('Brassica')).toEqual([
-    { ...at, plant: 'Kale' },
-    { ...at, x: 4, plant: 'Cabbage' },
+    { ...at, plant: 'Kale', plantId: 1 },
+    { ...at, x: 4, plant: 'Cabbage', plantId: 2 },
   ])
 })

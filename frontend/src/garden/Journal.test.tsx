@@ -112,6 +112,28 @@ test('tapping a photo opens the viewer on that photo', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Photos of Basil' })).not.toBeInTheDocument())
 })
 
+test('a pot with three or more photos plays them as a time-lapse', async () => {
+  serveJournal(journal)
+  const user = renderJournal()
+  const page = await sheet()
+
+  await user.click(await page.findByRole('button', { name: 'Play time-lapse' }))
+  const lapse = within(await screen.findByRole('dialog', { name: 'Time-lapse of Basil' }))
+  expect(lapse.getByRole('listitem', { current: true })).toHaveAccessibleName('Photo 1 of 4')
+  expect(lapse.getByRole('status')).toHaveTextContent('SeedlingMar 10, 2025')
+  await user.click(lapse.getByRole('button', { name: 'Close time-lapse' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Time-lapse of Basil' })).not.toBeInTheDocument())
+})
+
+test('two photos are not enough for a time-lapse', async () => {
+  serveJournal({ ...journal, photos: journal.photos.slice(0, 2) })
+  renderJournal()
+  const page = await sheet()
+
+  expect(await page.findByRole('button', { name: 'Photo from Apr 2, 2025' })).toBeInTheDocument()
+  expect(page.queryByRole('button', { name: 'Play time-lapse' })).not.toBeInTheDocument()
+})
+
 test('a photo added from the journal names the plant and shows in the strip straight away', async () => {
   const { replace } = serveJournal({ ...journal, photos: [], totals: { ...journal.totals, photos: 0 } })
   const sent = vi.fn()

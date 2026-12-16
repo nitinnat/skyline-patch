@@ -1,82 +1,72 @@
 import random
 
-from kit import Tree, Vector, export, heading_at
-from kit_wood import coarse, grow
+from kit import UP, Tree, export, linear, rgb
+from kit_wood import clump_cards, clumps, colonise, crown_of, runs, tips, wood
 
-# Three broadleaves: a round one, a tall one and a low one that leans and spreads.
-VARIANTS = {
-    1: dict(top=3.3, lean=(.14, .06), girth=.21, limbs=5, spread=.98, puff=.74),
-    2: dict(top=4.05, lean=(-.1, .12), girth=.19, limbs=6, spread=.74, puff=.62, first=.4, last=.86, lift=(.45, 1.05)),
-    3: dict(top=2.85, lean=(.38, -.22), girth=.23, limbs=4, spread=1.22, puff=.8, first=.34, last=.74, lift=(.2, .8)),
+# Three broadleaves of the eastern United States, each grown from its own crown:
+# white oak (Quercus alba), a short stout trunk under a broad rounded crown of spreading limbs;
+# sugar maple (Acer saccharum), a taller trunk under an upright oval crown;
+# eastern redbud (Cercis canadensis), low, leaning and forked near the ground under a wide flat-topped crown.
+# Autumn colours: oak russet to brown, maple yellow through orange to red, redbud yellow
+# (https://plants.ces.ncsu.edu/plants/quercus-alba/, https://plants.ces.ncsu.edu/plants/acer-saccharum/,
+# https://plants.ces.ncsu.edu/plants/cercis-canadensis/).
+SPECIES = {
+    1: dict(leaf="oak", crown=((.08, .03, 2.4), (1.12, 1.08, 1.05)), floor=1.05, base=1.0, lean=(.14, .06), girth=.24,
+            rise=.02, size=.72, autumn=[(1.08, .8, .66), (.96, .74, .62), (1.12, .92, .7)]),
+    2: dict(leaf="maple", crown=((-.04, .05, 2.8), (.66, .64, 1.35)), floor=1.25, base=1.2, lean=(-.1, .12), girth=.2,
+            rise=.16, size=.72, autumn=[(1.16, .9, .66), (1.12, .74, .66), (1.06, 1.02, .74)]),
+    3: dict(leaf="redbud", crown=((.2, -.12, 2.0), (1.1, 1.02, .8)), floor=1.05, base=.55, lean=(.38, -.22), girth=.22,
+            rise=0, size=.66, autumn=[(1.1, 1.05, .74), (1.06, .98, .8)]),
 }
-# How full each look's crown is: the size of its billows, the share of their lobes it keeps, and whether the side
-# branches show through.
+# How full each look's crown is: the size of its sprays, how many times over they cover each clump, and the share of
+# them in leaf.
 LOOKS = {
-    "summer": dict(size=1, keep=1, seconds=False),
-    "spring": dict(size=.9, keep=1, seconds=False),
-    "autumn": dict(size=.92, keep=.8, seconds=True),
+    "summer": dict(size=1, cover=1.5, keep=1),
+    "spring": dict(size=.85, cover=1.0, keep=.9),
+    "autumn": dict(size=.95, cover=1.4, keep=.8),
 }
-AUTUMN_HUES = [(1.1, 1.02, .8), (1.04, .84, .78), (1, 1, 1), (1.12, .96, .7)]
+TWIGS = linear(rgb("6f5c4c"))
 
 
-def wood_of(tree, wood, light, seconds, twigs):
-    trunk = coarse(*wood["trunk"]) if light else wood["trunk"]
-    tree.limb(*trunk, sides=4 if light else 5 if twigs else 6, flare=.22)
-    for path, radii in wood["limbs"]:
-        if light:
-            tree.limb([path[0], path[-1]], [radii[0], 0], sides=3)
-        else:
-            tree.limb(path, radii, sides=4)
-    if seconds:
-        for path, radii in wood["seconds"]:
-            tree.limb([path[0], path[-1]], [radii[0], 0], sides=3) if light else tree.limb(path, radii, sides=3)
-    if twigs:
-        for path, radii in wood["twigs"]:
-            tree.limb(path, radii, sides=3)
+def grown(variant):
+    spec = SPECIES[variant]
+    return colonise(variant, spec["crown"], spec["floor"], spec["base"], spec["lean"], spec["girth"], rise=spec["rise"])
 
 
 def bare(variant, light):
-    spec = VARIANTS[variant]
-    wood = grow(variant, **{k: v for k, v in spec.items() if k != "puff"})
+    nodes, parents, children, radii = grown(variant)
     tree = Tree(variant * 100 + light)
-    wood_of(tree, wood, light, True, True)
+    wood(tree, runs(nodes, children, radii), light, least=.045 if light else .032)
+    rand = random.Random(variant)
+    for at, way in tips(nodes, parents, children)[::4 if light else 3]:
+        axis = (way + UP).normalized()
+        tree.card(at - axis * .4, axis, axis.orthogonal(), .7, .7, "twigs", colour=TWIGS)
     return tree
 
 
-def leafy(variant, look, light, far=False):
-    spec, crown = VARIANTS[variant], LOOKS[look]
-    wood = grow(variant, **{k: v for k, v in spec.items() if k != "puff"})
-    tree = Tree(variant * 100 + light, far)
-    wood_of(tree, wood, light, crown["seconds"] and not light, False)
-    # The crown has its own seed, so every look of a variant billows the same way.
+def leafy(variant, look, light):
+    spec, crown = SPECIES[variant], LOOKS[look]
+    nodes, parents, children, radii = grown(variant)
+    tree = Tree(variant * 100 + light)
+    wood(tree, runs(nodes, children, radii), light, least=.08 if light else .035)
+    # The leaves have their own seed, so every look of a variant grows its sprays the same way.
     tree.random = random.Random(variant * 1000 + list(LOOKS).index(look))
-    radius = spec["puff"] * crown["size"]
-    spread = .12 if look == "autumn" else .07
-    hue = (lambda: tree.random.choice(AUTUMN_HUES)) if look == "autumn" else (lambda: (1, 1, 1))
-    lobes = round(3 * crown["keep"])
-    trunk = wood["trunk"][0]
-    ends = [trunk[-1] - Vector((0, 0, radius * .6))] + [path[-1] + heading_at(path, .9) * radius * .1 for path, _ in wood["limbs"]]
-    for k, end in enumerate(ends):
-        size = radius * (1.08 if k == 0 else tree.random.uniform(.9, 1.1))
-        tone = tree.random.uniform(-spread, spread)
-        if light:
-            tree.puff(end, size * .9, 1, tone, hue(), lump=.14)
-            if k < 9 - len(ends):
-                tree.puff(end + Vector((size * .45 * (k - 1), size * .3, size * .5)), size * .55, 0, tone + .05, hue(), lump=.14)
-        else:
-            tree.cloud(end, size * 1.12, lobes, 1, tone, hue(), spread)
+    buds = tips(nodes, parents, children)
+    hue = (lambda: tree.random.choice(spec["autumn"])) if look == "autumn" else (lambda: (1, 1, 1))
+    size = spec["size"] * crown["size"] * (1.15 if light else 1)
+    for centre, reach in clumps(buds, 4 if light else 6, crown_of(buds)):
+        tree.puff(centre, reach * (.8 if light else .88), 0 if light else 1, tree.random.uniform(-.05, .05))
+        clump_cards(tree, centre, reach * (.92 if light else 1), spec["leaf"], size, crown["cover"] * (2 if light else 1), crown["keep"], hue)
     return tree
 
 
 def trees():
-    for variant in VARIANTS:
+    for variant in SPECIES:
         for light in (False, True):
             suffix = "-light" if light else ""
             for look in LOOKS:
                 yield f"{variant}-{look}{suffix}", leafy(variant, look, light)
             yield f"{variant}-bare{suffix}", bare(variant, light)
-        for look in LOOKS:
-            yield f"{variant}-{look}-far", leafy(variant, look, False, True)
 
 
 export("broadleaf", trees())

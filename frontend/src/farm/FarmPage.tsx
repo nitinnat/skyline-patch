@@ -24,9 +24,11 @@ import { gardenDay, previewSeason, type Season, seasonNow } from '../world/seaso
 import { sunPhase } from '../world/sun'
 import { type AlbumTab, AlbumSheet } from './Album'
 import { useAnswerBeat } from './beat'
+import { useBroodKeeper } from './useBroodKeeper'
 import { type Answered, bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, headerEnd, headerGap, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
+import { HiveSheet } from './HiveCard'
 import { LandCard, LandSheet } from './LandSheet'
 import { LandTags } from './LandTags'
 import { LevelUpCard } from './Level'
@@ -121,6 +123,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const sightings = useSightings().data
   const ready = useProjects().data?.some(readyToClaim) ?? false
   const met = useMemo(() => sightings?.map(({ kind }) => kind), [sightings])
+  const broods = useBroodKeeper()
   const client = useQueryClient()
   const { mutate: record } = useMutation({
     mutationFn: api.recordSighting,
@@ -183,6 +186,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     sheetPot: overlay.kind === 'pot' ? overlay.id : null,
     season,
     sightings: met,
+    broods,
   })
   const inside = scene.place.kind === 'inside'
   const home = scene.place.kind === 'inside' && scene.place.key === 'cottage'
@@ -767,6 +771,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {overlay.kind === 'larder' && (
         <ErrorBoundary label="The larder" className={sheetFallback}>
           <LarderSheet onClose={() => dispatch({ type: 'close', kind: 'larder' })} onCover={setCover} />
+        </ErrorBoundary>
+      )}
+      {overlay.kind === 'hive' && (
+        <ErrorBoundary label="The beehive" className={sheetFallback}>
+          <HiveSheet onClose={() => dispatch({ type: 'close', kind: 'hive' })} onCover={setCover} />
         </ErrorBoundary>
       )}
       {overlay.kind === 'album' && (

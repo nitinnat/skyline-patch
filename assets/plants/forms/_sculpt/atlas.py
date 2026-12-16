@@ -262,8 +262,12 @@ def paint():
 
 
 def write_png(path):
-    value, alpha = paint()
-    half = SIZE // 2
+    encode_png(path, *paint())
+
+
+# Writes a grey-and-alpha image at half the size it was painted, each stored pixel the mean of four.
+def encode_png(path, value, alpha):
+    half = len(value) // 2
 
     def shrink(x):
         return x.reshape(half, 2, half, 2).mean(axis=(1, 3))
