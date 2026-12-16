@@ -402,7 +402,7 @@ The owner agreed to delete everything retired. On the backend side that is the A
 
 ## Playing from other devices: pair once over HTTPS (owner decisions, 2026-12-05)
 
-- **Laptop:** its own browser opens the game at `http://localhost:5180` and needs nothing more.
+- **Laptop:** its own browser opens the game at `http://localhost:5180` once it has been opened there with `bin/open-game`. Reaching the port is not enough, since other containers on the laptop reach it too: the laptop's rights take a cookie and a key the page keeps for that origin, both given for a one-time link that only the command makes (2026-12-15, issue 402).
 - **Phones:** they open `https://<laptop>.local:5181`, the first usable name in `LAN_HOSTS` in `.env`. The backend uses only `.local` names and private IPv4 addresses, normalised, in one list for the certificate and the QR code. Port 5181 is HTTPS only.
 - **The certificates:**
   - On its first start the backend makes a local certificate authority (CA) in its own `local_ca` volume. The frontend never mounts that volume.
@@ -434,7 +434,7 @@ The owner agreed to delete everything retired. On the backend side that is the A
 - **The frontend server (2026-12-11):**
   - `docker compose up -d` runs built images. The frontend image holds the `vite build` output and one small Node server (`frontend/server/static.ts`), with no source tree, no `node_modules` and no dev server. Its container is read-only and has no capabilities.
   - The server lists the build's files once at start-up and answers only from that list, so no request can name a file outside the build, such as the key or the laptop secret in `/secrets`. Dotfiles and links are left out. It passes `/api/` and `/media/` to the backend with the browser's Host header.
-  - The Vite dev server is for development only: `docker-compose.dev.yml` is a separate Compose project with its own data, published on the laptop's loopback at 5190.
+  - The Vite dev server is for development only: `docker-compose.dev.yml` is a separate Compose project with its own data, published on the laptop's loopback at 5190 and opened as `http://127.0.0.1:5190`, so the browser keeps its cookies and storage apart from the game's at `localhost`.
   - 5181 is published on every interface unless `LAN_BIND` in `.env` names the laptop's home address. The README says why this is opt-in.
 - **Admission:**
   - Before any route runs and before any request body is read, the backend decides whether a request is from the laptop, a paired device, or nobody. Every route except pairing and health, and every photo under `/media`, needs the laptop or a paired device.

@@ -10,7 +10,7 @@ import { CoinIcon, FruitIcon, LeafIcon, SkyIcon, StageIcon } from '../components
 import { useModalFocus } from '../components/modalFocus'
 import { CloseHint } from '../components/ui'
 import { play } from '../components/sound'
-import { GREW_WORDS } from '../labels'
+import { count, GREW_WORDS } from '../labels'
 import { previewSeason } from '../world/season'
 
 const SETTLE_MS = 1200
@@ -152,10 +152,10 @@ export function WrapUpCard({ wrap, onDone }: { wrap: WrapUp; onDone: () => void 
                 Harvested this season
               </span>
               <span className="flex flex-wrap gap-x-3 gap-y-1 text-[0.9375rem]">
-                {picked.map(({ plant_id, name, count, picked: amount }) => (
+                {picked.map(({ plant_id, name, count: harvests, picked: amount }) => (
                   <span key={plant_id}>
                     <span className="font-bold">{name}</span>{' '}
-                    <span className="tabular text-ink-soft">{amount === null ? count : `${amount} picked`}</span>
+                    <span className="tabular text-ink-soft">{amount === null ? harvests : `${amount} picked, ${count(harvests, 'harvest')}`}</span>
                   </span>
                 ))}
               </span>

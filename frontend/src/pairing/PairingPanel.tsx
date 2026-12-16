@@ -5,7 +5,7 @@ import type { PairedDevice } from '../api/types'
 import { CheckIcon, PlusIcon } from '../components/icons'
 import { Button, ErrorText, Pill } from '../components/ui'
 import { PhoneSetupSheet } from './PhoneSetupSheet'
-import { pairingKeys, useAccess, usePairedDevices, usePhoneSetup } from './queries'
+import { pairingKeys, useAccess, useLaptopBrowsers, usePairedDevices, usePhoneSetup } from './queries'
 
 const day = (at: string) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
@@ -22,16 +22,20 @@ function Panel({ className, lead, children }: { className: string; lead: ReactNo
 }
 
 function Devices({
+  label = 'Paired devices',
+  since = 'Paired',
   devices,
   action,
 }: {
+  label?: string
+  since?: string
   devices: PairedDevice[] | undefined
   action?: (device: PairedDevice) => ReactNode
 }) {
   return (
     devices &&
     devices.length > 0 && (
-      <ul aria-label="Paired devices" className="grid gap-2">
+      <ul aria-label={label} className="grid gap-2">
         {devices.map((device) => (
           <li key={device.id} className="flex items-center gap-3 rounded-card bg-paper p-3 ring-1 ring-line">
             <span className="grid min-w-0 flex-1">
@@ -40,7 +44,7 @@ function Devices({
                 {device.expired && <Pill className="bg-ink/[0.06] text-ink-soft">Expired</Pill>}
               </span>
               <span className="text-sm text-ink-soft">
-                Paired {day(device.created_at)}, last seen {day(device.last_seen)}
+                {since} {day(device.created_at)}, last seen {day(device.last_seen)}
               </span>
             </span>
             {action?.(device)}
@@ -48,6 +52,44 @@ function Devices({
         ))}
       </ul>
     )
+  )
+}
+
+// The browsers on the laptop that bin/open-game has opened. Removing the one in use sends it back to the screen that
+// says how to open the game.
+function LaptopBrowsers() {
+  const client = useQueryClient()
+  const browsers = useLaptopBrowsers()
+  const remove = useMutation({
+    mutationFn: api.removeLaptopBrowser,
+    onSuccess: () => client.invalidateQueries({ queryKey: pairingKeys.browsers }),
+  })
+  return (
+    <div className="grid gap-2">
+      <div className="grid gap-1">
+        <h3 className="font-bold">This laptop</h3>
+        <p className="text-sm text-ink-soft">
+          Browsers opened with <code>bin/open-game</code>.
+        </p>
+      </div>
+      <Devices
+        label="Laptop browsers"
+        since="Opened"
+        devices={browsers.data}
+        action={(browser) => (
+          <Button
+            look="danger"
+            size="sm"
+            aria-label={`Remove ${browser.name}`}
+            disabled={remove.isPending}
+            onClick={() => remove.mutate(browser.id)}
+          >
+            Remove
+          </Button>
+        )}
+      />
+      <ErrorText error={remove.error} />
+    </div>
   )
 }
 
@@ -98,6 +140,7 @@ function LaptopPhones({ className }: { className: string }) {
           onClose={() => setSettingUp(false)}
         />
       )}
+      <LaptopBrowsers />
     </Panel>
   )
 }

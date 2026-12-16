@@ -1,12 +1,57 @@
-import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { api, ApiError } from '../api/client'
 import type { Access } from '../api/types'
 
-export const pairingKeys = { access: ['access'], devices: ['paired-devices'], code: ['pairing-code'], phone: ['phone-setup'] }
+export const pairingKeys = {
+  access: ['access'],
+  devices: ['paired-devices'],
+  browsers: ['laptop-browsers'],
+  code: ['pairing-code'],
+  phone: ['phone-setup'],
+}
 
-export const useAccess = () =>
-  useQuery({ queryKey: pairingKeys.access, queryFn: api.getAccess, select: ({ access }) => access })
+// On the laptop the answer carries the pass that image URLs need, which lasts twelve hours: it is asked for again
+// well inside that, in a hidden tab too, so a photo opened after a long while still loads.
+const asking = {
+  queryKey: pairingKeys.access,
+  queryFn: api.getAccess,
+  refetchInterval: 15 * 60 * 1000,
+  refetchIntervalInBackground: true,
+}
+
+export const useAccess = () => useQuery({ ...asking, select: ({ access }) => access })
+
+export const useOnLaptop = () => useQuery({ ...asking, select: ({ on_laptop }) => on_laptop })
+
+// bin/open-game opens the game at a link with a one-time token in the fragment, which the browser never sends: it is
+// wiped from the address bar and posted once, for the laptop's cookie and key. A link pasted into a tab already
+// showing the game changes only the fragment, so it is also read on hashchange. The exchange stays pending until
+// access has been asked again, so the screen for a browser without them never flashes by.
+const LAPTOP_LINK = /^#laptop=([A-Za-z0-9_-]{43})$/
+
+export function useLaptopLink() {
+  const client = useQueryClient()
+  const open = useMutation({
+    mutationFn: api.openOnLaptop,
+    onSettled: () => client.invalidateQueries({ queryKey: pairingKeys.access }),
+  })
+  const { mutate } = open
+  useEffect(() => {
+    const exchange = () => {
+      const token = LAPTOP_LINK.exec(window.location.hash)?.[1]
+      if (!token) return
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      mutate(token)
+    }
+    exchange()
+    window.addEventListener('hashchange', exchange)
+    return () => window.removeEventListener('hashchange', exchange)
+  }, [mutate])
+  return open
+}
+
+export const useLaptopBrowsers = () => useQuery({ queryKey: pairingKeys.browsers, queryFn: api.getLaptopBrowsers })
 
 export const usePairedDevices = (watching: boolean) =>
   useQuery({

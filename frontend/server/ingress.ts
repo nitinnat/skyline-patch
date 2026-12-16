@@ -20,6 +20,9 @@ export interface IngressOptions {
 // Docker Desktop hides client addresses, so the backend cannot tell the laptop from a phone. The frontend server
 // replaces the ingress header on every request, before the proxy copies the request's headers: one accepted by the
 // laptop listener carries the backend's secret, and every other request, whatever it sent, is marked "lan".
+// The stamp says which listener a request came in on and no more. Other containers on the laptop can reach the
+// laptop listener too, so the backend gives laptop rights only to a stamped request that also carries the cookie and
+// the key of a browser opened with bin/open-game. This server passes both through and never adds either.
 export function stamp(request: IncomingMessage, laptopPort: number, secret: string | undefined) {
   request.headers[INGRESS_HEADER] =
     secret !== undefined && request.socket.localPort === laptopPort ? `local ${secret}` : 'lan'

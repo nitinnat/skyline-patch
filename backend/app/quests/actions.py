@@ -12,7 +12,7 @@ from app.catalogue.harvest import Harvest, harvest_of
 from app.clock import garden_today
 from app.garden.service import lock_quests
 from app.models import (
-    AnswerUndo, CareLog, CareProfile, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus,
+    AnswerUndo, CareLog, CareProfile, Category, Garden, LogAction, Plant, Pot, Quest, QuestKind, QuestStatus,
 )
 from app.quests.economy import EARLY_WATER_NUDGE, MAX_FACTOR, MIN_FACTOR, SOIL_WET_NUDGE
 from app.quests.photos import MEDIA_URL, photo_url
@@ -471,6 +471,11 @@ async def add_pot_note(session: AsyncSession, garden: Garden, pot: Pot, note: st
     return NotedOut(log_id=log_id)
 
 
+# A pick of fruit can say how many it took, unless it was the lot: that pick ended the plant in its own transaction.
+def countable(category: Category, catalogue_key: str | None, removed_at: datetime | None, picked_at: datetime) -> bool:
+    return harvest_of(category, catalogue_key) is Harvest.pick and removed_at != picked_at
+
+
 async def pot_history(
     session: AsyncSession, garden: Garden, pot_id: int, limit: int, now: datetime
 ) -> list[HistoryEntry]:
@@ -487,6 +492,7 @@ async def pot_history(
             undoable(garden, now).label("can_undo"),
             CareProfile.category,
             CareProfile.catalogue_key,
+            Plant.removed_at,
         )
         .outerjoin(Plant, Plant.id == CareLog.plant_id)
         .outerjoin(CareProfile, CareProfile.id == Plant.care_profile_id)
@@ -498,7 +504,8 @@ async def pot_history(
     return [
         HistoryEntry(
             **row._mapping,
-            countable=row.action is LogAction.picked and harvest_of(row.category, row.catalogue_key) is Harvest.pick,
+            countable=row.action is LogAction.picked
+            and countable(row.category, row.catalogue_key, row.removed_at, row.created_at),
         )
         for row in rows
     ]
