@@ -16,6 +16,27 @@ import { useVisitorsAbout } from './VisitorHint'
 // page itself does not need.
 const PLATES_AFTER_MS = 480
 
+// Every visitor's portrait by key, drawn once the sheet or book showing them has opened.
+export function usePortraits() {
+  const [plates, setPlates] = useState<Map<string, string>>()
+  useEffect(() => {
+    let gone = false
+    const timer = setTimeout(
+      () => import('../world/portraits').then(async ({ portraits }) => {
+        if (gone) return
+        const images = await portraits()
+        if (!gone) setPlates(images)
+      }),
+      PLATES_AFTER_MS,
+    )
+    return () => {
+      gone = true
+      clearTimeout(timer)
+    }
+  }, [])
+  return plates
+}
+
 const SHELVES: { label: string; bodies: Body[]; noun: [string, string] }[] = [
   { label: 'Birds', bodies: ['bird'], noun: ['bird', 'birds'] },
   { label: 'Butterflies', bodies: ['butterfly'], noun: ['butterfly', 'butterflies'] },
@@ -165,22 +186,7 @@ export function FieldGuidePage({
   timezone: string
   farm: Pick<FarmOut, 'pots' | 'layout'>
 }) {
-  const [plates, setPlates] = useState<Map<string, string>>()
-  useEffect(() => {
-    let gone = false
-    const timer = setTimeout(
-      () => import('../world/portraits').then(async ({ portraits }) => {
-        if (gone) return
-        const images = await portraits()
-        if (!gone) setPlates(images)
-      }),
-      PLATES_AFTER_MS,
-    )
-    return () => {
-      gone = true
-      clearTimeout(timer)
-    }
-  }, [])
+  const plates = usePortraits()
   const [logging, setLogging] = useState(false)
   const [logged, setLogged] = useState<string>()
   const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: timezone })

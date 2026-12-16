@@ -52,8 +52,9 @@ const pieces = partsLoader<string>('models/furniture', 'furnitureModels')
 // The kitchen's own pieces authored in Blender by `assets/kitchen/rebuild.sh`, each a file under `models/kitchen`.
 const kitchen = partsLoader<'larder'>('models/kitchen', 'kitchenModels')
 
-// The pieces authored with the furniture but never sold: the almanac on its reading slope, the seed tin on its shelf.
-const UNSOLD = ['almanac', 'seed_tin'] as const
+// The pieces authored with the furniture but never sold: the almanac on its reading slope, the sketchbook beside it,
+// the seed tin on its shelf.
+const UNSOLD = ['almanac', 'sketchbook', 'seed_tin'] as const
 
 // Settles once every authored piece of furniture has loaded or could not be. The Shop's Cottage cards wait for it.
 export const loadFurnitureModels = () => Promise.all([...FURNITURE].map(pieces.ready)).then(() => undefined)
