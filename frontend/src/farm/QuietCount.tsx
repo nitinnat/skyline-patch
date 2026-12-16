@@ -7,7 +7,7 @@ import { CheckIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { VISITORS } from '../world/visitors'
-import { beginCount, COUNT_MS, endCount, settleCount, tallied, useQuietCount } from './quietCount'
+import { beginCount, COUNT_MS, endCount, settleCount, tallied, useQuietCount } from './quietTally'
 import { HINT_MS } from './VisitorHint'
 
 const NAMES = new Map(VISITORS.map(({ key, name }) => [key, name]))
