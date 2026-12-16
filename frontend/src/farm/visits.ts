@@ -1,4 +1,5 @@
 import type { CareAction, FarmPot, QuestKind } from '../api/types'
+import type { Answered } from './bridge'
 import type { Point } from './grid'
 import { ACTION_SECONDS, type Action } from '../world/heroAnim'
 
@@ -32,6 +33,10 @@ export function act<V extends Visit>(
   const land = state.elapsed < at && elapsed >= at
   return { state: elapsed >= lasts(state.visit.kind) ? null : { ...state, elapsed }, land }
 }
+
+// The visits left once an answer is undone: only its own care at its pots goes, and a morning round's stops stay.
+export const withdrawn = (visits: Visit[], { potIds, care }: Answered) =>
+  visits.filter((visit) => visit.kind === 'stop' || visit.care !== care || !potIds.includes(visit.potId))
 
 // The pot tile next to him, if any: he acts only from beside the pot, not wherever a route lost to a refetch left him.
 export function touching(tile: Point, pot: Pick<FarmPot, 'tiles'>): Point | undefined {

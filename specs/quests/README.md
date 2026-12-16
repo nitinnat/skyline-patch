@@ -13,7 +13,7 @@ The life of a quest row and the coins it pays: `sync_quests` in `backend/app/que
   - `Buy` is one `UPDATE` that lowers the balance only where it covers the price. A balance that is too low is refused without waiting. Otherwise the statement waits for the garden row and checks the balance it finds there.
 - The coins: the committed balance, how often each row has paid (`quests.paid` in the database, which an undo leaves set), and how many purchases have committed.
 
-Four configs check it:
+Five configs check it:
 
 | Config | Checks | Distinct states |
 |---|---|---|
@@ -21,8 +21,9 @@ Four configs check it:
 | `Quests.steady.cfg` | one request at a time, a Look in quest, which is never withdrawn | 724 |
 | `Quests.race.cfg` | two requests at once, both kinds, without undo | 90,535 |
 | `Quests.undo.cfg` | two requests at once on a Protect quest, with undo | 18,786 |
+| `Quests.race.undo.cfg` | two requests at once, both kinds, with undo, over one day | 32,080 |
 
-`Undos = FALSE` leaves undo out of `Quests.race.cfg`. With it, two slots and two requests reach 1,696,964 states, which pass, in thirteen minutes rather than one.
+`Undos = FALSE` leaves undo out of `Quests.race.cfg`. With it, two slots and two requests reach 1,696,964 states, which pass, in thirteen minutes rather than one. `Quests.race.undo.cfg` checks the same with undo over a single day (`MaxDay = 1`), so an undo of one quest beside an answer or undo of the other is still checked, in seconds.
 
 Setting `RowLocks = FALSE` in `Quests.race.cfg` takes the locks away. TLC then finds two buys that both pass the balance check, in five steps, and `NoOverspend` fails. That is the race the locks prevent.
 
@@ -34,7 +35,7 @@ Setting `RowLocks = FALSE` in `Quests.race.cfg` takes the locks away. TLC then f
 - An undo of an answer that had no quest, an unasked watering. No quest row is read or written.
 - Undoing a group, `undo_answers` with several rows (Watered them all, Sheltered them all): several undos in one transaction, all of them or none. It locks the pots in id order, then the plant a look-in gives its last look back to, then the quests through `lock_quests`, and writes exactly the rows it locked.
 - Answering them all, `answer_all` (Shelter them all and Watered them all): several answers in one transaction. It locks the pots in id order, then each open quest, and answers each through `answer_quest` and `close_and_pay`, so each row takes the spec's `Answer` and `Pay` steps, and they all commit together. A second call finds the rows done and answers nothing.
-- A quest retargeted to another plant after its plant is removed.
+- A quest retargeted to another plant after its plant is removed. It keeps its row, so what the row has paid stays, and a paid row keeps its reward: to the spec a retarget changes nothing. The conformance replay below checks it.
 - The pot lock that `complete_quest` and `undo_answers` take before the quest lock. It orders answers and undos against each other and against removing the pot. The spec's quest lock stands for both.
 - `sync` as a transaction. It is one atomic step here. In the app it reads first, then syncs write one at a time behind an advisory lock, and a request answering a quest may hold its row while a sync waits for it. The model's single quest lock leaves out the order in which one transaction takes several rows, so the app keeps the lock order below instead.
 - Rollbacks. A request that takes a lock commits.
@@ -86,6 +87,6 @@ Fairness is written into each property. The spec itself assumes none.
 
 ## Conformance
 
-`backend/tests/test_tla_quests.py` replays `quests.tla.json` and `quests_steady.tla.json` against the real `sync_quests`, `complete_quest`, `undo_answers` and `buy_item` on a test database. The spec undoes a quest's answer; the test undoes the care log row that answer added. The exported graphs have one request, so the test folds its steps into one call (`whole_requests` in `backend/tests/tla_requests.py`). The rules are replaced by a stub that asks for the slots the spec's `sync` names. The rewards, the price and the starting coins in the configs are the real ones.
+`backend/tests/test_tla_quests.py` replays `quests.tla.json` and `quests_steady.tla.json` against the real `sync_quests`, `complete_quest`, `undo_answers` and `buy_item` on a test database. The spec undoes a quest's answer; the test undoes the care log row that answer added. The exported graphs have one request, so the test folds its steps into one call (`whole_requests` in `backend/tests/tla_requests.py`). The rules are replaced by a stub that asks for the slots the spec's `sync` names. Each graph is replayed twice, the second time with the plant removed and another planted before every `sync` that asks for the graph's slot, so its row is retargeted, and the view must still match the spec's state. The rewards, the price and the starting coins in the configs are the real ones.
 
 Five more tests play interleavings from `Quests.race.cfg` and `Quests.undo.cfg` with two real transactions: two buys at once, a buy while a reward is being paid, two answers to one quest at once, two undos of one answer at once, and an answer that waits for an undo and then earns nothing. They assert that the second request waits on a row lock exactly where the spec does not enable its step.

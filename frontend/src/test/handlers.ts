@@ -456,6 +456,7 @@ export const demoBrowsers: PairedDevice[] = [
 
 export const demoAction: ActionOut = {
   log_id: 7,
+  can_undo: true,
   coins_earned: 10,
   coins: 130,
   xp_earned: 10,

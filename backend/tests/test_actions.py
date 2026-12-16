@@ -31,8 +31,8 @@ async def open_quest(client, kind: str) -> dict:
 PROGRESS = ("coins", "xp_earned", "xp", "level", "level_xp", "next_level_xp", "leveled_up", "unlocked")
 
 
-def action(log_id: int, earned: int, total: int, message: str) -> dict:
-    return {"log_id": log_id, "coins_earned": earned, "coins": total, "xp_earned": earned, "xp": total, "level": 1,
+def action(log_id: int, earned: int, total: int, message: str, can_undo: bool = True) -> dict:
+    return {"log_id": log_id, "can_undo": can_undo, "coins_earned": earned, "coins": total, "xp_earned": earned, "xp": total, "level": 1,
             "level_xp": total, "next_level_xp": 160, "leveled_up": False, "unlocked": [], "message": message}
 
 
@@ -956,7 +956,7 @@ async def test_a_day_already_watered_is_not_logged_again(client, session, plant,
     r = (await water(client, on="2026-01-14")).json()
     tuesday = (await water(client, on="2026-01-13")).json()
 
-    assert r == action(1, 0, 0, "Logged.")
+    assert r == action(1, 0, 0, "Logged.", can_undo=False)
     assert tuesday == action(2, 0, 0, "Logged as watered on Tuesday.")
     assert await factor(session) == 1.0
 

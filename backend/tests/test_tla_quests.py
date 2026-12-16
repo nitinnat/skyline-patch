@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.clock import garden_today
 from app.farm.catalogue import ITEMS
 from app.farm.service import buy_item
+from app.garden.service import lock_pot, remove_plant
 from app.models import AnswerUndo, CareLog, Garden, OwnedDecoration, Plant, Pot, Quest, QuestKind
 from app.quests import sync as sync_module
 from app.quests.actions import complete_quest, undo_answers
@@ -41,7 +42,7 @@ class Game:
 
     def __init__(self, engine, monkeypatch, set_now, pot, plant) -> None:
         self.engine, self.monkeypatch, self.set_now, self.pot_id, self.plant_id = engine, monkeypatch, set_now, pot.id, plant.id
-        self.now = DEFAULT_NOW
+        self.now, self.replanting = DEFAULT_NOW, False
 
     def wind(self, now: datetime) -> None:
         self.now = now
@@ -63,8 +64,23 @@ class Game:
             await session.execute(update(Plant).values(last_looked_on=None))
             await session.commit()
 
+    async def replant(self) -> None:
+        """Removing the plant and planting another in its pot is a step the spec does not see when the sync after it
+        asks for the graph's slot: the sync retargets that slot's row to the new plant, and what the row has paid
+        stays. A slot the sync does not ask for is expired with its plant instead, which the spec does not model."""
+        async with self.session() as session:
+            await lock_pot(session, self.pot_id)
+            plant = await session.get_one(Plant, self.plant_id)
+            await remove_plant(session, plant, "removed", self.now)
+            replanted = Plant(pot_id=self.pot_id, care_profile_id=plant.care_profile_id, name="mint", stage=plant.stage)
+            session.add(replanted)
+            await session.commit()
+            self.plant_id = replanted.id
+
     async def sync(self, asked: list[str]) -> None:
         """The rules are the spec's `asked`: whatever they are, they ask for these slots."""
+        if self.replanting and asked:
+            await self.replant()
         drafts = [draft(QuestKind(slot), self.pot_id, self.plant_id, "The spec asks for it.") for slot in asked]
         self.monkeypatch.setattr(sync_module, "generate_quests", lambda *_: drafts)
         async with self.session() as session, httpx.AsyncClient(transport=httpx.MockTransport(open_meteo)) as http:
@@ -134,10 +150,12 @@ def game(engine, session, monkeypatch, set_now, garden, pot, plant) -> Game:
     return Game(engine, monkeypatch, set_now, pot, plant)
 
 
+@pytest.mark.parametrize("replanting", [False, True], ids=["same plant", "replanted before each sync"])
 @pytest.mark.parametrize(
     ("name", "slot", "states", "transitions"), [("quests", "protect", 70, 150), ("quests_steady", "look_in", 44, 82)]
 )
-async def test_quests_and_coins_follow_the_spec(game, name, slot, states, transitions):
+async def test_quests_and_coins_follow_the_spec(game, name, slot, states, transitions, replanting):
+    game.replanting = replanting
     graph = whole_requests(load(GRAPHS / f"{name}.tla.json"), LOCKS)
     start = graph["states"][graph["init"][0]]
     assert (start["coins"], REWARD[QuestKind(slot)]) == (ITEM.price, 15 if slot == "protect" else 5)

@@ -19,7 +19,7 @@ import { CoinIcon, FruitIcon, LeafIcon, MARK_TINTS, MarkIcon } from '../componen
 import { useSheetDip } from '../components/Sheet'
 import { buzz, play } from '../components/sound'
 import { Button, Confirm, ErrorText } from '../components/ui'
-import { bridge } from '../farm/bridge'
+import { type Answered, bridge } from '../farm/bridge'
 import { milestoneLine, milestones } from '../farm/milestones'
 import { useSavePostcard } from '../farm/Postcards'
 import type { Mark } from '../labels'
@@ -56,10 +56,12 @@ export const lookCloser = {
   },
 }
 
-// `undo` is the care log entries the toast's answer added, which its Undo takes back.
+// The care log entries an answer added, which its Undo takes back, and the pots it was about.
+export type Undoable = Answered & { logIds: number[] }
+
 export interface CareEvents {
-  onToast: (message: string, coins?: number, undo?: number[]) => void
-  onPaid: (potIds: number[], from: Element | null) => void
+  onToast: (message: string, coins?: number, undo?: Undoable) => void
+  onPaid: (answered: Answered, from: Element | null) => void
 }
 
 const SOUNDS: Partial<Record<QuestKind, 'water' | 'look' | 'shelter'>> = {
@@ -111,7 +113,7 @@ export const questAnswers = (quest: Quest): Answer[] =>
 // The coins are owed before the farm hears of the answer, so a visit that lands at once still sends them.
 function rewarded(
   { message, coins_earned, leveled_up, level, unlocked }: Paid,
-  logIds: number[],
+  undo: Undoable,
   potIds: number[],
   from: Element | null,
   { onToast, onPaid }: CareEvents,
@@ -119,11 +121,11 @@ function rewarded(
   visit: () => void,
 ) {
   if (coins_earned) {
-    onPaid(potIds, from)
+    onPaid({ potIds, care: undo.care }, from)
     dip()
   }
   visit()
-  onToast(message, coins_earned, logIds.length ? logIds : undefined)
+  onToast(message, coins_earned, undo.logIds.length ? undo : undefined)
   if (leveled_up) bridge.emit('level-up', { level, unlocked })
 }
 
@@ -143,7 +145,8 @@ export function useCare(potId: number, events: CareEvents, onLogged?: (logId: nu
       buzz(10)
     },
     onSuccess: (result, { answer, from, kind }) => {
-      rewarded(result, [result.log_id], [potId], from, events, dip, () =>
+      const undo = { logIds: result.can_undo ? [result.log_id] : [], potIds: [potId], care: answer.care }
+      rewarded(result, undo, [potId], from, events, dip, () =>
         bridge.emit('quest-answered', { potId, kind, care: answer.care }),
       )
       onLogged?.(result.log_id)
@@ -178,8 +181,13 @@ export function useAnswerAll(kind: Grouped, events: CareEvents) {
     },
     onSuccess: (result, { from }) => {
       const potIds = result.answered.map(({ pot_id }) => pot_id)
-      const logIds = result.answered.map(({ result }) => result.log_id)
-      rewarded(result, logIds, potIds, from, events, dip, () => bridge.emit('quests-answered', { potIds, kind, care }))
+      const undoable = result.answered.filter(({ result }) => result.can_undo)
+      const undo = {
+        logIds: undoable.map(({ result }) => result.log_id),
+        potIds: undoable.map(({ pot_id }) => pot_id),
+        care,
+      }
+      rewarded(result, undo, potIds, from, events, dip, () => bridge.emit('quests-answered', { potIds, kind, care }))
       return Promise.all([
         invalidateCoinsAndQuests(client),
         ...potIds.map((potId) => invalidateHistory(client, potId)),
@@ -191,17 +199,20 @@ export function useAnswerAll(kind: Grouped, events: CareEvents) {
 }
 
 // An answer tapped by mistake is taken back: its entries go and its quests open again. The coins it paid stay, so
-// nothing counts down, and the quest pays nothing when it is answered again. `onFail` hears a refusal where no
-// error line shows it.
+// nothing counts down, and the quest pays nothing when it is answered again. The farm drops what it was still to play
+// of the answer at those pots. `onFail` hears a refusal where no error line shows it.
 export function useUndo(onToast: CareEvents['onToast'], onFail?: (message: string) => void) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: api.undoAnswers,
+    mutationFn: ({ logIds }: Undoable) => api.undoAnswers(logIds),
     onMutate: () => {
       play('tap')
       buzz(10)
     },
-    onSuccess: ({ message }) => onToast(message),
+    onSuccess: ({ message }, { potIds, care }) => {
+      bridge.emit('answers-undone', { potIds, care })
+      onToast(message)
+    },
     onError: (error) => {
       play('deny')
       onFail?.(error.message)

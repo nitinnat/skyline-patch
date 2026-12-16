@@ -201,6 +201,7 @@ class Paid(Progress):
 
 class ActionOut(Paid):
     log_id: int
+    can_undo: bool
 
 
 class AnsweredOut(BaseModel):

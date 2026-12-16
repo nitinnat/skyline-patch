@@ -1022,6 +1022,89 @@ test('sheltering them all is undone as one from its toast', async () => {
   expect(await today.findByRole('button', { name: 'Sheltered them all' })).toBeEnabled()
 })
 
+test('undoing them all while he is still on his way drops his visits and shows the kept coins at once, with no flight or count up', async () => {
+  const { today: served } = frostNight()
+  const protects = served.quests.filter(({ kind }) => kind === 'protect')
+  const farm = structuredClone(demoFarm)
+  const reads = vi.fn()
+  server.use(
+    http.get('/api/farm', () => {
+      reads()
+      return HttpResponse.json(farm)
+    }),
+    http.post('/api/quests/protect/answer-all', () => {
+      farm.coins += 30
+      return HttpResponse.json({
+        ...demoAction,
+        coins_earned: 30,
+        coins: farm.coins,
+        xp_earned: 30,
+        message: 'Nice work. +30 coins.',
+        answered: protects.map(({ id, pot_id }, index) => ({
+          quest_id: id,
+          pot_id,
+          result: { ...demoAction, coins_earned: 15, log_id: 20 + index },
+        })),
+      })
+    }),
+  )
+  serveUndo(() => HttpResponse.json({ log_ids: [20, 21], message: 'Undone. The quests are open again, and their coins stay yours.' }))
+  const undone = vi.fn()
+  const off = bridge.on('answers-undone', undone)
+  const shown = () => document.querySelector('[data-coins] > span:nth-of-type(2)')?.textContent
+  const user = renderFarm()
+  const today = await openToday(user)
+  act(() => bridge.emit('visits-pending', true))
+  const read = reads.mock.calls.length
+
+  await user.click(await today.findByRole('button', { name: 'Sheltered them all' }))
+  await waitFor(() => expect(reads.mock.calls.length).toBeGreaterThan(read))
+  expect(screen.getByText('120 coins')).toBeInTheDocument()
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  expect(await screen.findByText('Undone. The quests are open again, and their coins stay yours.')).toBeInTheDocument()
+  expect(undone).toHaveBeenCalledExactlyOnceWith({ potIds: [TOMATO, ROSEMARY], care: 'sheltered' })
+  expect(screen.getByText('150 coins')).toBeInTheDocument()
+  expect(shown()).toBe('150')
+  act(() => bridge.emit('visits-pending', false))
+  expect(coins()).toHaveLength(0)
+  expect(shown()).toBe('150')
+  off()
+})
+
+test('a toast offers Undo only for the entries the garden would take back', async () => {
+  const { today: served } = frostNight()
+  const protects = served.quests.filter(({ kind }) => kind === 'protect')
+  server.use(
+    http.post('/api/pots/:id/water', () => HttpResponse.json({ ...demoAction, coins_earned: 0, can_undo: false, message: 'Logged.' })),
+    http.post('/api/quests/protect/answer-all', () =>
+      HttpResponse.json({
+        ...demoAction,
+        message: 'Nice work. +15 coins.',
+        answered: protects.map(({ id, pot_id }, index) => ({
+          quest_id: id,
+          pot_id,
+          result: { ...demoAction, log_id: 20 + index, can_undo: index > 0 },
+        })),
+      }),
+    ),
+  )
+  const undone = serveUndo()
+  const user = renderFarm()
+  const sheet = await openPot(BASIL, 'Basil')
+
+  await user.click(sheet.getByRole('button', { name: 'Watered' }))
+  expect(await screen.findByText('Logged.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+
+  await user.click(sheet.getByRole('button', { name: 'Close' }))
+  const today = await openToday(user)
+  await user.click(await today.findByRole('button', { name: 'Sheltered them all' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  await waitFor(() => expect(undone).toHaveBeenCalledExactlyOnceWith({ log_ids: [21] }))
+})
+
 test('sheltering a card of wind and frost answers every pot in it with one request', async () => {
   const { today: served } = windAndFrost()
   const posted = vi.fn()

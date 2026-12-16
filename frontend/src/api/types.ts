@@ -288,6 +288,7 @@ export interface Paid extends Progress {
 
 export interface ActionOut extends Paid {
   log_id: number
+  can_undo: boolean
 }
 
 export interface AnswerAllOut extends Paid {

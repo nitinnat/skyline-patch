@@ -26,6 +26,7 @@ export function FarmHeader({
   ref,
   garden,
   coins,
+  coinsSettled,
   progress,
   celebrating,
   today,
@@ -41,6 +42,8 @@ export function FarmHeader({
   ref: Ref<HTMLElement>
   garden: Garden
   coins: number
+  // Changes when the coins in flight are settled at once, so the counter shows the balance without counting up.
+  coinsSettled: number
   progress: Progress
   celebrating: boolean
   today: TodayOut | undefined
@@ -73,7 +76,7 @@ export function FarmHeader({
       </div>
       <div className="pointer-events-auto grid shrink-0 grid-cols-[auto_auto] items-center justify-self-end gap-2 sm:grid-cols-[auto_auto_auto]">
         <AlbumButton progress={progress} celebrating={celebrating} onOpen={onAlbum} />
-        <CoinCounter coins={coins} />
+        <CoinCounter key={coinsSettled} coins={coins} />
         <SoundControl className="glass text-ink max-sm:col-start-2 max-sm:justify-self-end" />
       </div>
       {yards.length > 1 && (

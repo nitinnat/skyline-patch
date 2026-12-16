@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { ACTION_SECONDS } from '../world/heroAnim'
 import { demoFarm } from '../test/handlers'
-import { act, actionFor, effectAt, heldShelter, nearestFirst, stance, touching, type VisitState } from './visits'
+import { act, actionFor, effectAt, heldShelter, nearestFirst, stance, touching, type VisitState, withdrawn } from './visits'
 
 const acting = (kind: VisitState['visit']['kind']): VisitState & { phase: 'acting' } => ({
   visit: kind === 'stop' ? { potId: 1, kind } : { potId: 1, kind, care: kind === 'water' ? 'watered' : 'sheltered' },
@@ -139,4 +139,17 @@ test('in front of a pot he stands clear of its side and level with its front, ne
     expect(Math.max(pot.tile_x - at.x, at.x - (pot.tile_x + pot.w))).toBeGreaterThanOrEqual(0.4)
     expect(at.z - (pot.tile_y + pot.h)).toBeLessThan(0.3)
   }
+})
+
+test("an undo takes back its own visits to its pots, and other answers' visits and a round's stops stay", () => {
+  const visits = [
+    { potId: 1, kind: 'water' as const, care: 'watered' as const },
+    { potId: 2, kind: 'stop' as const },
+    { potId: 2, kind: 'protect' as const, care: 'sheltered' as const },
+    { potId: 3, kind: 'water' as const, care: 'watered' as const },
+    { potId: 1, kind: 'protect' as const, care: 'sheltered' as const },
+  ]
+
+  expect(withdrawn(visits, { potIds: [1, 2], care: 'watered' })).toEqual(visits.slice(1))
+  expect(withdrawn(visits, { potIds: [1, 2], care: 'sheltered' })).toEqual(visits.slice(0, 2).concat(visits[3]))
 })

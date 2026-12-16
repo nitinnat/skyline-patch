@@ -13,7 +13,7 @@ import { Splash, Spinner } from '../components/Splash'
 import { Toast } from '../components/Toast'
 import { Button, ErrorText, useWide } from '../components/ui'
 import { count, grewLine, withArticle } from '../labels'
-import { useUndo } from '../garden/care'
+import { type Undoable, useUndo } from '../garden/care'
 import { CoinFlight, centreOf } from '../garden/CoinFlight'
 import { LookCloser } from '../garden/LookCloser'
 import { PotSheet } from '../garden/PotSheet'
@@ -24,7 +24,7 @@ import { gardenDay, previewSeason, type Season, seasonNow } from '../world/seaso
 import { sunPhase } from '../world/sun'
 import { type AlbumTab, AlbumSheet } from './Album'
 import { useAnswerBeat } from './beat'
-import { bridge, type PlaceMode } from './bridge'
+import { type Answered, bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, headerGap, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
 import { LandCard, LandSheet } from './LandSheet'
@@ -145,9 +145,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const beat = useAnswerBeat(farm)
   const rewards = useRewards(beat.busy)
   const { add, next, visited } = rewards
-  const { landed, released } = beat
+  const { landed, released, withdraw } = beat
   const show = useCallback(
-    (message: string, coins = 0, undo?: number[]) => add({ kind: 'toast', id: performance.now(), message, coins, undo }),
+    (message: string, coins = 0, undo?: Undoable) => add({ kind: 'toast', id: performance.now(), message, coins, undo }),
     [add],
   )
   const fail = useCallback(
@@ -241,6 +241,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       }),
       bridge.on('hero-failed', () => setHeroFailed(true)),
       bridge.on('visit-landed', ({ potId, at }) => landed(potId, at)),
+      bridge.on('answers-undone', withdraw),
       bridge.on('visits-pending', (pending) => {
         setVisiting(pending)
         if (pending) return add({ kind: 'visit' })
@@ -263,7 +264,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       bridge.on('place-aim', (aim) => dispatch({ type: 'aim', at: aim?.at ?? null, fits: aim?.fits ?? false })),
     ]
     return () => offs.forEach((off) => off())
-  }, [show, add, visited, landed, released, record])
+  }, [show, add, visited, landed, released, withdraw, record])
   useEffect(() => {
     if (editing) return
     return bridge.on('open-pot', (id) => {
@@ -356,8 +357,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const open = today.data && todayJobs(today.data.quests, folded).filter(isOpen).length
   const events = {
     onToast: show,
-    onPaid: (pots: number[], from: Element | null) => {
-      beat.paid({ id: performance.now(), pots, from: centreOf(from) })
+    onPaid: ({ potIds, care }: Answered, from: Element | null) => {
+      beat.paid({ id: performance.now(), pots: potIds, care, from: centreOf(from) })
       if (scene.game !== 'ready') released()
     },
   }
@@ -496,6 +497,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           ref={header}
           garden={garden}
           coins={beat.coins}
+          coinsSettled={beat.settled}
           progress={beat.progress}
           celebrating={rewards.current?.kind === 'level'}
           today={today.data}

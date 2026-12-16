@@ -64,7 +64,7 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
     }
     answered = tally[QuestStatus.done].count if QuestStatus.done in tally else 0
     still_open = tally[QuestStatus.open].count if QuestStatus.open in tally else 0
-    # What today's quests have paid, which an undone answer keeps.
+    # What today's quests have paid, which an undone answer keeps: `sync_quests` never rewrites a paid reward.
     earned = await session.scalar(
         select(func.coalesce(func.sum(Quest.reward_coins), 0))
         .where(Quest.garden_id == garden.id, Quest.day == today, Quest.paid)
