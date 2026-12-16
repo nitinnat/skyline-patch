@@ -26,7 +26,7 @@ function serveTrial() {
       {
         id: 1, catalogue_key: tomato.key, name: tomato.name, category: tomato.category, model: tomato.model, form: tomato.form, look: tomato.look,
         x: 0, y: 0, w: 1, h: 1, count: 1, sown_on: null, planted_out_on: '2026-06-01', up_on: '2026-05-20', stage: 'seedling',
-        days: 14, grown_days: 9, expected: null,
+        days: 14, grown_days: 9, expected: null, stress: [], stressed: null, verdict: null, reasons: [],
       },
     ],
   }
