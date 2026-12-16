@@ -231,3 +231,45 @@ test('disposing the sky frees its geometry and both its materials, and it draws 
   expect(sky.backdrop.castShadow).toBe(false)
   expect(Object.values(sky.glass.uniforms).filter(({ value }) => value?.isTexture)).toEqual([])
 })
+
+const PEAK = { golden: 0, meteors: 150 }
+const ORDINARY = { golden: 0, meteors: 0 }
+
+test('meteors cross the sky only on a shower peak night, after dark and under a clear sky', () => {
+  expect(skyFor(MIDNIGHT, CLEAR, SUMMER_LIGHT, undefined, PEAK).meteors).toBeGreaterThan(0)
+  expect(skyFor(MIDNIGHT, CLEAR, SUMMER_LIGHT, undefined, ORDINARY).meteors).toBe(0)
+  expect(skyFor(MIDNIGHT, { ...CLEAR, cloud: 0.4 }, SUMMER_LIGHT, undefined, PEAK).meteors).toBe(0)
+  expect(skyFor(MIDNIGHT, { ...CLEAR, fog: 0.4 }, SUMMER_LIGHT, undefined, PEAK).meteors).toBe(0)
+  expect(skyFor(DAY, CLEAR, SUMMER_LIGHT, undefined, PEAK).meteors).toBe(0)
+  expect(skyFor(DUSK, CLEAR, SUMMER_LIGHT, undefined, PEAK).meteors).toBe(0)
+  expect(skyFor(MIDNIGHT, CLEAR, SUMMER_LIGHT, undefined, { golden: 0, meteors: 10 }).meteors).toBeLessThan(
+    skyFor(MIDNIGHT, CLEAR, SUMMER_LIGHT, undefined, PEAK).meteors,
+  )
+})
+
+const streaks = (sky: ReturnType<typeof createSky>, weather: typeof CLEAR, occasion: typeof PEAK, still = false) => {
+  let shown = 0
+  for (let k = 0; k < 600; k++) {
+    sky.tick(0.1, MIDNIGHT, weather, 0, still, undefined, occasion)
+    if (sky.backdrop.material.uniforms.uStreakAt.value.y > 0) shown++
+  }
+  return shown
+}
+
+test('the sky draws streaks on a clear peak night, and none under cloud, on an ordinary night or with reduced motion', () => {
+  for (const [weather, occasion, still, seen] of [
+    [CLEAR, PEAK, false, true],
+    [OVERCAST, PEAK, false, false],
+    [CLEAR, ORDINARY, false, false],
+    [CLEAR, PEAK, true, false],
+  ] as const) {
+    const sky = createSky(SUMMER_LIGHT)
+    expect(streaks(sky, weather, occasion, still) > 0).toBe(seen)
+    sky.dispose()
+  }
+})
+
+test('a solstice evening glows warmer than an ordinary one', () => {
+  const evening = at('2026-06-22T01:30:00Z')
+  expect(skyFor(evening, CLEAR, SUMMER_LIGHT, undefined, { golden: 1, meteors: 0 }).warmth).toBeGreaterThan(skyFor(evening, CLEAR).warmth + 0.3)
+})

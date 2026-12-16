@@ -73,6 +73,8 @@ export const PAVILION = ['pavilion_1', 'pavilion_2', 'pavilion_3', 'pavilion_4']
 export const WORKING = ['beehive'] as const
 // Marks drawn on other pieces rather than bought: the stake a trial bed carries.
 export const MARKS = ['trial_stake'] as const
+// Shop pieces authored from the start, with no code-built model of their own.
+export const AUTHORED_ONLY = ['sky_watch'] as const
 
 // A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the leaves and flowers
 // that bend in the wind, each part named from `Sway` about its own foot, so a spray high on a tall piece stays on it,
@@ -90,7 +92,7 @@ const living = new Map<string, Baked>()
 // Settles once every authored piece has loaded or could not be. The farm and the Shop's pictures wait for it, so a
 // piece built in code shows only when its file could not be had; one that could not be is asked for again next time.
 export const loadDecorModels = () =>
-  Promise.all([...DECOR, ...LANDMARKS, ...PAVILION, ...WORKING, ...MARKS].map(pieces.ready)).then(() => undefined)
+  Promise.all([...DECOR, ...LANDMARKS, ...PAVILION, ...WORKING, ...MARKS, ...AUTHORED_ONLY].map(pieces.ready)).then(() => undefined)
 
 export const markBody = (key: (typeof MARKS)[number]) => pieces.parts(key)?.get('Body')
 

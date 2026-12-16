@@ -255,13 +255,14 @@ test('a plot he owns has a tag that says what it is becoming and opens it', asyn
         ...demoRestoration,
         plots: [
           { plot_key: 'east_meadow', future: 'meadow', sown_on: null },
+          { plot_key: 'south_orchard', future: 'woodland', sown_on: null },
           { plot_key: 'brook_clearing', future: 'pond', sown_on: null },
         ],
       }),
     ),
   )
   const onOpen = vi.fn()
-  const owned = demoLand.map((plot, k) => (k === 1 ? plot : { ...plot, owned: true, gap: null, stake: null }))
+  const owned = demoLand.map((plot) => ({ ...plot, owned: true, gap: null, stake: null }))
   const { unmount } = render(
     <QueryClientProvider client={new QueryClient()}>
       <LandTags land={owned} level={5} onOpen={onOpen} />
@@ -269,6 +270,7 @@ test('a plot he owns has a tag that says what it is becoming and opens it', asyn
   )
   const tag = await screen.findByRole('button', { name: 'East Meadow: Meadow to sow' })
   expect(screen.getByRole('button', { name: 'Brook Clearing: Dug pond' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'South Orchard Corner: Woodland edge' })).toBeInTheDocument()
 
   act(() => bridge.emit('land-at', { key: 'east_meadow', at: { x: 300, y: 200 } }))
   expect(tag.style.visibility).toBe('visible')

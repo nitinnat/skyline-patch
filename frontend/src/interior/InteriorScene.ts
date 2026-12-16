@@ -733,7 +733,7 @@ export class InteriorScene {
     this.overhead.cloud = this.look.cloud
     this.overhead.fog = this.look.fog
     this.overhead.gloom = this.look.storm * 0.6
-    this.sky.tick(dt, sun, this.overhead, windEast(this.look), still, this.stage.scene.userData.moon)
+    this.sky.tick(dt, sun, this.overhead, windEast(this.look), still, this.stage.scene.userData.moon, this.stage.scene.userData.occasion)
     const hedgeColor = mixed(this.hedgeMaterial.color, this.hedgeTones, sun)
     const lying = lies(this.underfoot) ? 1 : this.look.snow
     hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), lying * 0.75)

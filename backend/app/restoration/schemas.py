@@ -5,9 +5,10 @@ from pydantic import BaseModel, Field
 
 from app.garden.schemas import Out
 from app.restoration.forms import NativeForm
+from app.restoration.shrubs import AutumnColour, ShrubForm
 from app.restoration.trail import MAX_TILES
 
-Future = Literal["meadow", "pond"]
+Future = Literal["meadow", "pond", "woodland"]
 
 
 class FutureIn(BaseModel):
@@ -42,9 +43,24 @@ class NativeOut(BaseModel):
     form: NativeForm
 
 
+class ShrubOut(BaseModel):
+    symbol: str
+    name: str
+    latin: str
+    bloom: list[int]
+    colours: list[str]
+    fruit: list[int]
+    fruit_colour: str
+    autumn: AutumnColour | None
+    evergreen: bool
+    sources: list[str]
+    form: ShrubForm
+
+
 class RestorationOut(BaseModel):
     region: RegionOut | None
     natives: list[NativeOut]
     pond_edge: list[NativeOut]
+    shrubs: list[ShrubOut]
     sow_now: bool
     plots: list[PlotFutureOut]
