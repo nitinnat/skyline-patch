@@ -5,6 +5,7 @@ import { gatherAt, meadowInBloom } from './gather'
 
 const meadows = (sown_on: string | null, today: string, future: 'meadow' | 'pond' = 'meadow'): Meadows => ({
   plots: [{ plot_key: 'east_meadow', future, sown_on }],
+  region: null,
   natives: demoRestoration.natives,
   pondEdge: [],
   shrubs: [],
