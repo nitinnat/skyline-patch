@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useBroods } from '../api/queries'
 import type { FarmOut, Sighting } from '../api/types'
+import { firstRaised } from '../world/broods'
 import { DIETS, genusOf } from '../world/hosts'
 import { type Body, drewIt, hint, type Visitor, VISITORS } from '../world/visitors'
 import { yardAt } from './edit'
@@ -14,6 +16,8 @@ const SHELVES: { label: string; bodies: Body[]; noun: [string, string] }[] = [
   { label: 'Butterflies', bodies: ['butterfly'], noun: ['butterfly', 'butterflies'] },
   { label: 'Moths', bodies: ['moth'], noun: ['moth', 'moths'] },
   { label: 'Bees and dragonflies', bodies: ['bee'], noun: ['insect', 'insects'] },
+  { label: 'Mammals', bodies: ['mammal'], noun: ['mammal', 'mammals'] },
+  { label: 'Frogs and toads', bodies: ['amphibian'], noun: ['frog or toad', 'frogs and toads'] },
 ]
 
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1)
@@ -60,7 +64,19 @@ function Diet({ visitor, grown }: { visitor: Visitor; grown?: string[] }) {
   )
 }
 
-function Plate({ visitor, plate, day, grown }: { visitor: Visitor; plate?: string; day?: string; grown?: string[] }) {
+function Plate({
+  visitor,
+  plate,
+  day,
+  raised,
+  grown,
+}: {
+  visitor: Visitor
+  plate?: string
+  day?: string
+  raised?: string
+  grown?: string[]
+}) {
   return (
     <li className="grid content-start gap-2 rounded-card bg-cream p-2.5 shadow-card ring-1 ring-line">
       <div className="grid aspect-square place-items-center overflow-hidden rounded-[0.8rem] bg-radial-[at_50%_40%] from-white to-floor">
@@ -71,6 +87,7 @@ function Plate({ visitor, plate, day, grown }: { visitor: Visitor; plate?: strin
       <div className="grid gap-0.5 px-1 pb-1">
         <p className="font-display text-[1.0625rem] leading-tight font-semibold text-balance">{visitor.name}</p>
         <p className="text-xs font-extrabold text-leaf-deep">Met {day}</p>
+        {raised && <p className="text-xs font-extrabold text-leaf-deep">Raised here {raised}</p>}
         <p className="text-xs text-ink-soft text-pretty">{drewIt(visitor)}</p>
         <Diet visitor={visitor} grown={grown} />
       </div>
@@ -137,6 +154,8 @@ export function FieldGuidePage({
   }, [])
   const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: timezone })
   const met = new Map(sightings.map(({ kind, first_seen_at }) => [kind, date.format(new Date(first_seen_at))]))
+  const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+  const raised = new Map([...firstRaised(useBroods().data ?? [])].map(([kind, on]) => [kind, day.format(new Date(on))]))
   const count = VISITORS.filter(({ key }) => met.has(key)).length
   const nearby = useVisitorsAbout().length
   const grown = gardenHosts(farm)
@@ -181,6 +200,7 @@ export function FieldGuidePage({
                     key={visitor.key}
                     visitor={visitor}
                     day={met.get(visitor.key)}
+                    raised={raised.get(visitor.key)}
                     plate={plates?.get(visitor.key)}
                     grown={grown.get(visitor.key)}
                   />

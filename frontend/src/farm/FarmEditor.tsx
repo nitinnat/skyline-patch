@@ -129,6 +129,7 @@ export function FarmEditor({
       play('deny')
     },
   })
+  const yards = areas.filter(({ kind }) => kind !== 'ground')
   const pots = areas.flatMap((area) => area.pots.map((pot) => ({ pot, area })))
   const chosen = mode.kind === 'pot' ? pots.find(({ pot }) => pot.id === mode.potId) : undefined
   const moving = mode.kind === 'move' ? pots.find(({ pot }) => pot.id === mode.potId) : undefined
@@ -272,9 +273,9 @@ export function FarmEditor({
               <Tool icon={<CloseIcon size={20} />} label="Cancel" onClick={idle} />
             ) : (
               <>
-                {areas.length > 0 && (
+                {yards.length > 0 && (
                   <AddSeveral
-                    areas={areas}
+                    areas={yards}
                     onPick={(areaId) => setMode({ kind: 'pick', areaId, target: { kind: 'several' } })}
                   />
                 )}

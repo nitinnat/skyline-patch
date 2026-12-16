@@ -2,7 +2,7 @@ import { Row } from '../components/ui'
 import { moonAt, moonTimes, nextPhase, phaseName } from '../world/moon'
 
 // The moon as it looks from his garden: waxing lit on the right north of the equator and on the left south of it.
-function MoonFace({ phase, south, size }: { phase: number; south: boolean; size: number }) {
+export function MoonFace({ phase, south, size }: { phase: number; south: boolean; size: number }) {
   const turn = Math.cos(2 * Math.PI * phase)
   const terminator = 10 * Math.abs(turn)
   const mirrored = phase > 0.5 !== south

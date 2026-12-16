@@ -1,4 +1,4 @@
-import type { CareAction, Celebrated, FarmOut, LogAction, QuestKind, Stage, WeatherNow } from '../api/types'
+import type { Brood, CareAction, Celebrated, FarmOut, LogAction, PantryJar, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import type { Spot as FurnishSpot } from '../interior/furniture'
@@ -58,6 +58,7 @@ type Events = {
   interact: Interaction | null
   'open-pot': number
   'select-cells': { areaId: number } & CellRect
+  'quick-add': { tile: Point; x: number; y: number; fits: boolean }
   'move-pot': { potId: number; x: number; y: number }
   'move-pot-result': { potId: number; ok: boolean }
   'move-pot-refused': { potId: number; reason: 'occupied' | 'outside' | 'changed' }
@@ -104,7 +105,9 @@ type Events = {
   'set-meadows': Meadows
   'visitor-met': { key: string; name: string; slot: number }
   'visitors-about': string[]
-  'visitor-laid': { key: string; plant: string }
+  'visitor-laid': { key: string; plant: string; plantId: number }
+  'set-broods': Brood[]
+  'brood-emerged': { key: string; plant: string }
   'show-visitor': number
   'hold-home': null
   'show-upgrade': number
@@ -143,6 +146,9 @@ type Events = {
   'set-arranging': boolean
   'piece-picked': number | null
   'piece-shown': number | null
+  'set-pantry': PantryJar[]
+  'jar-picked': PantryJar
+  'jar-at': { x: number; y: number }
   'reach-at': { label: string; x: number; y: number } | null
   act: null
 }
@@ -155,6 +161,7 @@ const listeners: Listeners = {
   'place-aim': new Set(),
   'open-pot': new Set(),
   'select-cells': new Set(),
+  'quick-add': new Set(),
   'move-pot': new Set(),
   'move-pot-result': new Set(),
   'move-pot-refused': new Set(),
@@ -199,6 +206,8 @@ const listeners: Listeners = {
   'visitor-met': new Set(),
   'visitors-about': new Set(),
   'visitor-laid': new Set(),
+  'set-broods': new Set(),
+  'brood-emerged': new Set(),
   'show-visitor': new Set(),
   'hold-home': new Set(),
   'show-upgrade': new Set(),
@@ -237,6 +246,9 @@ const listeners: Listeners = {
   'set-arranging': new Set(),
   'piece-picked': new Set(),
   'piece-shown': new Set(),
+  'set-pantry': new Set(),
+  'jar-picked': new Set(),
+  'jar-at': new Set(),
   'reach-at': new Set(),
   act: new Set(),
 }

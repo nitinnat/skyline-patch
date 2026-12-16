@@ -1,3 +1,5 @@
+import { type Camera, Frustum, Matrix4, Vector3 } from 'three'
+
 type Step = (seconds: number) => boolean
 
 const running = new Set<{ start: number; step: Step }>()
@@ -31,3 +33,20 @@ export function onMotion(wake: () => void) {
 }
 
 export const spring = (t: number, stiffness = 9, damping = 5) => 1 - Math.exp(-damping * t) * Math.cos(stiffness * t)
+
+// What a camera sees, worked out once a frame: creatures out of view keep to their plainest habits.
+export function sightOf(camera: Camera) {
+  const frustum = new Frustum()
+  const matrix = new Matrix4()
+  const point = new Vector3()
+  return {
+    look() {
+      frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    },
+    sees(x: number, y: number, z: number) {
+      return frustum.containsPoint(point.set(x, y, z))
+    },
+  }
+}
+
+export type Sight = ReturnType<typeof sightOf>
