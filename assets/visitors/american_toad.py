@@ -46,4 +46,7 @@ for i, (x, y) in enumerate(WARTS[2:]):
                      lambda p: shade(blend(rust, earth, .45), p, .05), 6, 3))
 parts += anuran_legs(.2, skin, lambda p: shade(blend(sand, earth, .4), p, .03))
 assemble("Toad", parts)
+# The vocal sac under the chin, apart so it can swell as the toad calls.
+throat = (0, -.29, .14)
+assemble("Throat", [orb("Throat", throat, (.07, .07, .035), lambda p: shade(blend(cream, sand, .35), p, .02), 12, 5)], throat)
 export()

@@ -125,12 +125,12 @@ export function loadVisitorFlock(group: Object3D) {
         }
         group.add(body)
       }
-      const { body, wings } = slot.model
+      const { body } = slot.model
       body.visible = true
       body.position.set(creature.x, creature.y + rise, creature.z)
       body.rotation.copy(rotation)
       body.scale.setScalar(scale)
-      poseVisitor(wings, visitor.body, creature.flap, creature.spread)
+      poseVisitor(slot.model, visitor.body, creature)
       for (const wing of slot.membranes) membranes.draw(wing)
     },
     dispose() {

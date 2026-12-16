@@ -371,12 +371,16 @@ test('a shop interaction opens the shop', async () => {
     '1 ownedBench80Unlocks at Level 3',
     'Garden table220Unlocks at Level 3',
     'Picnic blanket180Unlocks at Level 3',
+    'Log pile120Unlocks at Level 3',
     'Well120Unlocks at Level 4',
     'Raised bed260Unlocks at Level 4',
     'Watering-can stand200Unlocks at Level 4',
+    'Nest box160Unlocks at Level 4',
     'Adirondack chair320Unlocks at Level 5',
+    'Bee hotel180Unlocks at Level 5',
     'Wind chime300Unlocks at Level 6',
     'Large planter240Unlocks at Level 6',
+    'Winter feeder220Unlocks at Level 6',
     'Bird feeder210Unlocks at Level 7',
     'Garden wheelbarrow300Unlocks at Level 8',
     'Bird bath450Unlocks at Level 9',
@@ -423,7 +427,7 @@ test.each(SEASONS)("in %s the shop's shelf carries that season's three pieces an
   )
   for (const name of names(demoFarm.catalogue.filter((item) => item.season && item.season !== season)))
     expect(panel('Shop').queryByText(name)).not.toBeInTheDocument()
-  expect(within(panel('Shop').getByRole('region', { name: 'All year' })).getAllByRole('listitem')).toHaveLength(40)
+  expect(within(panel('Shop').getByRole('region', { name: 'All year' })).getAllByRole('listitem')).toHaveLength(44)
 })
 
 test('the shed has a Collection view of the seasonal pieces', async () => {
@@ -499,6 +503,8 @@ test('Buy is disabled when coins are short', async () => {
     ['Buy Picnic blanket', true],
     ['Buy Raised bed', true],
     ['Buy Watering-can stand', true],
+    ['Buy Log pile', true],
+    ['Buy Nest box', true],
   ])
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.queryByText(/not enough|more coins|afford/i)).not.toBeInTheDocument()
@@ -512,7 +518,7 @@ test('locked items do not ask for quests when everything unlocked is affordable'
 
   await stand(SHOP)
 
-  expect(await panel('Shop').findAllByText('Unlocks at')).toHaveLength(33)
+  expect(await panel('Shop').findAllByText('Unlocks at')).toHaveLength(37)
   expect(panel('Shop').queryByText("Coins come from today's quests.")).not.toBeInTheDocument()
 })
 
@@ -1325,7 +1331,7 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   await user.click(panel('Album').getByRole('tab', { name: 'Field guide' }))
   const guide = panel('Album')
   expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
-  expect(guide.getByText('1 of 32')).toBeInTheDocument()
+  expect(guide.getByText('1 of 36')).toBeInTheDocument()
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
 })
 

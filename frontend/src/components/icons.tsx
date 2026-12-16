@@ -229,6 +229,21 @@ export const SkyIcon = (p: IconProps) => (
   </Line>
 )
 
+export const MeteorIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M4 4l9 9M9 3.5l6 6M3.5 9l6 6" />
+    <circle cx="17" cy="17" r="2.8" />
+  </Line>
+)
+
+export const CalendarIcon = (p: IconProps) => (
+  <Line {...p}>
+    <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+    <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+    <path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" />
+  </Line>
+)
+
 export const GuideIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M12 6.6c-1.9-1.3-4.4-1.9-8-1.9v12.7c3.6 0 6.1.6 8 1.9 1.9-1.3 4.4-1.9 8-1.9V4.7c-3.6 0-6.1.6-8 1.9z" />
@@ -606,6 +621,30 @@ function vegetableBed(columns: number, rows: number) {
   )
 }
 
+// The Garden Year's pavilion at each of its stages: footings and deck, then posts, roof and the finished rails.
+const pavilion = (stage: number) => (
+  <>
+    <path d="M3.5 20.3h2.5v1.4H3.5zM10.8 20.3h2.4v1.4h-2.4zM18 20.3h2.5v1.4H18z" fill="#a9a49a" stroke="#6f695f" />
+    {stage >= 2 && <path d="M5 18.5V9.8M19 18.5V9.8M4 9.8h16" stroke="#9a6d44" strokeWidth="1.8" />}
+    {stage >= 3 && (
+      <>
+        <path d="M1.8 11L12 3.2 22.2 11z" fill="#6f7f62" stroke="#4a5640" />
+        <path d="M7 9.8L12 6l5 3.8z" fill="#e8dcc2" stroke="#6b4a2c" />
+      </>
+    )}
+    {stage === 4 && (
+      <>
+        <path d="M5 14.5h14M8 14.5v4M10.7 14.5v4M13.3 14.5v4M16 14.5v4" stroke="#9a6d44" />
+        <circle cx="12" cy="12.3" r="1.1" fill="#ffd97a" stroke="#3b3a3e" />
+        <circle cx="4.2" cy="13" r="1" fill="#c0392b" />
+        <circle cx="19.8" cy="15" r="1" fill="#c0392b" />
+      </>
+    )}
+    <path d="M3 18.3h18v2H3z" fill="#b08458" stroke="#6b4a2c" />
+    {stage === 1 && <path d="M7.5 16.6h9v1.7h-9z" fill="#9a6d44" stroke="#6b4a2c" />}
+  </>
+)
+
 const DECORATIONS: Record<string, ReactNode> = {
   veg_bed_4x4: vegetableBed(2, 2),
   veg_bed_4x8: vegetableBed(4, 2),
@@ -755,6 +794,10 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M10 16v2M12 16v2M14 16v2" stroke="#7d6a4f" />
     </>
   ),
+  pavilion_1: pavilion(1),
+  pavilion_2: pavilion(2),
+  pavilion_3: pavilion(3),
+  pavilion_4: pavilion(4),
   well: (
     <>
       <path d="M4 9l8-5.5L20 9z" fill="#b5523a" stroke="#6e3122" />
@@ -1066,6 +1109,55 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M4 15h4" stroke="#5f7a68" strokeWidth="1.4" />
       <path d="M15.8 11h4.4v3.5h-4.4z" fill="#e2d1aa" stroke="#7a5236" />
       <path d="M15 11.2l3-2.6 3 2.6" fill="#5f7a68" stroke="#3f5446" />
+    </>
+  ),
+  nest_box: (
+    <>
+      <path d="M12 21V15" stroke="#8a9096" strokeWidth="1.6" />
+      <path d="M7 16.5l5-2.5 5 2.5" fill="#c7ccd1" stroke="#7d848a" strokeWidth=".9" />
+      <path d="M8 6.5h8v8H8z" fill="#c08a58" stroke="#7a5236" />
+      <path d="M6.5 6.8l11-2.3" stroke="#6a4a30" strokeWidth="1.9" />
+      <circle cx="12" cy="9.3" r="1.5" fill="#24180f" />
+    </>
+  ),
+  bee_hotel: (
+    <>
+      <path d="M12 21v-6" stroke="#8a6646" strokeWidth="1.8" />
+      <path d="M6 9h12v6H6z" fill="#c9a26e" stroke="#7a5236" />
+      <path d="M5 9.4L12 4l7 5.4" fill="#7c6552" stroke="#55402f" />
+      <path d="M12 9v6" stroke="#7a5236" />
+      <g fill="#3a2a1e">
+        <circle cx="7.9" cy="10.9" r=".75" />
+        <circle cx="10.1" cy="10.9" r=".75" />
+        <circle cx="7.9" cy="13.1" r=".75" />
+        <circle cx="10.1" cy="13.1" r=".75" />
+        <circle cx="13.9" cy="10.9" r=".75" />
+        <circle cx="16.1" cy="13.1" r=".75" />
+      </g>
+      <g fill="#7a6048">
+        <circle cx="16.1" cy="10.9" r=".75" />
+        <circle cx="13.9" cy="13.1" r=".75" />
+      </g>
+    </>
+  ),
+  log_pile: (
+    <>
+      <path d="M5 11h14M6 15.5h12" stroke="#5f7a34" strokeWidth="5" strokeLinecap="round" />
+      <circle cx="6.2" cy="17.4" r="2.6" fill="#e0cfae" stroke="#5a4434" />
+      <circle cx="11.8" cy="17.4" r="2.6" fill="#e0cfae" stroke="#5a4434" />
+      <circle cx="17.4" cy="17.4" r="2.6" fill="#e0cfae" stroke="#5a4434" />
+      <circle cx="9" cy="12.6" r="2.4" fill="#e0cfae" stroke="#5a4434" />
+      <circle cx="14.6" cy="12.6" r="2.4" fill="#e0cfae" stroke="#5a4434" />
+    </>
+  ),
+  winter_feeder: (
+    <>
+      <path d="M12 21V11" stroke="#7f6247" strokeWidth="1.8" />
+      <path d="M6.5 10.5h11" stroke="#9c7650" strokeWidth="1.8" />
+      <path d="M8 10V6.5M16 10V6.5" stroke="#7f6247" strokeWidth="1.1" />
+      <path d="M5.5 7L12 3.5 18.5 7" fill="#67766a" stroke="#465247" />
+      <path d="M9 9.4h6" stroke="#c9a46a" strokeWidth="1.2" />
+      <path d="M10.6 13.5h2.8v3h-2.8z" fill="#e6d6a8" stroke="#6e747c" strokeWidth=".8" />
     </>
   ),
   garden_barrow: (

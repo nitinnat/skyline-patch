@@ -34,22 +34,36 @@ export const DECOR = [
   'raised_bed',
   'adirondack_chair',
   'wind_chime',
+  'nest_box',
+  'bee_hotel',
+  'log_pile',
+  'winter_feeder',
+  'potting_bench',
+  'lamp_post',
+  'bird_table',
+  'string_lights',
+  'pond',
+  'sundial_planter',
 ] as const
 export const LANDMARKS = ['harvest_cairn', 'herb_drying_frame', 'skep_plinth', 'perch_post', 'keepers_lamp', 'milestone'] as const
+export const PAVILION = ['pavilion_1', 'pavilion_2', 'pavilion_3', 'pavilion_4'] as const
 // The farm's working pieces, authored with no code-built piece of their own, as the landmarks are.
 export const WORKING = ['beehive'] as const
 
 // A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the `Sway` of leaves
 // and flowers that move in the wind, the `Ember` of a fire that brightens as the evening comes, each part named from
 // `Flame`, a tongue of that fire licking about its own foot, and each part named from `Hang`, a chime or feeder that
-// swings whole from the middle of the top of its bounds, where its hook must be. Every geometry is shared by every
-// placed copy and kept for the page.
+// swings whole from the middle of the top of its bounds, where its hook must be. Glass named from `Light` is lamp glass
+// bright enough to throw a pool of light round the piece at night, and glass named from `Lamp` or `Light` with the
+// number of a hanging part swings with it. `Water` is a pond's surface, `Throat` a frog's throat that puffs when it
+// croaks, and `Dial` the gnomon's shadow, a unit long towards +z from its foot, which the sun turns and stretches.
+// Every geometry is shared by every placed copy and kept for the page.
 const pieces = partsLoader<string>('models/decor', 'decorModels')
 const living = new Map<string, Baked>()
 
 // Settles once every authored piece has loaded or could not be. The farm and the Shop's pictures wait for it, so a
 // piece built in code shows only when its file could not be had; one that could not be is asked for again next time.
-export const loadDecorModels = () => Promise.all([...DECOR, ...LANDMARKS, ...WORKING].map(pieces.ready)).then(() => undefined)
+export const loadDecorModels = () => Promise.all([...DECOR, ...LANDMARKS, ...PAVILION, ...WORKING].map(pieces.ready)).then(() => undefined)
 
 // The decoration `key`, authored when its model has loaded and built in code when it has not. The stepping stone
 // casts no shadow; every other piece casts its outline's.
@@ -90,9 +104,15 @@ function boxOf(source: THREE.BufferGeometry) {
   return source.boundingBox ?? new THREE.Box3()
 }
 
+// The upright through the middle of a part's bounds, `rise` of the way from their foot to their top.
+function middleOf(source: THREE.BufferGeometry, rise: number) {
+  const { min, max } = boxOf(source)
+  return [(min.x + max.x) / 2, min.y + rise * (max.y - min.y), (min.z + max.z) / 2]
+}
+
 // The authored piece `key` as the living decorations draw it, or undefined while it has none. Leaves and flowers bend
-// about the foot of their layer, and a hanging part swings from the middle of its top. A piece with a fire casts a pool
-// of light round it at night.
+// about the foot of their layer, and a hanging part swings from the middle of its top. A piece with a fire or a `Light`
+// casts a pool of light round it at night.
 export function authoredLiving(key: string): Baked | undefined {
   const parts = pieces.parts(key)
   const body = parts?.get('Body')
@@ -105,28 +125,39 @@ export function authoredLiving(key: string): Baked | undefined {
       const foot = boxOf(source).min.y
       return keep(layer(source, code, (x, z) => [x, foot, z]))
     }
-    const whole = (prefix: string, code: number, top: boolean) =>
-      [...parts].flatMap(([name, source]) => {
-        if (!name.startsWith(prefix)) return []
-        const { min, max } = boxOf(source)
-        return [layer(source, code, () => [(min.x + max.x) / 2, top ? max.y : min.y, (min.z + max.z) / 2])]
-      })
-    const hung = whole('Hang', MOVE.hang, true)
+    const whole = (prefix: string, code: number, rise: number) =>
+      [...parts].flatMap(([name, source]) => (name.startsWith(prefix) ? [layer(source, code, () => middleOf(source, rise))] : []))
+    const hung = whole('Hang', MOVE.hang, 1)
+    const lamps = [...parts].flatMap(([name, source]) => {
+      const lit = /^(Lamp|Light)(.*)$/.exec(name)
+      if (!lit) return []
+      const hook = lit[2] ? parts.get(`Hang${lit[2]}`) : undefined
+      const foot = boxOf(source).min.y
+      return [hook ? layer(source, MOVE.hang, () => middleOf(hook, 1)) : layer(source, MOVE.still, (x, z) => [x, foot, z])]
+    })
     const still = layer(body, MOVE.still, (x, z) => [x, 0, z])
     const solid = keep(hung.length ? mergeGeometries([still, ...hung]) : still)
     solid.computeBoundingBox()
-    const detail = footed('Sway', MOVE.stalk)
+    const dial = parts.get('Dial')
+    const gnomon = dial && boxOf(dial)
+    const fine = [
+      footed('Sway', MOVE.stalk),
+      ...whole('Throat', MOVE.throat, 0.5),
+      dial && gnomon && layer(dial, MOVE.shadow, () => [(gnomon.min.x + gnomon.max.x) / 2, gnomon.min.y, gnomon.min.z]),
+    ].filter((part) => part !== undefined && part !== null)
+    const detail = fine.length ? keep(fine.length > 1 ? mergeGeometries(fine) : fine[0]) : null
+    detail?.computeBoundingBox()
     const coals = footed('Ember', MOVE.flame)
-    const flames = whole('Flame', MOVE.flame, false)
+    const flames = whole('Flame', MOVE.flame, 0)
     const ember = coals && keep(flames.length ? mergeGeometries([coals, ...flames]) : coals)
     found = {
       solid,
       detail,
       shadow: keep(outline(solid)),
-      water: null,
-      glass: footed('Lamp', MOVE.still),
+      water: footed('Water', MOVE.still),
+      glass: lamps.length ? keep(lamps.length > 1 ? mergeGeometries(lamps) : lamps[0]) : null,
       ember,
-      pool: ember && keep(lightPool()),
+      pool: ember || [...parts.keys()].some((name) => name.startsWith('Light')) ? keep(lightPool()) : null,
       height: Math.max(solid.boundingBox?.max.y ?? 0, detail?.boundingBox?.max.y ?? 0),
     }
     living.set(key, found)

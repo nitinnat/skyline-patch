@@ -45,6 +45,10 @@ CATALOGUE = (
     Item("adirondack_chair", "Adirondack chair", 320, 5, False),
     Item("large_planter", "Large planter", 100, 3, False),
     Item("bird_feeder", "Bird feeder", 90, 3, False),
+    Item("log_pile", "Log pile", 120, 3, False),
+    Item("nest_box", "Nest box", 160, 4, False),
+    Item("bee_hotel", "Bee hotel", 180, 5, False),
+    Item("winter_feeder", "Winter feeder", 220, 6, False),
     Item("garden_barrow", "Garden wheelbarrow", 300, 8, False),
     Item("bistro_set", "Bistro set", 420, 9, False, 2, 1),
     Item("trough_planter", "Trough planter", 340, 11, False, 2, 1),
@@ -101,6 +105,12 @@ LANDMARKS = (
     Landmark("milestone", "Settler's milestone", 0, 0, False, project="settled_in"),
 )
 LANDMARK_FOR = {landmark.project: landmark for landmark in LANDMARKS}
+# The Garden Year's pavilion: one piece, built up a stage for each season with a seasonal project claimed.
+PAVILION = tuple(
+    Landmark(f"pavilion_{stage}", name, 0, 0, False, 3, 3, project="garden_year")
+    for stage, name in enumerate(("Pavilion footings", "Pavilion frame", "Roofed pavilion", "Garden pavilion"), 1)
+)
+LANDMARKS += PAVILION
 SHOP = {item.key: item for item in CATALOGUE}
 ITEMS = SHOP | {landmark.key: landmark for landmark in LANDMARKS}
 

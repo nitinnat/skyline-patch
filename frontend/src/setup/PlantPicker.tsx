@@ -94,7 +94,7 @@ function Row({
   )
 }
 
-function useRecent(): Choice[] {
+export function useRecent(): Choice[] {
   const garden = useGarden().data
   const plants = (garden?.areas ?? []).flatMap(({ pots }) => pots.flatMap(({ plants }) => plants))
   const seen = new Set<string>()
