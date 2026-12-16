@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { Sighting } from '../api/types'
+import type { FarmOut, Sighting } from '../api/types'
+import { DIETS, genusOf } from '../world/hosts'
 import { type Body, drewIt, hint, type Visitor, VISITORS } from '../world/visitors'
+import { yardAt } from './edit'
 import { useVisitorsAbout } from './VisitorHint'
 
 // After the sheet has slid up, so drawing the plates never stutters its opening. They load with three.js, which the
@@ -14,7 +16,51 @@ const SHELVES: { label: string; bodies: Body[]; noun: [string, string] }[] = [
   { label: 'Bees and dragonflies', bodies: ['bee'], noun: ['insect', 'insects'] },
 ]
 
-function Plate({ visitor, plate, day }: { visitor: Visitor; plate?: string; day?: string }) {
+const capital = (word: string) => word[0].toUpperCase() + word.slice(1)
+
+// "Kale (West balcony)" for each of his plants that a visitor's caterpillars eat, by visitor.
+export function gardenHosts({ pots, layout }: Pick<FarmOut, 'pots' | 'layout'>) {
+  const grown = new Map<string, string[]>()
+  for (const { key } of VISITORS) {
+    const genera = new Set(DIETS[key]?.hosts.map(({ genus }) => genus))
+    const names = pots.flatMap((pot) => {
+      const yard = yardAt({ layout }, { x: pot.tile_x, y: pot.tile_y })
+      return pot.plants
+        .filter(({ scientific_name }) => scientific_name && genera.has(genusOf(scientific_name) ?? ''))
+        .map(({ name }) => (yard ? `${capital(name)} (${yard.name})` : capital(name)))
+    })
+    if (names.length) grown.set(key, [...new Set(names)])
+  }
+  return grown
+}
+
+function Diet({ visitor, grown }: { visitor: Visitor; grown?: string[] }) {
+  const diet = DIETS[visitor.key]
+  if (!diet) return null
+  const sources = [...new Set(diet.hosts.map(({ source }) => source))]
+  return (
+    <>
+      <p className="text-xs text-ink-soft text-pretty">
+        Caterpillars feed on: {diet.eats}.{' '}
+        {sources.map((source, i) => (
+          <a
+            key={source}
+            href={source}
+            target="_blank"
+            rel="noreferrer"
+            className="font-extrabold whitespace-nowrap text-leaf-deep underline decoration-leaf/40 underline-offset-2"
+          >
+            {sources.length > 1 ? `Source ${i + 1}` : 'Source'}
+            {i < sources.length - 1 && ' '}
+          </a>
+        ))}
+      </p>
+      {grown && <p className="text-xs font-extrabold text-pretty text-leaf-deep">In your garden: {grown.join(', ')}</p>}
+    </>
+  )
+}
+
+function Plate({ visitor, plate, day, grown }: { visitor: Visitor; plate?: string; day?: string; grown?: string[] }) {
   return (
     <li className="grid content-start gap-2 rounded-card bg-cream p-2.5 shadow-card ring-1 ring-line">
       <div className="grid aspect-square place-items-center overflow-hidden rounded-[0.8rem] bg-radial-[at_50%_40%] from-white to-floor">
@@ -26,6 +72,7 @@ function Plate({ visitor, plate, day }: { visitor: Visitor; plate?: string; day?
         <p className="font-display text-[1.0625rem] leading-tight font-semibold text-balance">{visitor.name}</p>
         <p className="text-xs font-extrabold text-leaf-deep">Met {day}</p>
         <p className="text-xs text-ink-soft text-pretty">{drewIt(visitor)}</p>
+        <Diet visitor={visitor} grown={grown} />
       </div>
     </li>
   )
@@ -63,7 +110,15 @@ function StillToFind({ unmet, noun, plates }: { unmet: Visitor[]; noun: [string,
 
 // Every visitor the farm can draw, shelf by shelf: those met as plates with their picture, the day of the first meeting
 // and what drew them; the rest as one card of hints of when and where they come.
-export function FieldGuidePage({ sightings, timezone }: { sightings: Sighting[]; timezone: string }) {
+export function FieldGuidePage({
+  sightings,
+  timezone,
+  farm,
+}: {
+  sightings: Sighting[]
+  timezone: string
+  farm: Pick<FarmOut, 'pots' | 'layout'>
+}) {
   const [plates, setPlates] = useState<Map<string, string>>()
   useEffect(() => {
     let gone = false
@@ -84,6 +139,7 @@ export function FieldGuidePage({ sightings, timezone }: { sightings: Sighting[];
   const met = new Map(sightings.map(({ kind, first_seen_at }) => [kind, date.format(new Date(first_seen_at))]))
   const count = VISITORS.filter(({ key }) => met.has(key)).length
   const nearby = useVisitorsAbout().length
+  const grown = gardenHosts(farm)
   return (
     <>
       <div className="grid gap-2">
@@ -121,7 +177,13 @@ export function FieldGuidePage({ sightings, timezone }: { sightings: Sighting[];
               {shelf
                 .filter(({ key }) => met.has(key))
                 .map((visitor) => (
-                  <Plate key={visitor.key} visitor={visitor} day={met.get(visitor.key)} plate={plates?.get(visitor.key)} />
+                  <Plate
+                    key={visitor.key}
+                    visitor={visitor}
+                    day={met.get(visitor.key)}
+                    plate={plates?.get(visitor.key)}
+                    grown={grown.get(visitor.key)}
+                  />
                 ))}
               {unmet.length > 0 && <StillToFind unmet={unmet} noun={noun} plates={plates} />}
             </ul>

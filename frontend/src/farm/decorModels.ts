@@ -6,8 +6,9 @@ import { builtDecoration, type Glow, LAMP, outlineOf, TINT } from './farmModels'
 import { type Baked, lightPool, MOVE } from './livingModels'
 import { outline, shadowChild } from './slim'
 
-// The Shop's pieces authored in Blender by `assets/decor/rebuild.sh`, each a file under `models/decor`. The garden
-// furniture and the seasonal pieces among them are drawn in the living decorations' layers.
+// The Shop's pieces authored in Blender by `assets/decor/rebuild.sh`, and the Garden Projects' landmarks by
+// `assets/landmarks/rebuild.sh`, each a file under `models/decor`. The garden furniture and the seasonal pieces among
+// them are drawn in the living decorations' layers.
 export const DECOR = [
   'fence',
   'stepping_stone',
@@ -34,6 +35,7 @@ export const DECOR = [
   'adirondack_chair',
   'wind_chime',
 ] as const
+export const LANDMARKS = ['harvest_cairn', 'herb_drying_frame', 'skep_plinth', 'perch_post', 'keepers_lamp', 'milestone'] as const
 
 // A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the `Sway` of leaves
 // and flowers that move in the wind, the `Ember` of a fire that brightens as the evening comes, each part named from
@@ -45,7 +47,7 @@ const living = new Map<string, Baked>()
 
 // Settles once every authored piece has loaded or could not be. The farm and the Shop's pictures wait for it, so a
 // piece built in code shows only when its file could not be had; one that could not be is asked for again next time.
-export const loadDecorModels = () => Promise.all(DECOR.map(pieces.ready)).then(() => undefined)
+export const loadDecorModels = () => Promise.all([...DECOR, ...LANDMARKS].map(pieces.ready)).then(() => undefined)
 
 // The decoration `key`, authored when its model has loaded and built in code when it has not. The stepping stone
 // casts no shadow; every other piece casts its outline's.

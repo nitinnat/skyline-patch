@@ -3,6 +3,7 @@ import { setupServer } from 'msw/node'
 import type {
   AccessOut,
   ClaimOut,
+  Almanac,
   Asking,
   Area,
   CodeLeft,
@@ -570,7 +571,7 @@ const indoorPot = (id: number, room: IndoorPot['room'], size: IndoorPot['size'],
     tiles: [[0, 0]],
     size,
     sheltered: false,
-    plants: [{ id, name, stage: 'growing', category, catalogue_key, model, form, look, light, notes, estimated, deciduous: false }],
+    plants: [{ id, name, stage: 'growing', category, catalogue_key, model, form, look, light, notes, estimated, deciduous: false, scientific_name: null }],
     last_care: null,
     open_quests: water ? [`Water the ${name}`] : [],
     open_quest_kinds: water ? ['water'] : [],
@@ -731,7 +732,7 @@ export const demoFarm: FarmOut = {
       sheltered: pot.sheltered,
       plants: pot.plants.map(({ id, name, stage, profile }) => {
         const { category, catalogue_key, model, form, look, light, notes, estimated } = profile
-        return { id, name, stage, category, catalogue_key, model, form, look, light, notes, estimated, deciduous: false }
+        return { id, name, stage, category, catalogue_key, model, form, look, light, notes, estimated, deciduous: false, scientific_name: null }
       }),
       last_care: lastCare[pot.id] ?? null,
       ...openQuests(pot.id),
@@ -795,6 +796,14 @@ export const demoFarm: FarmOut = {
     { key: 'frosted_evergreen', name: 'Frosted evergreen', price: 320, level: 1, walkable: false, w: 1, h: 1, season: 'winter' },
     { key: 'brazier', name: 'Brazier', price: 420, level: 1, walkable: false, w: 1, h: 1, season: 'winter' },
     { key: 'woodpile', name: 'Woodpile', price: 260, level: 1, walkable: false, w: 1, h: 1, season: 'winter' },
+  ],
+  landmarks: [
+    { key: 'harvest_cairn', name: 'Harvest cairn', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'first_fruits' },
+    { key: 'herb_drying_frame', name: 'Herb drying frame', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'herb_shelf' },
+    { key: 'skep_plinth', name: 'Bee skep plinth', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'pollinator_patch' },
+    { key: 'perch_post', name: 'Perch post', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'bird_table' },
+    { key: 'keepers_lamp', name: "Keeper's lamp stone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'winter_keeper' },
+    { key: 'milestone', name: "Settler's milestone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'settled_in' },
   ],
   decorations: [
     { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0 },
@@ -1105,6 +1114,37 @@ export const demoClaim: ClaimOut = {
   project: { ...demoProjects[1], claimed: true, claimed_on: '2026-04-20' },
 }
 
+// A year and a half of measured days: a settled 2025 frost year and a 2026 still running.
+export const demoAlmanac: Almanac = {
+  measured_days: 420,
+  since: '2025-02-10',
+  enough: true,
+  frosts: [
+    {
+      year: 2026,
+      last_spring: { on: '2026-04-09', state: 'settled' },
+      first_autumn: { on: null, state: 'so_far' },
+      frost_free_days: null,
+    },
+    {
+      year: 2025,
+      last_spring: { on: '2025-04-18', state: 'settled' },
+      first_autumn: { on: '2025-10-27', state: 'settled' },
+      frost_free_days: 191,
+    },
+  ],
+  months: [
+    { start: '2026-04-01', days: 5, of: 30, rain_in: 0.42, high_f: 61.4, low_f: 40.2 },
+    { start: '2026-03-01', days: 31, of: 31, rain_in: 3.18, high_f: 55.6, low_f: 34.9 },
+  ],
+  hottest: { start: '2025-07-08', end: '2025-07-14', high_f: 94.3, low_f: 72 },
+  coldest: { start: '2025-12-29', end: '2026-01-04', high_f: 30, low_f: 14.6 },
+  seasons: [
+    { season: 'spring', start: '2026-03-01', days: 36, rain_in: 3.6, frost_nights: 4, hot_days: 0, watered: 18, sheltered: 2 },
+    { season: 'winter', start: '2025-12-01', days: 90, rain_in: 8.04, frost_nights: 51, hot_days: 0, watered: 0, sheltered: 1 },
+  ],
+}
+
 // Two years of harvests: a bed of radishes harvested whole and a pot of basil cleared the next year, among plants
 // still growing.
 export const demoHarvests: Harvests = {
@@ -1225,6 +1265,7 @@ export const handlers = [
   // demoProjects whole.
   http.get('/api/projects', () => HttpResponse.json(demoProjects.filter(({ complete, claimed }) => !complete || claimed))),
   http.post('/api/projects/:key/claim', () => HttpResponse.json(demoClaim)),
+  http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
