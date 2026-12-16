@@ -1767,7 +1767,7 @@ export class FarmScene3D implements Surface {
     })
     if (this.fireflies.tick(this.time, { dark: level, wet: Number(this.stage.scene.userData.precip ?? 0), hero: this.walker.body.position }))
       bridge.emit('visitor-met', { key: FIREFLY_VISITOR.key, name: FIREFLY_VISITOR.name, slot: FIREFLIES })
-    this.sky.tick(dt, sun, this.weather?.sky ?? CALM, windEast(this.weather?.look ?? CLEAR), reducedMotion(), this.stage.scene.userData.moon)
+    this.sky.tick(dt, sun, this.weather?.sky ?? CALM, windEast(this.weather?.look ?? CLEAR), reducedMotion(), this.stage.scene.userData.moon, this.stage.scene.userData.occasion)
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
       const { state, land } = act(this.visiting, dt)
@@ -2162,10 +2162,14 @@ export class FarmScene3D implements Surface {
     })
     this.life.feel(this.weatherNow?.temperature_f ?? null)
     this.bees?.dispose()
-    this.bees = addHiveBees(scene, () => {
-      const { userData } = this.stage.scene
-      return this.weatherNow !== null && beeWeather(this.weatherNow, Number(userData.precip ?? 0), Number(userData.glow ?? 0))
-    })
+    this.bees = addHiveBees(
+      scene,
+      () => {
+        const { userData } = this.stage.scene
+        return this.weatherNow !== null && beeWeather(this.weatherNow, Number(userData.precip ?? 0), Number(userData.glow ?? 0))
+      },
+      { season: this.season.season, hero: this.walker.body.position, sound: (name, options) => sfx.play(name, options) },
+    )
     if (this.known) this.life.know(this.known)
     this.placeBroods()
     this.homestead?.dispose()

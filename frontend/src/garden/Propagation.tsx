@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api/client'
-import { invalidateHistory } from '../api/queries'
+import { invalidateHistory, keys } from '../api/queries'
 import type { CareAction, PropagationMethod, TodayPlant } from '../api/types'
 import { LeafIcon } from '../components/icons'
 import { buzz, play } from '../components/sound'
@@ -52,7 +52,7 @@ export function Propagation({
     onSuccess: ({ message, log_id, can_undo }, { method }) => {
       const care = ACTIONS[method]
       onToast(message, undefined, can_undo ? { logIds: [log_id], potIds: [potId], care } : undefined)
-      return invalidateHistory(client, potId)
+      return Promise.all([invalidateHistory(client, potId), client.invalidateQueries({ queryKey: keys.farm })])
     },
     onError: () => play('deny'),
   })

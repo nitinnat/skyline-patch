@@ -806,6 +806,40 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M10 16v2M12 16v2M14 16v2" stroke="#7d6a4f" />
     </>
   ),
+  meadow_stile: (
+    <>
+      <path d="M3.5 21V6.5M12 21V5.5M20.5 21V6.5" stroke="#6b4f33" strokeWidth="2" />
+      <path d="M3.5 9h17M3.5 12.5h17M3.5 16h17" stroke="#8c6a46" strokeWidth="1.5" />
+      <path d="M5 15.2h5.5v1.6H5z" fill="#b59b74" stroke="#6b4f33" />
+      <path d="M2 21c1-2 1.5-4 1.2-6M6 21c.4-2.2 1.4-3.6 2.4-4.4M15.5 21c.2-2 1-3.4 2-4.2M21.5 21c-.6-2-1.4-3.2-2.4-4" stroke="#5d7a3c" />
+      <circle cx="8.6" cy="16.4" r="1.3" fill="#c77ab8" stroke="#7a3a6c" />
+      <circle cx="17.6" cy="16.6" r="1.3" fill="#f2c444" stroke="#8c5f14" />
+    </>
+  ),
+  seed_chest: (
+    <>
+      <path d="M3 20h18v1.5H3z" fill="#a49c8e" stroke="#6f695f" />
+      <path d="M4 13.5h11V20H4z" fill="#9a6e48" stroke="#5e412a" />
+      <path d="M4 13.5l1.2-7h11l-1.2 7z" fill="#b08258" stroke="#5e412a" />
+      <path d="M6 13.5v-2.6h2v2.6M9 13.5v-3.2h2v3.2M12 13.5v-2.4h2v2.4" fill="#e9dcc0" stroke="#8a7a5a" strokeWidth=".8" />
+      <path d="M8.7 16h1.6v1.4H8.7z" fill="#b8913c" />
+      <path d="M16.5 20l.4-4.5h3.2l.4 4.5z" fill="#8a6a4a" stroke="#5e412a" />
+      <path d="M17.6 15.5l-.6-6M19.4 15.5l.8-5.5" stroke="#9c9a6a" />
+      <circle cx="17" cy="8.8" r="1.1" fill="#bdb88a" stroke="#6f6a44" />
+      <circle cx="20.3" cy="9.4" r="1.1" fill="#bdb88a" stroke="#6f6a44" />
+    </>
+  ),
+  trial_board: (
+    <>
+      <path d="M4 21V4M20 21V4" stroke="#6b4f33" strokeWidth="2" />
+      <path d="M5 4.5h14v9H5z" fill="#3e464e" stroke="#6b4f33" strokeWidth="1.4" />
+      <path d="M7 7h6M7 9.5h5M7 12h4" stroke="#e8e6dc" strokeWidth=".9" />
+      <path d="M15 7.2l.8.8 1.6-1.8M15 9.7l.8.8 1.6-1.8" stroke="#e8e6dc" strokeWidth=".9" />
+      <path d="M2.5 19h19v2.5h-19z" fill="#6a4c34" stroke="#4a3424" />
+      <path d="M8 19v-2.5M12 19v-4M16 19v-5.5" stroke="#3f6b35" strokeWidth="1.2" />
+      <path d="M8 17c-1.4-.2-2-1-2-1.8 1.2 0 1.9.6 2 1.8zM12 15.5c1.4-.2 2.2-1 2.3-2-1.4 0-2.2.8-2.3 2zM16 14c-1.5-.3-2.3-1.3-2.2-2.4 1.4.1 2.2 1 2.2 2.4z" fill="#7fa65a" stroke="#3f6b35" strokeWidth=".7" />
+    </>
+  ),
   pavilion_1: pavilion(1),
   pavilion_2: pavilion(2),
   pavilion_3: pavilion(3),
@@ -1076,6 +1110,15 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M5.2 12.5h13.6M11 9.5l-3.2 6M15.5 9.5L12 15.5M7 9.5l2-2" stroke="#7d9a7f" strokeWidth="1.6" />
       <path d="M12.5 6.5h6.5v4.5h-6.5z" fill="#cf9f5e" stroke="#7a5236" />
       <path d="M13.5 6.5c0-2.4 4.5-2.4 4.5 0" fill="none" stroke="#7a5236" />
+    </>
+  ),
+  sky_watch: (
+    <>
+      <path d="M1.5 18.5L6 13h10l-3.5 5.5z" fill="#3a4b7c" stroke="#e8dcc0" />
+      <path d="M4.5 16h9.5M9 13l-2.6 5.5" stroke="#26304f" strokeWidth="1.2" />
+      <path d="M18 13l-3 8M18 13l3 8M18 13v8" stroke="#a87e50" strokeWidth="1.3" />
+      <path d="M14.5 12.5l7-8" stroke="#24324f" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M15.6 11.3l1 .9M19.8 6.4l1 .9" stroke="#c8a04a" strokeWidth="1.2" />
     </>
   ),
   raised_bed: (

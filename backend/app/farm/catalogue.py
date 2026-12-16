@@ -66,6 +66,7 @@ CATALOGUE = (
     Item("pergola", "Pergola", 1200, 40, True, 2, 2),
     Item("fountain", "Fountain", 1400, 45, False, 2, 2),
     Item("gazebo", "Gazebo", 1900, 50, False, 3, 3),
+    Item("sky_watch", "Sky-watch blanket", 340, 1, False, 2, 1),
     Item("blossom_planter", "Blossom planter", 200, 1, False, season=Season.spring),
     Item("birdhouse", "Birdhouse", 240, 1, False, season=Season.spring),
     Item("bulb_basket", "Basket of bulbs", 160, 1, False, season=Season.spring),
@@ -103,6 +104,9 @@ LANDMARKS = (
     Landmark("perch_post", "Perch post", 0, 0, False, project="bird_table"),
     Landmark("keepers_lamp", "Keeper's lamp stone", 0, 0, False, project="winter_keeper"),
     Landmark("milestone", "Settler's milestone", 0, 0, False, project="settled_in"),
+    Landmark("meadow_stile", "Meadow stile", 0, 0, False, project="wild_acre"),
+    Landmark("seed_chest", "Seed chest", 0, 0, False, project="seed_keeper"),
+    Landmark("trial_board", "Trial board", 0, 0, False, project="tested_first"),
 )
 LANDMARK_FOR = {landmark.project: landmark for landmark in LANDMARKS}
 # The Garden Year's pavilion: one piece, built up a stage for each season with a seasonal project claimed.
