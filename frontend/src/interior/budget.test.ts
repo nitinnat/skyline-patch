@@ -20,10 +20,11 @@ import type { InteriorKey } from './plan'
 import { INTERIORS } from './registry'
 import { loadRoomModels } from './roomModels'
 import { SHELF_SLOTS } from './shed'
+import { setPantry } from '../kitchen/pantry'
 
 const SUMMER = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
 
-beforeEach(() => serveModels('models/hero/', 'models/interiors/', 'models/furniture/', 'models/buildings/'))
+beforeEach(() => serveModels('models/hero/', 'models/interiors/', 'models/furniture/', 'models/buildings/', 'models/kitchen/'))
 
 const NIGHT: SunPhase = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 }
 const NOON: SunPhase = { elevation: 35, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 }
@@ -40,6 +41,19 @@ const FURNISHED: [string, number, number, number][] = [
   ['bookshelf', 4, 5, 0], ['upright_piano', 9, 5, 0], ['blanket_chest', 6, 3, 0], ['kitchen_stool', 8, 2, 0],
 ]
 const furnished = FURNISHED.map(([item_key, x, y, turns], k) => ({ id: 100 + k, item_key, interior: 'cottage' as const, x, y, turns }))
+// Three pantry shelves in the kitchen, holding sixty of the larder's batches in every kind of vessel.
+const pantried = [
+  ...furnished,
+  ...[[10, 0, 0], [12, 2, 3], [8, 3, 1]].map(([x, y, turns], k) => ({ id: 300 + k, item_key: 'pantry_shelf', interior: 'cottage' as const, x, y, turns })),
+]
+const JARS = Array.from({ length: 60 }, (_, k) => ({
+  id: k + 1,
+  name: `Batch ${k + 1}`,
+  method: ['pickle', 'dry', 'infuse', 'ferment', 'jam'][k % 5],
+  plant_key: 'chilli',
+  color: ['#d42a1e', '#4f9a3a', '#f2d23a'][k % 3],
+  made_on: '2026-08-01',
+}))
 // A shed with every shelf full, the heaviest decorations first.
 const HEAVIEST = ['gazebo', 'fountain', 'pergola', 'hammock_stand', 'porch_swing', 'pond', 'armillary', 'heron_statue', 'string_lights', 'bistro_set']
 const crammed = Array.from({ length: SHELF_SLOTS }, (_, k) => ({ id: 200 + k, item_key: HEAVIEST[k % HEAVIEST.length], x: null, y: null, turns: 0 }))
@@ -48,11 +62,11 @@ const scenes: InteriorScene[] = []
 afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))
 vi.setConfig({ testTimeout: 30_000 })
 
-async function measure(width: number, height: number, level: number, sun: SunPhase, weather: WeatherNow, full = false, building: InteriorKey = 'cottage') {
+async function measure(width: number, height: number, level: number, sun: SunPhase, weather: WeatherNow, full = false, building: InteriorKey = 'cottage', pantry = false) {
   server.use(
     heroFiles(),
     http.get('*/models/:folder/:file', ({ params }) =>
-      ['interiors', 'buildings'].includes(String(params.folder))
+      ['interiors', 'buildings', 'kitchen'].includes(String(params.folder))
         ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/${params.folder}/${params.file}`)).buffer)
         : undefined,
     ),
@@ -83,9 +97,10 @@ async function measure(width: number, height: number, level: number, sun: SunPha
   const farm = {
     ...structuredClone(demoFarm),
     home_level: level,
-    furniture: full ? furnished : demoFarm.furniture,
+    furniture: pantry ? pantried : full ? furnished : demoFarm.furniture,
     greenhouse: { ...demoFarm.greenhouse, trays: full ? fullTrays : [] },
   }
+  setPantry(pantry ? JARS : [])
   const scene = new InteriorScene(stage, canvas, INTERIORS[building], full ? { ...farm, decorations: crammed } : farm, SUMMER)
   scenes.push(scene)
   scene.setWeather(weather)
@@ -147,6 +162,20 @@ test.each([
   expect(
     calls <= INTERIOR_BUDGET.calls && triangles <= INTERIOR_BUDGET.triangles,
     `The full ${building} draws ${calls} calls and ${triangles} triangles a frame, over the budget of ` +
+      `${INTERIOR_BUDGET.calls} calls and ${INTERIOR_BUDGET.triangles} triangles in interior/budget.ts.`,
+  ).toBe(true)
+})
+
+test.each([
+  ['laptop', 1440, 900],
+  ['phone', 390, 844],
+] as const)('the furnished cottage with sixty jars on three pantry shelves stays inside its draw budget on a %s', async (_size, width, height) => {
+  const { calls, triangles } = await measure(width, height, 4, NIGHT, STORM, true, 'cottage', true)
+  console.info(`[budget] cottage with sixty jars, ${width}x${height}: ${calls} calls and ${triangles} triangles`)
+
+  expect(
+    calls <= INTERIOR_BUDGET.calls && triangles <= INTERIOR_BUDGET.triangles,
+    `The cottage with sixty jars draws ${calls} calls and ${triangles} triangles a frame, over the budget of ` +
       `${INTERIOR_BUDGET.calls} calls and ${INTERIOR_BUDGET.triangles} triangles in interior/budget.ts.`,
   ).toBe(true)
 })

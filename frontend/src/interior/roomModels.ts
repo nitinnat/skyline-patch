@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { partsLoader } from '../farm/buildingModels'
+import { loadVesselModels } from '../kitchen/vesselModels'
 import type { Glows } from './registry'
 import type { Finishes } from './shell'
 
@@ -30,6 +31,7 @@ export const FURNITURE = new Set([
   'butcher_block',
   'kitchen_stool',
   'wall_shelf',
+  'pantry_shelf',
 ])
 
 // A room's fittings as its file names them: `Body`, `Gloss`, `Lamp` and `Ember` for what stands at every home level,
@@ -41,9 +43,9 @@ const pieces = partsLoader<string>('models/furniture', 'furnitureModels')
 // Settles once every authored piece of furniture has loaded or could not be. The Shop's Cottage cards wait for it.
 export const loadFurnitureModels = () => Promise.all([...FURNITURE].map(pieces.ready)).then(() => undefined)
 
-// Settles once every authored room and piece has loaded or could not be. The farm waits for it, so a room or a piece
+// Settles once every authored room, piece and pantry vessel has loaded or could not be. The farm waits for it, so a room or a piece
 // built in code shows only when its file could not be had.
-export const loadRoomModels = () => Promise.all([...AUTHORED.map(rooms.ready), loadFurnitureModels()]).then(() => undefined)
+export const loadRoomModels = () => Promise.all([...AUTHORED.map(rooms.ready), loadFurnitureModels(), loadVesselModels()]).then(() => undefined)
 
 // The authored fittings of the room `key`, or undefined while it has none, which it then asks for again so the next
 // visit has them.

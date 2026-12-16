@@ -426,6 +426,17 @@ export interface Almanac {
   seasons: SeasonRecord[]
 }
 
+// A batch made in the kitchen from the larder (epic #565), in the order it was made: what it is called, the method it
+// was made by, and the colour of what was picked for it.
+export interface PantryJar {
+  id: number
+  name: string
+  method: string
+  plant_key: string
+  color: string
+  made_on: string
+}
+
 export type PostcardKind = 'season' | 'manual' | 'moment'
 
 export interface Postcard {
