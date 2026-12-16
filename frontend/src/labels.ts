@@ -95,6 +95,10 @@ export function roomFor(w: number, h: number) {
 
 export const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 
+// Fruit counted is "picked"; a number of harvests is always "harvests", never "picked".
+export const harvestTally = (harvests: number, picked: number | null) =>
+  picked === null ? count(harvests, 'harvest') : `${picked} picked, ${count(harvests, 'harvest')}`
+
 export const withArticle = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`
 
 export const careSummary = ({ water_interval_days, min_temp_f, max_temp_f, max_wind_mph }: ProfileSummary) =>

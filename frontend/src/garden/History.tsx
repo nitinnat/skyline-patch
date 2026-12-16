@@ -52,6 +52,7 @@ function PickedCount({ potId, entry }: { potId: number; entry: HistoryEntry }) {
         invalidateHistory(client, potId),
         client.invalidateQueries({ queryKey: keys.harvests }),
         client.invalidateQueries({ queryKey: keys.wrapUp }),
+        client.invalidateQueries({ queryKey: ['journal'] }),
       ])
     },
   })
