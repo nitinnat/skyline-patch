@@ -540,6 +540,33 @@ def test_0032_lets_a_project_quest_have_no_pot_claims_each_project_once_and_down
     assert sql(VERSION) == [("0031",)]
 
 
+BEFORE_PARENTS = next(
+    script.down_revision for script in SCRIPTS.walk_revisions() if script.path.endswith("_plant_parents.py")
+)
+
+
+def test_the_parent_migration_starts_every_plant_unlinked_and_refuses_to_downgrade_while_one_is_linked(
+    scratch_database,
+):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+    sql(
+        "INSERT INTO plants (pot_id, care_profile_id, name, stage) VALUES (1, 1, 'Mint', 'growing')",
+        "INSERT INTO care_logs (garden_id, pot_id, plant_id, action, created_at) VALUES (1, 1, 1, 'cutting', now())",
+        "INSERT INTO plants (pot_id, care_profile_id, name, stage, parent_log_id) VALUES (1, 1, 'Mint', 'growing', 1)",
+    )
+    head = sql(VERSION)
+
+    refused = alembic("downgrade", BEFORE_PARENTS)
+
+    assert refused.returncode != 0 and "1 plants name the plant they grew from" in refused.stderr
+    assert sql(VERSION) == head
+    sql("DELETE FROM care_logs")
+    assert sql("SELECT parent_log_id FROM plants ORDER BY id") == [(None,), (None,)]
+    assert alembic("downgrade", BEFORE_PARENTS).returncode == 0
+    assert sql(VERSION) == [(BEFORE_PARENTS,)]
+
+
 BEFORE_REAL_SIGHTINGS = next(
     script.down_revision for script in SCRIPTS.walk_revisions() if script.path.endswith("_real_sightings.py")
 )

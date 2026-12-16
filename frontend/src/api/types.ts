@@ -132,6 +132,7 @@ export type PlantSource =
   | { name: string }
   | { catalogue_key: string }
   | { scientific_name: string; common_name: string | null; inat_id: number }
+  | { from_log: number }
 export type PlantCreate = PlantSource & Pick<Plant, 'stage'> & { variety?: string | null }
 export type PlantPatch = Partial<Pick<Plant, 'name' | 'stage' | 'variety'>>
 export type ProfilePatch = Partial<
@@ -686,6 +687,24 @@ export interface Journal {
   totals: { watered: number; sheltered: number; photos: number; harvests: number; picked: number | null; fed: number }
   threads: CareThread[]
   waterings?: string[]
+  parent?: Kin | null
+  children?: Kin[]
+}
+
+// A plant one pot grew from or gave, and the day the cutting, division or seed was taken.
+export interface Kin {
+  plant_id: number
+  name: string
+  method: PropagationMethod
+  on: string
+  growing: boolean
+}
+
+export interface PropagationLog {
+  log_id: number
+  method: PropagationMethod
+  on: string
+  plant: PlantLooks & { id: number; name: string; variety: string | null; growing: boolean }
 }
 
 export interface CareThread {

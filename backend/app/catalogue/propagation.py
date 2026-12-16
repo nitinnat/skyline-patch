@@ -5,8 +5,15 @@ from typing import Literal
 from pydantic import BaseModel, HttpUrl, TypeAdapter
 
 from app.catalogue.service import get
+from app.models import LogAction
 
 Method = Literal["cutting", "division", "seed"]
+ACTIONS: dict[Method, LogAction] = {
+    "cutting": LogAction.cutting,
+    "division": LogAction.divided,
+    "seed": LogAction.seed_saved,
+}
+METHODS = {action: method for method, action in ACTIONS.items()}
 
 
 class Propagation(BaseModel):

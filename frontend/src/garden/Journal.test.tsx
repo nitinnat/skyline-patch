@@ -223,3 +223,30 @@ test('the journal shows individual waterings on their garden dates', async () =>
     'WateredWednesday, Jun 10',
   ])
 })
+
+test('the family tree names the parent and the day it was taken, then this plant and what grew from it', async () => {
+  serveJournal({
+    ...journal,
+    parent: { plant_id: 1, name: 'Old basil', method: 'cutting', on: '2025-03-01', growing: false },
+    children: [
+      { plant_id: 8, name: 'Basil', method: 'division', on: '2025-06-02', growing: true },
+      { plant_id: 9, name: 'Basil', method: 'seed', on: '2025-09-10', growing: true },
+    ],
+  })
+  renderJournal()
+  const family = within(await (await sheet()).findByRole('region', { name: 'Family' }))
+
+  const parent = family.getByText('Old basil').closest('li')!
+  expect(within(parent).getByText('Cutting taken Mar 1, 2025 · no longer growing')).toBeInTheDocument()
+  const self = within(parent).getByText('This plant').closest('li')!
+  expect(within(self).getByText('Divided Jun 2, 2025')).toBeInTheDocument()
+  expect(within(self).getByText('Seed saved Sep 10, 2025')).toBeInTheDocument()
+})
+
+test('a plant with no linked family has no family tree', async () => {
+  serveJournal({ ...journal, parent: null, children: [] })
+  renderJournal()
+  await (await sheet()).findByText('First watering')
+
+  expect(screen.queryByRole('region', { name: 'Family' })).not.toBeInTheDocument()
+})
