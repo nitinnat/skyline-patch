@@ -11,6 +11,7 @@ import { type Glow, LAMP } from './farmModels'
 import type { PlannedDecoration } from './farmPlan'
 import { FURNITURE_FOOTPRINTS, furnitureModel, isFurniture } from './furnitureModels'
 import { owned, type Point } from './grid'
+import { UNLIT } from './lamps'
 import { yawOf } from './turns'
 import { birdGeometry, CHIME, DIAL, FROG, isLiving, type LivingKey, livingModel } from './livingModels'
 import { isSeasonal, seasonalModel } from './seasonalModels'
@@ -305,6 +306,14 @@ function placed(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4) {
   return copy
 }
 
+// A switched-off lamp's glass, drawn with the stone and wood in its smoky colour.
+function darkened(glass: THREE.BufferGeometry) {
+  const { count } = glass.getAttribute('position')
+  const color = new THREE.Color(UNLIT).toArray()
+  glass.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: count * 3 }, (_, i) => color[i % 3]), 3))
+  return glass
+}
+
 const LAYERS = ['solid', 'detail', 'shadow', 'water', 'glass', 'ember', 'pool'] as const
 
 // The six living decorations, the twelve seasonal ones and the garden furniture. Every placement of every kind is merged
@@ -373,18 +382,21 @@ export class LivingDecorations {
   // Draws the living decorations among `decorations` and returns a hidden box over each, for taps to pick.
   set(decorations: PlannedDecoration[], farm: FarmOut) {
     const yaws = decorations.map((planned) => yawFor(farm, planned))
-    const key = JSON.stringify([decorations.map(({ id, key, x, z }) => [id, key, x, z]), yaws])
+    const key = JSON.stringify([decorations.map(({ id, key, x, z, lit }) => [id, key, x, z, lit]), yaws])
     if (key === this.key) return this.proxies
     this.key = key
     this.clear()
     const lists = { solid: [], detail: [], shadow: [], water: [], glass: [], ember: [], pool: [] } as Record<(typeof LAYERS)[number], THREE.BufferGeometry[]>
     const matrix = new THREE.Matrix4()
-    decorations.forEach(({ id, key: item, x, z, tile }, i) => {
+    decorations.forEach(({ id, key: item, x, z, tile, lit }, i) => {
       const model = animatedModel(item)
       matrix.makeRotationY(yaws[i]).setPosition(x, 0, z)
       for (const layer of LAYERS) {
         const geometry = model[layer]
-        if (geometry) lists[layer].push(placed(geometry, matrix))
+        if (!geometry || (!lit && layer === 'pool')) continue
+        const moved = placed(geometry, matrix)
+        if (!lit && layer === 'glass') lists.solid.push(darkened(moved))
+        else lists[layer].push(moved)
       }
       const proxy = new THREE.Mesh(this.box, this.hidden)
       proxy.visible = false

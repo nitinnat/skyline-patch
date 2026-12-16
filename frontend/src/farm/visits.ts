@@ -3,15 +3,16 @@ import type { Answered } from './bridge'
 import type { Point } from './grid'
 import { ACTION_SECONDS, type Action } from '../world/heroAnim'
 
-// A morning round's stop walks him to a pot and stands him beside it, facing it, to be asked its quests there.
+// A morning round's stop walks him to a pot and stands him beside it, facing it, to be asked its quests there. A
+// gather walks him to a pot in flower to crouch and cut a bunch.
 export type QuestVisit = { potId: number; kind: QuestKind; care: CareAction }
-export type Visit = QuestVisit | { potId: number; kind: 'stop' }
+export type Visit = QuestVisit | { potId: number; kind: 'stop' } | { potId: number; kind: 'gather' }
 export type VisitState<V extends Visit = Visit> = { visit: V; phase: 'walking' } | { visit: V; phase: 'acting'; elapsed: number }
 
 const STOP_SECONDS = 0.3
 
 export const actionFor = (kind: Visit['kind']): Action | null =>
-  kind === 'stop' ? null : kind === 'water' ? 'water' : 'wave'
+  kind === 'stop' ? null : kind === 'water' ? 'water' : kind === 'gather' ? 'pet' : 'wave'
 
 const lasts = (kind: Visit['kind']) => {
   const action = actionFor(kind)
@@ -34,9 +35,9 @@ export function act<V extends Visit>(
   return { state: elapsed >= lasts(state.visit.kind) ? null : { ...state, elapsed }, land }
 }
 
-// The visits left once an answer is undone: only its own care at its pots goes, and a morning round's stops stay.
+// The visits left once an answer is undone: only its own care at its pots goes; a round's stops and gathers stay.
 export const withdrawn = (visits: Visit[], { potIds, care }: Answered) =>
-  visits.filter((visit) => visit.kind === 'stop' || visit.care !== care || !potIds.includes(visit.potId))
+  visits.filter((visit) => !('care' in visit) || visit.care !== care || !potIds.includes(visit.potId))
 
 // The pot tile next to him, if any: he acts only from beside the pot, not wherever a route lost to a refetch left him.
 export function touching(tile: Point, pot: Pick<FarmPot, 'tiles'>): Point | undefined {
