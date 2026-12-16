@@ -29,7 +29,7 @@ const show = (met: string[] | undefined, onMet = vi.fn()) =>
   )
 
 test('only a placed sheet is out', () => {
-  const placing = (x: number | null) => ({ ...demoFarm, decorations: [{ id: 1, item_key: 'moth_sheet', x, y: x, turns: 0 }] })
+  const placing = (x: number | null) => ({ ...demoFarm, decorations: [{ id: 1, item_key: 'moth_sheet', x, y: x, turns: 0, lit: true }] })
   expect(mothSheetPlaced(placing(null))).toBe(false)
   expect(mothSheetPlaced(placing(3))).toBe(true)
 })

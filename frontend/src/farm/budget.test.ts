@@ -499,7 +499,7 @@ test('the moth sheet placed on the full farm is drawn, adds at most three draw c
     .flatMap((row, y) => [...row].map((_, x) => ({ x, y })))
     .find((spot) => freeForDecoration(hung, spot))
   assert(at, 'the moth sheet has room to hang')
-  hung.decorations.push({ id: 998, item_key: MOTH_SHEET.key, turns: 0, ...at })
+  hung.decorations.push({ id: 998, item_key: MOTH_SHEET.key, turns: 0, lit: true, ...at })
   const before = await measure(1440, 900, 'summer', farm, 'above')
   const after = await measure(1440, 900, 'summer', hung, 'above')
   console.info(`[budget] moth sheet: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)

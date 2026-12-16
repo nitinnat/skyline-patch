@@ -586,7 +586,7 @@ test('a tap on the placed moth sheet opens its catch', () => {
   const hung: FarmOut = {
     ...farm,
     catalogue: [...farm.catalogue, sheet],
-    decorations: [...farm.decorations, { id: 9, item_key: 'moth_sheet', x: 2, y: 6, turns: 0 }],
+    decorations: [...farm.decorations, { id: 9, item_key: 'moth_sheet', x: 2, y: 6, turns: 0, lit: true }],
   }
 
   expect(panelAt(hung, at(2, 6))).toEqual({ kind: 'mothSheet' })
