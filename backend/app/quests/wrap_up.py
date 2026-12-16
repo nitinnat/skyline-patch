@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import CareLog, Garden, LogAction, Plant, Quest, QuestStatus, WeatherDay
+from app.models import CareLog, Garden, LogAction, Plant, Quest, QuestKind, QuestStatus, WeatherDay
 from app.quests.economy import FROST_F, HEAT_F, RAIN_RESET_IN, WINDY_MPH
 from app.quests.rules import DAY, whole
 from app.quests.schemas import GrewOut, PickedTally, WrapUpOut
@@ -69,7 +69,7 @@ async def read_wrap_up(session: AsyncSession, garden: Garden, now: datetime) -> 
     # What today's quests have paid, which an undone answer keeps: `sync_quests` never rewrites a paid reward.
     earned = await session.scalar(
         select(func.coalesce(func.sum(Quest.reward_coins), 0))
-        .where(Quest.garden_id == garden.id, Quest.day == today, Quest.paid)
+        .where(Quest.garden_id == garden.id, Quest.day == today, Quest.paid, Quest.kind != QuestKind.project)
     )
     # A plant that grew twice today is named once, at its newest stage.
     grew = {
