@@ -132,6 +132,7 @@ export type PlantSource =
   | { name: string }
   | { catalogue_key: string }
   | { scientific_name: string; common_name: string | null; inat_id: number }
+  | { from_log: number }
 export type PlantCreate = PlantSource & Pick<Plant, 'stage'> & { variety?: string | null }
 export type PlantPatch = Partial<Pick<Plant, 'name' | 'stage' | 'variety'>>
 export type ProfilePatch = Partial<
@@ -543,6 +544,7 @@ export interface Memory {
 // The garden's firsts, from its own records. Frost and snow are the cold season's, which turns at midsummer;
 // `last_first_frost` is the season before's, given only where every day up to it was measured. The flower and harvest
 // are the calendar year's, and `bloom` the soonest flowering the growth outlooks expect, named as closely as they allow.
+// `due` are the recent firsts the farm has yet to mark.
 export interface Firsts {
   year: number
   first_frost: string | null
@@ -551,6 +553,15 @@ export interface Firsts {
   first_flower: PlantDay | null
   first_harvest: PlantDay | null
   bloom: (PlantDay & { around: string }) | null
+  due: DueFirst[]
+}
+
+// A first from the last week whose farm moment has not played yet. Frost and snow carry the cold season's year.
+export interface DueFirst {
+  kind: 'frost' | 'snow' | 'flower' | 'harvest'
+  year: number
+  on: string
+  name: string | null
 }
 
 // A batch made in the kitchen from the larder (epic #565), in the order it was made: what it is called, the method it
@@ -699,6 +710,24 @@ export interface Journal {
   totals: { watered: number; sheltered: number; photos: number; harvests: number; picked: number | null; fed: number }
   threads: CareThread[]
   waterings?: string[]
+  parent?: Kin | null
+  children?: Kin[]
+}
+
+// A plant one pot grew from or gave, and the day the cutting, division or seed was taken.
+export interface Kin {
+  plant_id: number
+  name: string
+  method: PropagationMethod
+  on: string
+  growing: boolean
+}
+
+export interface PropagationLog {
+  log_id: number
+  method: PropagationMethod
+  on: string
+  plant: PlantLooks & { id: number; name: string; variety: string | null; growing: boolean }
 }
 
 export interface CareThread {
@@ -914,6 +943,56 @@ export interface Land {
   features: Feature[]
 }
 
+export type LandFuture = 'meadow'
+
+export interface PlotFuture {
+  plot_key: string
+  future: LandFuture | null
+  sown_on: string | null
+}
+
+export interface NativeRegion {
+  key: string
+  name: string
+  sow: number[]
+  summary: string
+  source: string
+}
+
+export type NativeForm =
+  | 'coneflower'
+  | 'susan'
+  | 'blanket'
+  | 'blazingstar'
+  | 'penstemon'
+  | 'lupine'
+  | 'milkweed'
+  | 'showymilkweed'
+  | 'bergamot'
+  | 'aster'
+  | 'poppy'
+  | 'clarkia'
+  | 'columbine'
+  | 'flax'
+  | 'yarrow'
+
+export interface Native {
+  symbol: string
+  name: string
+  latin: string
+  bloom: number[]
+  colours: string[]
+  source: string
+  form: NativeForm
+}
+
+export interface Restoration {
+  region: NativeRegion | null
+  natives: Native[]
+  sow_now: boolean
+  plots: PlotFuture[]
+}
+
 export type LandscapeLayer = 'ground' | 'plant' | 'edge_n' | 'edge_w'
 
 export interface Material {
@@ -935,9 +1014,26 @@ export interface Landscaped {
   spent: number
 }
 
+// One row per kind: the farm's first meeting, and how often he has seen it in his real garden.
 export interface Sighting {
   kind: string
-  first_seen_at: string
+  first_seen_at: string | null
+  real_count: number
+  real_last_seen_on: string | null
+  real_photo_url: string | null
+}
+
+export type BroodPhase = 'egg' | 'caterpillar' | 'chrysalis' | 'emerged'
+
+// Eggs a butterfly laid on one of his plants on the farm, and what they have become: the farm's own, never real care.
+export interface Brood {
+  id: number
+  kind: string
+  plant_id: number | null
+  pot_id: number | null
+  laid_on: string
+  phase: BroodPhase
+  emerged_on: string | null
 }
 
 // The squares one planting covers from the bed's corner in its unturned frame, and how many plants grow there.
@@ -1055,8 +1151,18 @@ export interface Greenhouse extends HomeUpgrade {
   trays: Tray[]
 }
 
+// Seed he saved, labelled with the day and the plant; viability is how many years such seed typically keeps.
+export interface SeedPacket {
+  log_id: number
+  saved_on: string
+  parent: PropagationLog['plant']
+  viability: { low: number; high: number; sources: string[] } | null
+  sown: number
+}
+
 export interface SowIn {
-  catalogue_key: string
+  catalogue_key?: string
+  packet?: number
   variety?: string | null
   cells: number
   sown_on?: string
@@ -1162,4 +1268,19 @@ export interface BuyPieceOut {
 export interface LandBought {
   coins: number
   key: string
+}
+
+export interface Hive {
+  honey: number
+  holds: number
+  jars: number
+  blooms: number
+  daily: number
+  flying_today: boolean
+  flight_f: number
+  source: string
+}
+
+export interface HoneyCollected extends Hive {
+  taken: number
 }

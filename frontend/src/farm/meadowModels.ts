@@ -1,3 +1,4 @@
+import type { NativeForm } from '../api/types'
 import { partsLoader } from './buildingModels'
 import { paintGrassDetailSoon } from './groundDetail'
 
@@ -6,10 +7,35 @@ import { paintGrassDetailSoon } from './groundDetail'
 export const DETAIL_KINDS = ['tuft', 'clover', 'pebble', 'daisy', 'buttercup', 'bluebell', 'tall', 'shrub'] as const
 export type DetailKind = (typeof DETAIL_KINDS)[number]
 
-const kinds = partsLoader<DetailKind>('models/meadow', 'meadowModels')
+// A sown meadow's native wildflowers by the form each is drawn in, the young rosette of its first season and the
+// seed head it stands as once over. These have no build in code: a kind whose file could not be had is not drawn.
+export const NATIVE_KINDS = [
+  'coneflower',
+  'susan',
+  'blanket',
+  'blazingstar',
+  'penstemon',
+  'lupine',
+  'milkweed',
+  'showymilkweed',
+  'bergamot',
+  'aster',
+  'poppy',
+  'clarkia',
+  'columbine',
+  'flax',
+  'yarrow',
+  'rosette',
+  'seedhead',
+] as const satisfies readonly (NativeForm | 'rosette' | 'seedhead')[]
+export type NativeKind = (typeof NATIVE_KINDS)[number]
+export type MeadowKind = DetailKind | NativeKind
+
+const kinds = partsLoader<MeadowKind>('models/meadow', 'meadowModels')
 
 // Settles once every kind has loaded or could not be and the ground's grass detail is painted. The farm waits for it,
 // so a kind built in code shows only when its file could not be had; one that could not be is asked for again next time.
-export const loadMeadowModels = () => Promise.all([...DETAIL_KINDS.map(kinds.ready), paintGrassDetailSoon()]).then(() => undefined)
+export const loadMeadowModels = () =>
+  Promise.all([...DETAIL_KINDS.map(kinds.ready), ...NATIVE_KINDS.map(kinds.ready), paintGrassDetailSoon()]).then(() => undefined)
 
-export const authoredDetail = (kind: DetailKind) => kinds.parts(kind)?.get('Body')
+export const authoredDetail = (kind: MeadowKind) => kinds.parts(kind)?.get('Body')

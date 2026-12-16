@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Firsts } from '../api/types'
+import { unseen } from '../test/handlers'
 import { VISITORS } from '../world/visitors'
 import { comingEvents, pastFirsts } from './events'
 
@@ -13,6 +14,7 @@ const NONE: Firsts = {
   first_flower: null,
   first_harvest: null,
   bloom: null,
+  due: [],
 }
 
 const coming = (firsts: Firsts | undefined, latitude = 40, now = NOW) =>
@@ -89,9 +91,10 @@ describe('pastFirsts', () => {
         first_harvest: { name: 'tomato', on: '2026-07-04' },
       },
       [
-        { kind: robin.key, first_seen_at: '2026-03-10T15:00:00Z' },
-        { kind: robin.key, first_seen_at: '2025-03-10T15:00:00Z' },
-        { kind: 'no-such-visitor', first_seen_at: '2026-04-01T15:00:00Z' },
+        { ...unseen, kind: robin.key, first_seen_at: '2026-03-10T15:00:00Z' },
+        { ...unseen, kind: robin.key, first_seen_at: '2025-03-10T15:00:00Z' },
+        { ...unseen, kind: 'no-such-visitor', first_seen_at: '2026-04-01T15:00:00Z' },
+        { kind: robin.key, first_seen_at: null, real_count: 1, real_last_seen_on: '2026-02-01', real_photo_url: null },
       ],
       TZ,
       NOW,
@@ -106,7 +109,7 @@ describe('pastFirsts', () => {
   })
 
   it('reads a visit on the garden day it happened', () => {
-    expect(pastFirsts(NONE, [{ kind: robin.key, first_seen_at: '2027-01-01T03:00:00Z' }], TZ, NOW)).toEqual([
+    expect(pastFirsts(NONE, [{ ...unseen, kind: robin.key, first_seen_at: '2027-01-01T03:00:00Z' }], TZ, NOW)).toEqual([
       { kind: 'visitor', title: 'First visit', on: '2026-12-31', detail: robin.name },
     ])
   })

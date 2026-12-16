@@ -170,8 +170,8 @@ test('an unseen visitor has a hint of when and where to look; a seen one, a line
 })
 
 const kale = (stage: 'growing' | 'dormant' = 'growing', pots = 1) =>
-  hostsOf(Array.from({ length: pots }, (_, x) => ({ name: 'Kale', scientific_name: 'Brassica oleracea var. sabellica', stage, at: { x, y: 0.6, z: 0 } })))
-const milkweed = hostsOf([{ name: 'Swamp milkweed', scientific_name: 'Asclepias incarnata L.', stage: 'growing', at: { x: 0, y: 0.7, z: 0 } }])
+  hostsOf(Array.from({ length: pots }, (_, x) => ({ id: 1, name: 'Kale', scientific_name: 'Brassica oleracea var. sabellica', stage, at: { x, y: 0.6, z: 0 } })))
+const milkweed = hostsOf([{ id: 1, name: 'Swamp milkweed', scientific_name: 'Asclepias incarnata L.', stage: 'growing', at: { x: 0, y: 0.7, z: 0 } }])
 const visitor = (key: string) => {
   const found = VISITORS.find((one) => one.key === key)
   if (!found) throw new Error(key)
@@ -187,7 +187,7 @@ test('a plant its caterpillars eat draws a butterfly as a lure does, only in its
 })
 
 test('a dormant host does not count', () => {
-  expect(welcome(visitor('monarch'), { ...bare, hosts: hostsOf([{ name: 'Milkweed', scientific_name: 'Asclepias tuberosa', stage: 'dormant', at: { x: 0, y: 0, z: 0 } }]) }, day('summer'))).toBe(false)
+  expect(welcome(visitor('monarch'), { ...bare, hosts: hostsOf([{ id: 1, name: 'Milkweed', scientific_name: 'Asclepias tuberosa', stage: 'dormant', at: { x: 0, y: 0, z: 0 } }]) }, day('summer'))).toBe(false)
   expect(weight(visitor('cabbage_white'), { ...bare, hosts: kale('dormant') }, 7)).toBe(weight(visitor('cabbage_white'), bare, 7))
 })
 

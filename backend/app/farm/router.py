@@ -1,13 +1,17 @@
-from datetime import datetime
-from typing import Any
+from contextlib import nullcontext
+from datetime import date, datetime
+from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Form, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.deps import current_garden, get_http, get_now, get_session
+from app.farm.broods import Seen, lay_brood, list_broods
 from app.farm.ground import plant_at
 from app.farm.schemas import (
+    BroodOut,
     BuyIn,
     BuyOut,
     BuyPieceOut,
@@ -17,6 +21,7 @@ from app.farm.schemas import (
     LandBought,
     Landscaped,
     LandscapeIn,
+    LayIn,
     PlaceIn,
     PlacePieceIn,
     PlantAtIn,
@@ -30,8 +35,10 @@ from app.farm.service import (
     farm_view,
     landscape,
     list_sightings,
+    log_real_sighting,
     place_decoration,
     record_sighting,
+    require_visitor,
     store_decoration,
     upgrade_home,
 )
@@ -41,6 +48,7 @@ from app.ids import RowId
 from app.interior.models import OwnedFurniture
 from app.interior.service import buy_piece, place_piece, store_piece
 from app.models import Garden, OwnedDecoration, Pot, Sighting
+from app.quests.photos import stored_photo
 
 router = APIRouter(prefix="/farm")
 
@@ -103,7 +111,7 @@ async def plant(
     http: httpx.AsyncClient = Depends(get_http),
 ) -> Pot:
     """The online lookup runs before any lock, as when a pot is made in an area."""
-    source = await plant_source(body.plant, http, now)
+    source = await plant_source(session, garden.id, body.plant, http, now)
     pot = await plant_at(session, garden, body.x, body.y, body.size, body.plant, source, now)
     await commit_pot(session)
     return pot
@@ -177,3 +185,45 @@ async def sighted(
     sighting = await record_sighting(session, garden, kind, now)
     await session.commit()
     return sighting
+
+
+@router.post("/sightings/{kind}/real", response_model=SightingOut)
+async def seen_for_real(
+    kind: str,
+    seen_on: Annotated[date, Form(ge=date(2000, 1, 1))],
+    file: UploadFile | None = None,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> Sighting:
+    require_visitor(kind)
+    async with stored_photo(file) if file else nullcontext() as photo_path:
+        sighting, replaced = await log_real_sighting(session, garden, kind, seen_on, photo_path, now)
+        await session.commit()
+    if replaced:
+        (settings.media_dir / replaced).unlink(missing_ok=True)
+    return sighting
+
+
+@router.get("/broods", response_model=list[BroodOut])
+async def broods(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> list[Seen]:
+    seen = await list_broods(session, garden, now)
+    await session.commit()
+    return seen
+
+
+@router.post("/broods", response_model=list[BroodOut])
+async def laid(
+    body: LayIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> list[Seen]:
+    await lay_brood(session, garden, body.kind, body.plant_id, now)
+    seen = await list_broods(session, garden, now)
+    await session.commit()
+    return seen

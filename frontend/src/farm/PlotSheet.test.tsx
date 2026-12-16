@@ -1,0 +1,72 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { expect, test } from 'vitest'
+import type { PlotFuture } from '../api/types'
+import { demoLand, demoRestoration, server } from '../test/handlers'
+import { opensIn, PlotSheet } from './PlotSheet'
+
+const owned = { ...demoLand[0], owned: true, gap: null, stake: null }
+
+function sheet(plot: PlotFuture, sowNow = true) {
+  server.use(http.get('/api/restoration', () => HttpResponse.json({ ...demoRestoration, sow_now: sowNow, plots: [plot] })))
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PlotSheet land={owned} onClose={() => {}} />
+    </QueryClientProvider>,
+  )
+}
+
+test('a plot left as grass offers its futures and shows no mix', async () => {
+  sheet({ plot_key: 'east_meadow', future: null, sown_on: null })
+
+  expect(await screen.findByRole('radio', { name: /Open grass/ })).toHaveAttribute('aria-checked', 'true')
+  expect(screen.getByRole('radio', { name: /Native meadow/ })).toHaveAttribute('aria-checked', 'false')
+  expect(screen.queryByRole('region', { name: 'The mix' })).not.toBeInTheDocument()
+})
+
+test('choosing a meadow sends it and shows the region mix, each flower sourced with its bloom months', async () => {
+  let sent: unknown
+  server.use(
+    http.put('/api/restoration/east_meadow', async ({ request }) => {
+      sent = await request.json()
+      return HttpResponse.json({ plot_key: 'east_meadow', future: 'meadow', sown_on: null })
+    }),
+  )
+  sheet({ plot_key: 'east_meadow', future: null, sown_on: null })
+
+  await userEvent.click(await screen.findByRole('radio', { name: /Native meadow/ }))
+
+  expect(sent).toEqual({ future: 'meadow' })
+  const mix = await screen.findByRole('region', { name: 'The mix' })
+  const [first] = demoRestoration.natives
+  expect(within(mix).getByText(first.name)).toBeInTheDocument()
+  expect(within(mix).getAllByRole('link', { name: 'Source' })[0]).toHaveAttribute('href', first.source)
+  expect(within(mix).getAllByRole('img', { name: /^Blooms / })).toHaveLength(demoRestoration.natives.length)
+})
+
+test('in the sowing window he can sow it, and then it says when it was sown', async () => {
+  server.use(
+    http.post('/api/restoration/east_meadow/sow', () =>
+      HttpResponse.json({ plot_key: 'east_meadow', future: 'meadow', sown_on: '2026-11-02' }),
+    ),
+  )
+  sheet({ plot_key: 'east_meadow', future: 'meadow', sown_on: null })
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Sow the meadow' }))
+
+  expect(await screen.findByText('Sown November 2, 2026')).toBeInTheDocument()
+})
+
+test('outside the window the sowing button waits, saying when it opens', async () => {
+  sheet({ plot_key: 'east_meadow', future: 'meadow', sown_on: null }, false)
+
+  expect(await screen.findByRole('button', { name: /^Sowing opens in / })).toBeDisabled()
+})
+
+test('the window opens at the next sowing month round the year', () => {
+  expect(opensIn([10, 11, 3], 5)).toBe(10)
+  expect(opensIn([10, 11, 3], 12)).toBe(3)
+  expect(opensIn([4], 4)).toBe(4)
+})

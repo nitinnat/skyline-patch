@@ -3,9 +3,11 @@ import { frosted } from '../world/frost'
 import type { WorldLook } from '../world/palette'
 import { type Season, type SeasonMix, SEASONS } from '../world/season'
 import { Builder, IDENTITY } from '../world/plants/kit'
-import { cylinder, geo, outlineOf, paint, part, rounded, TREE } from './farmModels'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { cylinder, geo, outlineOf, paint, part, rounded, TINT, TREE } from './farmModels'
 import type { FarmPlan, Wild } from './farmPlan'
 import type { Point } from './grid'
+import { groundsKit, stretched } from './groundsModels'
 import { grassDetailed } from './groundDetail'
 import { grassAt } from './meadow'
 import { farTwin, shadowTwin } from './slim'
@@ -35,14 +37,56 @@ const PENNANTS = [0xefe3c4, 0x9db38a, 0xc9825f]
 const ropeCurve = (from: THREE.Vector3, to: THREE.Vector3) =>
   new THREE.QuadraticBezierCurve3(from, from.clone().lerp(to, 0.5).setY(from.y - SAG), to)
 
+const UP = new THREE.Vector3(0, 1, 0)
+
+// The rope, its posts and pennants and the stake from their authored pieces, each laid where the built one stands, the
+// rope stretched from post to post.
+function authoredSale(kit: NonNullable<ReturnType<typeof groundsKit>>, tops: THREE.Vector3[], stake: THREE.Matrix4) {
+  const turn = new THREE.Matrix4()
+  const parts = tops.map((top) => kit('SalePost').clone().translate(top.x, 0, top.z))
+  for (const [a, b] of [tops.slice(0, 2), tops.slice(1)]) {
+    turn.makeRotationAxis(UP, Math.atan2(a.z - b.z, b.x - a.x)).setPosition(a.clone().lerp(b, 0.5).setY(0))
+    parts.push(stretched(kit('Rope'), a.distanceTo(b)).applyMatrix4(turn))
+    for (let k = 1; k <= 4; k++) {
+      const at = ropeCurve(a, b).getPoint(k / 5)
+      turn.setPosition(at)
+      parts.push(kit(`Pennant${k % PENNANTS.length}`).clone().applyMatrix4(turn))
+    }
+  }
+  parts.push(kit('Stake').clone().applyMatrix4(stake))
+  const merged = mergeGeometries(parts)
+  parts.forEach((piece) => piece.dispose())
+  return merged
+}
+
 // A low rope hung with small faded pennants across the gap on three short posts, and the "For sale" stake standing
-// just inside it, in one mesh and the painted board. The stake answers a tap as the tile the gardener stands on.
+// just inside it, in one mesh and the painted board, authored once their file has loaded. The stake answers a tap as
+// the tile the gardener stands on.
 export function saleMarker(wild: Wild, sign: Sign) {
   const { from, along, out } = frontOf(wild)
-  const wood = new Builder()
   const tops = [0.08, 0.5, 0.92].map((share) =>
     from.clone().addScaledVector(along, share).addScaledVector(out, 0.08).setY(0.62),
   )
+  const stake = new THREE.Group()
+  const spot = from.clone().addScaledVector(along, 0.8).addScaledVector(out, 0.55)
+  stake.position.set(spot.x, 0, spot.z)
+  stake.rotation.set(0, out.x ? -0.3 : 0.12, 0.04)
+  stake.updateMatrix()
+  const group = new THREE.Group()
+  const kit = groundsKit('land')
+  if (kit) part(group, authoredSale(kit, tops, stake.matrix), TINT)
+  else part(group, builtSale(tops, stake.matrix), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }))
+  const board = sign('For sale', 0.9, 0.44)
+  board.position.set(0, 1.12, 0.088)
+  board.castShadow = true
+  const [x, y] = wild.land.stake
+  stake.userData.tile = { x, y }
+  group.add(stake.add(board))
+  return { group, stake }
+}
+
+function builtSale(tops: THREE.Vector3[], stake: THREE.Matrix4) {
+  const wood = new Builder()
   for (const top of tops) {
     wood.add(cylinder(0.05, 0.062, 0.66, 8), new THREE.Matrix4().makeTranslation(top.x, 0.33, top.z), 'matte', WOOD)
     wood.add(cylinder(0.07, 0.07, 0.04, 8), new THREE.Matrix4().makeTranslation(top.x, 0.68, top.z), 'matte', DARK_WOOD)
@@ -56,24 +100,11 @@ export function saleMarker(wild: Wild, sign: Sign) {
       wood.add(pennant, new THREE.Matrix4().makeTranslation(at.x, at.y, at.z), 'matte', PENNANTS[k % PENNANTS.length])
     }
   }
-  const stake = new THREE.Group()
-  const spot = from.clone().addScaledVector(along, 0.8).addScaledVector(out, 0.55)
-  stake.position.set(spot.x, 0, spot.z)
-  stake.rotation.set(0, out.x ? -0.3 : 0.12, 0.04)
-  stake.updateMatrix()
-  const on = (x: number, y: number, z: number) => stake.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))
+  const on = (x: number, y: number, z: number) => stake.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))
   wood.add(rounded(0.1, 1.42, 0.1, 0.025), on(0, 0.71, 0), 'matte', DARK_WOOD)
   wood.add(rounded(1.02, 0.56, 0.06, 0.035), on(0, 1.12, 0.055), 'matte', WOOD)
   const [[, merged]] = wood.geometries()
-  const group = new THREE.Group()
-  part(group, merged, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }))
-  const board = sign('For sale', 0.9, 0.44)
-  board.position.set(0, 1.12, 0.088)
-  board.castShadow = true
-  const [x, y] = wild.land.stake
-  stake.userData.tile = { x, y }
-  group.add(stake.add(board))
-  return { group, stake }
+  return merged
 }
 
 // Dry stubble and earth under overgrown land, in the wild meadow's drifting colours under the grass-scale detail,
@@ -159,7 +190,7 @@ function authoredFruitTrees(group: THREE.Group, spots: Point[], mix: SeasonMix, 
   for (let variant = 0; variant < variants; variant++) {
     const mine = spots.filter(({ x, y }) => variantOf({ x, z: y }, variants) === variant)
     const key = treeKey('fruit_tree', variant, look)
-    const [geometry, coarse, far] = [models.get(key), models.get(`${key}-light`), models.get(`${key}-far`)]
+    const [geometry, coarse] = [models.get(key), models.get(`${key}-light`)]
     if (!geometry || !coarse || !mine.length) continue
     const mesh = instances(geometry, material, mine.length)
     mesh.name = `fruit-tree-${variant + 1}-${look}`
@@ -168,7 +199,7 @@ function authoredFruitTrees(group: THREE.Group, spots: Point[], mix: SeasonMix, 
       mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(x + 0.5, 0, y + 0.5), turn, new THREE.Vector3().setScalar(0.94 + 0.04 * ((x + y) % 4))))
       mesh.setColorAt(i, tint.copy(leaf).multiplyScalar(0.94 + ((x + y) % 3) * 0.06))
     })
-    group.add(mesh, shadowTwin(mesh, coarse), ...(far ? [farTwin(mesh, far)] : []))
+    group.add(mesh, shadowTwin(mesh, coarse), farTwin(mesh, coarse))
   }
 }
 
@@ -299,9 +330,16 @@ function brook(water: Point[], bridges: Point[]) {
   return group.add(stones)
 }
 
-// A small arched footbridge of planks across the brook, with a rail on each side.
+// A small arched footbridge of planks across the brook, with a rail on each side, authored once its file has loaded.
 function footbridge({ x, y }: Point, across: boolean) {
   const bridge = Object.assign(new THREE.Group(), { name: 'footbridge' })
+  bridge.position.set(x + 0.5, 0, y + 0.5)
+  bridge.rotation.y = across ? 0 : Math.PI / 2
+  const kit = groundsKit('land')
+  if (kit) {
+    part(bridge, kit('Footbridge'), TINT)
+    return bridge
+  }
   for (let k = -3; k <= 3; k++) {
     const along = k * 0.2
     part(bridge, rounded(0.18, 0.05, 0.78, 0.015), paint(k % 2 ? WOOD : 0xa77852), along, 0.07 + 0.07 * Math.cos(along * 1.6), 0)
@@ -312,8 +350,6 @@ function footbridge({ x, y }: Point, across: boolean) {
     part(bridge, rail, paint(DARK_WOOD), 0, 0.42, side)
     for (const along of [-0.62, 0, 0.62]) part(bridge, post, paint(DARK_WOOD), along, 0.25 + (along ? 0 : 0.06), side)
   }
-  bridge.position.set(x + 0.5, 0, y + 0.5)
-  bridge.rotation.y = across ? 0 : Math.PI / 2
   return bridge
 }
 

@@ -10,7 +10,7 @@ import { planFarm } from './farmPlan'
 import { FAR_ONLY, NEAR_ONLY } from './slim'
 import { loadTreeModels } from './treeModels'
 import { buildScenery } from './wildLand'
-import { plantTrees, variantOf } from './woods'
+import { LEAN, plantTrees, variantOf } from './woods'
 
 const plan = planFarm(demoLandFarm)
 
@@ -94,6 +94,28 @@ test.each(SEASONS)('in %s every tree stands once, in the look the season gives i
   )
 })
 
+test('in winter every broadleaf stands bare and every conifer keeps its needles', () => {
+  const { trees, meshes } = planted('winter')
+
+  expect(trees.filter(({ pine }) => !pine).every(({ bare }) => bare)).toBe(true)
+  expect(meshes.filter(({ name }) => /^(tree|woods)-broadleaf/.test(name)).every(({ name }) => /-bare$/.test(name))).toBe(true)
+  expect(meshes.filter(({ name }) => /^(tree|woods)-conifer\/\d-evergreen$/.test(name)).length).toBeGreaterThan(0)
+})
+
+test('each tree leans its own way, never more than LEAN off upright', () => {
+  const { meshes } = planted('summer')
+  const [matrix, up] = [new THREE.Matrix4(), new THREE.Vector3(0, 1, 0)]
+  const leans = meshes.flatMap((mesh) =>
+    Array.from({ length: mesh.count }, (_, i) => {
+      mesh.getMatrixAt(i, matrix)
+      return up.clone().transformDirection(matrix).angleTo(up)
+    }),
+  )
+
+  expect(Math.max(...leans)).toBeLessThanOrEqual(LEAN + 1e-6)
+  expect(new Set(leans.map((lean) => lean.toFixed(5))).size).toBeGreaterThan(leans.length / 2)
+})
+
 test('the trees on the map cast their shadows from their light versions and the woods off it cast nothing', () => {
   const { land } = planted('summer')
   const casting = drawn(land).filter(({ castShadow }) => castShadow)
@@ -106,23 +128,19 @@ test('the trees on the map cast their shadows from their light versions and the 
   }
 })
 
-test.each(SEASONS)('in %s every crowned tree on the map has a far version in its place and no other tree has one', (season) => {
+test.each(SEASONS)('in %s every tree on the map is drawn zoomed out from its light version in its place', (season) => {
   const { land } = planted(season)
   const shown = drawn(land).filter(({ layers }) => layers.mask === 1 << NEAR_ONLY)
   const trees = drawn(land).filter(({ name }) => /^(tree|fruit-tree)-/.test(name) && !/-(shadow|far)$/.test(name))
 
-  expect(shown.map(({ name }) => name).sort()).toEqual(
-    trees
-      .map(({ name }) => name)
-      .filter((name) => !/conifer|bare/.test(name))
-      .sort(),
-  )
-  expect(trees.filter((mesh) => !shown.includes(mesh)).every(({ layers }) => layers.mask === 1)).toBe(true)
+  expect(shown.map(({ name }) => name).sort()).toEqual(trees.map(({ name }) => name).sort())
   for (const mesh of shown) {
     const far = land.getObjectByName(`${mesh.name}-far`)
-    if (!(far instanceof THREE.InstancedMesh)) throw new Error(`${mesh.name} has no far version`)
+    const shadow = land.getObjectByName(`${mesh.name}-shadow`)
+    if (!(far instanceof THREE.InstancedMesh && shadow instanceof THREE.InstancedMesh)) throw new Error(`${mesh.name} has no far version`)
     expect(far.layers.mask).toBe(1 << FAR_ONLY)
     for (const part of ['instanceMatrix', 'instanceColor', 'count', 'material'] as const) expect(far[part], `${mesh.name} ${part}`).toBe(mesh[part])
+    expect(far.geometry).toBe(shadow.geometry)
     expect(far.castShadow).toBe(false)
   }
   expect(drawn(land).filter(({ name }) => name.endsWith('-far')).length).toBe(shown.length)
