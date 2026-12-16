@@ -88,6 +88,7 @@ export const DIETS: Partial<Record<string, Diet>> = {
 // A pot where caterpillars of some visitor could feed, and the plant there.
 export interface HostSpot extends Spot {
   plant: string
+  plantId: number
 }
 
 // The genus of a scientific name as written, with its authors, varieties or cultivars after it: "Brassica oleracea
@@ -96,11 +97,11 @@ export const genusOf = (scientific: string) => /^(?:×\s?)?([A-Z][a-z]+)(?:\s|$)
 
 // The pots holding plants in leaf, by genus. A dormant plant hosts nothing, and one without a scientific name has no
 // genus to match.
-export function hostsOf(plants: { name: string; scientific_name: string | null; stage: Stage; at: Spot }[]) {
+export function hostsOf(plants: { id: number; name: string; scientific_name: string | null; stage: Stage; at: Spot }[]) {
   const hosts = new Map<string, HostSpot[]>()
-  for (const { name, scientific_name, stage, at } of plants) {
+  for (const { id, name, scientific_name, stage, at } of plants) {
     const genus = scientific_name && stage !== 'dormant' ? genusOf(scientific_name) : null
-    if (genus) hosts.set(genus, [...(hosts.get(genus) ?? []), { ...at, plant: name }])
+    if (genus) hosts.set(genus, [...(hosts.get(genus) ?? []), { ...at, plant: name, plantId: id }])
   }
   return hosts
 }
