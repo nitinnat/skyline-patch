@@ -21,10 +21,12 @@ EVENING_HOUR = 18
 TRACE_IN = 0.02
 
 
+# The day is summed up once nothing is left to answer: as soon as the last job is answered, or in the evening on a day
+# that had no jobs. An evening with jobs still open waits for the care, so the card never calls the day quiet too soon.
 def wrap_up_due(local: datetime, seen_on: date | None, answered: int, still_open: int) -> bool:
-    if seen_on == local.date():
+    if seen_on == local.date() or still_open:
         return False
-    return local.hour >= EVENING_HOUR or (answered > 0 and still_open == 0)
+    return answered > 0 or local.hour >= EVENING_HOUR
 
 
 def forecast_line(day: DayWeather) -> str:

@@ -254,7 +254,7 @@ function Row({
   )
 }
 
-function AllDone({ earned, ahead }: { earned: number; ahead: string }) {
+function AllDone({ earned, ahead, onWrapUp }: { earned: number; ahead: string; onWrapUp?: () => void }) {
   return (
     <div className="relative grid justify-items-center gap-2 overflow-hidden rounded-card bg-linear-to-b from-coin-soft to-cream px-4 py-6 text-center ring-1 ring-coin/30 animate-[card-in_520ms_var(--ease-out)_both] motion-reduce:animate-none">
       <span aria-hidden className="pointer-events-none absolute inset-0">
@@ -272,6 +272,12 @@ function AllDone({ earned, ahead }: { earned: number; ahead: string }) {
         {earned ? `You earned ${count(earned, 'coin')}. ` : ''}The garden is happy. Enjoy the rest of the day.
       </p>
       <p className="text-sm text-ink-soft">{ahead}</p>
+      {onWrapUp && (
+        <Button look="ghost" size="sm" className="relative" onClick={onWrapUp}>
+          <LeafIcon size={16} />
+          Sum up the day
+        </Button>
+      )}
     </div>
   )
 }
@@ -284,6 +290,7 @@ export function TodayPanel({
   onOpen,
   onCollapse,
   onRound,
+  onWrapUp,
   ...events
 }: CareEvents & {
   today: TodayOut
@@ -293,6 +300,7 @@ export function TodayPanel({
   onOpen: (potId: number) => void
   onCollapse?: () => void
   onRound?: () => void
+  onWrapUp?: () => void
 }) {
   const jobs = todayJobs(today.quests, folded)
   const pots = today.areas.flatMap(({ pots }) => pots)
@@ -360,7 +368,7 @@ export function TodayPanel({
           <span className="text-sm font-semibold text-white/80">{tally(covered(open, beds))}</span>
         </Button>
       )}
-      {open.length === 0 && done.length > 0 && <AllDone earned={earned} ahead={comingUp(pots, beds, today.day)} />}
+      {open.length === 0 && done.length > 0 && <AllDone earned={earned} ahead={comingUp(pots, beds, today.day)} onWrapUp={onWrapUp} />}
       {groups.map(({ kind, quests }) => (
         <AnswerAll
           key={kind}

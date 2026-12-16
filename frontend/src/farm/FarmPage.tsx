@@ -208,7 +208,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     blocked,
     useCallback((turned: Season) => add({ kind: 'season', season: turned }), [add]),
   )
-  useWrapUpCard(
+  const wrapUp = useWrapUpCard(
     !!today.data,
     turning || blocked || rewards.queue.length > 0 || beat.beats.length > 0 || scene.game !== 'ready',
     useCallback((wrap: WrapUp) => add({ kind: 'wrap', wrap }), [add]),
@@ -448,6 +448,13 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             dispatch({ type: 'open', overlay: { kind: 'pot', id } })
           }}
           onRound={startRound}
+          onWrapUp={
+            wrapUp &&
+            (() => {
+              dispatch({ type: 'close', kind: 'today' })
+              wrapUp()
+            })
+          }
           onCollapse={
             inSheet
               ? undefined
