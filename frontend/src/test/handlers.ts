@@ -14,6 +14,8 @@ import type {
   Harvests,
   Larder,
   Workshop,
+  Candle,
+  Candles,
   RecipeBook,
   PhotosPage,
   Project,
@@ -854,6 +856,7 @@ export const demoFarm: FarmOut = {
       project: 'garden_year',
     })),
   ],
+  made: [{ key: 'beeswax_candles', name: 'Beeswax candles', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null }],
   decorations: [
     { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0 },
     { id: 2, item_key: 'lantern', x: null, y: null, turns: 0 },
@@ -1560,6 +1563,15 @@ export const demoLarder: Larder = {
 
 // The workshop with the tomato pot in flower, a bunch of it in the basket, one pressing under way and one pressed.
 const flowering = { ...tomato, deciduous: false }
+export const demoCandles: Candles = {
+  jars: 12,
+  wax_oz: 2.88,
+  candle_oz: 2,
+  wax_per_pound: 0.015,
+  candles: [],
+  source: 'https://extension.usu.edu/beekeeping/research/processing-and-using-beeswax',
+}
+
 export const demoWorkshop: Workshop = {
   sources: [{ kind: 'pot', id: 2, name: 'Tomato', plot_key: null, plant: flowering, gathered: false }],
   basket: [{ id: 3, name: 'Tomato', gathered_on: '2026-06-14', plant: flowering }],
@@ -1649,6 +1661,13 @@ export const handlers = [
   http.get('/api/kitchen/larder', () => HttpResponse.json(demoLarder)),
   http.get('/api/workshop', () => HttpResponse.json(demoWorkshop)),
   http.post('/api/workshop/gather', () => HttpResponse.json(demoWorkshop.basket[0], { status: 201 })),
+  http.get('/api/workshop/candles', () => HttpResponse.json(demoCandles)),
+  http.post('/api/workshop/candles', () =>
+    HttpResponse.json({ id: 1, poured_on: '2026-06-10', ready_on: '2026-06-11', ready: false, decoration_id: null } satisfies Candle, { status: 201 }),
+  ),
+  http.post('/api/workshop/candles/:id/set-out', ({ params }) =>
+    HttpResponse.json({ id: idOf(params), poured_on: '2026-06-10', ready_on: '2026-06-11', ready: true, decoration_id: 9 } satisfies Candle),
+  ),
   http.post('/api/workshop/press', () => HttpResponse.json(demoWorkshop.pressings[1], { status: 201 })),
   http.get('/api/kitchen/book', () => HttpResponse.json(demoRecipeBook)),
   http.post('/api/kitchen/batches/:id/real', ({ params }) =>

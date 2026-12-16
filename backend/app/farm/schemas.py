@@ -204,6 +204,7 @@ class FarmOut(Progress):
     indoor_pots: list[IndoorPot]
     catalogue: list[ItemOut]
     landmarks: list[LandmarkOut]
+    made: list[ItemOut]
     decorations: list[DecorationOut]
     beds: list[BedOut]
     home_level: int
