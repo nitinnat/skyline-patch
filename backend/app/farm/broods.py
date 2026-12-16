@@ -16,7 +16,7 @@ from app.clock import garden_today
 from app.db import Base
 from app.garden.climate import mean_f
 from app.garden.growth_model import share_of_day
-from app.models import Area, CareProfile, Garden, Plant, Pot, Stage
+from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot, Stage
 from app.weather.client import DayWeather
 from app.weather.service import stored_days
 
@@ -146,21 +146,37 @@ async def _held(session: AsyncSession, garden: Garden):
     ).all()
 
 
+# The days each plant went dormant, by its stage log, earliest first.
+async def _dormant_days(session: AsyncSession, garden: Garden) -> dict[int, list[date]]:
+    days: dict[int, list[date]] = {}
+    for plant_id, at in await session.execute(
+        select(CareLog.plant_id, CareLog.created_at)
+        .where(CareLog.garden_id == garden.id, CareLog.action == LogAction.stage_changed, CareLog.note == Stage.dormant.value)
+        .order_by(CareLog.created_at)
+    ):
+        days.setdefault(plant_id, []).append(garden_today(garden.timezone, at))
+    return days
+
+
 async def list_broods(session: AsyncSession, garden: Garden, now: datetime) -> list[Seen]:
-    """Every brood brought up to today, or a taken-out plant's last day: one that has finished emerges, and one still
-    growing on a plant that has gone dormant or been taken out ends, with nothing said."""
+    """Every brood brought up to today, or to the day its plant first went dormant or was taken out after the laying:
+    one that had finished by then emerges, and one that had not ends, with nothing said, even if the plant has since
+    woken."""
     today = garden_today(garden.timezone, now)
     rows = await _held(session, garden)
     growing = [brood.laid_on for brood, _, _ in rows if brood.emerged_on is None]
     temps = await stored_days(session, garden, min(growing), today) if growing else {}
+    dormant = await _dormant_days(session, garden) if growing else {}
     seen: list[Seen] = []
     ended: list[int] = []
     for brood, plant, pot_id in rows:
         if brood.emerged_on is None:
             if plant is not None:
-                until = garden_today(garden.timezone, plant.removed_at) if plant.removed_at else today
-                phase, brood.emerged_on = phase_on(brood.kind, brood.laid_on, until, temps)
-            if plant is None or (brood.emerged_on is None and (plant.removed_at is not None or plant.stage is Stage.dormant)):
+                slept = next((day for day in dormant.get(plant.id, []) if day >= brood.laid_on), None)
+                removed = garden_today(garden.timezone, plant.removed_at) if plant.removed_at else None
+                stopped = min((day for day in (slept, removed) if day is not None), default=None)
+                phase, brood.emerged_on = phase_on(brood.kind, brood.laid_on, stopped or today, temps)
+            if plant is None or (brood.emerged_on is None and (stopped is not None or plant.stage is Stage.dormant)):
                 ended.append(brood.id)
                 continue
         else:

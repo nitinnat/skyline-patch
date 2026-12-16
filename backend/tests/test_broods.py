@@ -120,6 +120,22 @@ async def test_a_brood_that_emerged_while_unseen_is_kept_when_its_host_has_since
     assert [(b["phase"], b["emerged_on"]) for b in raised] == [("emerged", "2026-02-06")] * 2
 
 
+async def test_a_brood_on_a_host_that_slept_and_woke_unseen_ends_unless_it_had_already_emerged(client, session, pot, other_pot, set_now):
+    napped = await kale(session, pot)
+    late = await kale(session, other_pot)
+    await lay(client, napped.id)
+    await lay(client, late.id)
+
+    for days, plant, stage in ((5, napped, "dormant"), (6, napped, "growing"), (25, late, "dormant"), (26, late, "growing")):
+        set_now(DEFAULT_NOW + timedelta(days=days))
+        assert (await client.patch(f"/api/plants/{plant.id}", json={"stage": stage})).status_code == 200
+    set_now(DEFAULT_NOW + timedelta(days=30))
+
+    [kept] = (await client.get("/api/farm/broods")).json()
+    assert (kept["plant_id"], kept["phase"], kept["emerged_on"]) == (late.id, "emerged", "2026-02-06")
+    assert await session.scalar(select(func.count()).select_from(Brood)) == 1
+
+
 async def test_a_dormant_or_removed_host_ends_its_brood_quietly(client, session, pot, other_pot):
     first = await kale(session, pot)
     second = await kale(session, other_pot)
