@@ -914,6 +914,21 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M10.6 9.2h2.8M10.6 13.2h2.8" stroke="#5a4632" strokeWidth="1.2" />
     </>
   ),
+  henhouse: (
+    <>
+      <path d="M3 21h18" stroke="#8a7152" strokeWidth="1.2" />
+      <path d="M4.5 13.5V20M8.5 13.5V20" stroke="#7a5a3c" strokeWidth="1.3" />
+      <path d="M3.5 8.5h6v5h-6z" fill="#9c4134" stroke="#6b2a22" />
+      <path d="M2.5 9L6.5 4.5l4 4.5z" fill="#6f7d6d" stroke="#4f5c52" />
+      <path d="M8.2 11.2h1.3v2.3H8.2z" fill="#1e1410" />
+      <path d="M9.5 13.5l4 6.5" stroke="#a37a4f" strokeWidth="1.4" />
+      <path d="M11 14h10v6.5H11z" fill="none" stroke="#8d9296" strokeWidth=".8" />
+      <path d="M13.5 14v6.5M16 14v6.5M18.5 14v6.5M11 17.2h10" stroke="#8d9296" strokeWidth=".6" />
+      <path d="M11 14v6.8M21 14v6.8" stroke="#7a5a3c" strokeWidth="1.2" />
+      <ellipse cx="16.2" cy="19" rx="1.6" ry="1.1" fill="#a64b20" />
+      <path d="M17.4 17.6l.5-.7.4.6" fill="#d2312a" stroke="#d2312a" strokeWidth=".6" />
+    </>
+  ),
   birdhouse: (
     <>
       <path d="M12 21v-6.5" stroke="#6b4a2f" strokeWidth="2" />

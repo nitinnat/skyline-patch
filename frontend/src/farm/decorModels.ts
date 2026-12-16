@@ -6,7 +6,7 @@ import { builtDecoration, type Glow, LAMP, outlineOf, TINT } from './farmModels'
 import { type Baked, lightPool, MOVE } from './livingModels'
 import { outline, shadowChild } from './slim'
 
-// The Shop's pieces authored in Blender by `assets/decor/rebuild.sh`, the hive among them, and the Garden Projects' landmarks by
+// The Shop's pieces authored in Blender by `assets/decor/rebuild.sh`, the hive and henhouse among them, and the Garden Projects' landmarks by
 // `assets/landmarks/rebuild.sh`, each a file under `models/decor`. The garden furniture and the seasonal pieces among
 // them are drawn in the living decorations' layers.
 export const DECOR = [
@@ -70,7 +70,7 @@ export const DECOR = [
 export const LANDMARKS = ['harvest_cairn', 'herb_drying_frame', 'skep_plinth', 'perch_post', 'keepers_lamp', 'milestone'] as const
 export const PAVILION = ['pavilion_1', 'pavilion_2', 'pavilion_3', 'pavilion_4'] as const
 // The farm's working pieces, authored with no code-built piece of their own, as the landmarks are.
-export const WORKING = ['beehive'] as const
+export const WORKING = ['beehive', 'henhouse'] as const
 // Marks drawn on other pieces rather than bought: the stake a trial bed carries.
 export const MARKS = ['trial_stake'] as const
 
