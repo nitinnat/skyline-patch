@@ -30,7 +30,7 @@ test('a pile lies for each gale, up to three, on free grass under the trees, nea
 test('a piece set down where sticks lie moves them to the next free spot', () => {
   const farm = after(GALES[0])
 
-  const moved = stickPiles({ ...farm, decorations: [...farm.decorations, { id: 50, item_key: 'barrel', x: 2, y: 5, turns: 0 }] })
+  const moved = stickPiles({ ...farm, decorations: [...farm.decorations, { id: 50, item_key: 'barrel', x: 2, y: 5, turns: 0, lit: true }] })
 
   expect(moved).toHaveLength(1)
   expect(moved[0].tile).not.toEqual({ x: 2, y: 5 })
