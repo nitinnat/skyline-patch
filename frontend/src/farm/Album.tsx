@@ -156,7 +156,7 @@ export function AlbumSheet({
           <LevelPage progress={farm} catalogue={farm.catalogue} pieces={farm.pieces} onItem={onItem} />
         </Tabs.Panel>
         <Tabs.Panel value="guide" className="grid gap-4">
-          <FieldGuidePage sightings={sightings} timezone={timezone} />
+          <FieldGuidePage sightings={sightings} timezone={timezone} farm={farm} />
         </Tabs.Panel>
         <Tabs.Panel value="postcards" className="grid gap-4">
           <PostcardAlbum {...postcards} />

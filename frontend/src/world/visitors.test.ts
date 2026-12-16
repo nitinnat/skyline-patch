@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { census, spotsFor } from './flock'
+import { hostsOf } from './hosts'
 import { SEASONS, type Season } from './season'
 import { type Body, drewIt, type Habitat, hint, nocturnal, type Sky, type Spot, VISITORS, visitorsOf, weight, welcome } from './visitors'
 
@@ -15,6 +16,7 @@ const bare: Habitat = {
   baths: [],
   ponds: [],
   arches: [],
+  hosts: new Map(),
 }
 const blooming: Habitat = { ...bare, blooms: spots(3, 0.6) }
 const full: Habitat = { ...blooming, lamps: spots(1, 2.3), baths: spots(3, 0.78), ponds: spots(4, 0.35), arches: spots(3, 1.2) }
@@ -151,4 +153,37 @@ test('an unseen visitor has a hint of when and where to look; a seen one, a line
   expect(hint(by('mourning_cloak'))).toBe('Spring and autumn days, over meadow flowers')
   expect(drewIt(by('northern_cardinal'))).toBe('Came to bathe in your bird bath.')
   expect(VISITORS.map(hint).join(' ')).not.toMatch(/miss|streak|late|lost/i)
+})
+
+const kale = (stage: 'growing' | 'dormant' = 'growing', pots = 1) =>
+  hostsOf(Array.from({ length: pots }, (_, x) => ({ name: 'Kale', scientific_name: 'Brassica oleracea var. sabellica', stage, at: { x, y: 0.6, z: 0 } })))
+const milkweed = hostsOf([{ name: 'Swamp milkweed', scientific_name: 'Asclepias incarnata L.', stage: 'growing', at: { x: 0, y: 0.7, z: 0 } }])
+const visitor = (key: string) => {
+  const found = VISITORS.find((one) => one.key === key)
+  if (!found) throw new Error(key)
+  return found
+}
+
+test('a plant its caterpillars eat draws a butterfly as a lure does, only in its seasons', () => {
+  const monarch = visitor('monarch')
+  expect(welcome(monarch, bare, day('summer'))).toBe(false)
+  expect(welcome(monarch, { ...bare, hosts: milkweed }, day('summer'))).toBe(true)
+  expect(welcome(monarch, { ...bare, hosts: milkweed }, day('spring'))).toBe(false)
+  expect(welcome(monarch, { ...bare, hosts: kale() }, day('summer'))).toBe(false)
+})
+
+test('a dormant host does not count', () => {
+  expect(welcome(visitor('monarch'), { ...bare, hosts: hostsOf([{ name: 'Milkweed', scientific_name: 'Asclepias tuberosa', stage: 'dormant', at: { x: 0, y: 0, z: 0 } }]) }, day('summer'))).toBe(false)
+  expect(weight(visitor('cabbage_white'), { ...bare, hosts: kale('dormant') })).toBe(weight(visitor('cabbage_white'), bare))
+})
+
+test('hosts raise a visitor’s weight, counting at most four pots like a lure', () => {
+  const white = visitor('cabbage_white')
+  expect(weight(white, bare)).toBe(white.rarity)
+  expect(weight(white, { ...bare, hosts: kale() })).toBe(white.rarity * 2)
+  expect(weight(white, { ...bare, hosts: kale('growing', 4) })).toBe(white.rarity * 5)
+  expect(weight(white, { ...bare, hosts: kale('growing', 9) })).toBe(white.rarity * 5)
+  const monarch = visitor('monarch')
+  expect(weight(monarch, { ...blooming, hosts: milkweed })).toBe(weight(monarch, blooming) + monarch.rarity)
+  expect(weight(visitor('honeybee'), { ...bare, hosts: kale() })).toBe(weight(visitor('honeybee'), bare))
 })

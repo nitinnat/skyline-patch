@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } from 'react'
 import { WingIcon } from '../components/icons'
 import { type Visitor, VISITORS, whereOf } from '../world/visitors'
 import { bridge } from './bridge'
@@ -17,22 +17,65 @@ bridge.on('visitors-about', (keys) => {
 
 export const useVisitorsAbout = () => useSyncExternalStore((change) => bridge.on('visitors-about', change), () => about)
 
-// A quiet line above the dock for a few seconds after a visitor not yet in the guide arrives: "Something's at a bird
-// bath". It does not stay on for as long as the visitor does.
-export function VisitorHint() {
-  const [, passed] = useReducer((count: number) => count + 1, 0)
-  const fresh = useVisitorsAbout().find(({ key }) => !hinted.has(key))
-  return fresh ? <Hint key={fresh.key} visitor={fresh} onPassed={passed} /> : null
+const FOUND = 'garden.hosts-found'
+
+function found(): string[] {
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(FOUND) ?? '[]')
+    return Array.isArray(stored) ? stored.filter((one) => typeof one === 'string') : []
+  } catch {
+    return []
+  }
 }
 
-function Hint({ visitor, onPassed }: { visitor: Visitor; onPassed: () => void }) {
+// Whether this is the first time on this device that a visitor has come to lay on this plant, remembering that it has.
+function firstFind(id: string) {
+  const before = found()
+  if (before.includes(id)) return false
+  try {
+    window.localStorage.setItem(FOUND, JSON.stringify([...before, id]))
+  } catch {
+    // Blocked storage tells of the find again on the next visit, which does no harm.
+  }
+  return true
+}
+
+const article = (name: string) => (/^[aeiou]/i.test(name) ? 'An' : 'A')
+
+// "A cabbage white has found your kale": once for each visitor and plant, the first time it comes to lay on it.
+export const foundLine = (visitor: Visitor, plant: string) =>
+  `${article(visitor.name)} ${visitor.name.toLowerCase()} has found your ${plant.toLowerCase()}`
+
+// A quiet line above the dock for a few seconds: when a visitor first finds one of his plants to lay on, or after a
+// visitor not yet in the guide arrives ("Something's at a bird bath"). It does not stay on for as long as the visitor
+// does.
+export function VisitorHint() {
+  const [, bump] = useReducer((count: number) => count + 1, 0)
+  const [find, setFind] = useState<{ id: string; text: string } | null>(null)
+  useEffect(
+    () =>
+      bridge.on('visitor-laid', ({ key, plant }) => {
+        const visitor = VISITORS.find((one) => one.key === key)
+        const id = `${key}:${plant.toLowerCase()}`
+        if (visitor && firstFind(id)) setFind({ id, text: foundLine(visitor, plant) })
+      }),
+    [],
+  )
+  const told = useCallback((id: string) => setFind((now) => (now?.id === id ? null : now)), [])
+  const passed = useCallback((key: string) => {
+    hinted.add(key)
+    bump()
+  }, [])
+  const fresh = useVisitorsAbout().find(({ key }) => !hinted.has(key))
+  if (find) return <Hint key={find.id} id={find.id} text={find.text} onPassed={told} />
+  return fresh ? <Hint key={fresh.key} id={fresh.key} text={`Something's ${whereOf(fresh)}`} onPassed={passed} /> : null
+}
+
+function Hint({ id, text, onPassed }: { id: string; text: string; onPassed: (id: string) => void }) {
   useEffect(() => {
-    const timer = setTimeout(() => {
-      hinted.add(visitor.key)
-      onPassed()
-    }, HINT_MS)
+    const timer = setTimeout(() => onPassed(id), HINT_MS)
     return () => clearTimeout(timer)
-  }, [visitor.key, onPassed])
+  }, [id, onPassed])
   return (
     <p
       role="status"
@@ -41,7 +84,7 @@ function Hint({ visitor, onPassed }: { visitor: Visitor; onPassed: () => void })
       <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-leaf-soft text-leaf-deep">
         <WingIcon size={16} />
       </span>
-      {`Something's ${whereOf(visitor)}`}
+      {text}
     </p>
   )
 }

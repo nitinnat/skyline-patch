@@ -16,7 +16,7 @@ export const isTap = (dx: number, dy: number, ms: number) => Math.hypot(dx, dy) 
 
 const within = ({ x, y, w, h }: Rect, at: Point) => at.x >= x && at.x < x + w && at.y >= y && at.y < y + h
 
-export const yardAt = (farm: FarmOut, tile: Point) => farm.layout.yards.find((yard) => within(yard, tile))
+export const yardAt = ({ layout }: Pick<FarmOut, 'layout'>, tile: Point) => layout.yards.find((yard) => within(yard, tile))
 
 export const cellIn = (yard: Yard, tile: Point): Point => ({
   x: Math.max(0, Math.min(yard.w - 1, tile.x - yard.x)),

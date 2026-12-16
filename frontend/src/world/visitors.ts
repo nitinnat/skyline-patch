@@ -1,3 +1,4 @@
+import { DIETS, type HostSpot } from './hosts'
 import type { Season } from './season'
 
 export type Body = 'butterfly' | 'bee' | 'bird' | 'moth'
@@ -281,7 +282,7 @@ export const VISITORS: Visitor[] = [
 ]
 
 // Where creatures go and what is on the farm to draw them. `blooms` are his own flowering pots and flower beds; the
-// meadow's flowers count among `flowers` but draw no one in particular.
+// meadow's flowers count among `flowers` but draw no one in particular. `hosts` are his pots in leaf, by genus.
 export interface Habitat {
   flowers: Spot[]
   blooms: Spot[]
@@ -292,6 +293,7 @@ export interface Habitat {
   baths: Spot[]
   ponds: Spot[]
   arches: Spot[]
+  hosts: Map<string, HostSpot[]>
 }
 
 export interface Spot {
@@ -308,7 +310,7 @@ export interface Sky {
   season: Season
 }
 
-const LURED: Record<Lure, keyof Habitat> = { blooms: 'blooms', bath: 'baths', pond: 'ponds', lamp: 'lamps', arch: 'arches' }
+const LURED: Record<Lure, Exclude<keyof Habitat, 'hosts'>> = { blooms: 'blooms', bath: 'baths', pond: 'ponds', lamp: 'lamps', arch: 'arches' }
 
 // How many spots each thing that draws visitors offers them.
 export const SPOTS: Record<Lure, number> = { blooms: 1, bath: 3, pond: 4, lamp: 1, arch: 3 }
@@ -316,21 +318,33 @@ export const SPOTS: Record<Lure, number> = { blooms: 1, bath: 3, pond: 4, lamp: 
 // How many of what draws a visitor are on the farm, counting at most four.
 export const lured = (habitat: Habitat, lure: Lure) => Math.min(4, habitat[LURED[lure]].length / SPOTS[lure])
 
+// How many pots hold plants a visitor's caterpillars eat, counting at most four like `lured`.
+export function hosted({ key }: Visitor, habitat: Habitat) {
+  let count = 0
+  for (const { genus } of DIETS[key]?.hosts ?? []) count += habitat.hosts.get(genus)?.length ?? 0
+  return Math.min(4, count)
+}
+
+export const hostSpots = ({ key }: Visitor, habitat: Habitat) =>
+  (DIETS[key]?.hosts ?? []).flatMap(({ genus }) => habitat.hosts.get(genus) ?? [])
+
 // From this much dark on, the day birds have gone to roost and the night birds are out.
 export const NIGHT = 0.5
 
 export const nocturnal = ({ body, night }: Visitor) => body === 'moth' || !!night
 
 // A visitor may come in its seasons, in weather it accepts and cold it can fly in, once what draws it is on the farm. A
-// bird comes in its own half of the day; whether it is the hour for insects is the census's to say.
+// bird comes in its own half of the day; whether it is the hour for insects is the census's to say. A plant its
+// caterpillars eat draws it as a lure does.
 export const welcome = (visitor: Visitor, habitat: Habitat, sky: Sky) =>
   visitor.seasons.includes(sky.season) &&
   (sky.wet < 0.05 || !!visitor.rain) &&
   (!sky.cold || visitor.body === 'bird' || !!visitor.hardy) &&
   (visitor.body !== 'bird' || !!visitor.night === sky.dark >= NIGHT) &&
-  (!visitor.lure || lured(habitat, visitor.lure) > 0)
+  (!visitor.lure || lured(habitat, visitor.lure) > 0 || hosted(visitor, habitat) > 0)
 
-export const weight = (visitor: Visitor, habitat: Habitat) => visitor.rarity * (1 + (visitor.lure ? lured(habitat, visitor.lure) : 0))
+export const weight = (visitor: Visitor, habitat: Habitat) =>
+  visitor.rarity * (1 + (visitor.lure ? lured(habitat, visitor.lure) : 0) + hosted(visitor, habitat))
 
 export const visitorsOf = (body: Body) => VISITORS.filter((visitor) => visitor.body === body)
 
