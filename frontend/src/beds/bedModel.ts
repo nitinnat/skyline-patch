@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FarmBed, FarmOut, FarmPlant, Stage } from '../api/types'
+import { markBody } from '../farm/decorModels'
 import { geo, outlineOf, TINT } from '../farm/farmModels'
 import type { PlannedPot } from '../farm/farmPlan'
 import { type GroundsKit, groundsKit, stretched } from '../farm/groundsModels'
@@ -16,7 +17,7 @@ import type { PlantInput } from '../world/plants'
 import type { SeasonNow } from '../world/season'
 import { letGo } from '../world/shared'
 import { FrostCovers } from './frostCover'
-import { bedOfPot, type CropSpot, cropSpots } from './layout'
+import { bedOfPot, type CropSpot, type CropSpotOf, cropSpots } from './layout'
 
 await MeshoptSimplifier.ready
 
@@ -41,6 +42,9 @@ const INSIDE = 0.35
 export const BED_TRIANGLES = 60_000
 const FEWEST = 48
 const MOST = 1536
+const STAKE_IN = POST + 0.12
+// A real plant label is a foot high, which the farm's camera loses among the crops; the trial stake is drawn half again as big.
+const STAKE_SCALE = 1.5
 const HIT = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
 const HIDDEN = new THREE.MeshBasicMaterial({ visible: false })
 
@@ -360,6 +364,27 @@ export function bedShowcase(size: Size) {
   return group
 }
 
+// The trial bed's stake, pushed into the soil at its front left corner, inside the posts.
+function trialStake(geometry: THREE.BufferGeometry, { w, h }: Size) {
+  const stake = new THREE.Mesh(geometry, TINT)
+  stake.position.set(-w / 2 + STAKE_IN, SOIL_Y - 0.02, h / 2 - STAKE_IN)
+  stake.rotation.y = 0.35
+  stake.scale.setScalar(STAKE_SCALE)
+  stake.receiveShadow = true
+  shadowChild(stake, outlineOf(geometry))
+  stake.name = 'trial-stake'
+  return stake
+}
+
+type BedCrop = PlantInput & { id: number; stage: Stage; deciduous: boolean }
+
+// A trial bed's trials that are up, as plants at the stage the garden's weather has grown them to. Their ids are kept
+// apart from the garden's plants', which are never negative.
+export const trialCrops = (bed: FarmBed): { planting: CropSpotOf; plant: BedCrop }[] =>
+  (bed.trial?.plantings ?? []).flatMap(({ id, x, y, w, h, count, stage, catalogue_key, model, form, look }) =>
+    stage === null ? [] : [{ planting: { plant_id: -id, x, y, w, h, count }, plant: { id: -id, stage, deciduous: false, catalogue_key, model, form, look } }],
+  )
+
 // The farm's vegetable beds, each the model of its pot: frame, soil and lattice, and every planting as rows of its crop
 // at the stage it was last confirmed. A bed's crops are merged into one mesh per plant finish and atlas, so a bed is a
 // handful of draw calls however full. Bodies and crops are kept while the bed, the season and the model files its crops
@@ -412,14 +437,15 @@ export class BedModels {
   }
 
   private body(bed: FarmBed, plants: FarmPlant[], season: SeasonNow) {
-    const shown = bed.plantings.flatMap((planting) => {
-      const plant = plants.find(({ id }) => id === planting.plant_id)
-      if (!plant) return []
-      const foliage = foliageFor(plant, season)
-      return [{ planting, plant, foliage, file: plantModelFile(plant, plant.stage, foliage) ?? null }]
-    })
+    const shown = [...bed.plantings.map((planting) => ({ planting, plant: plants.find(({ id }) => id === planting.plant_id) })), ...trialCrops(bed)].flatMap(
+      ({ planting, plant }) => {
+        if (!plant) return []
+        const foliage = foliageFor(plant, season)
+        return [{ planting, plant, foliage, file: plantModelFile(plant, plant.stage, foliage) ?? null }]
+      },
+    )
     const share = shareOf(shown.reduce((sum, { planting }) => sum + planting.count, 0))
-    const key = JSON.stringify([bed.w, bed.h, share, shown])
+    const key = JSON.stringify([bed.w, bed.h, share, shown, bed.trial !== null])
     this.usedBodies.add(bed.pot_id)
     const kept = this.bodies.get(bed.pot_id)
     if (kept?.key === key) return kept.body
@@ -432,6 +458,8 @@ export class BedModels {
     frame.onBeforeRender = (_renderer, scene) => (this.moonlight.value = moonlightAt(Number(scene.userData.glow ?? 0)))
     body.add(frame)
     body.userData.frame = frame
+    const stake = bed.trial && markBody('trial_stake')
+    if (stake) body.add(trialStake(stake, bed))
     if (!this.warmed) body.add(this.speck(frame))
     const crops = new THREE.Group()
     crops.position.y = SOIL_Y
@@ -461,7 +489,7 @@ export class BedModels {
     return speck
   }
 
-  private crop(plant: FarmPlant, foliage: ReturnType<typeof foliageFor>, share: number) {
+  private crop(plant: BedCrop, foliage: ReturnType<typeof foliageFor>, share: number) {
     const key = JSON.stringify([plant.model, plant.form, plant.look, plant.stage, foliage, share, plantModelFile(plant, plant.stage, foliage)])
     this.usedCrops.add(key)
     let crop = this.crops.get(key)

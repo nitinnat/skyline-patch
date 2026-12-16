@@ -14,7 +14,7 @@ vi.mock('../beds/bedFlash', () => ({ flashBed: vi.fn() }))
 const [frontYard] = demoToday.areas
 const emptyPot = (id: number) => ({ ...frontYard.pots[0], id, size: 'L' as const, plants: [] })
 const spot = (id: number, name: string, more: Partial<TodayArea>): TodayArea => ({ ...frontYard, id, name, pots: [emptyPot(id + 10)], ...more })
-const bed: FarmBed = { decoration_id: 7, pot_id: 103, area_id: 93, name: 'Vegetable bed', sun: 'S', w: 4, h: 4, max_w: 4, max_h: 4, plantings: [] }
+const bed: FarmBed = { decoration_id: 7, pot_id: 103, area_id: 93, name: 'Vegetable bed', sun: 'S', w: 4, h: 4, max_w: 4, max_h: 4, plantings: [], trial: null }
 const today: TodayOut = {
   ...demoToday,
   day: '2026-01-15',

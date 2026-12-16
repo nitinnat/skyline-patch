@@ -1070,6 +1070,40 @@ export interface FarmBed {
   max_w: number
   max_h: number
   plantings: BedPlanting[]
+  // Set on the farm's trial bed, which holds no plant of the garden's.
+  trial: Trial | null
+}
+
+// A catalogue plant tried in the farm's trial bed, grown on the garden's own weather: never one of the garden's plants.
+// `stage` is null until it is up; `grown_days` of its `days` since it went in grew in full.
+export interface TrialPlanting extends Pick<Crop, 'name' | 'category' | 'model' | 'form' | 'look'> {
+  id: number
+  catalogue_key: string
+  x: number
+  y: number
+  w: number
+  h: number
+  count: number
+  sown_on: string | null
+  planted_out_on: string | null
+  up_on: string
+  stage: Stage | null
+  days: number
+  grown_days: number
+  expected: string | null
+}
+
+export interface Trial {
+  plantings: TrialPlanting[]
+}
+
+export interface TrialPlantingIn {
+  catalogue_key: string
+  x: number
+  y: number
+  w: number
+  h: number
+  start: 'sow' | 'plant_out'
 }
 
 export interface Crop {

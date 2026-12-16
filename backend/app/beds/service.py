@@ -18,8 +18,11 @@ from app.garden.footprints import Footprint
 from app.garden.service import lock_pot
 from app.models import Area, AreaKind, Garden, Plant, Pot
 from app.profiles.service import get_or_create_profile
+from app.trials.models import TrialBed
 
 logger = logging.getLogger(__name__)
+
+TRIAL_ONLY = "This is the farm's trial bed, for trial plants only."
 
 
 async def get_bed(session: AsyncSession, garden: Garden, decoration_id: int) -> Bed:
@@ -36,12 +39,13 @@ def bed_crop(key: str | None) -> Entry:
     return entry
 
 
-async def claim_squares(
-    session: AsyncSession, garden: Garden, decoration_id: int, entry: Entry, spot: Footprint
-) -> tuple[Bed, list[BedPlanting], Spacing]:
-    """The bed's live plantings and the crop's spacing, once `spot` is whole blocks of free squares inside it. Plantings
-    on one bed queue on its pot, so two never take the same square. A resize takes that lock too, and so does putting
-    the bed away, so the bed's size and its place on the farm are read again under it."""
+async def claim_bed(
+    session: AsyncSession, garden: Garden, decoration_id: int, entry: Entry, spot: Footprint, trial: bool
+) -> tuple[Bed, Spacing]:
+    """The bed and the crop's spacing, once `spot` is whole blocks of squares inside it and the bed is a trial bed
+    exactly when `trial` says. Plantings on one bed queue on its pot, so two never take the same square. A resize
+    takes that lock too, and so do putting the bed away and turning it to trials or back, so the bed is read again
+    under it."""
     rule = spacing(entry)
     if spot.w % rule.span or spot.h % rule.span:
         raise HTTPException(409, f"Each {entry.name} needs a block of {rule.span} x {rule.span} squares.")
@@ -53,6 +57,17 @@ async def claim_squares(
         raise HTTPException(409, "Put the bed on the farm before planting in it.")
     if not spot.inside(bed.area.width_ft, bed.area.depth_ft):
         raise HTTPException(409, "Those squares are outside the bed.")
+    tried = await session.get(TrialBed, decoration_id, populate_existing=True) is not None
+    if tried is not trial:
+        raise HTTPException(409, TRIAL_ONLY if tried else "Only a trial bed takes trial plantings.")
+    return bed, rule
+
+
+async def claim_squares(
+    session: AsyncSession, garden: Garden, decoration_id: int, entry: Entry, spot: Footprint
+) -> tuple[Bed, list[BedPlanting], Spacing]:
+    """The bed's live plantings and the crop's spacing, once `spot` is whole blocks of free squares inside it."""
+    bed, rule = await claim_bed(session, garden, decoration_id, entry, spot, trial=False)
     planted = [planting for planting, _ in await live_plantings(session, [bed.pot_id])]
     if any(spot.overlaps(Footprint(p.x, p.y, p.w, p.h)) for p in planted):
         raise HTTPException(409, "Some of those squares are already planted.")
