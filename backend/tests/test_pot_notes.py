@@ -66,7 +66,7 @@ async def test_a_note_pays_nothing_and_leaves_quests_and_watering_alone(client, 
     assert await session.scalar(select(Pot.interval_factor).where(Pot.id == pot.id)) == 1.0
     assert await open_quests(client) == before
     assert (await client.get(f"/api/plants/{plant.id}/journal")).json()["totals"] == {
-        "watered": 0, "sheltered": 0, "photos": 0, "picked": 0
+        "watered": 0, "sheltered": 0, "photos": 0, "harvests": 0, "picked": None
     }
 
 

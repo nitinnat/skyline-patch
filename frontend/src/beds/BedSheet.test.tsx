@@ -581,7 +581,7 @@ function liveBed(kept = 16) {
       return new HttpResponse(null, { status: 204 })
     }),
   )
-  const answer = (out: Pick<PickedOut, 'picked' | 'milestone' | 'message'>) =>
+  const answer = (out: Pick<PickedOut, 'harvests' | 'milestone' | 'message'>) =>
     server.use(
       http.post('/api/plants/:id/picked', async ({ params, request }) => {
         const plantId = Number(params.id)
@@ -592,7 +592,7 @@ function liveBed(kept = 16) {
           bed.plantings = bed.plantings.filter(({ plant_id }) => plant_id !== plantId)
           farm.pots = farm.pots.map((pot) => ({ ...pot, plants: pot.plants.filter((plant) => plant.id !== plantId) }))
         }
-        return HttpResponse.json({ log_id: 31, finished: lot, ...out })
+        return HttpResponse.json({ log_id: 31, finished: lot, picked: null, ...out })
       }),
     )
   function Live() {
@@ -623,13 +623,13 @@ test('a lettuce planting is harvested from its card, and Harvested the lot ends 
   const lettuce = plantAt(4, 0)
   const harvest = within(within(screen.getByRole('region', { name: 'Lettuce' })).getByRole('region', { name: 'Lettuce harvest' }))
 
-  answer({ picked: 1, milestone: null, message: 'Lettuce: 1 harvested.' })
+  answer({ harvests: 1, milestone: null, message: 'Lettuce: 1 harvest so far.' })
   await user.click(harvest.getByRole('button', { name: 'Harvested' }))
 
-  await waitFor(() => expect(onToast).toHaveBeenCalledWith('Lettuce: 1 harvested.'))
+  await waitFor(() => expect(onToast).toHaveBeenCalledWith('Lettuce: 1 harvest so far.'))
   expect(screen.getByRole('button', { name: 'Row 1, column 5, Lettuce' })).toBeInTheDocument()
 
-  answer({ picked: 2, milestone: null, message: 'Lettuce: the whole crop harvested.' })
+  answer({ harvests: 2, milestone: null, message: 'Lettuce: the whole crop harvested.' })
   await user.click(harvest.getByRole('button', { name: 'Harvested the lot' }))
   const asked = harvest.getByRole('group', { name: 'Harvested the lot' })
   expect(asked).toHaveTextContent('Harvested all the Lettuce? That ends the planting and frees its squares.')
@@ -648,7 +648,7 @@ test('a lettuce planting is harvested from its card, and Harvested the lot ends 
 
 // The journal of a plant never harvested before, counting what the test says has been harvested since.
 function neverHarvested() {
-  const totals = { ...demoJournal.totals, picked: 0 }
+  const totals = { ...demoJournal.totals, harvests: 0 }
   server.use(http.get('/api/plants/:id/journal', () => HttpResponse.json({ ...demoJournal, totals })))
   return totals
 }
@@ -686,7 +686,7 @@ test('a bed of radishes is pulled a few at a time or all at once, and a first ha
 
   expect(await harvest.findByText('Nothing harvested yet')).toBeInTheDocument()
   expect(harvest.getByRole('button', { name: 'Harvested' })).toBeInTheDocument()
-  answer({ picked: 1, milestone: 'first_harvest', message: 'Radish: the whole crop harvested.' })
+  answer({ harvests: 1, milestone: 'first_harvest', message: 'Radish: the whole crop harvested.' })
   await theLot(user, harvest)
 
   expect(await screen.findByRole('button', { name: 'Row 1, column 7, free' })).toBeInTheDocument()
@@ -706,11 +706,11 @@ test('a first cut still waiting for its moment gets its postcard when the lot en
   await user.click(await screen.findByRole('button', { name: 'Row 1, column 5, Lettuce' }))
   const harvest = within(screen.getByRole('region', { name: 'Lettuce harvest' }))
 
-  answer({ picked: 1, milestone: 'first_harvest', message: 'Lettuce: 1 harvested.' })
-  totals.picked = 1
+  answer({ harvests: 1, milestone: 'first_harvest', message: 'Lettuce: 1 harvest so far.' })
+  totals.harvests = 1
   await user.click(harvest.getByRole('button', { name: 'Harvested' }))
-  expect(await harvest.findByText('1 harvested')).toBeInTheDocument()
-  answer({ picked: 2, milestone: null, message: 'Lettuce: the whole crop harvested.' })
+  expect(await harvest.findByText('1 harvest')).toBeInTheDocument()
+  answer({ harvests: 2, milestone: null, message: 'Lettuce: the whole crop harvested.' })
   await theLot(user, harvest)
 
   await waitFor(() => expect(cards).toEqual([['moment', "Lettuce's first harvest"]]))
@@ -727,7 +727,7 @@ test('with no farm to picture it, a first harvest that ends the planting is a pl
   const harvest = within(screen.getByRole('region', { name: 'Radish harvest' }))
   await harvest.findByText('Nothing harvested yet')
 
-  answer({ picked: 1, milestone: 'first_harvest', message: 'Radish: the whole crop harvested.' })
+  answer({ harvests: 1, milestone: 'first_harvest', message: 'Radish: the whole crop harvested.' })
   await theLot(user, harvest)
 
   expect(await screen.findByRole('button', { name: 'Row 1, column 7, free' })).toBeInTheDocument()
@@ -749,7 +749,7 @@ test('a first harvest the farm cannot picture, its context lost, is a plain toas
   const harvest = within(screen.getByRole('region', { name: 'Radish harvest' }))
   await harvest.findByText('Nothing harvested yet')
 
-  answer({ picked: 1, milestone: 'first_harvest', message: 'Radish: the whole crop harvested.' })
+  answer({ harvests: 1, milestone: 'first_harvest', message: 'Radish: the whole crop harvested.' })
   await theLot(user, harvest)
 
   expect(await screen.findByRole('button', { name: 'Row 1, column 7, free' })).toBeInTheDocument()

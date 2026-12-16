@@ -123,19 +123,20 @@ async def pick(
         session, garden, now, pot_id=plant.pot_id, plant_id=plant.id, action=LogAction.picked, amount=body.count
     )
     story = (await stories(session, garden, [plant], now))[plant.id]
-    harvests = story.totals.picked
+    harvests = story.totals.harvests
     said = f"{body.count} picked" if body.count else f"{harvests} {'harvest' if harvests == 1 else 'harvests'} so far"
     result = PickedOut(
         log_id=log_id,
-        picked=harvests,
+        harvests=harvests,
+        picked=story.totals.picked,
         milestone=celebrated_by(story, log_id),
         finished=body.lot,
         message=f"{plant.name}: {'the whole crop harvested' if body.lot else said}.",
     )
     await session.commit()
     logger.info(
-        "[picked] plant=%s log=%s picked=%s count=%s milestone=%s finished=%s",
-        plant.id, log_id, result.picked, body.count, result.milestone, body.lot,
+        "[picked] plant=%s log=%s harvests=%s count=%s milestone=%s finished=%s",
+        plant.id, log_id, result.harvests, body.count, result.milestone, body.lot,
     )
     return result
 

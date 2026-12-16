@@ -484,7 +484,7 @@ export const demoJournal: Journal = {
   plant: { id: 2, pot_id: 2, name: 'Tomato', variety: 'Cherry', species: 'Tomato', stage: 'blooming', yard: 'Balcony', since: '2026-05-01' },
   photos: [],
   milestones: [],
-  totals: { watered: 12, sheltered: 0, photos: 0, picked: 3 },
+  totals: { watered: 12, sheltered: 0, photos: 0, harvests: 3, picked: null },
   threads: [],
   waterings: [],
 }
@@ -1156,7 +1156,7 @@ export const handlers = [
     HttpResponse.json({ ...demoPlant, id: idOf(params), milestone: null } satisfies PlantChanged),
   ),
   http.post('/api/plants/:id/picked', () =>
-    HttpResponse.json({ log_id: 30, picked: 4, milestone: null, finished: false, message: 'Tomato: 4 picked.' } satisfies PickedOut),
+    HttpResponse.json({ log_id: 30, harvests: 4, picked: 4, milestone: null, finished: false, message: 'Tomato: 4 picked.' } satisfies PickedOut),
   ),
   http.delete('/api/plants/:id', noContent),
   http.patch('/api/care-profiles/:id', ({ params }) => HttpResponse.json({ ...demoProfile, id: idOf(params) } satisfies CareProfile)),

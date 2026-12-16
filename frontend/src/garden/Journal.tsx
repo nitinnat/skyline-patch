@@ -9,7 +9,7 @@ import { CameraIcon, ChevronIcon, CloseIcon, DropIcon, FruitIcon, LeafIcon, Shie
 import { PlantThumb } from '../components/PlantThumb'
 import { Sheet } from '../components/Sheet'
 import { ErrorText } from '../components/ui'
-import { count, STAGE_LABELS, SYMPTOM_LABELS } from '../labels'
+import { count, harvestTally, STAGE_LABELS, SYMPTOM_LABELS } from '../labels'
 import type { SeasonNow } from '../world/season'
 import { checkBackWords } from './LookCloser'
 import { PhotoInput } from './PhotoInput'
@@ -384,7 +384,8 @@ export function JournalSheet({
           <p className="pt-1 text-center text-sm font-semibold text-ink-soft">
             {count(journal.data.totals.watered, 'watering')} · Sheltered {count(journal.data.totals.sheltered, 'time')} ·{' '}
             {count(journal.data.totals.photos, 'photo')}
-            {journal.data.totals.picked > 0 && ` · ${journal.data.totals.picked} picked`}
+            {journal.data.totals.harvests > 0 &&
+              ` · ${harvestTally(journal.data.totals.harvests, journal.data.totals.picked)}`}
           </p>
           {viewing !== null && (
             <Viewer
