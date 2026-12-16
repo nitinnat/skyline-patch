@@ -1435,7 +1435,7 @@ export const demoLarder: Larder = {
         { plant_key: 'radish', name: 'Radish', unit: 'roots', count: 2, first_picked: '2026-04-30', last_picked: '2026-05-12', plant: harvested(basil, 90, 'Radish', 'growing') },
       ],
     },
-  ],
+  ],  honey: [],
 }
 
 export const demoWrapUp: WrapUp = {
