@@ -627,7 +627,7 @@ export class FarmScene3D implements Surface {
   setWeather(now: WeatherNow) {
     this.weatherNow = now
     this.weather?.set(now)
-    this.life?.feel(now.temperature_f)
+    this.life?.feel(now.temperature_f, now.dry_days)
   }
 
   setGround(ground: Ground) {
@@ -2142,7 +2142,7 @@ export class FarmScene3D implements Surface {
       laid: ({ key }, { plant, plantId }) => bridge.emit('visitor-laid', { key, plant, plantId }),
       sight: sightOf(this.stage.camera),
     })
-    this.life.feel(this.weatherNow?.temperature_f ?? null)
+    this.life.feel(this.weatherNow?.temperature_f ?? null, this.weatherNow?.dry_days ?? null)
     this.bees?.dispose()
     this.bees = addHiveBees(
       scene,
