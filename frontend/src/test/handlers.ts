@@ -838,6 +838,9 @@ export const demoFarm: FarmOut = {
     { key: 'perch_post', name: 'Perch post', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'bird_table' },
     { key: 'keepers_lamp', name: "Keeper's lamp stone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'winter_keeper' },
     { key: 'milestone', name: "Settler's milestone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'settled_in' },
+    { key: 'meadow_stile', name: 'Meadow stile', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'wild_acre' },
+    { key: 'seed_chest', name: 'Seed chest', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'seed_keeper' },
+    { key: 'trial_board', name: 'Trial board', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'tested_first' },
     ...['Pavilion footings', 'Pavilion frame', 'Roofed pavilion', 'Garden pavilion'].map((name, i) => ({
       key: `pavilion_${i + 1}`,
       name,

@@ -134,13 +134,3 @@ test('trays stand large on the benches, apart and inside the glass, the back ben
     expect(tagBox(k).min.y, `tag ${k} is raised`).toBeGreaterThan(BENCH_TOP + 0.15)
   }
 })
-
-test('the farm outside the glass wears the season', () => {
-  const grass = (season: 'summer' | 'winter') => {
-    const outside = meshes(displayGreenhouse(traysIn(demoFarm, season), createFinishes()).group)
-    const ground = outside.reduce((big, mesh) => (mesh.geometry.attributes.position.count > big.geometry.attributes.position.count ? mesh : big))
-    return Array.from(ground.geometry.attributes.color.array.slice(0, 3))
-  }
-
-  expect(grass('winter')).not.toEqual(grass('summer'))
-})

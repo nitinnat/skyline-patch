@@ -1,11 +1,11 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from app.beds.rules import Start, emerged_on
 from app.catalogue import Entry
 from app.garden.climate import Typical
-from app.garden.growth_model import DAY, expected_line, outlook, pace
+from app.garden.growth_model import DAY, expected_line, middle, outlook, pace
 from app.models import Category, Stage
 from app.weather.client import DayWeather
 
@@ -41,3 +41,10 @@ def trial_growth(
     line = found and expected_line(found, stage, entry.category is Category.fruiting, today)
     flowers_on, harvest_on = (found.flowers_on, found.harvest_on) if found else (None, None)
     return TrialGrowth(stage, up_on, days, round(grown), line, flowers_on, harvest_on)
+
+
+def finished_on(entry: Entry, start: Start) -> date | None:
+    """The day a trial reaches the age its plant is typically harvested at, or else first flowers: the end of its trial.
+    None for a plant with neither count."""
+    days = middle(entry.growth.harvest_days) or middle(entry.growth.flower_days)
+    return days and (start.sown_on or start.planted_out_on) + timedelta(days=round(days))
