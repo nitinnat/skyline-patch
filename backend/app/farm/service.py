@@ -18,10 +18,12 @@ from app.farm.catalogue import (
     CATALOGUE,
     HOME,
     ITEMS,
+    LAMPS,
     LAND,
     LANDMARKS,
     LANDSCAPING,
     LAYERS,
+    MADE,
     MATERIALS,
     PLOTS,
     SHOP,
@@ -34,6 +36,7 @@ from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
 from app.greenhouse.view import greenhouse_view
 from app.interior.catalogue import FURNITURE
+from app.interior.catalogue import MADE as MADE_FURNITURE
 from app.interior.models import OwnedFurniture
 from app.journal.lineage import rooting
 from app.journal.service import fresh_milestones
@@ -55,6 +58,8 @@ from app.models import (
 from app.quests.titles import quest_title
 from app.season import season_on
 from app.trials.view import trials_view
+from app.wood.view import wood_view
+from app.workshop.rack import rack_on_farm
 
 logger = logging.getLogger(__name__)
 
@@ -211,6 +216,8 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         ],
         "catalogue": CATALOGUE,
         "landmarks": LANDMARKS,
+        "made": MADE,
+        "wood": await wood_view(session, garden, garden_today(garden.timezone, now)),
         "decorations": decorations.all(),
         "beds": await beds_view(session, beds, await trials_view(session, garden, beds, garden_today(garden.timezone, now))),
         "home_level": hero.home_level,
@@ -224,10 +231,11 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             )
         ).all(),
         "landscaping": LANDSCAPING,
-        "pieces": FURNITURE,
+        "pieces": (*FURNITURE, *MADE_FURNITURE),
         "furniture": furniture.all(),
         "greenhouse": await greenhouse_view(session, garden, garden_today(garden.timezone, now)),
         "rooting": await rooting(session, garden),
+        **await rack_on_farm(session, garden, garden_today(garden.timezone, now)),
     }
     logger.info(
         "[farm_view] garden=%s day=%s pots=%s plants=%s fresh=%s ms=%.0f",
@@ -420,6 +428,15 @@ async def place_decoration(
         "[place] garden=%s decoration=%s item=%s x=%s y=%s turns=%s",
         garden.id, decoration.id, decoration.item_key, x, y, turns,
     )
+    return decoration
+
+
+async def switch_lamp(session: AsyncSession, garden: Garden, decoration_id: int, lit: bool) -> OwnedDecoration:
+    decoration = await get_decoration(session, garden, decoration_id)
+    if decoration.item_key not in LAMPS:
+        raise HTTPException(409, "Only a lamp switches on and off.")
+    decoration.lit = lit
+    logger.info("[switch_lamp] garden=%s decoration=%s item=%s lit=%s", garden.id, decoration.id, decoration.item_key, lit)
     return decoration
 
 

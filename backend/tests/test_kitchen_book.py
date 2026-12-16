@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.catalogue.service import get
+from app.hens.service import EGGS
 from app.kitchen.methods import METHODS
 from app.kitchen.models import LarderUse, PantryItem
 from app.models import CareLog, LogAction
@@ -23,13 +24,13 @@ async def book(client) -> dict[str, dict]:
     return {page["key"]: page for page in r.json()["methods"]}
 
 
-def test_twelve_methods_each_with_a_source_and_produce_from_the_catalogue():
-    assert len(METHODS) == len({method.key for method in METHODS}) == 12
+def test_fourteen_methods_each_with_a_source_and_produce_from_the_catalogue_or_the_farm():
+    assert len(METHODS) == len({method.key for method in METHODS}) == 14
     assert {method.kind for method in METHODS} == {"dry", "pickle", "preserve", "freeze", "infuse", "ferment"}
     for method in METHODS:
         assert method.source.url.startswith("https://") and method.source.title
         assert method.amount > 0 and method.takes
-        assert [key for key in method.takes if get(key) is None] == []
+        assert [key for key in method.takes if get(key) is None and key != EGGS] == []
 
 
 async def test_a_batch_takes_from_the_larder_and_the_book_records_the_first(client, session, pot, caplog):

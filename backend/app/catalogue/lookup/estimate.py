@@ -288,6 +288,18 @@ def checklist() -> dict[str, str]:
     return {genus.lower(): "\n".join(rows) for genus, rows in groupby(lines, key=lambda line: line.split("\t", 2)[1])}
 
 
+# The checklist files the garden pea under Lathyrus and leaves Pisum out; Iowa State University Extension's table of
+# vegetable families puts peas in the pea family
+# (https://yardandgarden.extension.iastate.edu/how-to/crop-rotation-vegetable-garden).
+FAMILIES = {"pisum": "Fabaceae"}
+
+
+def family(scientific_name: str) -> str | None:
+    genus = scientific_name.lower().lstrip("×").split()[0]
+    block = checklist().get(genus)
+    return block.split("\t", 1)[0] if block else FAMILIES.get(genus)
+
+
 def botany(row: list[str]) -> Botany:
     family, genus, _, lifeform, climate = row
     return Botany(family=family, genus=genus, habit=habit(lifeform, family), climate=climate)
