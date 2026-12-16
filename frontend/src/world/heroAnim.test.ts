@@ -2,8 +2,10 @@ import { describe, expect, test } from 'vitest'
 import {
   ACTION_SECONDS,
   FADE_SECONDS,
+  STROLL,
   advance,
   blendPose,
+  gait,
   initialAnim,
   play,
   poseAt,
@@ -90,14 +92,37 @@ describe('hero animation states', () => {
 })
 
 describe('poses', () => {
-  test('walking swings the legs in opposition', () => {
-    const pose = poseAt('walk', 0.2)
-    expect(pose.legL).toBeCloseTo(-pose.legR)
-    expect(Math.abs(pose.legL)).toBeGreaterThan(0.1)
+  test('in the air between two footfalls one leg trails and the other leads, and they change over a step on', () => {
+    const [first, next] = [0.25, 0.75].map((cycle) => poseAt('walk', 0, { cycle, speed: STROLL, since: 0 }))
+    expect(first.legL).toBeGreaterThan(0.1)
+    expect(first.legR).toBeLessThan(-0.2)
+    expect(next.legL).toBeCloseTo(first.legR)
+    expect(next.legR).toBeCloseTo(first.legL)
   })
 
-  test('waving lifts the arm overhead and watering tips the can', () => {
-    expect(poseAt('wave', 1).armLZ).toBeLessThan(-2)
+  test('a faster pace takes quicker, longer steps, and a foot is always lifted before the other lands', () => {
+    const [stroll, hurry] = [gait(STROLL), gait(STROLL / 0.6)]
+    expect(hurry.cadence).toBeGreaterThan(stroll.cadence)
+    expect(hurry.step).toBeGreaterThan(stroll.step)
+    for (const stride of [stroll, hurry]) {
+      expect(stride.cadence * stride.step).toBeCloseTo(stride === stroll ? STROLL : STROLL / 0.6)
+      expect(stride.planted).toBeLessThan(0.8)
+    }
+  })
+
+  test('waving raises the free forearm from a bent elbow with the palm turned out, then lowers it, and the can stays put', () => {
+    const at = (since: number) => poseAt('wave', 1, { cycle: 0, speed: STROLL, since })
+    for (const since of [0.5, 0.8, 1.1]) {
+      expect(at(since).armRZ).toBeGreaterThan(0.9)
+      expect(at(since).foreRZ).toBeGreaterThan(1.1)
+      expect(at(since).palmR).toBeCloseTo(Math.PI / 2)
+    }
+    expect(at(0.7).foreRZ).not.toBeCloseTo(at(0.9).foreRZ, 1)
+    for (const since of [0, ACTION_SECONDS.wave]) expect(at(since).armRZ + at(since).foreRZ + at(since).palmR).toBe(0)
+    expect(at(0.8).armLZ).toBe(poseAt('idle', 1).armLZ)
+  })
+
+  test('watering tips the can', () => {
     expect(poseAt('water', 1).canX).toBeGreaterThan(0.9)
     expect(poseAt('idle', 1).canX).toBe(0)
   })

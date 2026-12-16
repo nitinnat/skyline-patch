@@ -58,6 +58,8 @@ export function weights(state: AnimState): Partial<Record<Pose, number>> {
 export interface Joints {
   bodyY: number
   bodyX: number
+  // How far his hips ride above their standing height on the sculpted figure's long legs.
+  hips: number
   neckX: number
   neckY: number
   neckZ: number
@@ -66,48 +68,229 @@ export interface Joints {
   armLX: number
   armLZ: number
   armRX: number
+  // His free arm lifted out from his side, its forearm raised on from there, both turned to show the palm, and the
+  // hand's own rock at the wrist.
+  armRZ: number
+  foreRZ: number
+  palmR: number
+  wristR: number
   canX: number
   kneeL: number
   kneeR: number
+  // A foot's pitch off level, toes down.
+  footL: number
+  footR: number
   elbowL: number
   elbowR: number
 }
 
-export function poseAt(pose: Pose, t: number): Joints {
-  const c = t * 7
+// What a pose needs besides the time: where he is in his stride (one cycle is a step of each foot), how fast the ground
+// passes under him in his own lengths a second, and how long an action has played.
+export interface Clip {
+  cycle: number
+  speed: number
+  since: number
+}
+
+// The ground a stroll covers, in his own lengths a second: a step a tile by the walker, at the size it draws him.
+export const STROLL = 3.45
+
+const smooth = (low: number, high: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - low) / (high - low)))
+  return t * t * (3 - 2 * t)
+}
+
+// His leg as it was sculpted: hip to knee, knee to ankle, the ankle over the sole, the toe he pushes off from ahead of
+// the ankle, and his hip joints over the ground when he stands.
+const THIGH = 0.37
+const SHIN = 0.335
+const ANKLE = 0.065
+const TOE = 0.15
+const HIP = 0.77
+const REACH = 0.99 * (THIGH + SHIN)
+// How far a foot tips onto its toe before it leaves the ground.
+const PUSH = 0.6
+const BOB = 0.035
+
+// At the walker's speeds he runs: each foot is planted for a stretch of ground, and he is in the air from one foot's
+// push to the other's landing. A faster pace takes quicker and longer steps. `planted` is the share of a step a foot is
+// down for, `front` how far ahead of his hip its toe lands, and `low` his hips' height at the middle of a footfall.
+export function gait(speed: number) {
+  const cadence = 2.35 + 0.22 * speed
+  const step = speed / cadence
+  const contact = Math.min(0.46 + 0.035 * speed, 0.8 * step)
+  const front = 0.55 * contact
+  const land = Math.sqrt(REACH ** 2 - (front - TOE) ** 2) + ANKLE
+  const off = Math.sqrt(REACH ** 2 - (front - contact - TOE * Math.cos(PUSH) + ANKLE * Math.sin(PUSH)) ** 2) + ANKLE * Math.cos(PUSH) + TOE * Math.sin(PUSH)
+  const planted = contact / step
+  return { cadence, step, contact, front, planted, low: Math.min(land, off) - (BOB * (1 - Math.cos(Math.PI * planted))) / 2 }
+}
+
+type Gait = ReturnType<typeof gait>
+
+// One leg through the stride: its thigh's swing and its knee's bend, solved to put the ankle where the foot must be,
+// and the foot's pitch. A planted foot's toe moves back under him at exactly the ground's speed.
+function leg({ step, contact, front, planted, cadence }: Gait, speed: number, cycle: number, hips: number) {
+  const along = cycle - Math.floor(cycle + 0.5)
+  const half = planted / 4
+  let z: number
+  let y: number
+  let pitch: number
+  if (Math.abs(along) <= half) {
+    const toe = -along * 2 * step + front - contact / 2
+    pitch = PUSH * smooth(0.5, 1, (along + half) / (2 * half))
+    z = toe - TOE * Math.cos(pitch) + ANKLE * Math.sin(pitch)
+    y = ANKLE * Math.cos(pitch) + TOE * Math.sin(pitch)
+  } else {
+    const u = ((along < 0 ? along + 1 : along) - half) / (1 - 2 * half)
+    const from = front - contact - TOE * Math.cos(PUSH) + ANKLE * Math.sin(PUSH)
+    const to = front - TOE
+    const pull = (-speed * (2 - planted)) / cadence
+    const [a, b] = [u * u * (3 - 2 * u), u * u * (u - 1)]
+    z = from + (to - from) * a + 0.25 * pull * (u * (1 - u) ** 2) + 0.35 * pull * b
+    pitch = PUSH * (1 - smooth(0, 0.55, u)) - 0.2 * Math.sin(Math.PI * smooth(0.55, 1, u))
+    const lift = 0.05 * Math.sin(Math.PI * u) + (0.08 + 0.035 * speed) * Math.sin(Math.PI * u ** 0.8) ** 2
+    y = ANKLE + (ANKLE * (Math.cos(PUSH) - 1) + TOE * Math.sin(PUSH)) * (1 - smooth(0, 0.35, u)) + lift
+  }
+  const down = hips - y
+  const far = Math.min(THIGH + SHIN - 1e-4, Math.hypot(z, down))
+  const knee = Math.PI - Math.acos((THIGH ** 2 + SHIN ** 2 - far ** 2) / (2 * THIGH * SHIN))
+  const swing = Math.atan2(-z, down) - Math.acos((THIGH ** 2 + far ** 2 - SHIN ** 2) / (2 * THIGH * far))
+  return { swing, knee, pitch }
+}
+
+// He waves with his free hand for this long of the action before he lowers it.
+const WAVE_UP = 0.35
+const WAVE_DOWN = 0.5
+
+const STILL: Clip = { cycle: 0, speed: STROLL, since: 0 }
+
+export function poseAt(pose: Pose, t: number, { cycle, speed, since }: Clip = STILL): Joints {
   const look = { neckX: Math.sin(t * 0.8) * 0.025, neckY: Math.sin(t * 0.5) * 0.1, neckZ: 0 }
-  const rest = { bodyY: Math.sin(t * 2) * 0.005, bodyX: 0, legL: 0, legR: 0, armLX: 0.02, armLZ: -0.1, armRX: 0.02, canX: 0, kneeL: 0, kneeR: 0, elbowL: 0.14, elbowR: 0.14 }
-  if (pose === 'walk')
+  const sway = Math.sin(t * 2) * 0.005
+  const rest = {
+    bodyY: sway,
+    bodyX: 0,
+    hips: sway,
+    legL: 0,
+    legR: 0,
+    armLX: 0.02,
+    armLZ: -0.1,
+    armRX: 0.02,
+    armRZ: 0,
+    foreRZ: 0,
+    palmR: 0,
+    wristR: 0,
+    canX: 0,
+    kneeL: 0,
+    kneeR: 0,
+    footL: 0,
+    footR: 0,
+    elbowL: 0.14,
+    elbowR: 0.14,
+  }
+  if (pose === 'walk') {
+    const stride = gait(speed)
+    const hips = stride.low + (BOB * (1 - Math.cos(4 * Math.PI * cycle))) / 2
+    const [left, right] = [leg(stride, speed, cycle, hips), leg(stride, speed, cycle + 0.5, hips)]
+    const swing = Math.sin(2 * Math.PI * cycle)
     return {
+      ...rest,
       ...look,
-      bodyY: Math.abs(Math.sin(c)) * 0.03,
-      bodyX: 0.05,
-      legL: -Math.sin(c) * 0.5,
-      legR: Math.sin(c) * 0.5,
-      armLX: Math.sin(c) * 0.3,
-      armLZ: -0.1,
-      armRX: -Math.sin(c) * 0.45,
-      canX: 0,
-      // A knee folds while its leg swings forward under him and is straight while he stands on it.
-      kneeL: 0.08 + 0.75 * Math.max(0, Math.cos(c)) ** 2,
-      kneeR: 0.08 + 0.75 * Math.max(0, -Math.cos(c)) ** 2,
-      elbowL: 0.3 + 0.2 * Math.max(0, -Math.sin(c)),
-      elbowR: 0.3 + 0.3 * Math.max(0, Math.sin(c)),
+      bodyY: Math.abs(swing) * 0.03,
+      bodyX: 0.06 + 0.012 * speed,
+      hips: hips - HIP,
+      legL: left.swing,
+      legR: right.swing,
+      kneeL: left.knee,
+      kneeR: right.knee,
+      footL: left.pitch,
+      footR: right.pitch,
+      // His arms swing against his legs, the one with the can less.
+      armLX: -swing * 0.28,
+      armRX: swing * 0.42,
+      elbowL: 0.45 + 0.15 * Math.max(0, swing),
+      elbowR: 1.15 - 0.2 * swing,
     }
+  }
   if (pose === 'water') return { ...rest, ...look, bodyX: 0.08, neckX: 0.3, armLX: -0.9, canX: 1 + Math.sin(t * 3) * 0.06, elbowL: 0.4 }
-  if (pose === 'wave') return { ...rest, ...look, neckY: 0.15, neckZ: 0.08, armLZ: -2.55 + Math.sin(t * 8) * 0.25, elbowL: 0.25 }
+  if (pose === 'wave') {
+    // The elbow comes out and the forearm goes up with the palm turned to whoever he greets, the hand rocks from the
+    // elbow and the wrist, and it all comes down again; the can stays in his other hand.
+    const up = smooth(0, WAVE_UP, since) * (1 - smooth(ACTION_SECONDS.wave - WAVE_DOWN, ACTION_SECONDS.wave - 0.05, since))
+    const rock = up * Math.sin((since - WAVE_UP) * 14.5)
+    // The forearm folds before the elbow has come far out, and unfolds after it is most of the way back.
+    const fold = up ** 0.25
+    return {
+      ...rest,
+      ...look,
+      neckY: 0.15 * up,
+      neckZ: -0.06 * up,
+      armRZ: 1.05 * up ** 2,
+      foreRZ: (1.5 + 0.3 * rock) * fold,
+      palmR: (Math.PI / 2) * fold,
+      wristR: 0.22 * up * Math.sin((since - WAVE_UP) * 14.5 - 0.7),
+      elbowR: 0.14 + 0.1 * up,
+    }
+  }
   return { ...rest, ...look }
 }
 
 const POSES: Pose[] = ['idle', 'walk', 'water', 'wave']
-const JOINTS = ['bodyY', 'bodyX', 'neckX', 'neckY', 'neckZ', 'legL', 'legR', 'armLX', 'armLZ', 'armRX', 'canX', 'kneeL', 'kneeR', 'elbowL', 'elbowR'] as const
+const JOINTS = [
+  'bodyY',
+  'bodyX',
+  'hips',
+  'neckX',
+  'neckY',
+  'neckZ',
+  'legL',
+  'legR',
+  'armLX',
+  'armLZ',
+  'armRX',
+  'armRZ',
+  'foreRZ',
+  'palmR',
+  'wristR',
+  'canX',
+  'kneeL',
+  'kneeR',
+  'footL',
+  'footR',
+  'elbowL',
+  'elbowR',
+] as const
 
-export function blendPose(mix: Partial<Record<Pose, number>>, t: number): Joints {
-  const out: Joints = { bodyY: 0, bodyX: 0, neckX: 0, neckY: 0, neckZ: 0, legL: 0, legR: 0, armLX: 0, armLZ: 0, armRX: 0, canX: 0, kneeL: 0, kneeR: 0, elbowL: 0, elbowR: 0 }
+export function blendPose(mix: Partial<Record<Pose, number>>, t: number, clip?: Clip): Joints {
+  const out: Joints = {
+    bodyY: 0,
+    bodyX: 0,
+    hips: 0,
+    neckX: 0,
+    neckY: 0,
+    neckZ: 0,
+    legL: 0,
+    legR: 0,
+    armLX: 0,
+    armLZ: 0,
+    armRX: 0,
+    armRZ: 0,
+    foreRZ: 0,
+    palmR: 0,
+    wristR: 0,
+    canX: 0,
+    kneeL: 0,
+    kneeR: 0,
+    footL: 0,
+    footR: 0,
+    elbowL: 0,
+    elbowR: 0,
+  }
   for (const pose of POSES) {
     const weight = mix[pose]
     if (!weight) continue
-    const joints = poseAt(pose, t)
+    const joints = poseAt(pose, t, clip)
     for (const key of JOINTS) out[key] += joints[key] * weight
   }
   return out

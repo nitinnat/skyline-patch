@@ -12,7 +12,7 @@ from sculpt import blend, pigment, rgb, shade
 
 # The gardener in the frame the game poses him in: x to his left, y up, z forward, standing on y = 0 with his arms a
 # little out from his sides, as the skeleton's rest pose has them. Blender's frame is (x, -z, y).
-skin, lip, hair_ink, beard_ink, white, iris, ink = map(rgb, ("b47e57", "9c5f4c", "1a1412", "231a16", "efe9e0", "3b2416", "0d0907"))
+skin, lip, hair_ink, beard_ink, white, iris, ink = map(rgb, ("b47e57", "8c5446", "1a1412", "231a16", "efe9e0", "3b2416", "0d0907"))
 steel, steel_dark, strap, watch_face = map(rgb, ("5d8f7b", "4c7a68", "2b2724", "d9d4cb"))
 
 BONES = [
@@ -174,7 +174,8 @@ def loops(part):
             ring.pop()
         rings.append([game(v.co) for v in ring])
     mesh.free()
-    return rings
+    # A cut can leave a pinhole beside the edge it made, which is no opening to hem.
+    return [ring for ring in rings if len(ring) > 5]
 
 
 def solid(name, points, faces, colors):
@@ -205,8 +206,24 @@ def centre(ring):
     return sum(ring, Vector()) / len(ring)
 
 
+def spaced(ring, gap):
+    # The ring with no two neighbours closer than `gap`, and up to three times that apart where it runs straight: a cut
+    # leaves slivers a rolled edge has no use for.
+    kept = [ring[0]]
+    heading = None
+    for at in ring[1:]:
+        reach = at - kept[-1]
+        if reach.length >= 3 * gap or (reach.length >= gap and (heading is None or reach.angle(heading) > .22)):
+            heading = reach
+            kept.append(at)
+    if len(kept) > 3 and (kept[-1] - kept[0]).length < gap:
+        kept.pop()
+    return kept
+
+
 def cap(ring, toward, color, depth=.006):
     # A disc closing an open edge, set back inside it so the cloth reads as having an inside.
+    ring = spaced(ring, .012)
     middle = centre(ring) - Vector(toward).normalized() * depth
     inner = [p.lerp(middle, .08) - Vector(toward).normalized() * depth * .6 for p in ring]
     count = len(ring)
@@ -216,6 +233,7 @@ def cap(ring, toward, color, depth=.006):
 
 def tube(ring, radius, color, sides=6, flat=1.0, shift=Vector()):
     # A rolled edge along a ring: a cuff, a collar, a hem.
+    ring = spaced(ring, 1.8 * radius)
     count = len(ring)
     middle = centre(ring)
     points, faces = [], []
@@ -376,33 +394,89 @@ def bare(part, cover):
 
 EYE = Vector((.031, 1.378, 0))
 CROWN = Vector((0, 1.405, -.012))
-EAR = Vector((.079, 1.366, -.015))
+EAR = Vector((.0765, 1.369, -.017))
 
 
 def head_field():
     field = Field("Head", .0028)
     field.ellipsoid(CROWN, (.073, .072, .09))
-    field.ellipsoid((0, 1.345, .016), (.06, .066, .064))
-    field.ellipsoid((0, 1.295, .049), (.03, .02, .024))
+    field.ellipsoid((0, 1.345, .016), (.058, .066, .064))
+    field.ellipsoid((0, 1.291, .059), (.024, .019, .022))
     field.capsule((0, 1.385, .078), (0, 1.356, .09), .0085)
     field.ellipsoid((0, 1.35, .092), (.0115, .0095, .0115))
-    field.ellipsoid((0, 1.321, .083), (.02, .0055, .008))
-    field.ellipsoid((0, 1.311, .081), (.016, .006, .008))
+    field.ellipsoid((0, 1.3188, .0772), (.0175, .0046, .007))
+    field.ellipsoid((0, 1.3105, .0778), (.0155, .0062, .0082))
+    field.ellipsoid((0, 1.3015, .0875), (.012, .003, .005), negative=True)
     for side in (1, -1):
-        field.ellipsoid((side * .035, 1.318, .012), (.029, .034, .044))
-        field.ellipsoid((side * .041, 1.356, .047), (.019, .016, .019))
+        field.ellipsoid((side * .028, 1.318, .011), (.0255, .033, .041))
+        field.ellipsoid((side * .037, 1.356, .047), (.017, .0155, .018))
         field.ellipsoid((side * .028, 1.398, .069), (.024, .01, .013))
         field.ellipsoid((side * .012, 1.3455, .084), (.007, .0065, .008))
         field.ellipsoid((side * EYE.x, EYE.y, .086), (.017, .0105, .012), negative=True)
-        field.ellipsoid((side * (EAR.x - .003), EAR.y + .003, EAR.z), (.009, .027, .016), turn=((0, 1, 0), side * .3))
-        field.ellipsoid((side * (EAR.x - .004), EAR.y - .021, EAR.z + .005), (.007, .01, .008))
-        field.ellipsoid((side * (EAR.x + .008), EAR.y + .003, EAR.z + .006), (.006, .015, .008), negative=True)
     field.capsule((0, 1.15, -.016), (0, 1.31, -.006), .041)
     return field.cast()
 
 
 def near_ear(p):
-    return smooth(1.2, .9, (((p.y - EAR.y) / .04) ** 2 + ((p.z - EAR.z) / .027) ** 2) ** .5) * smooth(.058, .066, abs(p.x))
+    return smooth(1.2, .9, (((p.y - EAR.y) / .033) ** 2 + ((p.z - EAR.z) / .022) ** 2) ** .5) * smooth(.056, .064, abs(p.x))
+
+
+def ear(side):
+    # The ear as its own form, standing out from the head toward its back edge: the rim curling round from the top, the
+    # fold inside it, the bowl those two leave, the tragus in front of the bowl and the lobe.
+    back = Vector((side * sin(.44), 0, -cos(.44)))
+    up = Vector((0, cos(.2), -sin(.2)))
+    up = (up - back * up.dot(back)).normalized()
+    out = back.cross(up) * side
+    wide, tall = .0125, .0235
+
+    def height(s, t, r, a):
+        rim = smooth(-1.5, -.9, a) * smooth(2.9, 2.3, a)
+        form = .0012 + .005 * rim * exp(-((r - .85) / .13) ** 2)
+        form += .0024 * smooth(-1.2, -.6, a) * smooth(1.9, 1.3, a) * exp(-((r - .44) / .12) ** 2)
+        form -= .0014 * rim * exp(-((r - .65) / .08) ** 2)
+        form -= .0034 * exp(-((s + .0015) / .0042) ** 2 - ((t + .003) / .0085) ** 2)
+        form += .004 * exp(-((s + .0088) / .003) ** 2 - ((t + .0025) / .0045) ** 2)
+        form += .0016 * exp(-(s / .006) ** 2 - ((t + .0195) / .006) ** 2)
+        return form * (1 - r ** 4) ** .5
+
+    def sunk(s, t, r, a):
+        # Its back, which runs into the head along the front half.
+        return -(.004 + .012 * smooth(.5, -.7, s / wide)) * (1 - r ** 4) ** .5
+
+    middle = Vector((side * EAR.x, EAR.y, EAR.z))
+    rings, sides = (.25, .46, .64, .78, .9, 1), 18
+    points, faces, at = [middle + out * height(0, 0, 0, 0)], [], [(0, 0)]
+    for lift, radii in ((height, rings), (sunk, (.75, .4))):
+        for r in radii:
+            for k in range(sides):
+                a = tau * k / sides - pi
+                s, t = wide * r * cos(a) * (1 + .16 * sin(a)), tall * r * sin(a)
+                points.append(middle + back * s + up * t + out * lift(s, t, r, a))
+                at.append((s, t))
+    behind = 1 + len(rings) * sides
+    points.append(middle - out * .012)
+    at.append((0, 0))
+    faces.extend((0, 1 + k, 1 + (k + 1) % sides) for k in range(sides))
+    last = 1 + (len(rings) - 1) * sides
+    for row in range(len(rings) - 1):
+        for k in range(sides):
+            a, b = 1 + row * sides + k, 1 + row * sides + (k + 1) % sides
+            faces.append((a, a + sides, b + sides, b))
+    for k in range(sides):
+        n = (k + 1) % sides
+        faces.append((last + k, behind + k, behind + n, last + n))
+        faces.append((behind + k, behind + sides + k, behind + sides + n, behind + n))
+        faces.append((behind + sides + k, len(points) - 1, behind + sides + n))
+    part = outward(solid("Ear", points, faces, skin))
+    part.data.color_attributes.remove(part.data.color_attributes[0])
+    where = {tuple(round(c, 6) for c in blender(p)): st for p, st in zip(points, at)}
+
+    def pigment_at(p, normal):
+        s, t = where[tuple(round(c, 6) for c in blender(p))]
+        bowl = exp(-((s + .0015) / .005) ** 2 - ((t + .003) / .01) ** 2) * smooth(-.2, .3, normal.dot(out))
+        return blend(blend(skin, rgb("a96c4e"), .4), rgb("6f4532"), .6 * bowl)
+    return paint(part, pigment_at, mix=.2, wash=.004, shadow=.55)
 
 
 def edge_of(inside):
@@ -411,13 +485,14 @@ def edge_of(inside):
 
 def face_detail(p):
     face = smooth(.0, .05, p.z) * smooth(1.27, 1.3, p.y) * smooth(1.44, 1.41, p.y)
-    return max(face, .8 * near_ear(p), .7 * edge_of(hair_cover(p)[0]), .7 * edge_of(beard_cover(p)[0]), .3 * smooth(1.3, 1.36, p.y))
+    return max(face, .7 * edge_of(beard_cover(p)[0]), .3 * smooth(1.3, 1.36, p.y) * (1 - smooth(.5, .9, hair_cover(p)[0])))
 
 
 def complexion(p, normal):
     across = abs(p.x)
     color = blend(skin, rgb("3d2c22"), .55 * smooth(0, .5, hair_cover(p)[0]))
-    lips = smooth(.0075, .003, abs(p.y - 1.3135 - 9 * across * across)) * smooth(.021, .015, across) * smooth(.07, .078, p.z)
+    upper, lower = 1.3222 - 12 * across * across - .0016 * exp(-(across / .0035) ** 2), 1.305 + 16 * across * across
+    lips = smooth(-.0012, .0012, upper - p.y) * smooth(-.0012, .0012, p.y - lower) * smooth(.023, .019, across) * smooth(.066, .074, p.z)
     color = blend(color, lip, .85 * lips)
     cheek = exp(-((across - .04) / .016) ** 2 - ((p.y - 1.35) / .014) ** 2) * smooth(.03, .05, p.z)
     color = blend(color, rgb("b9765a"), .3 * cheek)
@@ -432,30 +507,42 @@ def complexion(p, normal):
 
 # His hairline as the angle it stands above the crown's level, round the head from the brow to the nape: down in front
 # of each ear as a sideburn, up over the ear and down again behind it.
-HAIRLINE = ((0, .47), (.45, .5), (.8, .46), (1.0, .28), (1.1, -.4), (1.27, -.46), (1.4, .2), (1.75, .12), (1.98, -.5), (2.3, -.9), (2.8, -1.04), (pi, -1.07))
+HAIRLINE = ((0, .46), (.3, .47), (.62, .55), (.86, .49), (1.0, .28), (1.1, -.4), (1.27, -.46), (1.4, .2), (1.75, .12), (1.98, -.5), (2.3, -.9), (2.8, -1.04), (pi, -1.07))
 
 
 def hair_cover(p):
     u = (p - CROWN).normalized()
     rise = asin(max(-1, min(1, u.y)))
     turn = atan2(abs(u.x), u.z)
-    line = table(HAIRLINE, turn)
+    line = table(HAIRLINE, turn) + (.022 * sin(5 * atan2(u.x, u.z) + .7) + .012 * sin(12 * atan2(u.x, u.z))) * smooth(1, .8, turn)
     soft = .03 + .09 * smooth(1.8, 2.5, turn)
     inside = smooth(line - soft, line + soft, rise) * (1 - near_ear(p))
     top = smooth(.25, .9, rise)
     front = smooth(1.2, .2, turn) * smooth(.25, .75, rise)
     thick = .005 + .018 * top + .01 * front * (1 - .3 * smooth(.02, -.04, p.x)) + .004 * smooth(1.9, 2.6, turn) * (1 - top)
-    part = exp(-((p.x - .036) / .006) ** 2) * smooth(-.05, .04, p.z) * smooth(.4, .7, rise)
-    return inside, thick * smooth(line, line + .5, rise) ** .5 + strands(p) * (.3 + .5 * top) - .004 * part
+    ridge, full = lock(p)
+    return inside, max(.0025, thick * smooth(line, line + .5, rise) ** .5 + .0075 * (ridge - .6) * full * (.6 + .4 * top))
 
 
-def strands(p):
-    flow = (p.x - .036) * 120 + sin(p.z * 40) * 1.1
-    return .002 * sin(flow) + .0008 * sin(flow * 2.1 + 1)
+WHORL = Vector((.03, 0, -.04))
+LOCKS = 14
+
+
+def lock(p):
+    # His hair grows out from a whorl behind the crown and a little round it, in locks that widen as they spread: how
+    # far `p` is up the nearest lock from the furrows either side of it (0 to 1), and how full that lock is there.
+    across, back = p.x - WHORL.x, p.z - WHORL.z
+    flat = (across * across + back * back) ** .5
+    reach = flat + max(0, CROWN.y + .06 - p.y)
+    turn = (atan2(across, back) + 3.4 * reach) * LOCKS / tau
+    full = .8 + .2 * sin(41 * reach + 2.3 * (int(turn // 1) % LOCKS))
+    fork = smooth(.055, .11, reach)
+    return abs(sin(pi * turn)) ** .5 * (1 - .5 * fork) + abs(sin(2 * pi * turn)) ** .5 * .5 * fork, full * smooth(.012, .04, flat)
 
 
 def hair_paint(p, normal):
-    return blend(hair_ink, rgb("2e231d"), smooth(-.0015, .0025, strands(p)) * smooth(-.2, .6, normal.y) * .5)
+    ridge, full = lock(p)
+    return blend(hair_ink, rgb("3a2c23"), smooth(.5, 1, ridge) * full * smooth(-.3, .6, normal.y) * .65)
 
 
 # The top of his beard as a height, round the face from the middle of the lip to the sideburn it runs up into.
@@ -495,6 +582,14 @@ def eye(found, side):
     up = out.cross(across).normalized()
     frame = (across, up, out)
     base = center + out * .002
+
+    def settled(p, most):
+        # `p`, turned back with the head toward the eye's outer corner, and brought down to stand no more than `most`
+        # off the face where the face still falls away under it.
+        outer = max(0, (p - base).dot(across) * side)
+        p = p - out * (14 * outer * outer)
+        hit, _ = surface(found, p + out * .03, -out)
+        return p if (p - hit).dot(out) <= most else hit + out * most
     points, faces, colors = [], [], []
     for lift, at, radii, dome, swatches in (
         (0, (0, 0), (.0142, .0078), .003, [rgb("e6dfd4"), rgb("e6dfd4"), rgb("cfc5b8"), rgb("3a2a20")]),
@@ -505,6 +600,8 @@ def eye(found, side):
         middle = base + out * lift + across * at[0] + up * at[1]
         ring_points, ring_faces, ring_colors = disc(middle, frame, radii, dome, swatches)
         start = len(points)
+        if not lift:
+            ring_points = [*[settled(p, 1) for p in ring_points[:17]], *[settled(p, .003) for p in ring_points[17:33]], *[settled(p, -.0008) for p in ring_points[33:]]]
         points.extend(ring_points)
         faces.extend(tuple(start + i for i in face) for face in ring_faces)
         colors.extend(ring_colors)
@@ -512,11 +609,13 @@ def eye(found, side):
     for k in range(11):
         s = k / 5 - 1
         lash, crease = .0062 - .0068 * s * s, .0114 - .0098 * s * s
-        for height, lift, color in ((lash - .0012, .0042, rgb("1c1410")), (lash + .0008, .0046, rgb("1c1410")), (lash + .0012, .0046, lid), (crease, .0005, lid)):
-            points.append(base + across * (.0156 * s) + up * height + out * (lift - .002 * s * s))
+        low, under = -.0058 + .0052 * s * s, -.0088 + .0078 * s * s
+        for height, lift, color in ((lash - .0012, .0042, rgb("1c1410")), (lash + .0008, .0046, rgb("1c1410")), (lash + .0012, .0046, lid), (crease, .0005, lid),
+                                    (under, .0003, lid), (low - .0006, .0038, lid), (low + .0006, .0036, rgb("6b4330"))):
+            points.append(settled(base + across * (.0156 * s) + up * height + out * (lift - .002 * s * s), lift + (.0004 if lift < .001 else .0014)))
             colors.append(color)
-    start = len(points) - 44
-    faces.extend((start + 4 * k + r, start + 4 * k + 4 + r, start + 4 * k + 5 + r, start + 4 * k + 1 + r) for k in range(10) for r in range(3))
+    start = len(points) - 77
+    faces.extend((start + 7 * k + r, start + 7 * k + 7 + r, start + 7 * k + 8 + r, start + 7 * k + 1 + r) for k in range(10) for r in (0, 1, 2, 4, 5))
     return outward(solid("Eye", points, faces, colors), out)
 
 
@@ -537,8 +636,11 @@ LARGER = 1.15
 
 
 def head():
-    face = slim(head_field(), 8000, face_detail)
-    scalp, whiskers = shell(face, hair_cover, "Hair"), shell(face, beard_cover, "Beard", edge=.002)
+    face = slim(head_field(), 5500, face_detail)
+    # The hair is cast on a head of its own, fine where the hair is, so it can carry its locks.
+    crown = slim(head_field(), 4700, lambda p: smooth(.2, .5, hair_cover(p)[0]), relax=1)
+    scalp, whiskers = shell(crown, hair_cover, "Hair"), shell(face, beard_cover, "Beard", edge=.002)
+    bpy.data.objects.remove(crown)
     bare(face, hair_cover)
     paint(scalp, hair_paint, mix=.3, wash=.01, shadow=.35)
     paint(whiskers, lambda p, n: beard_ink, mix=0, wash=.012, shadow=.2)
@@ -546,7 +648,8 @@ def head():
     found = tree(face)
     features = [mouth(found), *[brow(found, side) for side in (1, -1)]]
     eyes = [eye(found, side) for side in (1, -1)]
-    for part in (face, scalp, whiskers, *features, *eyes):
+    ears = [ear(side) for side in (1, -1)]
+    for part in (face, scalp, whiskers, *features, *eyes, *ears):
         for vertex in part.data.vertices:
             vertex.co = blender(SET + (game(vertex.co) - CHIN) * LARGER)
     neck = JOINT["neck"].y
@@ -557,7 +660,7 @@ def head():
         return {"hips": 1 - low, "neck": low * (1 - up), "head": up}
 
     rigid = lambda bone: (lambda p: {bone: 1})
-    return ([(face, weigh), (scalp, rigid("head")), *[(part, rigid("head")) for part in features], *[(part, rigid("eyes")) for part in eyes]],
+    return ([(face, weigh), (scalp, rigid("head")), *[(part, rigid("head")) for part in (*features, *ears)], *[(part, rigid("eyes")) for part in eyes]],
             [(whiskers, rigid("head"))])
 
 
@@ -635,7 +738,8 @@ def shirt(look):
     parts = []
     top = rgb(look["top"])
     long = look["hem"] < .7
-    body = slim(torso_field("Shirt", long=long), 1900)
+    # Under the overshirt little of it shows.
+    body = slim(torso_field("Shirt", long=long), 1300 if "over" in look else 1900)
     cut(body, (0, look["hem"], 0), (0, -1, 0))
     weigh = skirt_weights if long else body_weights
     for ring in loops(body):
@@ -686,10 +790,21 @@ def arm(side, bare_from):
     else:
         field.limb(along_arm(side, bare_from - .04), along_arm(side, WRIST - .005), (.031, .028, .026))
     field.ellipsoid(along_arm(side, WRIST + .038, .004), (.0145, .038, .032), turn=((0, 0, 1), side * .3))
-    field.limb(along_arm(side, WRIST + .02, .027, -.004), along_arm(side, WRIST + .078, .046, -.012), (.012, .0105, .0095))
+    if side > 0:
+        field.limb(along_arm(side, WRIST + .02, .027, -.004), along_arm(side, WRIST + .078, .046, -.012), (.012, .0105, .0095))
+    else:
+        field.limb(along_arm(side, WRIST + .018, .024, -.004), along_arm(side, WRIST + .046, .035, -.014), (.012, .011))
     part = slim(field.cast(), 900, symmetric=False, relax=1)
     paint(part, lambda p, n: skin, shadow=.5)
-    return [(part, arm_weights(side)), *fingers(side)]
+    return [(part, arm_weights(side)), *fingers(side), *([] if side > 0 else [thumb(side)])]
+
+
+def thumb(side):
+    # The thumb of the hand that carries the can, brought round the handle in front of the first finger to meet the
+    # fingers closing on it from the other side.
+    path = [along_arm(side, WRIST + along, forward, out) for along, forward, out in
+            ((.034, .03, -.009), (.054, .0375, -.019), (.073, .039, -.0245), (.089, .038, -.0225), (.098, .0365, -.0115))]
+    return (sweep(path, (.0098, .0094, .0088, .008, .0062), blend(skin, (0, 0, 0), .07), 6, Vector((0, 0, 1))), arm_weights(side))
 
 
 def fingers(side):
@@ -724,6 +839,8 @@ def trousers(look):
     color = rgb(look["pants"])
     field = Field("Trousers", .006)
     field.ellipsoid((0, .82, -.004), (.112, .09, .078))
+    # The seat runs smooth down to the fork, with no furrow up the front between the legs.
+    field.ellipsoid((0, .752, .004), (.07, .07, .066))
     for side in (1, -1):
         x = side * .085
         field.limb((x * .92, .73, 0), (x, .42, .004), (.064, .064, .062, .06))
@@ -747,6 +864,7 @@ def trousers(look):
 
 def sole(ring, thickness, flare, color, weigh):
     # The slab a shoe stands on, drawn round the shoe's own outline.
+    ring = spaced(ring, .008)
     middle = centre(ring)
     top = [p + (p - middle).normalized() * flare for p in ring]
     low = [Vector((p.x, p.y - thickness, p.z)) for p in top]
@@ -821,7 +939,7 @@ def shoe(side, tall):
 
 def overshirt(look):
     color = rgb(look["over"])
-    body = slim(torso_field("Overshirt", grow=.011), 1700)
+    body = slim(torso_field("Overshirt", grow=.011), 1450)
     cut(body, (0, .75, 0), (0, -1, 0))
     mesh = bmesh.new()
     mesh.from_mesh(body.data)
