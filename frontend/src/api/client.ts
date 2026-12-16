@@ -54,6 +54,7 @@ import type {
   PushOut,
   Sighting,
   SowIn,
+  SowingCalendar,
   Symptom,
   SymptomOut,
   TodayOut,
@@ -204,6 +205,8 @@ export const api = {
   addTray: () => json<{ id: number; slot: number }>('/greenhouse/trays', { method: 'POST' }),
   sow: (trayId: number, body: SowIn) =>
     send<{ plant_id: number; first_cell: number }>('POST', `/greenhouse/trays/${trayId}/sowings`, body),
+  getSowingCalendar: (plan: string | null) =>
+    json<SowingCalendar>(`/almanac/sowing${plan ? `?${new URLSearchParams({ plan })}` : ''}`),
   markSprouted: (plantId: number) => request(`/greenhouse/sowings/${plantId}/sprouted`, { method: 'POST' }),
   potUp: (plantId: number, potId: number) =>
     send<{ plant_id: number; pot_id: number }>('POST', `/greenhouse/sowings/${plantId}/pot-up`, { pot_id: potId }),

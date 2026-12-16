@@ -883,6 +883,40 @@ export interface SowIn {
   sown_on?: string
 }
 
+// `measured` is the frost the calendar rests on, from a year measured through; `on` is the same day in its season.
+// `none`: the measured years held no frost. `unknown`: no half of a year has been measured through yet.
+export interface FrostLine {
+  state: 'dated' | 'none' | 'unknown'
+  measured: string | null
+  on: string | null
+}
+
+// Sowing dates from his frosts and the catalogue's day counts, null where either is missing. `short`: the days to
+// `crop` run past the first frost even when sown the day after the last, so there is no outdoor window.
+export interface SowingRow {
+  key: string
+  name: string
+  scientific_name: string
+  growing: boolean
+  sow_indoors: string | null
+  transplant: string | null
+  direct_from: string | null
+  direct_until: string | null
+  short: boolean
+  germinate_days: [number, number]
+  transplant_days: [number, number] | null
+  crop_days: [number, number] | null
+  crop: 'harvest' | 'flower' | null
+  sources: string[]
+}
+
+export interface SowingCalendar {
+  season: number
+  spring: FrostLine
+  autumn: FrostLine
+  rows: SowingRow[]
+}
+
 export type Access = 'local' | 'paired' | 'none'
 
 export interface AccessOut {
