@@ -1,22 +1,31 @@
 """Taking back a care answer: everything the answer changed is put back, and the coins it paid are kept."""
 
 import asyncio
+from collections.abc import Sequence
 from datetime import timedelta
+from itertools import permutations
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db import Base
 from app.garden import router as garden_router
-from app.models import AnswerUndo, CareLog, Garden, LogAction, Plant, Pot, Quest, QuestKind
+from app.models import (
+    AnswerUndo, Area, CareLog, CareProfile, Category, Garden, LaptopBrowser, LogAction, Plant, Pot, PotSize, Quest,
+    QuestKind, Stage, Sun,
+)
+from app.pairing.access import token_hash
 from app.quests import actions, sync
-from tests.conftest import DEFAULT_NOW, add_log
+from app.weather.service import current_cache, retry_at
+from tests.conftest import DEFAULT_NOW, LAPTOP_KEY, LAPTOP_TOKEN, add_log
 from tests.test_actions import complete, notice, open_quest, planted_days_ago, todays_look_in, water
 from tests.test_harvests import pepper, pick  # noqa: F401
 from tests.test_races import Held, in_order, todays_waters, water_all
 
 PAID_EARLIER = "Logged. This quest paid its coins earlier."
+UNDONE_ONE = "Undone. The quest is open again, and its coins stay yours."
 TABLES = {
     Quest: (
         "id", "kind", "pot_id", "plant_id", "day", "reason", "reward_coins", "status", "answer", "completed_at", "cause",
@@ -69,6 +78,13 @@ async def assert_can_undo_agrees(client, session, now) -> None:
                 undone = True
             await dry.rollback()
         assert undone is entry["can_undo"], entry
+
+
+async def water_quest(session) -> tuple:
+    status, answer, completed_at, quest_id = (await session.execute(
+        select(Quest.status, Quest.answer, Quest.completed_at, Quest.id).where(Quest.kind == QuestKind.water)
+    )).one()
+    return status, answer, completed_at, list(await session.scalars(select(CareLog.id).where(CareLog.quest_id == quest_id)))
 
 
 async def water_on_a_quest(client, session, set_weather):
@@ -152,7 +168,7 @@ async def test_an_undone_check_back_reopens_the_thread(client, session, plant, s
 async def test_a_reopened_quest_offers_no_coins_and_pays_nothing_when_answered_again(client, session, pot, plant):
     await client.get("/api/today")
     first = (await water(client)).json()
-    assert (await undo(client, first["log_id"])).json()["message"] == "Undone. The quest is open again, and its coins stay yours."
+    assert (await undo(client, first["log_id"])).json()["message"] == UNDONE_ONE
     reopened = await open_quest(client, "water")
 
     again = (await water(client, "soil_wet")).json()
@@ -394,7 +410,7 @@ async def test_an_undo_logs_one_line(client, session, plant, caplog):
         await undo(client, answered["log_id"])
 
     assert [record.getMessage() for record in caplog.records if record.name == "app.quests.actions"] == [
-        "[undo] logs=[1] pots=[1] quests=[1] day=2026-01-15 notes_kept=[]"
+        "[undo] logs=[1] pots=[1] quests=[1] reopened=[1] day=2026-01-15 notes_kept=[]"
     ]
 
 
@@ -519,9 +535,38 @@ async def test_a_watering_logged_for_yesterday_does_not_block_undoing_todays(cli
 
     assert (today["can_undo"], yesterday["can_undo"]) == (True, True)
     await assert_can_undo_agrees(client, session, DEFAULT_NOW + timedelta(minutes=5))
-    assert (await undo(client, today["log_id"])).status_code == 200
+    assert (await undo(client, today["log_id"])).json()["message"] == "Undone."
     assert await session.scalar(select(Pot.interval_factor)) == 1.0
+    assert await water_quest(session) == ("done", "watered", DEFAULT_NOW + timedelta(minutes=5), [yesterday["log_id"]])
     assert (await undo(client, yesterday["log_id"])).status_code == 200
+    assert await water_quest(session) == ("open", None, None, [])
+
+
+@pytest.mark.parametrize("first", [{"answer": "watered"}, {"answer": "soil_wet"}, {"on": "2026-01-14"}])
+async def test_undoing_the_answer_hands_the_water_quest_to_a_later_back_dated_watering(
+    client, session, plant, set_now, first
+):
+    await planted_days_ago(session, 10)
+    await client.get("/api/today")
+    answered = (await client.post("/api/pots/1/water", json={"answer": "watered", **first})).json()
+    set_now(DEFAULT_NOW + timedelta(minutes=5))
+    later = (await water(client, on="2026-01-12")).json()
+    set_now(DEFAULT_NOW + timedelta(minutes=10))
+    latest = (await water(client, on="2026-01-13")).json()
+    assert (later["coins_earned"], latest["coins_earned"]) == (0, 0)
+
+    assert (await undo(client, answered["log_id"])).status_code == 200
+
+    assert await water_quest(session) == ("done", "watered", DEFAULT_NOW + timedelta(minutes=5), [later["log_id"]])
+    assert await session.scalar(select(Pot.interval_factor)) == 1.0
+    assert await balance(session) == (10, 10)
+    await assert_can_undo_agrees(client, session, DEFAULT_NOW + timedelta(minutes=10))
+    assert (await undo(client, later["log_id"])).status_code == 200
+    assert await water_quest(session) == ("done", "watered", DEFAULT_NOW + timedelta(minutes=10), [latest["log_id"]])
+    assert (await undo(client, latest["log_id"])).json()["message"] == UNDONE_ONE
+    assert await water_quest(session) == ("open", None, None, [])
+    wrap = (await client.get("/api/wrap-up")).json()
+    assert await balance(session) == (10, 10) == (wrap["coins_earned"], wrap["xp_earned"])
 
 
 async def test_a_watering_logged_for_an_earlier_day_is_not_blocked_by_a_later_days_watering(client, session, pot, plant):
@@ -669,3 +714,166 @@ async def test_a_pick_offers_no_undo(client, session, pepper):  # noqa: F811  # 
     [entry] = (await client.get("/api/pots/1/history")).json()
     assert (entry["action"], entry["can_undo"]) == ("picked", False)
     assert (await undo(client, picked["log_id"])).json()["detail"] == "That entry can't be undone."
+
+
+# Undoing the entries of a short run in every order: after each undo, the garden is what a fresh garden shows that
+# played the rest at the same times.
+
+YESTERDAY, THREE_DAYS_AGO = "2026-01-14", "2026-01-12"
+WATERINGS = ("watered", "soil_wet", "yesterday", "three_days_ago")
+ENTRIES = (*WATERINGS, "shelter", "group", "group_yesterday")
+INHERITORS = ("yesterday", "three_days_ago", "group_yesterday")
+UNDONE_AT = DEFAULT_NOW + timedelta(minutes=30)
+
+
+async def fresh_garden(session, set_weather) -> None:
+    tables = ", ".join(f'"{name}"' for name in Base.metadata.tables)
+    await session.execute(text(f"TRUNCATE {tables} RESTART IDENTITY"))
+    session.expunge_all()
+    current_cache.clear()
+    retry_at.clear()
+    set_weather(temp_min_f={1: 28.0})
+    session.add(LaptopBrowser(token_hash=token_hash(LAPTOP_TOKEN), key_hash=token_hash(LAPTOP_KEY),
+                              name="Chrome on Mac", created_at=DEFAULT_NOW, last_seen=DEFAULT_NOW))
+    garden = Garden(name="Test Garden", latitude=40.0, longitude=-100.0, timezone="America/Chicago", coins=0)
+    profile = CareProfile(species_key="basil", display_name="Basil", category=Category.leafy_herb, water_interval_days=3,
+                          min_temp_f=40, max_temp_f=95, max_wind_mph=30, details={}, needs_review=False)
+    session.add_all([garden, profile])
+    await session.flush()
+    area = Area(garden_id=garden.id, name="Balcony", width_ft=10, depth_ft=3, sun=Sun.SE, rain_reaches=True, sort_order=0)
+    session.add(area)
+    await session.flush()
+    for x in (0, 1):
+        pot = Pot(area_id=area.id, x=x, y=0, size=PotSize.M, created_at=DEFAULT_NOW - timedelta(days=10))
+        session.add(pot)
+        await session.flush()
+        session.add(Plant(pot_id=pot.id, care_profile_id=profile.id, name="basil", stage=Stage.growing,
+                          created_at=DEFAULT_NOW - timedelta(days=10)))
+    await session.commit()
+
+
+async def play_entry(client, set_weather, name: str, groups: dict, index: int) -> list[int]:
+    """The log ids the entry answered with, which for a repeat are an earlier entry's. A group answers the pots it
+    answered the first time, as the owner saw them."""
+    match name:
+        case "watered" | "soil_wet":
+            r = await water(client, name)
+        case "yesterday" | "three_days_ago":
+            r = await water(client, on=YESTERDAY if name == "yesterday" else THREE_DAYS_AGO)
+        case "shelter":
+            quests = (await client.get("/api/today")).json()["quests"]
+            protect = [q for q in quests if (q["kind"], q["pot_id"], q["status"]) == ("protect", 1, "open")]
+            if not protect:
+                return []
+            r = await complete(client, protect[0]["id"], "done")
+        case "group" | "group_yesterday":
+            waters = [q for q in await todays_waters(client) if q["status"] == "open"]
+            pot_ids = groups.setdefault(index, [q["pot_id"] for q in waters])
+            on = {"on": YESTERDAY} if name == "group_yesterday" else {}
+            quest_ids = [q["id"] for q in waters if q["pot_id"] in pot_ids]
+            if not quest_ids:
+                return []
+            r = await client.post("/api/quests/water/answer-all", json={"quest_ids": quest_ids, **on})
+            return [row["result"]["log_id"] for row in r.json()["answered"]]
+        case "rain":
+            set_weather(temp_min_f={1: 28.0}, precip_in={0: 0.8})
+            current_cache.clear()
+            await client.get("/api/today")
+            return []
+        case "sync":
+            await client.get("/api/today")
+            return []
+    return [r.json()["log_id"]] if r.status_code == 200 else []
+
+
+async def play(client, session, set_now, set_weather, run: Sequence[tuple[int, str]], groups: dict) -> dict:
+    await fresh_garden(session, set_weather)
+    set_now(DEFAULT_NOW)
+    await client.get("/api/today")
+    answered = {}
+    for index, name in run:
+        set_now(DEFAULT_NOW + timedelta(minutes=index + 1))
+        answered[index] = await play_entry(client, set_weather, name, groups, index)
+    set_now(UNDONE_AT)
+    return answered
+
+
+async def outcome(client, session) -> dict:
+    """What an undo must put right: the pots' facts, the quests and their answers, the care log, and Today."""
+    quests = list(await session.scalars(select(Quest).execution_options(populate_existing=True)))
+    key = {quest.id: (quest.kind, quest.pot_id, quest.day) for quest in quests}
+    logs = await session.execute(select(CareLog.action, CareLog.pot_id, CareLog.quest_id, CareLog.created_at))
+    today = (await client.get("/api/today")).json()
+    return {
+        "pots": list(await session.execute(select(Pot.id, Pot.sheltered, Pot.interval_factor).order_by(Pot.id))),
+        "quests": sorted(
+            (q.kind, q.pot_id, q.day, q.status, q.answer, q.completed_at) for q in quests
+        ),
+        "logs": sorted((action, pot_id, key.get(quest_id, ()), at) for action, pot_id, quest_id, at in logs),
+        "today": sorted((q["kind"], q["pot_id"], q["status"]) for q in today["quests"]),
+        "next_water_on": [pot["next_water_on"] for area in today["areas"] for pot in area["pots"]],
+        "answered": (await client.get("/api/wrap-up")).json()["answered"],
+    }
+
+
+async def undo_in_order(client, session, set_now, set_weather, run, order, groups) -> list[tuple[tuple, dict]]:
+    """Each successful undo's remaining run and outcome. Every undo is tried; one that is refused must have shown
+    no Undo in History, and one that goes through must have shown it. An entry that repeated an earlier one wrote
+    nothing of its own, and goes with it."""
+    answered = await play(client, session, set_now, set_weather, run, groups)
+    logged = {
+        index: [log_id for log_id in log_ids if all(log_id not in answered[earlier] for earlier in range(index))]
+        for index, log_ids in answered.items()
+    }
+    remaining, seen, undone = list(run), [], set()
+    for index in order:
+        if not logged[index]:
+            continue
+        history = [
+            entry for pot_id in (1, 2) for entry in (await client.get(f"/api/pots/{pot_id}/history")).json()
+        ]
+        offered = {entry["id"]: entry["can_undo"] for entry in history}
+        r = await undo(client, *logged[index])
+        assert all(offered[log_id] for log_id in logged[index]) is (r.status_code == 200), (run, order, index, r.text)
+        if r.status_code == 200:
+            undone.update(logged[index])
+            remaining = [entry for entry in remaining if not answered[entry[0]] or not undone >= set(answered[entry[0]])]
+            seen.append((tuple(remaining), await outcome(client, session)))
+        wrap = (await client.get("/api/wrap-up")).json()
+        assert await balance(session) == (wrap["coins_earned"], wrap["xp_earned"])
+    return seen
+
+
+def runs() -> list[tuple]:
+    """Every pair, with rain or a Today sync between the two where the second could take over the first's quest,
+    and every triple of waterings."""
+    pairs = [
+        (a, b, between)
+        for a, b in permutations(ENTRIES, 2)
+        for between in ((), *((("rain",), ("sync",)) if b in INHERITORS else ()))
+    ]
+    triples = [(*triple, ()) for triple in permutations(WATERINGS, 3)]
+    return [
+        tuple(enumerate(names))
+        for *answers, between in pairs + triples
+        for names in [(answers[0], *between, *answers[1:])]
+    ]
+
+
+@pytest.mark.parametrize("run", runs(), ids=lambda run: "-".join(name for _, name in run))
+async def test_undoing_in_any_order_leaves_what_a_garden_without_those_entries_shows(
+    client, session, set_now, set_weather, run
+):
+    answers, groups = [index for index, name in run if name in ENTRIES], {}
+    seen = [
+        result
+        for order in permutations(answers)
+        for result in await undo_in_order(client, session, set_now, set_weather, run, order, groups)
+    ]
+
+    fresh = {}
+    for remaining, undone in seen:
+        if remaining not in fresh:
+            await play(client, session, set_now, set_weather, remaining, groups)
+            fresh[remaining] = await outcome(client, session)
+        assert undone == fresh[remaining], (run, remaining)
