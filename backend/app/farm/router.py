@@ -106,7 +106,7 @@ async def plant(
     http: httpx.AsyncClient = Depends(get_http),
 ) -> Pot:
     """The online lookup runs before any lock, as when a pot is made in an area."""
-    source = await plant_source(body.plant, http, now)
+    source = await plant_source(session, garden.id, body.plant, http, now)
     pot = await plant_at(session, garden, body.x, body.y, body.size, body.plant, source, now)
     await commit_pot(session)
     return pot

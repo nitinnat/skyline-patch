@@ -27,7 +27,7 @@ from app.farm.service import (
 )
 from app.garden.footprints import Footprint, place_all
 from app.garden.schemas import PlantCreate
-from app.garden.service import lock_area, lock_pot, new_plant, require_free
+from app.garden.service import Propagated, lock_area, lock_pot, new_plant, require_free
 from app.models import Area, AreaKind, Garden, Pot, PotSize, Sun
 
 logger = logging.getLogger(__name__)
@@ -89,7 +89,7 @@ async def plant_at(
     y: int,
     size: PotSize,
     body: PlantCreate,
-    source: Entry | OnlinePlant | str,
+    source: Entry | OnlinePlant | str | Propagated,
     now: datetime,
 ) -> Pot:
     yard_id = yard_at(await load_layout(session, garden), x, y)
