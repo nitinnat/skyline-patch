@@ -554,6 +554,18 @@ test('a tap on a building body or door names its panel; open ground names none',
   expect(panelAt(farm, SPAWN)).toBeNull()
 })
 
+test('a tap on the placed hive opens its card, and a hive still in the shed names nothing', () => {
+  const hive = { key: 'beehive', name: 'Beehive', price: 650, level: 10, walkable: false, w: 1, h: 1, season: null }
+  const hived = (x: number | null): FarmOut => ({
+    ...farm,
+    catalogue: [...farm.catalogue, hive],
+    decorations: [...farm.decorations, { id: 9, item_key: 'beehive', x, y: x === null ? null : 6, turns: 0 }],
+  })
+
+  expect(panelAt(hived(2), at(2, 6))).toEqual({ kind: 'hive' })
+  expect(panelAt(hived(null), at(2, 6))).toBeNull()
+})
+
 
 const meadow = (pots: FarmPot[]): FarmOut => ({ ...farm, layout: { ...farm.layout, rows: Array(7).fill('ggggggg') }, pots })
 

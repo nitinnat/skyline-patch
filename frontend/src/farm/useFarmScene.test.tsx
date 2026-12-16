@@ -35,6 +35,7 @@ function Farm() {
       season: seasonOn('2026-07-11', 40),
       sightings: undefined,
       meadows: undefined,
+      broods: undefined,
     },
   )
   return <div ref={holder} />

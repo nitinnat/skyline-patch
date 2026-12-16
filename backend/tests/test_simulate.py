@@ -165,9 +165,11 @@ def test_each_vegetable_bed_is_bought_within_sixteen_weeks_of_unlocking_and_the_
     assert bought["veg_plot_16x16"] > DAYS
 
 
-def test_each_starter_project_is_claimed_once_in_the_first_year_and_winter_keeper_each_winter(two_years):
+def test_each_project_is_claimed_once_in_the_first_year_and_each_seasonal_one_again_in_the_second(two_years):
     claimed = [(day.day, key) for day in two_years for key in day.claimed]
     first_year = Counter(key for day, key in claimed if day <= DAYS)
 
     assert first_year == dict.fromkeys(PROJECTS, 1), claimed
-    assert [key for day, key in claimed if day > DAYS] == ["winter_keeper"], claimed
+    assert sorted(key for day, key in claimed if day > DAYS) == sorted(
+        key for key, project in PROJECTS.items() if project.season
+    ), claimed

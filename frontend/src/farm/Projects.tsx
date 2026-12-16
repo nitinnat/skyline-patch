@@ -6,6 +6,7 @@ import { CheckIcon, CoinIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { onDay } from '../garden/Journal'
+import { GardenYear } from './GardenYear'
 
 type State = 'going' | 'ready' | 'done' | 'resting'
 
@@ -14,6 +15,8 @@ export const stateOf = ({ claimed, complete, in_season }: Project): State =>
   claimed ? 'done' : complete ? 'ready' : in_season ? 'going' : 'resting'
 
 export const readyToClaim = (project: Project) => stateOf(project) === 'ready'
+
+const resting = (project: Project) => Number(stateOf(project) === 'resting')
 
 export function ProjectCard({
   project,
@@ -61,7 +64,7 @@ export function ProjectCard({
         )}
       </div>
       {state === 'resting' && project.season ? (
-        <p className="text-sm font-bold text-ink-soft">Comes back in {project.season}</p>
+        <p className="text-sm font-bold text-ink-soft">Comes back next {project.season}</p>
       ) : (
         <ul className="grid gap-2">
           {project.steps.map(({ label, have, need }) => (
@@ -129,8 +132,9 @@ export function ProjectsPage({ onClaimed }: { onClaimed: (paid: ClaimOut, from: 
         Goals your garden reaches as it grows. Each one moves with what really happens, with no hurry.
       </p>
       <ErrorText error={projects.error ?? claim.error} />
+      <GardenYear />
       <ul className="grid gap-2.5">
-        {projects.data?.map((project) => (
+        {[...(projects.data ?? [])].sort((a, b) => resting(a) - resting(b)).map((project) => (
           <ProjectCard
             key={project.key}
             project={project}

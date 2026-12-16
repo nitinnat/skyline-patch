@@ -27,6 +27,7 @@ test('the larder shelves its produce by kind, each line counted in its own unit 
   expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
     'Fruit',
     'Leaves, herbs and roots',
+    expect.stringMatching(/^Recipe book/),
   ])
   expect(screen.queryByText('Picks from the garden land here')).not.toBeInTheDocument()
 })
@@ -36,5 +37,5 @@ test('an empty larder says where its produce comes from', async () => {
   sheet()
 
   expect(await screen.findByText('Picks from the garden land here')).toBeInTheDocument()
-  expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Fruit' })).not.toBeInTheDocument()
 })

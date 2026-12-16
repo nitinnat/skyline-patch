@@ -14,7 +14,8 @@ import { only, SEASONS, type Season } from '../world/season'
 import type { SunPhase } from '../world/sun'
 import * as wildlife from '../world/flock'
 import { VISITORS } from '../world/visitors'
-import { plantModelReady, textureDecoder } from '../world/plantModels'
+import { textureDecoder } from '../world/modelFiles'
+import { plantModelReady } from '../world/plantModels'
 import { foliageFor } from '../world/plants'
 import { visitorAsset } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
@@ -438,7 +439,7 @@ test.each([
 ] as const)('the whole landscaped farm with its visitors out in %s (%j) stays inside the draw budget', async (sky, insects: readonly string[]) => {
   const createFlock = wildlife.createFlock
   const night = sky === 'clearNight'
-  const keys = night ? ['great_horned_owl'] : ['northern_cardinal', 'monarch']
+  const keys = night ? ['great_horned_owl', 'eastern_cottontail', 'american_toad'] : ['northern_cardinal', 'monarch', 'gray_squirrel', 'green_frog']
   const byKind = new Map(VISITORS.flatMap(({ key, body }, index) => keys.includes(key) ? [[body, index]] : []))
   const mock = vi.spyOn(wildlife, 'createFlock').mockImplementation((...args) => {
     const flock = createFlock(...args)

@@ -5,6 +5,7 @@ import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { ErrorText } from '../components/ui'
 import { onDay } from '../garden/Journal'
+import { RecipeBook } from './RecipeBook'
 
 export const SHELF_NAMES: Record<Category, string> = {
   fruiting: 'Fruit',
@@ -78,6 +79,7 @@ export function LarderSheet({ onClose, onCover }: { onClose: () => void; onCover
       {!!shelves.length && (
         <p className="text-xs text-pretty text-ink-soft">A cut or a whole plant counts as one bunch, head or root.</p>
       )}
+      {larder.isSuccess && <RecipeBook lines={shelves.flatMap((shelf) => shelf.lines)} />}
     </Sheet>
   )
 }

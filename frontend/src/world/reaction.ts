@@ -21,6 +21,9 @@ export const REACTIONS: Record<CareAction, Reaction> = {
   looked_same: QUIET,
   looked_worse: QUIET,
   fed: QUIET,
+  cutting: QUIET,
+  divided: QUIET,
+  seed_saved: QUIET,
 }
 
 export const reactionFor = (care: CareAction, reduced = reducedMotion()) =>

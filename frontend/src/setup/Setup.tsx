@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { api } from '../api/client'
-import type { Area, Garden } from '../api/types'
+import type { Area, AreaKind, Garden } from '../api/types'
 import { ChevronIcon, LayoutIcon, PlusIcon } from '../components/icons'
 import { play } from '../components/sound'
 import { useToast } from '../components/Toast'
@@ -17,7 +17,11 @@ import { PlantPicker } from './PlantPicker'
 import { useGardenMutation } from './useGardenMutation'
 import { YardPreview } from './YardPreview'
 
-const describe = (area: Pick<Area, 'width_ft' | 'depth_ft' | 'kind' | 'room' | 'sun' | 'rain_reaches'>) =>
+// The open ground is planted from the farm and has no size or kind to set, so Setup leaves it out.
+type SetUpArea = Area & { kind: AreaKind }
+const setUp = (area: Area): area is SetUpArea => area.kind !== 'ground'
+
+const describe = (area: Pick<SetUpArea, 'width_ft' | 'depth_ft' | 'kind' | 'room' | 'sun' | 'rain_reaches'>) =>
   area.room
     ? `${ROOM_LABELS[area.room]} in the cottage, its window faces ${SUN_LABELS[area.sun].toLowerCase()}`
     : `${area.width_ft} by ${area.depth_ft} feet, ${KIND_LABELS[area.kind].toLowerCase()}, ` +
@@ -77,7 +81,7 @@ function NewArea({ onAdded, onCancel }: { onAdded: (area: Area) => void; onCance
   )
 }
 
-function AreaCard({ area, onSaved }: { area: Area; onSaved: (message: string) => void }) {
+function AreaCard({ area, onSaved }: { area: SetUpArea; onSaved: (message: string) => void }) {
   const [draft, setDraft] = useState<Draft>()
   const [planting, setPlanting] = useState(false)
   const save = useGardenMutation((body: Draft) => api.updateArea(area.id, body))
@@ -179,6 +183,7 @@ function Hills({ night }: { night: boolean }) {
 
 function Areas({ garden, onSaved }: { garden: Garden; onSaved: (message: string) => void }) {
   const [adding, setAdding] = useState(false)
+  const areas = garden.areas.filter(setUp)
   return (
     <section aria-label="Areas" className={`${panel} grid content-start gap-4 overflow-hidden`}>
       <div className="relative -mx-4 -mt-4 h-20 sm:-mx-5 sm:-mt-5">
@@ -196,9 +201,9 @@ function Areas({ garden, onSaved }: { garden: Garden; onSaved: (message: string)
         )}
       </div>
       {adding && <NewArea onAdded={() => setAdding(false)} onCancel={() => setAdding(false)} />}
-      {garden.areas.length > 0 ? (
+      {areas.length > 0 ? (
         <ul className="grid gap-2.5">
-          {garden.areas.map((area) => (
+          {areas.map((area) => (
             <AreaCard key={area.id} area={area} onSaved={onSaved} />
           ))}
         </ul>
@@ -277,7 +282,7 @@ function Step({
 }
 
 function FirstRun({ garden }: { garden: Garden | null }) {
-  const [area] = garden?.areas ?? []
+  const [area] = garden?.areas.filter(setUp) ?? []
   return (
     <div className="mx-auto grid max-w-xl gap-5 px-4 py-6">
       <div className="grid gap-2 px-1">

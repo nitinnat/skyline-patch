@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { gardenDay, seasonLabel, seasonNow, seasonOn } from './season'
+import { gardenDay, monthOf, only, seasonLabel, seasonNow, seasonOn } from './season'
 import CASES from './seasonCases.json'
 
 const total = (mix: Record<string, number>) => Object.values(mix).reduce((sum, w) => sum + w, 0)
@@ -71,4 +71,13 @@ test('the label says how far into the season it is', () => {
 // The same cases as the backend's `tests/fixtures/season_cases.json`, so the shop's shelf and the buy route agree.
 test.each(CASES)('$date at latitude $latitude is $season, as the backend says', ({ date, latitude, season }) => {
   expect(seasonOn(date, latitude).season).toBe(season)
+})
+
+test('a moment in a season falls in its month as the northern year counts it', () => {
+  expect(monthOf({ season: 'spring', progress: 0, mix: only('spring') })).toBe(3)
+  expect(monthOf({ season: 'summer', progress: 0.5, mix: only('summer') })).toBe(7)
+  expect(monthOf({ season: 'winter', progress: 0.2, mix: only('winter') })).toBe(12)
+  expect(monthOf({ season: 'winter', progress: 0.99, mix: only('winter') })).toBe(2)
+  expect(monthOf(seasonOn('2026-10-20', 40))).toBe(10)
+  expect(monthOf(seasonOn('2026-04-20', -35))).toBe(10)
 })

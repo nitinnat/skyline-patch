@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from app.farm.visitors import Body
-from app.models import Category
-from app.projects.catalogue import Project, Step, StepKind
+from app.models import Category, LogAction
+from app.projects.catalogue import PROJECTS, Project, Step, StepKind
 from app.season import Season, season_on, season_start, season_year
 
 # The days from the first to the one after the last.
@@ -20,6 +20,8 @@ class Facts:
     met: tuple[tuple[Body, date], ...] = ()
     placed: int = 0
     frost_nights: frozenset[date] = frozenset()
+    # Every care log a project counts, each season afresh; `grew` only into bloom.
+    logs: tuple[tuple[int, Category, LogAction, date], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,9 @@ def have(step: Step, facts: Facts, window: Window | None) -> int:
             return facts.placed
         case StepKind.frost_nights_sheltered:
             return sum(map(within, facts.frost_nights))
+        case StepKind.plants_logged:
+            return len({plant for plant, category, action, day in facts.logs
+                        if within(day) and action in step.actions and step.category in (None, category)})
 
 
 def status(project: Project, facts: Facts, today: date) -> Status:
@@ -76,3 +81,14 @@ def status(project: Project, facts: Facts, today: date) -> Status:
         year=window and window[0].year,
         in_season=not window or today < window[1],
     )
+
+
+def seasons_kept(claims: dict[tuple[str, int | None], date]) -> dict[Season, date]:
+    """The Garden Year: the first day a project of each season was claimed. Nothing in it expires, so a season missed
+    one year is kept the next."""
+    kept: dict[Season, date] = {}
+    for (key, _), on in sorted(claims.items(), key=lambda claim: claim[1]):
+        season = PROJECTS[key].season
+        if season is not None:
+            kept.setdefault(season, on)
+    return kept

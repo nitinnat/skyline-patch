@@ -8,8 +8,8 @@ from typing import Literal
 from app.farm.catalogue import BEDS, CATALOGUE, GREENHOUSE, HOME, LAND, Item, Plot, Upgrade
 from app.interior.catalogue import FURNITURE, Piece
 from app.models import Limit, PotSize, QuestKind, Stage, Sun
-from app.projects.catalogue import PROJECTS
-from app.projects.progress import Facts, status
+from app.projects.catalogue import PROJECTS, Project, StepKind
+from app.projects.progress import Facts, last_run, status
 from app.quests.economy import MAX_FACTOR, SOIL_WET_NUDGE, level_progress
 from app.quests.rules import PlantFacts, PotFacts, QuestDraft, generate_quests
 from app.season import Season, season_on
@@ -34,10 +34,12 @@ WANTED = Counter({ware.key: 1 for ware in WARES}) | Counter(
     fence=12, stepping_stone=14, flower_bed=6, signpost=2, barrel=2, lantern=3, bench=2, trellis_arch=2,
     garden_chair=2, dining_chair=4, kitchen_stool=2,
 )
-# The simulation grows no fruit or flowers and meets no visitors, so the projects that count them are claimed on the
-# day a first spring and summer typically finish them. The others count the pieces bought and the frosty nights
-# sheltered, as the game does.
+# The simulation grows no fruit or flowers, sows nothing and meets no visitors, so the projects that count them are
+# claimed on the day a first spring and summer typically finish them, or the seasonal ones this many days into each run
+# of their season. The others count the pieces bought and the frosty nights sheltered, as the game does.
 CLAIM_DAYS = {"bird_table": 30, "herb_shelf": 45, "pollinator_patch": 100, "first_fruits": 120}
+SEASON_CLAIM_DAY = 45
+COUNTED = {StepKind.pieces_placed, StepKind.frost_nights_sheltered}
 # name: water interval in days, coldest and hottest temperature in F, strongest gust in mph
 PROFILES = {
     "Basil": (2, 50, 95, 30),
@@ -156,13 +158,19 @@ def answer(pot: PotFacts, quest: QuestDraft, pattern: Pattern, today: date) -> P
             return replace(pot, plants=tuple(replace(plant, last_looked_on=today) for plant in pot.plants))
 
 
+def done(project: Project, n: int, today: date, facts: Facts) -> bool:
+    if project.key in CLAIM_DAYS:
+        return n + 1 >= CLAIM_DAYS[project.key]
+    if all(step.kind in COUNTED for step in project.steps):
+        return status(project, facts, today).complete
+    run = last_run(project.season, today, LATITUDE)[0]
+    return today - timedelta(days=n) <= run <= today - timedelta(days=SEASON_CLAIM_DAY)
+
+
 def finished(n: int, today: date, placed: int, sheltered: set[date]) -> list[tuple[str, int | None]]:
     facts = Facts(LATITUDE, placed=placed, frost_nights=frozenset(sheltered))
-    states = {key: status(project, facts, today) for key, project in PROJECTS.items()}
     return [
-        (key, state.year)
-        for key, state in states.items()
-        if (n + 1 >= CLAIM_DAYS[key] if key in CLAIM_DAYS else state.complete)
+        (key, status(project, facts, today).year) for key, project in PROJECTS.items() if done(project, n, today, facts)
     ]
 
 

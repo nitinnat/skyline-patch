@@ -7,7 +7,7 @@ import { ChevronIcon, JournalIcon, NoteIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { type Cover, Sheet } from '../components/Sheet'
 import { play } from '../components/sound'
-import { Button, ErrorText, Pill } from '../components/ui'
+import { Button, controlClass, ErrorText, Pill } from '../components/ui'
 import { nextWaterDay } from '../farm/comingUp'
 import { LIGHT_LABELS, plantNames } from '../labels'
 import { reducedMotion } from '../world/motion'
@@ -19,7 +19,8 @@ import { History, useWateredToday } from './History'
 import { JournalSheet } from './Journal'
 import { LookInPhoto } from './LookInPhoto'
 import { PhotoInput } from './PhotoInput'
-import { ShelterSwitch, StageSelect } from './PotSettings'
+import { Propagation } from './Propagation'
+import { AreaSelect, ShelterSwitch, StageSelect } from './PotSettings'
 
 const LOG_IT = 'Log it whenever you water.'
 
@@ -85,10 +86,7 @@ export function NoteField({
               value={value}
               onChange={(event) => onChange(event.target.value)}
               placeholder="Yellow lower leaves, new buds..."
-              className={
-                'w-full resize-none rounded-[0.875rem] bg-cream px-3.5 py-3 font-semibold text-ink ring-1 ring-line ' +
-                'outline-none placeholder:font-normal placeholder:text-ink-soft/60 focus:ring-2 focus:ring-leaf/60'
-              }
+              className={`${controlClass} resize-none py-3`}
             />
           </label>
           <Button
@@ -219,6 +217,9 @@ function PotCare({
             <PhotoInput potId={pot.id} />
           </div>
           <Feeding pot={pot} day={day} onToast={onToast} />
+          {pot.plants.map((plant) => (
+            <Propagation key={plant.id} potId={pot.id} plant={plant} onToast={onToast} />
+          ))}
           <section aria-label="Journals" className="grid gap-2">
             {pot.plants.map((plant) => (
               <button
@@ -246,6 +247,7 @@ function PotCare({
         </p>
       )}
       <ShelterSwitch pot={pot} quests={quests} />
+      <AreaSelect pot={pot} />
       <History potId={pot.id} day={day} timezone={timezone} onToast={onToast} />
     </>
   )
