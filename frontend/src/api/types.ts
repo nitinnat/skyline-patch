@@ -944,7 +944,7 @@ export interface Land {
   trail: [number, number][]
 }
 
-export type LandFuture = 'meadow' | 'pond'
+export type LandFuture = 'meadow' | 'pond' | 'woodland'
 
 export interface PlotFuture {
   plot_key: string
@@ -994,10 +994,29 @@ export interface Native {
   form: NativeForm
 }
 
+export type ShrubForm = 'serviceberry' | 'dogwood' | 'redbud' | 'elder' | 'beautyberry' | 'sumac'
+export type AutumnColour = 'red' | 'orange' | 'yellow' | 'purple'
+
+// A native shrub or small tree of a woodland edge. `autumn` is the colour its leaves turn, null where no source names it.
+export interface Shrub {
+  symbol: string
+  name: string
+  latin: string
+  bloom: number[]
+  colours: string[]
+  fruit: number[]
+  fruit_colour: string
+  autumn: AutumnColour | null
+  evergreen: boolean
+  sources: string[]
+  form: ShrubForm
+}
+
 export interface Restoration {
   region: NativeRegion | null
   natives: Native[]
   pond_edge: Native[]
+  shrubs: Shrub[]
   sow_now: boolean
   plots: PlotFuture[]
 }
