@@ -717,7 +717,7 @@ async def test_a_pick_is_undone_from_history_and_leaves_the_count(client, sessio
     assert (await undo(client, picked["log_id"])).json()["message"] == "Undone."
 
     assert [entry["id"] for entry in (await client.get("/api/pots/1/history")).json()] == [entries[1]["id"]]
-    assert (await client.get(f"/api/plants/{pepper.id}/journal")).json()["totals"]["picked"] == 1
+    assert (await client.get(f"/api/plants/{pepper.id}/journal")).json()["totals"]["harvests"] == 1
     assert await balance(session) == (0, 0)
 
 
