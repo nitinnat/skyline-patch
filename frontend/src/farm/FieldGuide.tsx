@@ -10,6 +10,7 @@ import { yardAt } from './edit'
 import { meadowHosts } from './meadowPlot'
 import { SeenForRealForm, SeenForRealMark } from './SeenForReal'
 import { useVisitorsAbout } from './VisitorHint'
+import { woodlandHosts } from './woodland'
 
 // After the sheet has slid up, so drawing the plates never stutters its opening. They load with three.js, which the
 // page itself does not need.
@@ -26,8 +27,8 @@ const SHELVES: { label: string; bodies: Body[]; noun: [string, string] }[] = [
 
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1)
 
-// "Kale (West balcony)" for each of his plants, and "Meadow (North field)" for each sown meadow, that a visitor's
-// caterpillars eat, by visitor.
+// "Kale (West balcony)" for each of his plants, "Meadow (North field)" for each sown meadow and "Woodland edge (North
+// field)" for each woodland edge, that a visitor's caterpillars eat, by visitor.
 export function gardenHosts({ pots, layout }: Pick<FarmOut, 'pots' | 'layout'>, meadow: { latin: string; plant: string }[] = []) {
   const grown = new Map<string, string[]>()
   for (const { key } of VISITORS) {
@@ -177,10 +178,13 @@ export function FieldGuidePage({
   const raised = new Map([...firstRaised(useBroods().data ?? [])].map(([kind, on]) => [kind, day.format(new Date(on))]))
   const nearby = useVisitorsAbout().length
   const restoration = useRestoration().data
+  const today = gardenDay(timezone, new Date())
   const grown = gardenHosts(
     farm,
-    restoration &&
-      meadowHosts(farm, { plots: restoration.plots, natives: restoration.natives, pondEdge: [], today: gardenDay(timezone, new Date()) }),
+    restoration && [
+      ...meadowHosts(farm, { plots: restoration.plots, natives: restoration.natives, pondEdge: [], shrubs: [], today }),
+      ...woodlandHosts(farm, restoration.plots, restoration.shrubs, today),
+    ],
   )
   return (
     <>

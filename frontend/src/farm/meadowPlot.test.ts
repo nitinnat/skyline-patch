@@ -68,7 +68,7 @@ test('the farm meadow grows the sown plot in place of its lawn, drawn from the a
   await loadMeadowModels()
   for (const kind of NATIVE_KINDS) expect(authoredDetail(kind), kind).toBeDefined()
   const look = worldLook(only('summer'))
-  const meadows = { plots: [{ plot_key: plot.key, future: 'meadow' as const, sown_on: '2026-04-20' }], natives: [clover, hat], pondEdge: [], today: '2027-07-15' }
+  const meadows = { plots: [{ plot_key: plot.key, future: 'meadow' as const, sown_on: '2026-04-20' }], natives: [clover, hat], pondEdge: [], shrubs: [], today: '2027-07-15' }
   const lawn = buildFarmMeadow(demoLandFarm, { ...meadows, plots: [] }, look, [])
   const sown = buildFarmMeadow(demoLandFarm, meadows, look, [])
   const inPlot = (details: typeof lawn.details) =>
@@ -90,7 +90,7 @@ test('fresh sown ground shows raked soil under its few blades', () => {
   const look = worldLook(only('spring'))
   const meadow = buildFarmMeadow(
     demoLandFarm,
-    { plots: [{ plot_key: plot.key, future: 'meadow', sown_on: '2026-04-20' }], natives: [clover], pondEdge: [], today: '2026-04-25' },
+    { plots: [{ plot_key: plot.key, future: 'meadow', sown_on: '2026-04-20' }], natives: [clover], pondEdge: [], shrubs: [], today: '2026-04-25' },
     look,
     [],
   )
@@ -111,6 +111,7 @@ const sownMeadow = (today: string, future: 'meadow' | null = 'meadow') => ({
   plots: [{ plot_key: plot.key, future, sown_on: future && '2026-04-20' }],
   natives: [commonMilkweed, hat],
   pondEdge: [],
+  shrubs: [],
   today,
 })
 const summerDay = { dark: 0, wet: 0, gust: 1, cold: false, season: 'summer' as const, month: 7 }

@@ -2,7 +2,8 @@
 (* The beehive's honey (PR #624, backend/app/hive/service.py there): reading *)
 (* the hive adds the honey of each measured flying day before today since it *)
 (* was last read, up to what the hive holds, and moves `since` on; taking    *)
-(* out honey empties it in whole jars. A day's weather may be stored late.   *)
+(* out honey tends it first, then empties it in whole jars. A day's weather *)
+(* may be stored late.                                                      *)
 EXTENDS Integers, FiniteSets
 
 CONSTANTS
@@ -43,26 +44,35 @@ Measure(d, flew) ==
     /\ act' = [type |-> "measure", day |-> d, flew |-> flew]
     /\ UNCHANGED <<today, since, honey, jars, counted>>
 
-(* tended: the stored days from `since` to yesterday.                       *)
+(* tended: the stored days from `since` to yesterday. Fresh when there are  *)
+(* any; reading or collecting adds their honey and moves `since` on.        *)
+Past == {d \in measured : since <= d /\ d < today}
+Gap == {d \in since..today - 1 : d \notin measured}
+UpTo == IF KeepGaps /\ Gap # {} THEN CHOOSE d \in Gap : \A e \in Gap : d <= e ELSE today
+Added == {d \in Past \cap flying : d < UpTo}
+Last == {d \in Past : d < UpTo}
+Fresh == Last # {}
+Stocked == IF honey + Cardinality(Added) > Holds THEN Holds ELSE honey + Cardinality(Added)
+
+Tend ==
+    /\ counted' = [d \in Days |-> IF d \in Added THEN counted[d] + 1 ELSE counted[d]]
+    /\ since' = IF ~Fresh THEN since ELSE IF KeepGaps /\ Gap # {} THEN UpTo ELSE (CHOOSE d \in Last : \A e \in Last : e <= d) + 1
+
 Read ==
-    /\ LET past == {d \in measured : since <= d /\ d < today}
-           gap == {d \in since..today - 1 : d \notin measured}
-           upTo == IF KeepGaps /\ gap # {} THEN CHOOSE d \in gap : \A e \in gap : d <= e ELSE today
-           added == {d \in past \cap flying : d < upTo}
-           last == {d \in past : d < upTo}
-       IN /\ last # {}
-          /\ honey' = IF honey + Cardinality(added) > Holds THEN Holds ELSE honey + Cardinality(added)
-          /\ counted' = [d \in Days |-> IF d \in added THEN counted[d] + 1 ELSE counted[d]]
-          /\ since' = IF KeepGaps /\ gap # {} THEN upTo ELSE (CHOOSE d \in last : \A e \in last : e <= d) + 1
+    /\ Fresh
+    /\ Tend
+    /\ honey' = Stocked
     /\ act' = [type |-> "read"]
     /\ UNCHANGED <<today, measured, flying, jars>>
 
+(* collect_honey tends the hive first, then takes out all it holds.         *)
 Collect ==
-    /\ honey > 0
-    /\ jars' = jars + honey
+    /\ Fresh \/ honey > 0
+    /\ Tend
+    /\ jars' = jars + Stocked
     /\ honey' = 0
     /\ act' = [type |-> "collect"]
-    /\ UNCHANGED <<today, measured, flying, since, counted>>
+    /\ UNCHANGED <<today, measured, flying>>
 
 Next == NewDay \/ \E d \in Days, flew \in BOOLEAN : Measure(d, flew) \/ Read \/ Collect
 
