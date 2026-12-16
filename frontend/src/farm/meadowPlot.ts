@@ -3,6 +3,7 @@ import type { FarmOut, Native, PlotFuture, Tiles } from '../api/types'
 import type { WorldLook } from '../world/palette'
 import { hash, rng } from '../world/plants/kit'
 import { buildMeadow, type Detail, type MeadowKind, meadowPlan, openGround, valueNoise } from './meadow'
+import { buildTrails } from './trail'
 
 // The farm's sown native meadows: the plots he chose a meadow for and sowed, the region's natives and the garden's day.
 export interface Meadows {
@@ -135,7 +136,7 @@ export const NO_MEADOWS: Meadows = { plots: [], natives: [], today: '' }
 export function buildFarmMeadow(farm: FarmOut, { plots, natives, today }: Meadows, look: WorldLook, parts: Tiles[]) {
   const sown = plots.flatMap(({ plot_key, future, sown_on }) => {
     const rect = farm.land.find(({ key, owned }) => key === plot_key && owned)?.rect
-    return rect && future === 'meadow' && sown_on ? [{ rect, sownOn: sown_on, phase: meadowPhase(sown_on, today) }] : []
+    return rect && future === 'meadow' && sown_on ? [{ key: plot_key, rect, sownOn: sown_on, phase: meadowPhase(sown_on, today) }] : []
   })
   const details = [
     ...meadowPlan(
@@ -146,12 +147,14 @@ export function buildFarmMeadow(farm: FarmOut, { plots, natives, today }: Meadow
   ]
   const meadow = buildMeadow(details, look, undefined, parts)
   const ground = soil(farm, sown)
-  meadow.group.add(ground)
+  const trails = buildTrails(farm, look, new Set(sown.flatMap(({ key, phase }) => (phase === 'sown' ? [] : [key]))))
+  meadow.group.add(ground, trails.group)
   return {
     ...meadow,
     details,
     dispose: () => {
       meadow.dispose()
+      trails.dispose()
       ground.geometry.dispose()
       ground.material.dispose()
     },

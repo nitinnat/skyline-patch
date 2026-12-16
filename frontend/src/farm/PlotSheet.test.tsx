@@ -2,18 +2,18 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { PlotFuture } from '../api/types'
 import { demoLand, demoRestoration, server } from '../test/handlers'
 import { opensIn, PlotSheet } from './PlotSheet'
 
 const owned = { ...demoLand[0], owned: true, gap: null, stake: null }
 
-function sheet(plot: PlotFuture, sowNow = true) {
+function sheet(plot: PlotFuture, sowNow = true, onMow = () => {}) {
   server.use(http.get('/api/restoration', () => HttpResponse.json({ ...demoRestoration, sow_now: sowNow, plots: [plot] })))
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <PlotSheet land={owned} onClose={() => {}} />
+      <PlotSheet land={owned} onMow={onMow} onClose={() => {}} />
     </QueryClientProvider>,
   )
 }
@@ -57,6 +57,21 @@ test('in the sowing window he can sow it, and then it says when it was sown', as
   await userEvent.click(await screen.findByRole('button', { name: 'Sow the meadow' }))
 
   expect(await screen.findByText('Sown November 2, 2026')).toBeInTheDocument()
+})
+
+test('a sown meadow offers to mow a trail through it', async () => {
+  const onMow = vi.fn()
+  sheet({ plot_key: 'east_meadow', future: 'meadow', sown_on: '2026-04-20' }, true, onMow)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Mow a trail to a lookout bench' }))
+  expect(onMow).toHaveBeenCalledOnce()
+})
+
+test('an unsown meadow has no trail to mow yet', async () => {
+  sheet({ plot_key: 'east_meadow', future: 'meadow', sown_on: null })
+
+  expect(await screen.findByRole('button', { name: 'Sow the meadow' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Mow a/ })).not.toBeInTheDocument()
 })
 
 test('outside the window the sowing button waits, saying when it opens', async () => {

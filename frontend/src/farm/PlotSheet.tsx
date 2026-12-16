@@ -130,7 +130,17 @@ function Sowing({
 
 // A plot he owns, opened from its tag: what it is to become, and for a meadow the native mix of his region and when
 // to sow it.
-export function PlotSheet({ land, onClose, onCover }: { land: Land; onClose: () => void; onCover?: (cover: Cover) => void }) {
+export function PlotSheet({
+  land,
+  onMow,
+  onClose,
+  onCover,
+}: {
+  land: Land
+  onMow: () => void
+  onClose: () => void
+  onCover?: (cover: Cover) => void
+}) {
   const client = useQueryClient()
   const restoration = useRestoration()
   const plot = restoration.data?.plots.find(({ plot_key }) => plot_key === land.key)
@@ -214,6 +224,12 @@ export function PlotSheet({ land, onClose, onCover }: { land: Land; onClose: () 
                   onSow={() => sow.mutate()}
                   pending={sow.isPending}
                 />
+                {plot.sown_on && (
+                  <Button size="lg" onClick={onMow}>
+                    <LandIcon size={18} />
+                    {land.trail.length ? 'Mow a new trail' : 'Mow a trail to a lookout bench'}
+                  </Button>
+                )}
               </>
             ) : (
               <p className="text-sm text-ink-soft">Native meadow mixes cover gardens in the lower 48 states.</p>

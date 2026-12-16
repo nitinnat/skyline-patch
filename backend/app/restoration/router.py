@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.clock import garden_today
 from app.deps import current_garden, get_now, get_session
 from app.models import Garden, LandPlot
-from app.restoration.schemas import FutureIn, PlotFutureOut, RestorationOut
-from app.restoration.service import choose_future, restoration_view, sow_meadow
+from app.restoration.schemas import FutureIn, PlotFutureOut, RestorationOut, TrailIn
+from app.restoration.service import choose_future, lay_trail, restoration_view, sow_meadow
 
 router = APIRouter(prefix="/restoration")
 
@@ -42,5 +42,17 @@ async def sow(
     now: datetime = Depends(get_now),
 ) -> LandPlot:
     plot = await sow_meadow(session, garden, plot_key, garden_today(garden.timezone, now))
+    await session.commit()
+    return plot
+
+
+@router.put("/{plot_key}/trail", response_model=PlotFutureOut)
+async def trail(
+    plot_key: str,
+    body: TrailIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+) -> LandPlot:
+    plot = await lay_trail(session, garden, plot_key, body.tiles)
     await session.commit()
     return plot

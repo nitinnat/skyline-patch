@@ -144,6 +144,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [heroFailed, setHeroFailed] = useState(false)
   const [cover, setCover] = useState<Cover>({ bottom: 0, right: 0 })
   const [visiting, setVisiting] = useState(false)
+  const [mowing, setMowing] = useState<string | null>(null)
   const [spot, setSpot] = useState<QuickSpot | null>(null)
   const locationAsk = useLocationAsk()
   const header = useRef<HTMLElement>(null)
@@ -174,6 +175,9 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     [restoration, timezone],
   )
   const editing = mode.kind === 'arranging'
+  useEffect(() => {
+    if (!editing) setMowing(null)
+  }, [editing])
   const placing = placingOf(mode)
   const placeId = placing?.id
   const placeAt = placing?.at ?? null
@@ -615,6 +619,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
                 picked={mode.picked}
                 dispatch={dispatch}
                 scene={scene.generation}
+                mowing={mowing}
                 onDone={() => dispatch({ type: 'play' })}
                 onCover={setCover}
               />
@@ -732,7 +737,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       )}
       {overlay.kind === 'land' && opened?.owned && (
         <ErrorBoundary label="This land" className={sheetFallback}>
-          <PlotSheet land={opened} onClose={() => dispatch({ type: 'close', kind: 'land' })} onCover={setCover} />
+          <PlotSheet
+            land={opened}
+            onMow={() => {
+              setMowing(opened.key)
+              dispatch({ type: 'edit' })
+            }}
+            onClose={() => dispatch({ type: 'close', kind: 'land' })}
+            onCover={setCover}
+          />
         </ErrorBoundary>
       )}
       {overlay.kind === 'land' && opened && !opened.owned && (
