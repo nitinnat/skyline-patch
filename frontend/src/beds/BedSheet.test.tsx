@@ -626,7 +626,7 @@ test('a lettuce planting is harvested from its card, and Harvested the lot ends 
   answer({ harvests: 1, milestone: null, message: 'Lettuce: 1 harvest so far.' })
   await user.click(harvest.getByRole('button', { name: 'Harvested' }))
 
-  await waitFor(() => expect(onToast).toHaveBeenCalledWith('Lettuce: 1 harvest so far.'))
+  await waitFor(() => expect(onToast).toHaveBeenCalledWith('Lettuce: 1 harvest so far. Added to the larder.'))
   expect(screen.getByRole('button', { name: 'Row 1, column 5, Lettuce' })).toBeInTheDocument()
 
   answer({ harvests: 2, milestone: null, message: 'Lettuce: the whole crop harvested.' })
@@ -642,7 +642,7 @@ test('a lettuce planting is harvested from its card, and Harvested the lot ends 
   expect(sent).toEqual([[lettuce, false], [lettuce, true]])
   expect(removed).not.toHaveBeenCalled()
   expect(snapped).not.toHaveBeenCalled()
-  expect(onToast).toHaveBeenLastCalledWith('Lettuce: the whole crop harvested.')
+  expect(onToast).toHaveBeenLastCalledWith('Lettuce: the whole crop harvested. Added to the larder.')
   off()
 })
 
@@ -731,7 +731,7 @@ test('with no farm to picture it, a first harvest that ends the planting is a pl
   await theLot(user, harvest)
 
   expect(await screen.findByRole('button', { name: 'Row 1, column 7, free' })).toBeInTheDocument()
-  expect(onToast).toHaveBeenLastCalledWith('Radish: the whole crop harvested.')
+  expect(onToast).toHaveBeenLastCalledWith('Radish: the whole crop harvested. Added to the larder.')
   expect(cards).toEqual([])
 })
 
@@ -754,7 +754,7 @@ test('a first harvest the farm cannot picture, its context lost, is a plain toas
 
   expect(await screen.findByRole('button', { name: 'Row 1, column 7, free' })).toBeInTheDocument()
   expect(snapped).toHaveBeenCalledOnce()
-  expect(onToast).toHaveBeenLastCalledWith('Radish: the whole crop harvested.')
+  expect(onToast).toHaveBeenLastCalledWith('Radish: the whole crop harvested. Added to the larder.')
   expect(cards).toEqual([])
   off()
 })

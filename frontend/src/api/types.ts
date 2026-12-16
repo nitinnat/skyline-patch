@@ -404,6 +404,21 @@ export interface Harvests {
   years: YearHarvests[]
 }
 
+// Everything picked, counted by the plant it came from, less what the kitchen has taken. `unit` agrees with `count`.
+export interface LarderLine {
+  plant_key: string
+  name: string
+  unit: string
+  count: number
+  first_picked: string
+  last_picked: string
+  plant: HarvestedPlant
+}
+
+export interface Larder {
+  shelves: { category: Category; lines: LarderLine[] }[]
+}
+
 // `settled`: every day it rests on was measured and its half of the year is over; `so_far`: that half is not over;
 // `gaps`: the half is over but some of its days were never measured.
 export interface Frost {
