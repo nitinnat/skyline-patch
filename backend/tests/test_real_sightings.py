@@ -103,3 +103,13 @@ async def test_seen_for_real_needs_a_garden(client):
     response = await seen(client)
 
     assert response.status_code == 404 and response.json() == {"detail": "No garden yet."}
+
+
+async def test_a_bird_seen_only_for_real_is_not_met_for_the_projects(client, garden):
+    assert (await seen(client, "american_robin")).status_code == 200
+
+    r = await client.get("/api/projects")
+
+    assert r.status_code == 200, r.text
+    [bird_table] = [project for project in r.json() if project["key"] == "bird_table"]
+    assert bird_table["steps"][0]["have"] == 0

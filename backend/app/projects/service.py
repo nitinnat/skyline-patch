@@ -38,7 +38,9 @@ async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Fa
     told = await stories(session, garden, plants, now)
     milestones = [(plant, milestone) for plant in plants for milestone in told[plant.id].milestones]
     sightings = await session.execute(
-        select(Sighting.kind, Sighting.first_seen_at).where(Sighting.garden_id == garden.id)
+        select(Sighting.kind, Sighting.first_seen_at).where(
+            Sighting.garden_id == garden.id, Sighting.first_seen_at.is_not(None)
+        )
     )
     frosts = await session.scalars(
         select(Quest.day).distinct().where(
