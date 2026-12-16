@@ -2,6 +2,7 @@ from datetime import date
 
 from sqlalchemy import select
 
+from app.gate import UPLOADS
 from app.kitchen.models import PantryItem
 from app.models import Garden, LogAction
 from tests.photos import NONE, PNG, STAND_IN_GPS, metadata, photo
@@ -80,3 +81,8 @@ async def test_an_unknown_batch_or_a_bad_photo_marks_nothing(client, session, po
     await session.refresh(item)
     assert (item.made_real_at, item.photo_path) == (None, None)
     assert list(media_dir.iterdir()) == []
+
+
+def test_a_batch_photo_is_let_through_the_gate_as_a_photo_not_a_json_body():
+    assert UPLOADS.match("/api/kitchen/batches/7/real")
+    assert not UPLOADS.match("/api/kitchen/batches/7/real/x")
