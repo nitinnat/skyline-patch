@@ -84,7 +84,7 @@ export const WORKING = ['beehive', 'henhouse'] as const
 // Marks drawn on other pieces rather than bought: the stake a trial bed carries.
 export const MARKS = ['trial_stake'] as const
 // Shop pieces authored from the start, with no code-built model of their own.
-export const AUTHORED_ONLY = ['sky_watch'] as const
+export const AUTHORED_ONLY = ['sky_watch', 'moth_sheet'] as const
 // What he makes at the workshop bench and places like any piece: the beeswax candles, lit at dusk like a lamp.
 export const MADE = ['beeswax_candles'] as const
 

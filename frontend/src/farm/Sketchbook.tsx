@@ -8,8 +8,8 @@ import { ErrorText, useWide } from '../components/ui'
 import { useBackKey } from '../controls'
 import { ACT_LABELS, sketchesOf } from '../world/sketches'
 import { VISITORS } from '../world/visitors'
-import { usePortraits } from './FieldGuide'
 import { conditions, usePlates } from './Sketches'
+import { usePlates as usePortraits } from './usePlates'
 import { GUTTERS, TURNS, type Turn } from './YearBook'
 
 const nameOf = new Map(VISITORS.map(({ key, name }) => [key, name]))

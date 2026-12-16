@@ -581,6 +581,17 @@ test('a tap on any tile of the placed henhouse opens its card', () => {
   expect(panelAt(housed, at(3, 6))).toEqual({ kind: 'henhouse' })
 })
 
+test('a tap on the placed moth sheet opens its catch', () => {
+  const sheet = { key: 'moth_sheet', name: 'Moth sheet', price: 280, level: 1, walkable: false, w: 1, h: 1, season: null }
+  const hung: FarmOut = {
+    ...farm,
+    catalogue: [...farm.catalogue, sheet],
+    decorations: [...farm.decorations, { id: 9, item_key: 'moth_sheet', x: 2, y: 6, turns: 0, lit: true }],
+  }
+
+  expect(panelAt(hung, at(2, 6))).toEqual({ kind: 'mothSheet' })
+})
+
 
 const meadow = (pots: FarmPot[]): FarmOut => ({ ...farm, layout: { ...farm.layout, rows: Array(7).fill('ggggggg') }, pots })
 

@@ -23,6 +23,7 @@ export type Overlay =
   | { kind: 'sketchbook' }
   | { kind: 'hive' }
   | { kind: 'henhouse' }
+  | { kind: 'mothSheet' }
 
 export interface FarmState {
   mode: Mode

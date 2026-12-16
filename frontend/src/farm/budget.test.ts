@@ -490,6 +490,24 @@ test('the sky-watch blanket placed on the full farm is drawn, adds at most two d
   expect(after.calls - before.calls).toBeLessThanOrEqual(2)
 })
 
+const MOTH_SHEET: CatalogueItem = { key: 'moth_sheet', name: 'Moth sheet', price: 280, level: 1, walkable: false, w: 1, h: 1, season: null }
+
+test('the moth sheet placed on the full farm is drawn, adds at most three draw calls and stays inside the budget', async () => {
+  const farm = fullFarm()
+  const hung = structuredClone({ ...farm, catalogue: [...farm.catalogue, MOTH_SHEET] })
+  const at = hung.layout.rows
+    .flatMap((row, y) => [...row].map((_, x) => ({ x, y })))
+    .find((spot) => freeForDecoration(hung, spot))
+  assert(at, 'the moth sheet has room to hang')
+  hung.decorations.push({ id: 998, item_key: MOTH_SHEET.key, turns: 0, lit: true, ...at })
+  const before = await measure(1440, 900, 'summer', farm, 'above')
+  const after = await measure(1440, 900, 'summer', hung, 'above')
+  console.info(`[budget] moth sheet: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
+
+  drawsMore(after, before, /moth_sheet/, 'the moth sheet')
+  expect(after.calls - before.calls).toBeLessThanOrEqual(3)
+})
+
 test.each(SEASONS)("placing all three of %s's pieces, seen over the whole farm, adds no more than six draw calls", async (season) => {
   const before = await measure(1440, 900, season, fullFarm((item) => !item.season), 'above')
   const after = await measure(1440, 900, season, fullFarm((item) => !item.season || item.season === season), 'above')

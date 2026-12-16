@@ -1639,3 +1639,15 @@ export interface Coop {
 export interface EggsCollected extends Coop {
   taken: number
 }
+
+export interface NightHour {
+  at: string
+  temp_f: number
+  gust_mph: number
+}
+
+// The kept night hours since the moth sheet went out, on the garden's wall clock.
+export interface MothSheet {
+  since: string
+  hours: NightHour[]
+}

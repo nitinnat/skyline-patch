@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ambience } from '../audio'
 import { api } from '../api/client'
-import { keys, useFarm, useGarden, useProjects, useRestoration, useSightings, useToday } from '../api/queries'
+import { keys, useFarm, useGarden, useMothSheet, useProjects, useRestoration, useSightings, useToday } from '../api/queries'
 import type { FarmOut, Garden, Sighting, WrapUp } from '../api/types'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { CheckIcon, HomeIcon, QuestsIcon, StageIcon, WingIcon } from '../components/icons'
@@ -31,6 +31,7 @@ import { FarmDock, FarmHeader, headerEnd, headerGap, MapControls } from './FarmC
 import { FarmEditor } from './FarmEditor'
 import { HenhouseSheet } from './HenhouseCard'
 import { HiveSheet } from './HiveCard'
+import { MothSheetSheet, mothSheetPlaced } from './MothSheetCard'
 import { LandCard, LandSheet } from './LandSheet'
 import { LandTags } from './LandTags'
 import { PlotSheet } from './PlotSheet'
@@ -136,6 +137,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const ready = useProjects().data?.some(readyToClaim) ?? false
   const met = useMemo(() => sightings?.filter(({ first_seen_at }) => first_seen_at).map(({ kind }) => kind), [sightings])
   const broods = useBroodKeeper()
+  useMothSheet(mothSheetPlaced(farm))
   const client = useQueryClient()
   const { mutate: record } = useMutation({
     mutationFn: api.recordSighting,
@@ -847,6 +849,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {overlay.kind === 'henhouse' && (
         <ErrorBoundary label="The henhouse" className={sheetFallback}>
           <HenhouseSheet onClose={() => dispatch({ type: 'close', kind: 'henhouse' })} onCover={setCover} />
+        </ErrorBoundary>
+      )}
+      {overlay.kind === 'mothSheet' && (
+        <ErrorBoundary label="The moth sheet" className={sheetFallback}>
+          <MothSheetSheet met={met} onMet={record} onClose={() => dispatch({ type: 'close', kind: 'mothSheet' })} onCover={setCover} />
         </ErrorBoundary>
       )}
       {overlay.kind === 'album' && (

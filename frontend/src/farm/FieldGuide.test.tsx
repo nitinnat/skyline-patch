@@ -52,10 +52,10 @@ test('a butterfly raised on his plants is marked raised here, on the day the fir
 test('the guide counts the visitors met out of every kind, shelf by shelf', () => {
   const page = guide()
 
-  expect(page.getByText('2 of 36')).toBeInTheDocument()
+  expect(page.getByText('2 of 40')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Birds' })).getByText('1 of 14')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('1 of 8')).toBeInTheDocument()
-  expect(within(page.getByRole('region', { name: 'Moths' })).getByText('0 of 4')).toBeInTheDocument()
+  expect(within(page.getByRole('region', { name: 'Moths' })).getByText('0 of 8')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Bees and dragonflies' })).getByText('0 of 5')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Mammals' })).getByText('0 of 3')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Frogs and toads' })).getByText('0 of 2')).toBeInTheDocument()
@@ -80,7 +80,7 @@ test('the visitors not met yet are one card a shelf, with how many are left and 
   expect(birds.getByText('13 more birds to find')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('7 more butterflies to find')).toBeInTheDocument()
   const moths = within(page.getByRole('region', { name: 'Moths' }))
-  expect(moths.getByText('4 more moths to find')).toBeInTheDocument()
+  expect(moths.getByText('8 more moths to find')).toBeInTheDocument()
   expect(moths.getAllByText('Summer nights, near a light')).toHaveLength(1)
   expect(page.queryByText('Luna moth')).not.toBeInTheDocument()
   expect(document.body.textContent).not.toMatch(/miss|streak|lost|late|again tomorrow/i)
@@ -145,7 +145,7 @@ test('a kind seen only in his real garden has its plate with the seen-for-real m
   expect(card).toHaveTextContent('3 times, last Jun 12')
   expect(card).not.toHaveTextContent('Met')
   expect(within(card).getByRole('img', { name: 'Your photo' })).toHaveAttribute('src', `${SEEN.real_photo_url}?thumb=1`)
-  expect(page.getByText('3 of 36')).toBeInTheDocument()
+  expect(page.getByText('3 of 40')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('6 more butterflies to find')).toBeInTheDocument()
 })
 

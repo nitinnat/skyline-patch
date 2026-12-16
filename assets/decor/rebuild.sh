@@ -12,7 +12,7 @@ docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" "$image" sh -eu -c 
       deck_chair hammock citrus_crate pumpkin_stack leaf_pile wheelbarrow \
       heron_statue armillary pergola fountain gazebo porch_swing hammock_stand trial_stake \
       garden_barrow bistro_set bird_bath trough_planter trellis_arch lantern_trio parasol sundial fire_pit sky_watch \
-      beeswax_candles
+      moth_sheet beeswax_candles
   fi
   out=frontend/public/models/decor
   mkdir -p "$out"

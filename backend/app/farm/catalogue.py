@@ -68,6 +68,7 @@ CATALOGUE = (
     Item("fountain", "Fountain", 1400, 45, False, 2, 2),
     Item("gazebo", "Gazebo", 1900, 50, False, 3, 3),
     Item("sky_watch", "Sky-watch blanket", 340, 1, False, 2, 1),
+    Item("moth_sheet", "Moth sheet", 280, 1, False),
     Item("blossom_planter", "Blossom planter", 200, 1, False, season=Season.spring),
     Item("birdhouse", "Birdhouse", 240, 1, False, season=Season.spring),
     Item("bulb_basket", "Basket of bulbs", 160, 1, False, season=Season.spring),
