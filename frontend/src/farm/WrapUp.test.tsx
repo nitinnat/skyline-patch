@@ -133,7 +133,7 @@ test("the wrap-up tallies the season's harvest per plant, names what was counted
   ]
   const { unmount } = render(<WrapUpCard wrap={{ ...demoWrapUp, show: true, picked }} onDone={() => {}} />)
 
-  expect(screen.getByText('Harvested this season').parentElement).toHaveTextContent('Cherry tomato 12Okra 6 picked')
+  expect(screen.getByText('Harvested this season').parentElement).toHaveTextContent('Cherry tomato 12Okra 6 picked, 3 harvests')
   unmount()
   render(<WrapUpCard wrap={{ ...demoWrapUp, show: true }} onDone={() => {}} />)
   expect(screen.queryByText('Harvested this season')).not.toBeInTheDocument()

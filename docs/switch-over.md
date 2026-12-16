@@ -25,7 +25,7 @@ Expect the game to be away for about 30 seconds, and allow two minutes. The buil
 - **The game stops following the checkout.** Until now a merge or a branch switch in the checkout changed the running game at once. Afterwards the game changes only when someone runs `docker compose up -d --build`, which takes it away for about 15 seconds. Someone has to decide when that happens after merges (for example once a day, or after each batch).
 - **Port 5181 is offered on the same networks as before.** It is published on every network the laptop joins unless `LAN_BIND` is set in `.env`; what answers there is now the hardened server rather than the dev server. Narrowing it to the home network is the separate choice the README describes.
 - **Container names change.** The game's containers become `<project>-backend-1` and `<project>-frontend-1`; reach them with `docker compose exec backend ...` from the checkout. `docker exec backend ...` and `docker exec frontend ...` stop working, on purpose: see step 12.
-- **A second, demo copy of the game** runs at `http://localhost:5190` from the development stack, on the laptop only, with its own empty garden.
+- **A second, demo copy of the game** runs at `http://127.0.0.1:5190` from the development stack, on the laptop only, with its own empty garden. Open it by that address, or with `bin/open-game --dev`, and not as `localhost:5190`: a browser sends every `localhost` cookie to every `localhost` port, and the development stack should be sent none of the game's.
 
 ## Steps
 
@@ -207,7 +207,7 @@ If the page does not load, shows a content security policy violation or a refuse
 ```
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 docker ps --filter label=com.docker.compose.project=garden-dev --format '{{.Names}} {{.Status}} {{.Ports}}'
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5190/
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5190/
 docker exec garden-dev-backend poetry run python -m app.dev.seed
 ```
 

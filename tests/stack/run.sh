@@ -37,11 +37,17 @@ expect "a built stack kept on the laptop" \
 expect "a built stack offered on one address" \
   '.config.services.frontend.ports[1].host_ip = "192.168.1.20" | '"$frontend"'.HostConfig.PortBindings["5174/tcp"][0].HostIp = "192.168.1.20" | .headers["https://192.168.1.20:5181/"] = .headers["https://127.0.0.1:5181/"]'
 
+# `docker compose config --hash` never gives the hash `up` labels a container with when its environment comes from
+# an env_file, so only `up`'s own plan may say whether the backend is current.
+expect "a backend whose environment comes from .env" \
+  ".config.services.backend.environment = {DATABASE_URL: \"postgresql://stand-in\"} | $backend.Config.Labels[\"com.docker.compose.config-hash\"] = \"one config --hash does not give\""
+
 expect "no frontend container" 'del(.containers.frontend)' "frontend has no container"
 expect "a stopped backend" "$backend.State.Status = \"exited\"" "backend is exited, not running"
 expect "a container from another configuration" \
-  "$backend.Config.Labels[\"com.docker.compose.config-hash\"] = \"other\" | $backend.Config.Labels[\"com.docker.compose.project.config_files\"] = \"/game/docker-compose.yml,/game/docker-compose.override.yml\"" \
+  ".plan[1].text = \"Recreate\" | $backend.Config.Labels[\"com.docker.compose.project.config_files\"] = \"/game/docker-compose.yml,/game/docker-compose.override.yml\"" \
   "backend was not created from what docker-compose.yml and .env give now (it came from /game/docker-compose.yml,/game/docker-compose.override.yml)"
+expect "a dry run that fails" 'del(.plan)' "docker compose up -d --dry-run failed, so whether it would recreate a container is unknown"
 expect "a container older than the last build" "$frontend.Image = \"sha256:older\"" "frontend does not run the image of the last build"
 expect "a stack that was never built" 'del(.images["game-backend"])' "backend does not run the image of the last build (there is none)"
 expect "the source tree mounted on the backend" "$backend.Mounts += [$source_mount]" "backend mounts /game/src from the laptop at /app"

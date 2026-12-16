@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import type { Access } from '../api/types'
 import App from '../App'
 import { demoCode, demoGarden, server } from '../test/handlers'
@@ -11,6 +11,8 @@ import { demoCode, demoGarden, server } from '../test/handlers'
 vi.mock('../farm/FarmScene3D', () => ({ startFarm: () => () => {} }))
 vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 vi.mock('../setup/HeroPreview', () => ({ HeroPreview: () => null }))
+
+afterEach(() => window.localStorage.clear())
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
@@ -334,4 +336,153 @@ test('losing access clears everything the device had loaded', async () => {
 
   expect(await screen.findByRole('form', { name: 'Pair this device' })).toBeInTheDocument()
   expect(queries.getQueryCache().getAll().map(({ queryKey }) => queryKey[0])).toEqual(['access'])
+})
+
+function serveLaptop(initial: Access) {
+  const state = { access: initial }
+  server.use(
+    http.get('/api/pairing', () => HttpResponse.json({ access: state.access, on_laptop: true })),
+    http.get('/api/garden', () => (state.access === 'none' ? unpaired() : HttpResponse.json(demoGarden))),
+  )
+  return state
+}
+
+test("the laptop's address alone says how to open the game, and asks for no code", async () => {
+  serveLaptop('none')
+  renderApp()
+
+  const opening = await screen.findByRole('region', { name: 'Open the game on this laptop' })
+  expect(within(opening).getByText('bin/open-game')).toBeInTheDocument()
+  expect(within(opening).queryByRole('alert')).not.toBeInTheDocument()
+  expect(screen.queryByRole('form', { name: 'Pair this device' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { level: 1, name: demoGarden.name })).not.toBeInTheDocument()
+})
+
+test('a link from bin/open-game opens the garden, without the other screen passing by, and leaves no token in the address', async () => {
+  const state = serveLaptop('none')
+  const sent: unknown[] = []
+  const shown: boolean[] = []
+  const keys: (string | null)[] = []
+  const key = 'k'.repeat(43)
+  server.use(
+    http.post('/api/pairing/laptop', async ({ request }) => {
+      sent.push(await request.json())
+      keys.push(request.headers.get('X-Garden-Laptop'))
+      state.access = 'local'
+      return HttpResponse.json({ access: 'local', key }, { status: 201 })
+    }),
+    http.get('/api/garden', ({ request }) => {
+      keys.push(request.headers.get('X-Garden-Laptop'))
+      return HttpResponse.json(demoGarden)
+    }),
+  )
+  const token = 'b'.repeat(43)
+  window.history.replaceState(null, '', `/#laptop=${token}`)
+  const watching = new MutationObserver(() =>
+    shown.push(screen.queryByRole('region', { name: 'Open the game on this laptop' }) !== null),
+  )
+  watching.observe(document.body, { childList: true, subtree: true })
+  renderApp()
+
+  expect(await screen.findByRole('heading', { level: 1, name: demoGarden.name })).toBeInTheDocument()
+  watching.disconnect()
+  expect(sent).toEqual([{ token }])
+  expect(window.location.hash).toBe('')
+  expect(shown).not.toContain(true)
+  expect(keys[0]).toBeNull()
+  expect(new Set(keys.slice(1))).toEqual(new Set([key]))
+  expect(window.localStorage.getItem('garden.laptop-key')).toBe(key)
+})
+
+test('a link pasted into a tab already showing the game opens the garden and leaves no token', async () => {
+  const state = serveLaptop('none')
+  const sent: unknown[] = []
+  server.use(
+    http.post('/api/pairing/laptop', async ({ request }) => {
+      sent.push(await request.json())
+      state.access = 'local'
+      return HttpResponse.json({ access: 'local', key: 'k'.repeat(43) }, { status: 201 })
+    }),
+  )
+  renderApp()
+  await screen.findByRole('region', { name: 'Open the game on this laptop' })
+
+  const token = 'd'.repeat(43)
+  window.location.hash = `#laptop=${token}`
+
+  expect(await screen.findByRole('heading', { level: 1, name: demoGarden.name })).toBeInTheDocument()
+  expect(sent).toEqual([{ token }])
+  expect(window.location.hash).toBe('')
+})
+
+test('a browser that already has the laptop\'s rights keeps its key when it opens another link', async () => {
+  serveLaptop('local')
+  window.localStorage.setItem('garden.laptop-key', 'kept')
+  server.use(http.post('/api/pairing/laptop', () => HttpResponse.json({ access: 'local' }, { status: 201 })))
+  window.history.replaceState(null, '', `/#laptop=${'b'.repeat(43)}`)
+  renderApp()
+
+  expect(await screen.findByRole('heading', { level: 1, name: demoGarden.name })).toBeInTheDocument()
+  expect(window.localStorage.getItem('garden.laptop-key')).toBe('kept')
+})
+
+test("on the laptop the QR code and the certificate downloads carry the page's pass, which no header-less fetch could replace", async () => {
+  server.use(http.get('/api/pairing', () => HttpResponse.json({ access: 'local', on_laptop: true, read_pass: '99.abc' })))
+  const user = renderApp('/setup')
+  const sheet = await openSetup(user)
+
+  expect(within(sheet).getByRole('link', { name: /iPhone or iPad profile/ })).toHaveAttribute(
+    'href',
+    '/api/pairing/ca.mobileconfig?pass=99.abc',
+  )
+  await user.click(within(sheet).getByRole('link', { name: /Android certificate/ }))
+  expect(within(sheet).getByRole('link', { name: /Android certificate/ })).toHaveAttribute('href', '/api/pairing/ca.crt?pass=99.abc')
+})
+
+test('a link that was used or has expired says so, and the address is wiped all the same', async () => {
+  serveLaptop('none')
+  server.use(
+    http.post('/api/pairing/laptop', () =>
+      HttpResponse.json({ detail: 'That link has been used or has expired. Run bin/open-game again.' }, { status: 403 }),
+    ),
+  )
+  window.history.replaceState(null, '', `/#laptop=${'c'.repeat(43)}`)
+  renderApp()
+
+  const opening = await screen.findByRole('region', { name: 'Open the game on this laptop' })
+  expect(within(opening).getByRole('alert')).toHaveTextContent('That link has been used or has expired.')
+  expect(window.location.hash).toBe('')
+})
+
+test('a fragment that is not a link token is never posted', async () => {
+  serveLaptop('none')
+  const sent: unknown[] = []
+  server.use(http.post('/api/pairing/laptop', () => (sent.push(1), HttpResponse.json({ access: 'local' }, { status: 201 }))))
+  window.history.replaceState(null, '', '/#laptop=short')
+  renderApp()
+
+  await screen.findByRole('region', { name: 'Open the game on this laptop' })
+  expect(sent).toEqual([])
+  window.history.replaceState(null, '', '/')
+})
+
+test("Setup on the laptop lists the laptop's browsers with Remove", async () => {
+  const browsers = [{ ...iphone, name: 'Chrome on Mac' }]
+  const removed: string[] = []
+  server.use(
+    http.get('/api/pairing/browsers', () => HttpResponse.json(browsers)),
+    http.delete('/api/pairing/browsers/:id', ({ params }) => {
+      removed.push(String(params.id))
+      browsers.splice(0)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+  const user = renderApp('/setup')
+
+  const list = await screen.findByRole('list', { name: 'Laptop browsers' })
+  expect(within(list).getByText(/^Opened /)).toBeInTheDocument()
+  await user.click(within(list).getByRole('button', { name: 'Remove Chrome on Mac' }))
+
+  await waitFor(() => expect(screen.queryByRole('list', { name: 'Laptop browsers' })).not.toBeInTheDocument())
+  expect(removed).toEqual(['1'])
 })
