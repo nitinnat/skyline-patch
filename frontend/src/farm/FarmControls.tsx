@@ -36,6 +36,7 @@ export function FarmHeader({
   yard,
   onWeather,
   onYard,
+  ready,
   onAlbum,
   hidden = false,
 }: {
@@ -53,6 +54,7 @@ export function FarmHeader({
   yard: number | undefined
   onWeather: () => void
   onYard: (areaId: number) => void
+  ready: boolean
   onAlbum: () => void
   hidden?: boolean
 }) {
@@ -75,7 +77,7 @@ export function FarmHeader({
         {today?.headline && <Headline text={today.headline} />}
       </div>
       <div className="pointer-events-auto grid shrink-0 grid-cols-[auto_auto] items-center justify-self-end gap-2 sm:grid-cols-[auto_auto_auto]">
-        <AlbumButton progress={progress} celebrating={celebrating} onOpen={onAlbum} />
+        <AlbumButton progress={progress} celebrating={celebrating} ready={ready} onOpen={onAlbum} />
         <CoinCounter key={coinsSettled} coins={coins} />
         <SoundControl className="glass text-ink max-sm:col-start-2 max-sm:justify-self-end" />
       </div>

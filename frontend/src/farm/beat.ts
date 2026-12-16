@@ -14,6 +14,7 @@ export type Beat =
 
 export type BeatAction =
   | { type: 'paid'; id: number; pots: number[]; care: LogAction; from: Spot | null }
+  | { type: 'claimed'; id: number; from: Spot }
   | { type: 'landed'; potId: number; at: Spot | null }
   | { type: 'released' }
   | { type: 'arrived' | 'done'; id: number }
@@ -35,6 +36,8 @@ export function beatReducer(beats: Beat[], action: BeatAction): Beat[] {
   switch (action.type) {
     case 'paid':
       return [...beats, { id: action.id, pots: action.pots, care: action.care, phase: 'waiting', from: action.from }]
+    case 'claimed':
+      return [...beats, { id: action.id, phase: 'flying', from: action.from }]
     case 'landed': {
       const at = beats.findIndex((beat) => beat.phase === 'waiting' && beat.pots.includes(action.potId))
       return beats.flatMap((beat, index) =>
@@ -65,6 +68,7 @@ export function useAnswerBeat(farm: FarmOut) {
   const [settled, setSettled] = useState(0)
   const holds = holding(beats)
   const latest = useRef({ farm, holds, beats })
+  const hold = useCallback(() => setHeld((current) => (current && latest.current.holds ? current : latest.current.farm)), [])
   useEffect(() => {
     latest.current = { farm, holds, beats }
   })
@@ -79,10 +83,21 @@ export function useAnswerBeat(farm: FarmOut) {
     coins: holds && held ? held.coins : farm.coins,
     progress: held ?? farm,
     settled,
-    paid: useCallback((beat: { id: number; pots: number[]; care: LogAction; from: Spot | null }) => {
-      setHeld((current) => (current && latest.current.holds ? current : latest.current.farm))
-      dispatch({ type: 'paid', ...beat })
-    }, []),
+    paid: useCallback(
+      (beat: { id: number; pots: number[]; care: LogAction; from: Spot | null }) => {
+        hold()
+        dispatch({ type: 'paid', ...beat })
+      },
+      [hold],
+    ),
+    // A claim has no pot to visit, so its coins fly at once from where it was claimed.
+    claimed: useCallback(
+      (from: Spot) => {
+        hold()
+        dispatch({ type: 'claimed', id: performance.now(), from })
+      },
+      [hold],
+    ),
     landed: useCallback((potId: number, at: Spot | null) => dispatch({ type: 'landed', potId, at }), []),
     released: useCallback(() => dispatch({ type: 'released' }), []),
     arrived: useCallback((id: number) => {

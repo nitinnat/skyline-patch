@@ -12,6 +12,7 @@ import { nextWaterDay } from '../farm/comingUp'
 import { LIGHT_LABELS, plantNames } from '../labels'
 import { reducedMotion } from '../world/motion'
 import type { SeasonNow } from '../world/season'
+import { CareFacts } from './CareFacts'
 import { type Answer, type CareEvents, HarvestCard, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
 import { Feeding } from './Feeding'
 import { History, useWateredToday } from './History'
@@ -159,6 +160,7 @@ function PotCare({
               <div key={plant.id} className="grid gap-2">
                 <StageSelect potId={pot.id} plant={plant} offer={season && { season: season.season, day }} />
                 <Expected plant={plant} />
+                <CareFacts plant={plant} title={pot.plants.length > 1 ? `About ${plant.name}` : 'About this plant'} />
               </div>
             ))}
           </section>

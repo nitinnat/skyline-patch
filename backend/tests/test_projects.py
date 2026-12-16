@@ -1,0 +1,179 @@
+import logging
+from datetime import date, timedelta
+
+from sqlalchemy import select
+
+from app.farm.visitors import Body
+from app.models import Category, Garden, Limit, LogAction, OwnedDecoration, Plant, Quest, QuestKind, QuestStatus, Sighting
+from app.projects.catalogue import PROJECTS, Step, StepKind
+from app.projects.progress import Facts, have, last_run, status
+from app.season import Season
+from tests.conftest import DEFAULT_NOW
+from tests.test_journal import at, log
+from tests.test_today import today
+
+NORTH, SOUTH = 40.0, -35.0
+TODAY = date(2026, 1, 15)
+
+
+def facts(**fields) -> Facts:
+    return Facts(NORTH, **fields)
+
+
+def test_harvest_plants_counts_each_plant_once_and_only_its_category():
+    picks = ((1, Category.leafy_herb, TODAY), (1, Category.leafy_herb, TODAY), (2, Category.fruiting, TODAY),
+             (3, Category.leafy_herb, TODAY))
+
+    assert have(Step(StepKind.harvest_plants, 3, ""), facts(harvests=picks), None) == 3
+    assert have(Step(StepKind.harvest_plants, 3, "", category=Category.leafy_herb), facts(harvests=picks), None) == 2
+
+
+def test_first_flowers_count_within_one_years_spring_and_summer():
+    step = Step(StepKind.first_flowers, 4, "", seasons=(Season.spring, Season.summer))
+    flowers = ((1, date(2026, 4, 2)), (2, date(2026, 7, 9)), (3, date(2026, 10, 1)), (4, date(2027, 5, 1)),
+               (5, date(2027, 6, 3)), (6, date(2027, 8, 30)))
+
+    assert have(step, facts(flowers=flowers), None) == 3
+    assert have(Step(StepKind.first_flowers, 4, ""), facts(flowers=flowers), None) == 6
+
+
+def test_visitors_met_by_body():
+    met = ((Body.bird, TODAY), (Body.bee, TODAY), (Body.bird, TODAY))
+
+    assert have(Step(StepKind.visitors_met, 5, "", body=Body.bird), facts(met=met), None) == 2
+    assert have(Step(StepKind.visitors_met, 5, ""), facts(met=met), None) == 3
+
+
+def test_pieces_placed_and_frost_nights_within_the_window():
+    nights = frozenset({date(2025, 11, 30), date(2025, 12, 1), date(2026, 2, 28), date(2026, 3, 1)})
+    window = (date(2025, 12, 1), date(2026, 3, 1))
+
+    assert have(Step(StepKind.pieces_placed, 6, ""), facts(placed=4), window) == 4
+    assert have(Step(StepKind.frost_nights_sheltered, 5, ""), facts(frost_nights=nights), window) == 2
+
+
+def test_a_seasons_last_run_is_the_one_under_way_or_else_the_one_just_past():
+    assert last_run(Season.winter, TODAY, NORTH) == (date(2025, 12, 1), date(2026, 3, 1))
+    assert last_run(Season.winter, date(2026, 12, 1), NORTH) == (date(2026, 12, 1), date(2027, 3, 1))
+    assert last_run(Season.winter, date(2026, 11, 30), NORTH) == (date(2025, 12, 1), date(2026, 3, 1))
+    assert last_run(Season.winter, TODAY, SOUTH) == (date(2025, 6, 1), date(2025, 9, 1))
+    assert last_run(Season.spring, TODAY, NORTH) == (date(2025, 3, 1), date(2025, 6, 1))
+
+
+def test_a_seasonal_project_is_keyed_by_its_winter_and_a_finished_one_waits_after_the_season_ends():
+    keeper = PROJECTS["winter_keeper"]
+    nights = frozenset(date(2025, 12, day) for day in range(10, 15))
+
+    during = status(keeper, facts(frost_nights=nights), TODAY)
+    after = status(keeper, facts(frost_nights=nights), date(2026, 4, 1))
+    next_winter = status(keeper, facts(frost_nights=nights), date(2026, 12, 2))
+
+    assert (during.complete, during.year, during.in_season, during.steps) == (True, 2025, True, ((5, 5),))
+    assert (after.complete, after.year, after.in_season) == (True, 2025, False)
+    assert (next_winter.complete, next_winter.year, next_winter.in_season, next_winter.steps) == (
+        False, 2026, True, ((0, 5),)
+    )
+
+
+def test_projects_without_a_season_run_once_and_cap_their_count_at_the_target():
+    settled = status(PROJECTS["settled_in"], facts(placed=9), TODAY)
+
+    assert (settled.complete, settled.year, settled.in_season, settled.steps) == (True, None, True, ((6, 6),))
+
+
+def test_there_are_six_starter_projects_each_with_a_purse_of_150_to_400():
+    assert len(PROJECTS) == 6
+    assert all(150 <= project.purse <= 400 and len(key) <= 40 for key, project in PROJECTS.items())
+
+
+async def herbs(session, pot, plant, picked: int) -> None:
+    plants = [plant]
+    for n in range(picked - 1):
+        plants.append(Plant(pot_id=pot.id, care_profile_id=plant.care_profile_id, name=f"herb {n}", stage=plant.stage))
+        session.add(plants[-1])
+    await session.commit()
+    for n, herb in enumerate(plants[:picked]):
+        await log(session, pot, LogAction.picked, at(TODAY - timedelta(days=n + 1)), plant=herb)
+
+
+async def projects(client) -> dict[str, dict]:
+    response = await client.get("/api/projects")
+    assert response.status_code == 200, response.text
+    return {project["key"]: project for project in response.json()}
+
+
+async def test_every_project_starts_at_nothing(client, garden):
+    listed = await projects(client)
+
+    assert list(listed) == list(PROJECTS)
+    assert listed["bird_table"] == {
+        "key": "bird_table", "name": "Bird Table", "blurb": "Meet five kinds of bird on the farm.", "season": None,
+        "purse": 250, "steps": [{"label": "Birds met", "have": 0, "need": 5}], "complete": False, "claimed": False,
+        "claimed_on": None, "in_season": True,
+    }
+    assert (listed["winter_keeper"]["season"], listed["winter_keeper"]["in_season"]) == ("winter", True)
+
+
+async def test_progress_reads_picks_sightings_pieces_and_frost_nights(client, session, garden, pot, plant):
+    await herbs(session, pot, plant, 2)
+    session.add_all([
+        Sighting(garden_id=garden.id, kind="blue_jay", first_seen_at=DEFAULT_NOW),
+        Sighting(garden_id=garden.id, kind="honeybee", first_seen_at=DEFAULT_NOW),
+        OwnedDecoration(garden_id=garden.id, item_key="bench", x=2, y=3),
+        OwnedDecoration(garden_id=garden.id, item_key="lantern"),
+        *(
+            Quest(garden_id=garden.id, day=TODAY - timedelta(days=n), kind=QuestKind.protect, pot_id=pot.id,
+                  plant_id=plant.id, reason="Frost", reward_coins=5, status=QuestStatus.done, answer="done",
+                  cause=cause)
+            for n, cause in enumerate((Limit.cold, Limit.cold, Limit.wind))
+        ),
+    ])
+    await session.commit()
+
+    listed = await projects(client)
+
+    assert {key: [step["have"] for step in project["steps"]] for key, project in listed.items()} == {
+        "first_fruits": [2], "herb_shelf": [2], "pollinator_patch": [0], "bird_table": [1], "winter_keeper": [2],
+        "settled_in": [1],
+    }
+
+
+async def test_claiming_pays_the_purse_once_through_a_project_quest(client, session, garden, pot, plant, caplog):
+    caplog.set_level(logging.INFO, logger="app")
+    await herbs(session, pot, plant, 3)
+
+    assert (await projects(client))["herb_shelf"]["complete"] is True
+    first = await client.post("/api/projects/herb_shelf/claim")
+    second = await client.post("/api/projects/herb_shelf/claim")
+
+    assert first.status_code == 200, first.text
+    body = first.json()
+    assert (body["coins_earned"], body["coins"], body["xp"], body["message"]) == (200, 200, 200, "Herb Shelf done. +200 coins.")
+    assert (body["project"]["claimed"], body["project"]["claimed_on"]) == (True, TODAY.isoformat())
+    assert (second.status_code, second.json()) == (409, {"detail": "This project is already claimed."})
+    assert tuple((await session.execute(select(Garden.coins, Garden.xp))).one()) == (200, 200)
+    quest = (await session.scalars(select(Quest))).one()
+    assert (quest.kind, quest.pot_id, quest.plant_id, quest.status, quest.paid, quest.reward_coins, quest.day) == (
+        QuestKind.project, None, None, QuestStatus.done, True, 200, TODAY,
+    )
+    assert "[claim_project] garden=1 key=herb_shelf purse=200 year=None quest=1" in caplog.messages
+    assert (await projects(client))["herb_shelf"]["claimed_on"] == TODAY.isoformat()
+    assert "project" not in {quest["kind"] for quest in (await today(client))["quests"]}
+
+
+async def test_an_unfinished_project_cannot_be_claimed(client, session, garden, pot, plant):
+    await herbs(session, pot, plant, 2)
+
+    response = await client.post("/api/projects/herb_shelf/claim")
+
+    assert (response.status_code, response.json()) == (409, {"detail": "This project is not finished yet."})
+    assert await session.scalar(select(Garden.coins)) == 0
+
+
+async def test_an_unknown_project_is_not_found_and_never_echoed(client, garden):
+    unknown = await client.post("/api/projects/<b>made_up<b>/claim")
+    too_long = await client.post(f"/api/projects/{'x' * 41}/claim")
+
+    assert (unknown.status_code, unknown.json()) == (404, {"detail": "Project not found."})
+    assert too_long.status_code == 422
+    assert "x" * 41 not in too_long.text
