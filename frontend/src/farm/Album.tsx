@@ -101,6 +101,7 @@ const tab =
 
 export function AlbumSheet({
   open,
+  year,
   farm,
   sightings,
   latitude,
@@ -114,6 +115,7 @@ export function AlbumSheet({
   onCover,
 }: {
   open: AlbumTab
+  year?: number
   farm: FarmOut
   sightings: Sighting[]
   latitude: number
@@ -205,7 +207,7 @@ export function AlbumSheet({
             <PhotosPage />
           </Tabs.Panel>
           <Tabs.Panel value="book" className="grid gap-4">
-            <YearBookPage />
+            <YearBookPage year={year} />
           </Tabs.Panel>
         </Suspense>
       </Sheet>

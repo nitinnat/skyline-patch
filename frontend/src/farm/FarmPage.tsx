@@ -59,6 +59,7 @@ import { useFarmScene } from './useFarmScene'
 import { isOpen, todayJobs, useFolded } from './jobs'
 import { useFurnish } from '../interior/useFurnish'
 import { PantryJars } from '../kitchen/PantryJars'
+import { ShelfYears } from '../yearbook/ShelfYears'
 import { VisitorHint } from './VisitorHint'
 import { OutsideTag } from '../interior/OutsideTag'
 import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
@@ -812,6 +813,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         <ErrorBoundary label="Your album" className={sheetFallback}>
           <AlbumSheet
             open={overlay.tab}
+            year={overlay.year}
             farm={farm}
             sightings={sightings ?? []}
             latitude={latitude}
@@ -892,6 +894,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {inside && !arranging && <OutsideTag />}
       <PantryJars />
+      <ShelfYears timezone={garden.timezone} />
       {scene.game === 'ready' && !sheeted && !arranging && <KeyHint />}
       {current?.kind === 'grow' && (
         <WorldLabel key={current.plantId} follow="growth-at" icon={<StageIcon stage={current.stage} size={16} />} onDone={next}>

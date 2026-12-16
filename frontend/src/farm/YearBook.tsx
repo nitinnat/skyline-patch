@@ -246,11 +246,12 @@ function Book({ year }: { year: number }) {
   )
 }
 
-// The years the garden kept something in, as volumes on a shelf, newest first, and the chosen year's book.
-export function YearBookPage() {
+// The years the garden kept something in, as volumes on a shelf, newest first, and the chosen year's book: `year`,
+// the volume taken down from the cottage shelf, until another is chosen.
+export function YearBookPage({ year: taken }: { year?: number }) {
   const books = useYearBooks()
   const years = books.data?.years ?? []
-  const [chosen, setChosen] = useState<number>()
+  const [chosen, setChosen] = useState(taken)
   const year = chosen ?? years[0]
   return (
     <>

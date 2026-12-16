@@ -76,6 +76,7 @@ test('stations are named for the sheet they open, a tray for what is sown in it'
   expect(opensLabel(demoFarm, { kind: 'shed' })).toBe('Shed')
   expect(opensLabel(demoFarm, { kind: 'larder' })).toBe('Larder')
   expect(opensLabel(demoFarm, { kind: 'almanac' })).toBe('Almanac')
+  expect(opensLabel(demoFarm, { kind: 'shelf' })).toBe('Year books')
   expect(opensLabel(demoGreenhouseFarm, { kind: 'greenhouse' })).toBe('Greenhouse')
   expect(opensLabel(demoGreenhouseFarm, { kind: 'greenhouse', tray: tray.id })).toBe('Tomato and 2 more')
   const bare = { ...demoGreenhouseFarm, greenhouse: { ...demoGreenhouseFarm.greenhouse, trays: [{ ...tray, sowings: [] }] } }

@@ -22,6 +22,9 @@ import { fireLit } from '../farm/home'
 import { FOV, HERO_TALL, screenOf as shownAt } from '../farm/follow'
 import { isShared } from '../farm/farmModels'
 import { BENCH_TOP } from '../greenhouse/interior'
+import { furnitureFiles } from '../test/furniture'
+import { setShelfYears, SHELF_X } from '../yearbook/yearShelf'
+import { loadRoomModels } from './roomModels'
 
 const SUMMER = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
 
@@ -896,6 +899,27 @@ test('just inside, facing the doorway, the hint says Go outside and the key walk
   scene.act()
   run(scene, 1)
   expect(leave).toHaveBeenCalledOnce()
+})
+
+test("a tap on a finished year's volume walks him to the year shelf and opens that year's book; the key opens the shelf", async () => {
+  serveModels('models/furniture/')
+  server.use(furnitureFiles())
+  await loadRoomModels()
+  setShelfYears([2024, 2025])
+  const { scene, stage } = mount()
+  const interact = vi.fn()
+  offs.push(bridge.on('interact', interact))
+  run(scene, 1)
+
+  scene.tap(...screenOf(stage, SHELF_X - 0.41, 1.6, 0.22))
+  run(scene, 6)
+  expect(hero(stage)?.x).toBeCloseTo(1.5)
+  expect(hero(stage)?.z).toBeCloseTo(1.5)
+  expect(interact).toHaveBeenLastCalledWith({ kind: 'shelf', year: 2024 })
+
+  scene.act()
+  expect(interact).toHaveBeenLastCalledWith({ kind: 'shelf' })
+  setShelfYears([])
 })
 
 test('facing the shed bench, the hint says Shed and the key opens the Shed', () => {

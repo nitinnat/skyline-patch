@@ -14,6 +14,7 @@ import { lies } from '../world/frost'
 import { reducedMotion } from '../world/motion'
 import { pantryJars } from '../kitchen/pantry'
 import { PantryShelves } from '../kitchen/pantryShelves'
+import { shelfYears, YearShelf } from '../yearbook/yearShelf'
 import { type LightTone, lightTone, worldLook } from '../world/palette'
 import type { SeasonNow } from '../world/season'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
@@ -33,6 +34,7 @@ import {
   type InteriorPlan,
   interiorPath,
   type Opening,
+  type Opens,
   type Station,
   tapTarget,
 } from './plan'
@@ -163,6 +165,9 @@ export class InteriorScene {
   private readonly furnishing: Furnishing
   private readonly pantry: PantryShelves
   private jars = pantryJars()
+  private readonly volumes: YearShelf
+  // What a tap on a volume asked to open once he stands before the shelf.
+  private asked: Opens | null = null
   private readonly placer: FurnishPlacer
   private arranging = false
   private readonly walker: HeroWalker<InteriorInteraction>
@@ -237,6 +242,8 @@ export class InteriorScene {
     this.furnishing.set(this.placed)
     this.pantry = new PantryShelves(plan, this.finishes)
     this.pantry.set(this.placed, this.jars)
+    this.volumes = new YearShelf(this.finishes)
+    this.setShelf(shelfYears())
     this.placer = new FurnishPlacer(plan, this.finishes, this.glows, reducedMotion)
     this.plants = new IndoorPlants({
       plan,
@@ -246,7 +253,7 @@ export class InteriorScene {
       screenAt: (at) => this.screenAt(at),
     })
     this.plants.set(farm.indoor_pots, this.taken())
-    this.room.add(this.furnishing.group, this.pantry.group, this.placer.group, this.plants.group)
+    this.room.add(this.furnishing.group, this.pantry.group, this.volumes.group, this.placer.group, this.plants.group)
     this.lamps = this.fixtures.lamps.map(() => new THREE.PointLight(0xffc27a, 0, 7, 1.8))
     this.placeLights()
     const { width, depth } = extent(plan)
@@ -318,7 +325,8 @@ export class InteriorScene {
     const distance = ({ x, y }: Point) => Math.abs(x - at.x) + Math.abs(y - at.y)
     this.walker.turn(directionTo(at, by.reduce((near, tile) => (distance(tile) < distance(near) ? tile : near))))
     this.opened = true
-    bridge.emit('interact', opens)
+    bridge.emit('interact', this.asked?.kind === opens.kind ? this.asked : opens)
+    this.asked = null
   }
 
   // The windows bought curtains hang at, whose plain ones come down.
@@ -340,6 +348,10 @@ export class InteriorScene {
     const shown = this.shown()
     this.furnishing.set(shown)
     this.pantry.set(shown, this.jars)
+  }
+
+  setShelf(years: number[]) {
+    this.volumes.set(this.interior.plan.key === 'cottage' ? years : [])
   }
 
   setPantry(jars: PantryJar[]) {
@@ -533,6 +545,7 @@ export class InteriorScene {
 
   press(key: Direction) {
     this.tapped = null
+    this.asked = null
     this.walker.press(key)
   }
 
@@ -549,6 +562,8 @@ export class InteriorScene {
       this.named = { at: jar.at, until: this.time + LABEL_S }
       bridge.emit('jar-picked', jar.jar)
     }
+    const year = this.volumes.pick(this.raycaster.ray)
+    this.asked = year ? { kind: 'shelf', year } : null
     if (!hit) return
     const { at, pot } = this.meant(hit)
     if (pot && this.faces(pot.at)) return bridge.emit('open-pot', pot.pot.id)
@@ -778,6 +793,7 @@ export class InteriorScene {
     this.placer.dispose()
     this.furnishing.dispose()
     this.pantry.dispose()
+    this.volumes.dispose()
     this.room.removeFromParent()
     disposeOwned(this.room)
     for (const material of [...Object.values(this.finishes), ...Object.values(this.glows), this.hedgeMaterial]) material.dispose()
@@ -870,6 +886,7 @@ export function startInterior(
     bridge.on('walk-out', () => scene.walkOut()),
     bridge.on('act', () => scene.act()),
     bridge.on('set-pantry', (jars) => scene.setPantry(jars)),
+    bridge.on('set-year-shelf', (years) => scene.setShelf(years)),
   ]
   return () => {
     offs.forEach((off) => off())

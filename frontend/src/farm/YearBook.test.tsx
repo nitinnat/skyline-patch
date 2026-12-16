@@ -6,10 +6,10 @@ import { expect, test } from 'vitest'
 import { demoYearBooks, server } from '../test/handlers'
 import { bookPages, YearBookPage } from './YearBook'
 
-const page = () =>
+const page = (year?: number) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <YearBookPage />
+      <YearBookPage year={year} />
     </QueryClientProvider>,
   )
 
@@ -47,6 +47,13 @@ test('the newest year opens on its cover, and its pages turn through only what i
   expect(lines('New visitors')).toEqual(['First seenBlue jayJan 3'])
   expect(screen.getByRole('button', { name: 'Turn the page' })).toBeDisabled()
   expect(screen.queryByRole('region', { name: 'Weather' })).not.toBeInTheDocument()
+})
+
+test('a volume taken down from the cottage shelf opens on its own year', async () => {
+  page(2025)
+
+  expect((await screen.findAllByRole('button', { pressed: true })).map((year) => year.textContent)).toEqual(['2025'])
+  expect(within(await screen.findByRole('region', { name: 'Cover' })).getByText('2025')).toBeInTheDocument()
 })
 
 test('a past year reads its firsts, harvest, weather, projects and visitors from the record', async () => {
