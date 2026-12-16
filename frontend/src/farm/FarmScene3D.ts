@@ -1960,7 +1960,7 @@ export class FarmScene3D implements Surface {
       const yard = this.farm.layout.yards.find(({ area_id }) => area_id === selecting.yard.area_id)
       if (yard && sameBox(yard, selecting.yard)) {
         selecting.yard = yard
-        selecting.legal = fitsYard(this.farm, yard, selecting.rect)
+        selecting.legal = fitsYard(this.farm, yard, selecting.rect, null, this.footing)
         this.mark(yard, selecting.rect, selecting.legal)
       } else {
         this.clearSelection()
