@@ -5,10 +5,12 @@ cd "$(dirname "$0")/../.."
 docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" "$image" sh -eu -c '
   if [ "$#" -eq 0 ]; then
     set -- fence stepping_stone flower_bed signpost barrel lantern bench well mailbox garden_chair watering_can_stand \
-      frosted_evergreen brazier woodpile blossom_planter birdhouse bulb_basket \
+      frosted_evergreen brazier woodpile blossom_planter birdhouse bulb_basket beehive \
       garden_table picnic_blanket large_planter bird_feeder raised_bed adirondack_chair wind_chime \
       nest_box bee_hotel log_pile winter_feeder \
-      potting_bench lamp_post bird_table string_lights pond sundial_planter
+      potting_bench lamp_post bird_table string_lights pond sundial_planter \
+      deck_chair hammock citrus_crate pumpkin_stack leaf_pile wheelbarrow \
+      heron_statue armillary pergola fountain gazebo
   fi
   out=frontend/public/models/decor
   mkdir -p "$out"

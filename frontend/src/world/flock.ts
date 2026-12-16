@@ -200,7 +200,7 @@ export function census(
 
 const KINDS: Kind[] = ['butterfly', 'bee', 'bird', 'moth', 'mammal', 'amphibian']
 
-const creature = (kind: Kind, index: number, seed: number): Creature => ({
+export const creature = (kind: Kind, index: number, seed: number): Creature => ({
   kind,
   index,
   visitor: VISITORS.findIndex((visitor) => visitor.body === kind),
