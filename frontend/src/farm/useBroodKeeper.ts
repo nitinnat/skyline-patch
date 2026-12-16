@@ -9,17 +9,19 @@ import { bridge } from './bridge'
 export function useBroodKeeper() {
   const broods = useBroods().data
   const client = useQueryClient()
-  const { mutate } = useMutation({
+  const { mutate, isPending, variables } = useMutation({
     mutationFn: ({ key, plantId }: { key: string; plantId: number }) => api.layBrood(key, plantId),
     onSuccess: (list) => client.setQueryData(keys.broods, list),
   })
+  // A lay still on its way counts as held, so a second one on the same plant before it lands sends nothing.
   useEffect(
     () =>
       bridge.on('visitor-laid', ({ key, plantId }) => {
+        const laying = isPending && variables.key === key && variables.plantId === plantId
         const held = broods?.some(({ kind, plant_id, phase }) => kind === key && plant_id === plantId && phase !== 'emerged')
-        if (broods && !held && BROODS.includes(key)) mutate({ key, plantId })
+        if (broods && !held && !laying && BROODS.includes(key)) mutate({ key, plantId })
       }),
-    [broods, mutate],
+    [broods, isPending, variables, mutate],
   )
   return broods
 }
