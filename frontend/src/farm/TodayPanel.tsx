@@ -16,6 +16,7 @@ import { LookInPhoto } from '../garden/LookInPhoto'
 import { count, plantNames } from '../labels'
 import { comingUp } from './comingUp'
 import { byCause, isDone, isOpen, todayJobs } from './jobs'
+import { OnThisDay } from './OnThisDay'
 
 const enter = (index: number) => ({
   className: 'animate-[card-in_420ms_var(--ease-out)_both] motion-reduce:animate-none',
@@ -354,6 +355,7 @@ export function TodayPanel({
           </div>
         )}
       </div>
+      <OnThisDay day={today.day} />
       {onRound && open.length > 1 && (
         <Button
           look="primary"
