@@ -243,6 +243,17 @@ test('on a wide screen the title shows and the bar sits under it', () => {
   window.matchMedia = original
 })
 
+test('the first field in a sheet sits below the scroll edge, so its outline is never clipped', () => {
+  render(
+    <Sheet title="Add several" onClose={() => {}}>
+      <input aria-label="Search plants" />
+    </Sheet>,
+  )
+
+  const scroller = screen.getByRole('textbox', { name: 'Search plants' }).parentElement
+  expect(scroller).toHaveClass('overflow-y-auto', 'pt-1')
+})
+
 test('Esc closes a sheet, and so does a key bound to Close, but not when typed into a field', async () => {
   const result = rebind(keyBindings.get(), 'back', 1, 'q')
   if (result.kind !== 'bound') throw new Error(result.reason)
