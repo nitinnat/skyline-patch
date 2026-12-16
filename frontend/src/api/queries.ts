@@ -18,6 +18,7 @@ export const keys = {
   gardenYear: ['projects', 'year'],
   almanac: ['almanac'],
   hive: ['hive'],
+  coop: ['coop'],
   restoration: ['restoration'],
   firsts: ['firsts'],
   yearBooks: ['year-book'],
@@ -72,6 +73,7 @@ export const useAlmanac = () => useQuery({ queryKey: keys.almanac, queryFn: api.
 export const useRestoration = () => useQuery({ queryKey: keys.restoration, queryFn: api.getRestoration })
 export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.getFirsts })
 export const useHive = () => useQuery({ queryKey: keys.hive, queryFn: api.getHive })
+export const useCoop = () => useQuery({ queryKey: keys.coop, queryFn: api.getCoop })
 export const useYearBooks = () => useQuery({ queryKey: keys.yearBooks, queryFn: api.getYearBooks })
 export const useYearBook = (year: number) =>
   useQuery({ queryKey: keys.yearBook(year), queryFn: () => api.getYearBook(year) })
