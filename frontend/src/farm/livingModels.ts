@@ -346,12 +346,12 @@ export const wedge = () =>
     return geometry
   })
 
-export const DIAL = { top: 0.7565, gnomon: 0.15, radius: 0.155 }
+export const DIAL = { top: 0.7565, gnomon: 0.15, radius: 0.155, bronze: 0x8a6a42 }
 
 function sundial() {
   const group = new THREE.Group()
   const stone = paint(STONE, 0.95)
-  const bronze = paint(0x8a6a42, 0.45)
+  const bronze = paint(DIAL.bronze, 0.45)
   part(group, rounded(0.52, 0.08, 0.52, 0.02), stone, 0, 0.04, 0)
   part(group, rounded(0.4, 0.06, 0.4, 0.02), stone, 0, 0.11, 0)
   const column: [number, number][] = [

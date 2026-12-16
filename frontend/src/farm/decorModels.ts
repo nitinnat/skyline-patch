@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { keep } from '../world/shared'
 import { partsLoader } from './buildingModels'
 import { builtDecoration, type Glow, LAMP, outlineOf, TINT } from './farmModels'
-import { type Baked, lightPool, MOVE } from './livingModels'
+import { type Baked, DIAL, lightPool, MOVE, wedge } from './livingModels'
 import { outline, shadowChild } from './slim'
 
 // The Shop's pieces authored in Blender by `assets/decor/rebuild.sh`, and the Garden Projects' landmarks by
@@ -38,15 +38,24 @@ export const DECOR = [
   'bee_hotel',
   'log_pile',
   'winter_feeder',
+  'garden_barrow',
+  'bistro_set',
+  'bird_bath',
+  'trough_planter',
+  'trellis_arch',
+  'lantern_trio',
+  'parasol',
+  'sundial',
+  'fire_pit',
 ] as const
 export const LANDMARKS = ['harvest_cairn', 'herb_drying_frame', 'skep_plinth', 'perch_post', 'keepers_lamp', 'milestone'] as const
 export const PAVILION = ['pavilion_1', 'pavilion_2', 'pavilion_3', 'pavilion_4'] as const
 
-// A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the `Sway` of leaves
-// and flowers that move in the wind, the `Ember` of a fire that brightens as the evening comes, each part named from
-// `Flame`, a tongue of that fire licking about its own foot, and each part named from `Hang`, a chime or feeder that
-// swings whole from the middle of the top of its bounds, where its hook must be. Every geometry is shared by every
-// placed copy and kept for the page.
+// A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the `Lantern` glass it
+// lights and casts a pool of light round, the `Water` it ripples, the `Sway` of leaves and flowers that move in the
+// wind, the `Ember` of a fire that brightens as the evening comes, each part named from `Flame`, a tongue of that fire
+// licking about its own foot, and each part named from `Hang`, a chime or feeder that swings whole from the middle of
+// the top of its bounds, where its hook must be. Every geometry is shared by every placed copy and kept for the page.
 const pieces = partsLoader<string>('models/decor', 'decorModels')
 const living = new Map<string, Baked>()
 
@@ -70,16 +79,20 @@ export function decoration(key: string, glow: Glow): THREE.Object3D {
   return group
 }
 
+// The gnomon's shadow on an authored sundial is the game's own, turned and stretched with the sun.
+const dialShadow = () =>
+  layer(wedge().clone().translate(0, DIAL.top, 0).setIndex([0, 1, 2]), MOVE.shadow, () => [0, DIAL.top, 0], DIAL.bronze)
+
 // One of the living layers from an authored part: every vertex of `code`, moving about the point `pivot` gives it.
-// Lamp glass carries no colour of its own; it is given the lamp's, which only a Shop picture reads.
-function layer(source: THREE.BufferGeometry, code: number, pivot: (x: number, z: number) => number[]) {
+// A part with no colour of its own is given `tint`: lamp glass the lamp's, which only a Shop picture reads.
+function layer(source: THREE.BufferGeometry, code: number, pivot: (x: number, z: number) => number[], tint: number = LAMP[0]) {
   const geometry = source.clone()
   const position = geometry.getAttribute('position')
   const moves = new Float32Array(position.count * 4)
   for (let i = 0; i < position.count; i++) moves.set([...pivot(position.getX(i), position.getZ(i)), code], i * 4)
   if (!geometry.hasAttribute('color')) {
-    const lamp = new THREE.Color(LAMP[0]).toArray()
-    geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: position.count * 3 }, (_, i) => lamp[i % 3]), 3))
+    const color = new THREE.Color(tint).toArray()
+    geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: position.count * 3 }, (_, i) => color[i % 3]), 3))
   }
   geometry.setAttribute('aRough', new THREE.BufferAttribute(new Float32Array(position.count).fill(0.85), 1))
   geometry.setAttribute('aMove', new THREE.BufferAttribute(moves, 4))
@@ -94,8 +107,8 @@ function boxOf(source: THREE.BufferGeometry) {
 }
 
 // The authored piece `key` as the living decorations draw it, or undefined while it has none. Leaves and flowers bend
-// about the foot of their layer, and a hanging part swings from the middle of its top. A piece with a fire casts a pool
-// of light round it at night.
+// about the foot of their layer, and a hanging part swings from the middle of its top. A piece with a fire or a lantern
+// casts a pool of light round it at night.
 export function authoredLiving(key: string): Baked | undefined {
   const parts = pieces.parts(key)
   const body = parts?.get('Body')
@@ -118,18 +131,19 @@ export function authoredLiving(key: string): Baked | undefined {
     const still = layer(body, MOVE.still, (x, z) => [x, 0, z])
     const solid = keep(hung.length ? mergeGeometries([still, ...hung]) : still)
     solid.computeBoundingBox()
-    const detail = footed('Sway', MOVE.stalk)
+    const detail = key === 'sundial' ? keep(dialShadow()) : footed('Sway', MOVE.stalk)
     const coals = footed('Ember', MOVE.flame)
     const flames = whole('Flame', MOVE.flame, false)
     const ember = coals && keep(flames.length ? mergeGeometries([coals, ...flames]) : coals)
+    const lantern = footed('Lantern', MOVE.still)
     found = {
       solid,
       detail,
       shadow: keep(outline(solid)),
-      water: null,
-      glass: footed('Lamp', MOVE.still),
+      water: footed('Water', MOVE.still),
+      glass: footed('Lamp', MOVE.still) ?? lantern,
       ember,
-      pool: ember && keep(lightPool()),
+      pool: (ember || lantern) && keep(lightPool()),
       height: Math.max(solid.boundingBox?.max.y ?? 0, detail?.boundingBox?.max.y ?? 0),
     }
     living.set(key, found)
