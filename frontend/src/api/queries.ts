@@ -17,6 +17,8 @@ export const keys = {
   gardenYear: ['projects', 'year'],
   almanac: ['almanac'],
   firsts: ['firsts'],
+  yearBooks: ['year-book'],
+  yearBook: (year: number) => ['year-book', year],
   pantry: ['pantry'],
   plantCards: ['almanac', 'plants'],
   photos: (filter: PhotoFilter) => ['photos', filter],
@@ -60,6 +62,9 @@ export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: ap
 export const useGardenYear = () => useQuery({ queryKey: keys.gardenYear, queryFn: api.getGardenYear })
 export const useAlmanac = () => useQuery({ queryKey: keys.almanac, queryFn: api.getAlmanac })
 export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.getFirsts })
+export const useYearBooks = () => useQuery({ queryKey: keys.yearBooks, queryFn: api.getYearBooks })
+export const useYearBook = (year: number) =>
+  useQuery({ queryKey: keys.yearBook(year), queryFn: () => api.getYearBook(year) })
 export const usePantry = () => useQuery({ queryKey: keys.pantry, queryFn: api.getPantry })
 export const usePlantCards = () => useQuery({ queryKey: keys.plantCards, queryFn: api.getPlantCards })
 export const usePhotos = (filter: PhotoFilter) =>

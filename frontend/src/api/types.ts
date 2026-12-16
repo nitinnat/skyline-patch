@@ -530,6 +530,43 @@ export interface Firsts {
   bloom: (PlantDay & { around: string }) | null
 }
 
+// The book of one calendar year, every line from the garden's own records: a section with nothing kept is null or
+// empty. Frosts are given only where every day they rest on was measured; `so_far` is the year still running.
+export interface YearBook {
+  year: number
+  so_far: boolean
+  firsts: {
+    sown: PlantDay | null
+    flower: PlantDay | null
+    harvest: PlantDay | null
+    last_spring_frost: string | null
+    first_autumn_frost: string | null
+    first_snow: string | null
+  }
+  harvest: { plants: number; harvests: number; picked: number | null; crops: YearCrop[] } | null
+  weather: {
+    days: number
+    rain_in: number
+    frost_nights: number
+    hottest: Reading
+    coldest: Reading
+    wettest: Reading | null
+  } | null
+  projects: { key: string; name: string; on: string }[]
+  visitors: { kind: string; on: string }[]
+}
+
+export interface YearCrop {
+  name: string
+  harvests: number
+  picked: number | null
+}
+
+export interface Reading {
+  on: string
+  value: number
+}
+
 // A batch made in the kitchen from the larder (epic #565), in the order it was made: what it is called, the method it
 // was made by and what it is kept in, and the colour of what was picked for it.
 export interface PantryJar {

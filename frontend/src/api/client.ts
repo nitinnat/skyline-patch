@@ -73,6 +73,7 @@ import type {
   UndoOut,
   UpgradeHomeOut,
   WaterIn,
+  YearBook,
   Outlook,
   WeatherNow,
   WrapUp,
@@ -197,6 +198,8 @@ export const api = {
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
   getAlmanac: () => json<Almanac>('/almanac'),
   getFirsts: () => json<Firsts>('/firsts'),
+  getYearBooks: () => json<{ years: number[] }>('/year-book'),
+  getYearBook: (year: number) => json<YearBook>(`/year-book/${year}`),
   getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
