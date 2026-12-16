@@ -81,6 +81,7 @@ import {
   spotKey,
   tapAction,
   trapped,
+  nearestRoute,
   visitRoute,
 } from './grid'
 import { tendAt } from './tendAt'
@@ -1205,9 +1206,13 @@ export class FarmScene3D implements Surface {
     return at && (kind === 'stop' || !at.inside) ? at : null
   }
 
+  // With every side of a building's door cut off, he walks as near to it as he can get.
   private routeTo(visit: Visit, from = this.walker.tile) {
-    const spot = this.tending(visit)?.spot
-    return spot ? visitRoute(this.farm, this.blocked, from, spot) : null
+    const at = this.tending(visit)
+    if (!at) return null
+    const { spot, inside } = at
+    const door = { x: spot.tile_x, y: spot.tile_y }
+    return visitRoute(this.farm, this.blocked, from, spot) ?? (inside ? nearestRoute(this.farm, this.blocked, from, door) : null)
   }
 
   private reach() {
