@@ -93,13 +93,36 @@ export class Sightline {
   }
 }
 
-function blocking(chosen: number, pots: FarmPot[], models: ReadonlyMap<number, THREE.Object3D>, view: View) {
-  const standing = pots.flatMap(({ id, tile_x, tile_y, w, h }) => {
+const standingOf = (pots: FarmPot[], models: ReadonlyMap<number, THREE.Object3D>) =>
+  pots.flatMap(({ id, tile_x, tile_y, w, h }) => {
     const model = models.get(id)
     return model ? [{ id, model, x: tile_x, y: tile_y, w, h, tall: heightOf(model) }] : []
   })
+
+function blocking(chosen: number, pots: FarmPot[], models: ReadonlyMap<number, THREE.Object3D>, view: View) {
+  const standing = standingOf(pots, models)
   const pick = standing.find(({ id }) => id === chosen)
   return pick ? inFront(pick, standing, view).map(({ model }) => model) : []
+}
+
+// The ground the gardener stands on and how tall he stands on the farm.
+const GARDENER = { across: 0.6, tall: 2.2 }
+const SINK_PER_S = 10
+
+// While the gardener stands behind a pot, its quest marker would hang in front of his head, so it sinks out of sight
+// into the plant, and rises again once he walks on. Says whether any pot stands in front of him.
+export function sinkMarkers(hero: THREE.Vector3, pots: FarmPot[], models: ReadonlyMap<number, THREE.Object3D>, view: View, dt: number) {
+  const { across, tall } = GARDENER
+  const him = { x: hero.x - across / 2, y: hero.z - across / 2, w: across, h: across, tall }
+  const covering = new Set(inFront(him, standingOf(pots, models), view).map(({ model }) => model))
+  for (const model of models.values()) {
+    const marker: THREE.Object3D | undefined = model.userData.marker
+    if (!marker) continue
+    const size = marker.scale.x + ((covering.has(model) ? 0 : 1) - marker.scale.x) * Math.min(1, dt * SINK_PER_S)
+    marker.scale.setScalar(size)
+    marker.visible = size > 0.02
+  }
+  return covering.size > 0
 }
 
 // A see-through copy that keeps the shader changes the material carries, such as the wind and the snow. It writes no

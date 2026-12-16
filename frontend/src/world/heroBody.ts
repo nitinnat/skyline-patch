@@ -45,6 +45,12 @@ type Model = Map<string, THREE.BufferGeometry>
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const material = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }))
+// While something stands between him and the camera, such as a pot's plant, he shows through it, stippled half
+// see-through, so the plant is never all there is of his face. It is drawn after everything else but before him, where
+// it lies behind what is already drawn and so on none of himself.
+const behind = keep(
+  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, alphaHash: true, opacity: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false }),
+)
 const at = new THREE.Vector3()
 const UNTURNED = new THREE.Quaternion()
 const WHOLE = new THREE.Vector3(1, 1, 1)
@@ -114,6 +120,8 @@ export interface Figure {
   faceAt: THREE.Vector3
   pose(joints: Joints): void
   blink(shut: boolean): void
+  // Shows him through whatever stands in front of him.
+  seeThrough(on: boolean): void
   // Where the can pours from, in the world.
   spout(into: THREE.Vector3): THREE.Vector3
 }
@@ -133,8 +141,14 @@ export function sculptedFigure(model: Model, outfit: Outfit, beard: boolean): Fi
   mesh.castShadow = true
   mesh.receiveShadow = true
   mesh.frustumCulled = false
+  mesh.renderOrder = 2
+  const ghost = new THREE.SkinnedMesh(mesh.geometry, behind)
+  ghost.bind(mesh.skeleton, mesh.bindMatrix)
+  ghost.frustumCulled = false
+  ghost.renderOrder = 1
+  ghost.visible = false
   const root = new THREE.Group()
-  root.add(mesh)
+  root.add(mesh, ghost)
   // The skeleton's bone texture is his alone, and goes when he is taken out of his scene.
   root.addEventListener('removed', () => mesh.skeleton.dispose())
 
@@ -181,6 +195,9 @@ export function sculptedFigure(model: Model, outfit: Outfit, beard: boolean): Fi
     },
     blink(shut) {
       eyes.scale.y = shut ? 0.1 : 1
+    },
+    seeThrough(on) {
+      ghost.visible = on
     },
     spout: (into) => can.localToWorld(into.copy(SPOUT)),
   }

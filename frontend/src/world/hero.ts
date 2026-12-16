@@ -230,6 +230,7 @@ function builtFigure(key: Outfit, beard: boolean, { geometries, anchors }: Parts
     blink(shut) {
       for (const eye of eyeGroups) eye.scale.y = shut ? 0.1 : 1
     },
+    seeThrough() {},
     spout: (into) => can.localToWorld(into.set(0, -0.12, 0.23)),
   }
 }
@@ -263,6 +264,7 @@ export async function buildHero({ outfit, beard }: HeroOptions): Promise<Hero> {
   figure.face.onBeforeRender = (_renderer, scene, camera) => {
     root.worldToLocal(viewer.setFromMatrixPosition(camera.matrixWorld))
     dark = Number(scene.userData.glow ?? 0)
+    figure.seeThrough(Boolean(scene.userData.behind))
   }
   let state: AnimState = initialAnim()
   let t = 0

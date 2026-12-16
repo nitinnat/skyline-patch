@@ -41,7 +41,7 @@ function changed(name: string, change: (node: Node) => void) {
 
 const drawn = (hero: Hero) => {
   const meshes: THREE.Mesh[] = []
-  hero.object.traverse((part) => part instanceof THREE.Mesh && meshes.push(part))
+  hero.object.traverseVisible((part) => part instanceof THREE.Mesh && meshes.push(part))
   return meshes
 }
 const sculpted = (hero: Hero) => {
@@ -174,6 +174,33 @@ test('his wave is a bent elbow and an open palm toward whoever he greets, never 
   expect(raised.length, 'the hand is up for most of the clip').toBeGreaterThan(40)
   expect(Math.max(...hands) - Math.min(...hands), 'and rocks from side to side').toBeGreaterThan(0.06)
   expect(joint('hand1').y, 'then comes down').toBeLessThan(joint('forearm1').y)
+})
+
+test('while something stands in front of him he shows through it: a stippled twin on his own skeleton, drawn just before him and only where he lies behind', async () => {
+  server.use(heroFiles())
+  const { buildHero } = await fresh()
+  const hero = await buildHero({ outfit: 'everyday', beard: true })
+  const scene = new THREE.Scene().add(hero.object)
+  const mesh = sculpted(hero)
+  const skinned: THREE.SkinnedMesh[] = []
+  hero.object.traverse((part) => part instanceof THREE.SkinnedMesh && skinned.push(part))
+  const twin = skinned.find((part) => part !== mesh) ?? mesh
+  const render = () => mesh.onBeforeRender(Object.create(THREE.WebGLRenderer.prototype), scene, new THREE.PerspectiveCamera(), mesh.geometry, mesh.material, null)
+
+  expect(twin).not.toBe(mesh)
+  expect(twin.visible).toBe(false)
+  expect([twin.geometry, twin.skeleton]).toEqual([mesh.geometry, mesh.skeleton])
+  expect(twin.material).toMatchObject({ depthFunc: THREE.GreaterDepth, depthWrite: false, alphaHash: true })
+  expect(twin.renderOrder).toBeLessThan(mesh.renderOrder)
+  expect(twin.castShadow).toBe(false)
+
+  scene.userData.behind = true
+  render()
+  expect(twin.visible).toBe(true)
+
+  scene.userData.behind = false
+  render()
+  expect(twin.visible).toBe(false)
 })
 
 test('a gardener taken out of his scene frees his skeleton but leaves the mesh the next one draws from', async () => {

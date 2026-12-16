@@ -96,7 +96,7 @@ import { clientOf, screenOutline } from './outline'
 import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
 import { RoundMark } from './roundMark'
-import { heightOf, Sightline } from './sightline'
+import { heightOf, Sightline, sinkMarkers } from './sightline'
 import { tierFor } from './slim'
 import { chipYards } from './yardChip'
 import { footprint, type Size, turned, yawOf } from './turns'
@@ -1673,6 +1673,7 @@ export class FarmScene3D implements Surface {
     camera.updateMatrixWorld()
     this.bedFlash.tick(dt, this.farm, this.models, camera)
     this.sightline.tick(this.sheeted, this.farm.pots, this.models, this.camera)
+    scene.userData.behind = sinkMarkers(this.walker.body.position, this.farm.pots, this.models, this.camera, dt)
     this.offerGrowth()
     this.placeLabel()
     this.placeVisitor()

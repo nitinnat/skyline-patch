@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { demoFarm } from '../test/handlers'
 import type { FarmPot } from '../api/types'
 import { FarmCamera, spanning } from './farmCamera'
-import { heightOf, inFront, Sightline } from './sightline'
+import { heightOf, inFront, Sightline, sinkMarkers } from './sightline'
 
 // The owner's west yard: brinjal, chilli, okra and banana pepper in one north-south column under bells and fleece, the
 // capsicum under fleece beside the okra. The fleece stands taller than the bells.
@@ -103,4 +103,27 @@ test('a pot stands as tall as its plant and cover, its quest marker floating abo
   okra.userData.marker = marker
 
   expect(heightOf(okra)).toBeCloseTo(1.5)
+})
+
+test('the quest marker of a pot the gardener stands behind sinks out of sight, and rises again when he walks on', () => {
+  const pots = ROW.map((one, id) => farmPot(id, one))
+  const models = new Map(ROW.map((one, id) => [id, model(one, new THREE.MeshStandardMaterial())]))
+  for (const group of models.values()) group.userData.marker = group.add(new THREE.Group()).children.at(-1)
+  const marker = (name: string) => models.get(ROW.indexOf(pot(name)))?.userData.marker
+  const cam = sheetOpen('okra')
+  const settle = (hero: THREE.Vector3) => {
+    for (let t = 0; t < 1; t += 1 / 60) sinkMarkers(hero, pots, models, cam, 1 / 60)
+  }
+
+  expect(sinkMarkers(new THREE.Vector3(24.5, 0, 11.8), pots, models, cam, 0), 'the okra stands in front of him').toBe(true)
+  settle(new THREE.Vector3(24.5, 0, 11.8))
+
+  expect(marker('okra')?.visible).toBe(false)
+  for (const name of ['brinjal', 'capsicum']) expect(marker(name)?.scale.x).toBe(1)
+
+  expect(sinkMarkers(new THREE.Vector3(10, 0, 20), pots, models, cam, 0)).toBe(false)
+  settle(new THREE.Vector3(10, 0, 20))
+
+  expect(marker('okra')?.visible).toBe(true)
+  expect(marker('okra')?.scale.x).toBeCloseTo(1)
 })
