@@ -4709,10 +4709,12 @@
       "life": "annual",
       "germinate_days": [5, 14],
       "harvest_days": [80, 120],
+      "whole_plant": "lifted",
       "sources": [
         "https://yardandgarden.extension.iastate.edu/how-to/vegetable-harvest-guide",
         "https://extension.umd.edu/sites/extension.umd.edu/files/2022-04/2%20VEGETABLES%20FOR%20SPRING%20AND%20FALL%20PLANTING%20and%20Summer.pdf",
-        "https://www.rareseeds.com/products/onion-zebrune-shallot"
+        "https://www.rareseeds.com/products/onion-zebrune-shallot",
+        "https://extension.usu.edu/yardandgarden/research/shallots-in-the-garden"
       ],
       "note": "Seed-grown figures. Indian sambar onions are usually planted from bulbs."
     }
@@ -5723,8 +5725,10 @@
       "germinate_days": [5, 12],
       "transplant_days": [28, 42],
       "harvest_days": [120, 120],
+      "whole_plant": "lifted",
       "sources": [
-        "https://www.rareseeds.com/products/jicama-or-yam-bean"
+        "https://www.rareseeds.com/products/jicama-or-yam-bean",
+        "https://www.echocommunity.org/en/resources/94055533-e724-427e-96fc-fbe24e25a886.pdf"
       ]
     }
   },
@@ -5759,8 +5763,10 @@
     "growth": {
       "life": "annual",
       "harvest_days": [210, 210],
+      "whole_plant": "lifted",
       "sources": [
-        "https://pop.kau.in/medicinalplants.htm"
+        "https://pop.kau.in/medicinalplants.htm",
+        "https://feedipedia.org/node/545"
       ],
       "note": "From rhizomes: matures in 7 months (KAU)."
     }
