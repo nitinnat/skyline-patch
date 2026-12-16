@@ -11,6 +11,7 @@ export type Interaction =
   | { kind: 'land'; key: string }
   | { kind: 'greenhouse'; tray?: number }
   | { kind: 'larder' }
+  | { kind: 'almanac' }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
 
 const WALKABLE = 'gpyk'
