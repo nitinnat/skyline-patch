@@ -856,8 +856,8 @@ export const demoFarm: FarmOut = {
     })),
   ],
   decorations: [
-    { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0 },
-    { id: 2, item_key: 'lantern', x: null, y: null, turns: 0 },
+    { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0, lit: true },
+    { id: 2, item_key: 'lantern', x: null, y: null, turns: 0, lit: true },
   ],
   beds: [],
   home_level: 0,
@@ -1088,7 +1088,7 @@ export const demoOnline: OnlinePlant[] = [
   { common_name: null, scientific_name: 'Clausena excavata', rank: 'species', inat_id: 345598 },
 ]
 
-export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null, turns: 0 } }
+export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null, turns: 0, lit: true } }
 
 export const demoOutlook: Outlook = {
   week: [{ kind: 'cold', text: 'Lows of about 55 to 64°F every day ahead: Marble queen pothos may want shelter.' }],
@@ -1717,6 +1717,10 @@ export const handlers = [
   http.post<{ id: string }, Pick<Decoration, 'x' | 'y' | 'turns'>>('/api/farm/decorations/:id/place', async ({ params, request }) => {
     const { x, y, turns } = await request.json()
     return HttpResponse.json({ ...placed, id: idOf(params), x, y, turns } satisfies Decoration)
+  }),
+  http.patch<{ id: string }, Pick<Decoration, 'lit'>>('/api/farm/decorations/:id', async ({ params, request }) => {
+    const { lit } = await request.json()
+    return HttpResponse.json({ ...placed, id: idOf(params), lit } satisfies Decoration)
   }),
   http.post('/api/farm/decorations/:id/store', ({ params }) =>
     HttpResponse.json({ ...stored, id: idOf(params), x: null, y: null } satisfies Decoration),

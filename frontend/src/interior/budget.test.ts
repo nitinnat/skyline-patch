@@ -81,7 +81,7 @@ const [basil] = demoToday.areas[0].pots[0].plants
 const ROOTING = SLOTS.map((_, k) => ({ log_id: k + 1, method: 'cutting' as const, on: '2026-06-10', plant: { ...basil, growing: true } }))
 // A shed with every shelf full, the heaviest decorations first.
 const HEAVIEST = ['gazebo', 'fountain', 'pergola', 'hammock_stand', 'porch_swing', 'pond', 'armillary', 'heron_statue', 'string_lights', 'bistro_set']
-const crammed = Array.from({ length: SHELF_SLOTS }, (_, k) => ({ id: 200 + k, item_key: HEAVIEST[k % HEAVIEST.length], x: null, y: null, turns: 0 }))
+const crammed = Array.from({ length: SHELF_SLOTS }, (_, k) => ({ id: 200 + k, item_key: HEAVIEST[k % HEAVIEST.length], x: null, y: null, turns: 0, lit: true }))
 
 const scenes: InteriorScene[] = []
 afterEach(() => scenes.splice(0).forEach((scene) => scene.dispose()))

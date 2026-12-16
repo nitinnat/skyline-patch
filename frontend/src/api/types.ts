@@ -956,6 +956,7 @@ export interface Decoration {
   x: number | null
   y: number | null
   turns: number
+  lit: boolean
 }
 
 // Where an indoor piece goes: furniture stands on the floor, a rug lies under it, art hangs on a wall and curtains

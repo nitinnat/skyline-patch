@@ -18,6 +18,7 @@ from app.farm.schemas import (
     DecorationOut,
     FarmOut,
     FurnitureOut,
+    LampIn,
     LandBought,
     Landscaped,
     LandscapeIn,
@@ -40,6 +41,7 @@ from app.farm.service import (
     record_sighting,
     require_visitor,
     store_decoration,
+    switch_lamp,
     upgrade_home,
 )
 from app.garden.schemas import PotOut
@@ -125,6 +127,18 @@ async def place(
     session: AsyncSession = Depends(get_session),
 ) -> OwnedDecoration:
     decoration = await place_decoration(session, garden, decoration_id, body.x, body.y, body.turns)
+    await session.commit()
+    return decoration
+
+
+@router.patch("/decorations/{decoration_id}", response_model=DecorationOut)
+async def switch(
+    decoration_id: RowId,
+    body: LampIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+) -> OwnedDecoration:
+    decoration = await switch_lamp(session, garden, decoration_id, body.lit)
     await session.commit()
     return decoration
 

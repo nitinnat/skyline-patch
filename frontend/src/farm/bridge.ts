@@ -60,6 +60,7 @@ type Events = {
   'open-pot': number
   'select-cells': { areaId: number } & CellRect
   'quick-add': { tile: Point; x: number; y: number; fits: boolean }
+  'switch-lamp': { id: number; lit: boolean }
   'gather-offer': GatherSpot & { x: number; y: number }
   'gather-at': number
   'move-pot': { potId: number; x: number; y: number }
@@ -168,6 +169,7 @@ const listeners: Listeners = {
   'open-pot': new Set(),
   'select-cells': new Set(),
   'quick-add': new Set(),
+  'switch-lamp': new Set(),
   'gather-offer': new Set(),
   'gather-at': new Set(),
   'move-pot': new Set(),

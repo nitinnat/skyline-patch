@@ -25,6 +25,7 @@ import { sunPhase } from '../world/sun'
 import { type AlbumTab, AlbumSheet } from './Album'
 import { useAnswerBeat } from './beat'
 import { useBroodKeeper } from './useBroodKeeper'
+import { useLampSwitch } from './useLampSwitch'
 import { type Answered, bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, headerEnd, headerGap, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
@@ -173,6 +174,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     [add],
   )
   const undo = useUndo(show, fail)
+  useLampSwitch(fail)
   const closeSpot = useCallback(() => setSpot(null), [])
   const closeOffer = useCallback(() => setOffer(null), [])
   const { latitude, longitude, timezone } = garden
