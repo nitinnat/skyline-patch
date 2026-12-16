@@ -7,7 +7,7 @@ import { DECOR, decoration, LANDMARKS, loadDecorModels, MARKS, PAVILION, WORKING
 import { builtDecoration, disposeOwned, Glow, TINT } from './farmModels'
 import { builtFurniture, type FurnitureKey, furnitureModel } from './furnitureModels'
 import { animatedModel, isAnimated } from './living'
-import { type Baked, CHIME, FROG, livingModel, MOVE } from './livingModels'
+import { type Baked, CHIME, DIAL, FROG, livingModel, MOVE } from './livingModels'
 import { builtSeasonal, SEASONAL, seasonalModel } from './seasonalModels'
 
 beforeEach(serveDecor)
@@ -33,12 +33,18 @@ const FURNISHED: FurnitureKey[] = [
   'gazebo',
   'porch_swing',
   'hammock_stand',
+  'garden_barrow',
+  'bistro_set',
+  'trough_planter',
+  'lantern_trio',
+  'parasol',
+  'fire_pit',
 ]
 // The authored pieces drawn in the living decorations' shared layers, beside the code-built model each replaces.
 const LIVING = [
   ...FURNISHED.map((key) => ({ key, built: () => builtFurniture(key), drawn: () => furnitureModel(key) })),
   ...SEASONAL.filter((key) => DECOR.some((decor) => decor === key)).map((key) => ({ key, built: () => builtSeasonal(key), drawn: () => seasonalModel(key) })),
-  ...(['wind_chime', 'lamp_post', 'pond'] as const).map((key) => ({ key, built: () => livingModel(key), drawn: () => animatedModel(key) })),
+  ...(['wind_chime', 'lamp_post', 'pond', 'bird_bath', 'trellis_arch', 'sundial'] as const).map((key) => ({ key, built: () => livingModel(key), drawn: () => animatedModel(key) })),
 ]
 
 // How far each face of a piece's box may move from the code-built one's, so a placed piece stays on its tile.
@@ -174,6 +180,32 @@ test('the authored brazier burns in the fire layer and lights a pool, and the ev
   expect(pool).not.toBeNull()
   expect(glass).toBeNull()
   expect(seasonalModel('frosted_evergreen').glass).not.toBeNull()
+})
+
+test('the authored bird bath holds water, the lantern trio lights its glass and a pool, and the fire pit burns', async () => {
+  await loadDecorModels()
+  const bath = animatedModel('bird_bath')
+  const trio = furnitureModel('lantern_trio')
+  const pit = furnitureModel('fire_pit')
+
+  bath.water?.computeBoundingBox()
+  expect(bath.water?.boundingBox?.max.y).toBeCloseTo(livingModel('bird_bath').water?.getAttribute('position').getY(0) ?? 0, 2)
+  expect(trio.glass).not.toBeNull()
+  expect(trio.pool).not.toBeNull()
+  expect(pit.ember?.getAttribute('aMove').getW(0)).toBe(MOVE.flame)
+  expect(pit.pool).not.toBeNull()
+})
+
+test("the authored sundial's gnomon shadow stands on its dial, where the sun turns it", async () => {
+  await loadDecorModels()
+  const { detail, solid } = animatedModel('sundial')
+  const moves = detail?.getAttribute('aMove')
+
+  expect(moves?.count).toBe(3)
+  expect(moves?.getY(0)).toBeCloseTo(DIAL.top, 2)
+  expect(moves?.getW(0)).toBe(MOVE.shadow)
+  solid.computeBoundingBox()
+  expect(solid.boundingBox?.max.y).toBeCloseTo(DIAL.top + DIAL.gnomon, 2)
 })
 
 test("each of the brazier's flames licks about one point at its own foot, so it grows and leans whole", async () => {

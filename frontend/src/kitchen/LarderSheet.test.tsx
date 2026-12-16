@@ -33,9 +33,34 @@ test('the larder shelves its produce by kind, each line counted in its own unit 
 })
 
 test('an empty larder says where its produce comes from', async () => {
-  server.use(http.get('/api/kitchen/larder', () => HttpResponse.json({ shelves: [] })))
+  server.use(http.get('/api/kitchen/larder', () => HttpResponse.json({ shelves: [], honey: [] })))
   sheet()
 
   expect(await screen.findByText('Picks from the garden land here')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Fruit' })).not.toBeInTheDocument()
+})
+
+test("the farm's honey stands on its own shelf, labelled as the farm's, with a sourced note", async () => {
+  server.use(
+    http.get('/api/kitchen/larder', () =>
+      HttpResponse.json({
+        shelves: [],
+        honey: [
+          {
+            variety: { key: 'herb', name: 'Herb honey', note: 'Bees on mint-family herbs make honeys named for them.', source: 'https://en.wikipedia.org/wiki/Monofloral_honey' },
+            count: 3,
+            first_collected: '2026-07-02',
+            last_collected: '2026-08-01',
+          },
+        ],
+      }),
+    ),
+  )
+  sheet()
+
+  const hive = within(await screen.findByRole('region', { name: "From the farm's hive" }))
+  expect(hive.getByRole('listitem')).toHaveTextContent("Herb honeyThe farm's · since Jul 2, 2026")
+  expect(hive.getByRole('listitem')).toHaveTextContent('3jars')
+  expect(hive.getByRole('link', { name: 'en.wikipedia.org' })).toHaveAttribute('href', 'https://en.wikipedia.org/wiki/Monofloral_honey')
+  expect(screen.queryByText('Picks from the garden land here')).not.toBeInTheDocument()
 })

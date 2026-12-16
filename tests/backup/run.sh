@@ -13,6 +13,7 @@ export COMPOSE_PROJECT_NAME=${BACKUP_TEST_PROJECT:-skyline-backup-test}
 # shellcheck source=bin/garden-stack.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../bin/garden-stack.sh"
 "$root/tests/backup/schedule.sh"
+python3 "$root/tests/backup/conformance.py"
 export COMPOSE_FILE=$root/docker-compose.yml:$root/tests/backup/compose.yml
 scratch=$(mktemp -d)
 export GARDEN_BACKUP_DIR=$scratch/backups

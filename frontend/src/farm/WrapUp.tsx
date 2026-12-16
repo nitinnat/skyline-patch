@@ -17,6 +17,14 @@ const SETTLE_MS = 1200
 const LEAVE_MS = 200
 const COUNT_MS = 700
 
+// specs/wrap_up: the card comes up by itself when the day is due, the farm is free and this page has not handed
+// today's over; it is marked seen when it was due, so asking for it again never uses up the day's showing. The day
+// handed is kept rather than a flag, so a page left open overnight still sums up the next day.
+export const handsItself = (wrap: WrapUp | undefined, busy: boolean, handedOn: string | null): wrap is WrapUp =>
+  !!wrap?.show && !busy && handedOn !== wrap.day
+
+export const marksSeen = (wrap: WrapUp) => wrap.show && !previewSeason()
+
 // Waits for the farm to be free (no reward moment, coin flight, sheet or arranging), then hands the day's wrap-up to
 // the reward queue once and tells the server it was seen, so it never comes back by itself the same day on any device.
 // A season preview is a look, not a visit, so it shows the card without using it up. The returned call brings the
@@ -24,24 +32,24 @@ const COUNT_MS = 700
 export function useWrapUpCard(enabled: boolean, busy: boolean, show: (wrap: WrapUp) => void) {
   const client = useQueryClient()
   const wrap = useWrapUp(enabled).data
-  const [handed, setHanded] = useState(false)
+  const [handedOn, setHandedOn] = useState<string | null>(null)
   const { mutate } = useMutation({
     mutationFn: api.markWrapUpSeen,
     onSuccess: () => client.invalidateQueries({ queryKey: keys.wrapUp }),
   })
   const hand = useCallback(
     (wrap: WrapUp) => {
-      setHanded(true)
+      setHandedOn(wrap.day)
       show(wrap)
-      if (wrap.show && !previewSeason()) mutate()
+      if (marksSeen(wrap)) mutate()
     },
     [show, mutate],
   )
   useEffect(() => {
-    if (handed || busy || !wrap?.show) return
+    if (!handsItself(wrap, busy, handedOn)) return
     const timer = setTimeout(() => hand(wrap), SETTLE_MS)
     return () => clearTimeout(timer)
-  }, [handed, busy, wrap, hand])
+  }, [handedOn, busy, wrap, hand])
   return wrap && (() => hand(wrap))
 }
 
