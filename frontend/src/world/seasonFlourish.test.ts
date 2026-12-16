@@ -8,7 +8,7 @@ const AREA = { x: 4, z: 6, w: 20, d: 12 }
 
 afterEach(() => vi.restoreAllMocks())
 
-test.each(SEASONS)('the %s flourish plays over the yards and is gone, disposed, once it fades', (season) => {
+test.each([...SEASONS, 'frost', 'harvest'] as const)('the %s flourish plays over the yards and is gone, disposed, once it fades', (season) => {
   const scene = new THREE.Scene()
   const start = now()
   playSeasonFlourish(scene, season, AREA)
