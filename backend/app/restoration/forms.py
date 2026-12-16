@@ -1,0 +1,58 @@
+"""Which authored wildflower model draws each native on the farm: one model stands for species of the same shape and
+colour, such as the yellow daisies."""
+
+from typing import Literal
+
+NativeForm = Literal[
+    "coneflower",
+    "susan",
+    "blanket",
+    "blazingstar",
+    "penstemon",
+    "lupine",
+    "milkweed",
+    "showymilkweed",
+    "bergamot",
+    "aster",
+    "poppy",
+    "clarkia",
+    "columbine",
+    "flax",
+    "yarrow",
+]
+
+FORMS: dict[str, NativeForm] = {
+    "AQCA": "columbine",
+    "ASTU": "milkweed",
+    "RUHI2": "susan",
+    "MOFI": "bergamot",
+    "SYNO2": "aster",
+    "ECPU": "coneflower",
+    "LIPY": "blazingstar",
+    "DAPU5": "blazingstar",
+    "GAPU": "blanket",
+    "RACO3": "blanket",
+    "HEMA2": "susan",
+    "LIPU": "blazingstar",
+    "COLA5": "susan",
+    "MOPU": "bergamot",
+    "BAMU": "susan",
+    "PEEA": "penstemon",
+    "SPAM2": "poppy",
+    "ESCAM": "poppy",
+    "PEST2": "lupine",
+    "GAAR": "blanket",
+    "PESE7": "bergamot",
+    "ASSP": "showymilkweed",
+    "LILE3": "flax",
+    "ERLA6": "susan",
+    "LUPO2": "lupine",
+    "CLAM": "clarkia",
+    "ACMI2": "yarrow",
+    "SYSU4": "aster",
+    "ESCA2": "poppy",
+    "LUSU3": "lupine",
+    "LAPL": "susan",
+    "NEME": "flax",
+    "ASFA": "showymilkweed",
+}
