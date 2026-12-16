@@ -13,6 +13,7 @@ from pydantic import (
 
 from app.catalogue import get as catalogue_entry
 from app.catalogue.service import ShownForm, ShownLight, ShownLook, ShownModel, ShownNotes
+from app.ids import RowId
 from app.journal.schemas import Celebrated
 from app.models import AreaKind, Category, Outfit, PotSize, Room, Stage, Sun
 from app.profiles.data import MaxTempF, MaxWindMph, MinTempF, WaterIntervalDays
@@ -217,6 +218,10 @@ class PotCreate(BaseModel):
     h: Cells = 1
     size: PotSize
     plant: PlantCreate | None = None
+
+
+class PotArea(BaseModel):
+    area_id: RowId
 
 
 class Patch(BaseModel):

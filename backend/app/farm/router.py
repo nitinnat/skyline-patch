@@ -1,10 +1,12 @@
 from datetime import datetime
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.deps import current_garden, get_now, get_session
+from app.deps import current_garden, get_http, get_now, get_session
+from app.farm.ground import plant_at
 from app.farm.schemas import (
     BuyIn,
     BuyOut,
@@ -17,6 +19,7 @@ from app.farm.schemas import (
     LandscapeIn,
     PlaceIn,
     PlacePieceIn,
+    PlantAtIn,
     SightingOut,
     UpgradeHomeOut,
     UpgradeIn,
@@ -32,10 +35,12 @@ from app.farm.service import (
     store_decoration,
     upgrade_home,
 )
+from app.garden.schemas import PotOut
+from app.garden.service import commit_pot, plant_source
 from app.ids import RowId
 from app.interior.models import OwnedFurniture
 from app.interior.service import buy_piece, place_piece, store_piece
-from app.models import Garden, OwnedDecoration, Sighting
+from app.models import Garden, OwnedDecoration, Pot, Sighting
 
 router = APIRouter(prefix="/farm")
 
@@ -87,6 +92,21 @@ async def lay(
     laid = await landscape(session, garden, body.kind, [(spot.x, spot.y, spot.layer) for spot in body.spots])
     await session.commit()
     return laid
+
+
+@router.post("/plant", response_model=PotOut, status_code=201)
+async def plant(
+    body: PlantAtIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+    http: httpx.AsyncClient = Depends(get_http),
+) -> Pot:
+    """The online lookup runs before any lock, as when a pot is made in an area."""
+    source = await plant_source(body.plant, http, now)
+    pot = await plant_at(session, garden, body.x, body.y, body.size, body.plant, source, now)
+    await commit_pot(session)
+    return pot
 
 
 @router.post("/decorations/{decoration_id}/place", response_model=DecorationOut)
