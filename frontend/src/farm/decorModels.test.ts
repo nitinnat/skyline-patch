@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { serveDecor } from '../test/decor'
 import { SHADOW_ONLY } from '../world/light'
-import { DECOR, decoration, LANDMARKS, loadDecorModels, PAVILION } from './decorModels'
+import { DECOR, decoration, LANDMARKS, loadDecorModels, PAVILION, WORKING } from './decorModels'
 import { builtDecoration, disposeOwned, Glow, TINT } from './farmModels'
 import { builtFurniture, type FurnitureKey, furnitureModel } from './furnitureModels'
 import { animatedModel, isAnimated } from './living'
@@ -105,7 +105,7 @@ test.each(DECOR.filter((key) => !isAnimated(key) && !HABITAT.includes(key)))('th
   else expect(shadows.map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
 })
 
-test.each(LANDMARKS)('the landmark %s is authored, stands on its one tile and draws cheaply', async (key) => {
+test.each([...LANDMARKS, ...WORKING])('the piece %s is authored, stands on its one tile and draws cheaply', async (key) => {
   expect(new TextDecoder().decode(new Uint8Array(readFileSync(`public/models/decor/${key}.glb`)))).toContain('meshopt_compression')
   await loadDecorModels()
   const authored = decoration(key, new Glow())
@@ -386,6 +386,6 @@ test('a piece whose file failed is asked for again by the next load, and is auth
   expect(authored()).toBe(false)
   await fresh.loadDecorModels()
 
-  expect(asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/decor/'))).toEqual([...DECOR, ...LANDMARKS, ...PAVILION].map((key) => `models/decor/${key}.glb`).concat(`models/decor/${first}.glb`))
+  expect(asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/decor/'))).toEqual([...DECOR, ...LANDMARKS, ...PAVILION, ...WORKING].map((key) => `models/decor/${key}.glb`).concat(`models/decor/${first}.glb`))
   expect(authored()).toBe(true)
 })
