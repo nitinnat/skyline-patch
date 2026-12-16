@@ -541,6 +541,22 @@ export interface Memory {
   photo: string | null
 }
 
+// One fact two years both hold, from his own records. `change` is in days for a first (later is positive) and in
+// harvests for the total (more is positive). `to_date` is set while the year is under way: harvests then count last
+// year's only up to the same date.
+export interface Comparison {
+  kind: 'first_harvest' | 'first_flower' | 'first_frost' | 'harvests'
+  change: number
+  name: string | null
+  on: string | null
+}
+
+export interface YearOnYear {
+  year: number
+  to_date: string | null
+  lines: Comparison[]
+}
+
 // The garden's firsts, from its own records. Frost and snow are the cold season's, which turns at midsummer;
 // `last_first_frost` is the season before's, given only where every day up to it was measured. The flower and harvest
 // are the calendar year's, and `bloom` the soonest flowering the growth outlooks expect, named as closely as they allow.

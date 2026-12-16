@@ -11,6 +11,7 @@ from app.farm.catalogue import LANDMARK_FOR
 from app.farm.landmarks import grant_landmark, raise_pavilion
 from app.farm.visitors import VISITORS
 from app.journal.service import stories
+from app.kitchen.models import PantryItem
 from app.models import (
     Area, CareLog, CareProfile, Garden, Limit, LogAction, OwnedDecoration, Plant, Pot, Quest, QuestKind, QuestStatus,
     Sighting, Stage,
@@ -68,6 +69,9 @@ async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Fa
         placed=await session.scalar(
             select(func.count()).where(OwnedDecoration.garden_id == garden.id, OwnedDecoration.x.is_not(None))
         ),
+        jars=tuple(await session.execute(
+            select(PantryItem.method, PantryItem.made_on).where(PantryItem.garden_id == garden.id)
+        )),
         frost_nights=frozenset(frosts),
         logs=tuple((plant, category, action, garden_today(garden.timezone, at)) for plant, category, action, at in logs),
     )

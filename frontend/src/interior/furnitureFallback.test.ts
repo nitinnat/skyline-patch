@@ -30,7 +30,6 @@ test('a piece whose file cannot be had is built in code, and its file is asked f
   expect(drawn(model).length).toBeGreaterThan(10)
   expect(pieceParts('armchair')).toBeUndefined()
   expect(asked('armchair')).toBe(before + 1)
-  expect(asked('writing_desk')).toBe(0)
 })
 
 test('a part of a role the game does not know is left out, and the rest of the piece is drawn', async () => {

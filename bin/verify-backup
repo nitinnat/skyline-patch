@@ -42,9 +42,10 @@ record=$archive.verified
 rm -f -- "$record"
 stage=$(mktemp -d)
 database=garden_verify_$(date -u +%Y%m%d%H%M%S)_$$
-# bash 3.2 exits 0 from an unset variable once an EXIT trap is set, so a pass is said outright, never assumed.
+# bash 3.2 exits 0 from an unset variable once an EXIT trap is set, so a pass is said outright, never assumed. A drop
+# that fails after the record was written fails the run, and takes the record away with it (specs/backup).
 verified=""
-trap 'rm -rf "$stage" "$record.partial"; sql "DROP DATABASE IF EXISTS $database WITH (FORCE)" postgres || verified=""; [[ -n $verified ]] || exit 1' EXIT
+trap 'rm -rf "$stage" "$record.partial"; sql "DROP DATABASE IF EXISTS $database WITH (FORCE)" postgres || verified=""; [[ -n $verified ]] || { rm -f -- "$record"; exit 1; }' EXIT
 
 unpack_archive "$archive" "$stage" || refuse "$archive_problem"
 sql "CREATE DATABASE $database TEMPLATE template0" postgres

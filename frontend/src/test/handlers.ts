@@ -1556,6 +1556,9 @@ export const handlers = [
   http.get('/api/restoration', () => HttpResponse.json(demoRestoration)),
   http.get('/api/firsts', () => HttpResponse.json(demoFirsts)),
   http.get('/api/on-this-day', () => HttpResponse.json({ memories: [] })),
+  http.get('/api/year-on-year/:year', ({ params }) =>
+    HttpResponse.json({ year: Number(params.year), to_date: null, lines: [] }),
+  ),
   http.get('/api/kitchen/pantry', () => HttpResponse.json([])),
   http.get('/api/almanac/plants', () => HttpResponse.json(demoPlantCards)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
