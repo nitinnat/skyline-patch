@@ -6,7 +6,8 @@ import { ErrorText, Pill } from '../components/ui'
 import { onDay } from '../garden/Journal'
 import { count } from '../labels'
 import { PlantReports } from './PlantReports'
-import { SEASON_NAMES, SEASON_TINTS } from './seasonal'
+import { SeasonLessons } from './SeasonLessons'
+import { SEASON_TINTS, seasonTitle } from './seasonal'
 import { SowingCalendar } from './SowingCalendar'
 
 const ENOUGH_DAYS = 30
@@ -17,12 +18,6 @@ const inches = (rain: number) => `${rain < 1 ? rain.toFixed(2) : rain.toFixed(1)
 
 const span = ({ start, end }: AlmanacWeek) =>
   start.slice(0, 7) === end.slice(0, 7) ? `${day(start)} to ${onDay(end, { day: 'numeric' })}` : `${day(start)} to ${day(end)}`
-
-// The winter in the north and the summer in the south start in December and run into the next year.
-const seasonName = ({ season, start }: SeasonRecord) => {
-  const year = Number(start.slice(0, 4))
-  return `${SEASON_NAMES[season]} ${start.endsWith('-12-01') ? `${year} to ${year + 1}` : year}`
-}
 
 const heading =
   'flex items-center gap-3 font-display text-lg font-semibold text-wood after:h-px after:flex-1 after:bg-line'
@@ -93,7 +88,7 @@ function MonthRow({ month }: { month: AlmanacMonth }) {
 }
 
 function SeasonRow({ record }: { record: SeasonRecord }) {
-  const name = seasonName(record)
+  const name = seasonTitle(record)
   return (
     <li aria-label={name} className="grid gap-2 rounded-card bg-cream p-3 shadow-chip ring-1 ring-line">
       <span className="flex items-center gap-2 font-bold">
@@ -128,6 +123,7 @@ export function AlmanacPage() {
   const data = almanac.data
   return (
     <>
+      <SeasonLessons />
       {almanac.isError && <ErrorText error={almanac.error} />}
       {data && !data.enough && (
         <div className="grid justify-items-center gap-2 rounded-card border-2 border-dashed border-line px-6 py-8 text-center">

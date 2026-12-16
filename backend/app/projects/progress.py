@@ -19,6 +19,8 @@ class Facts:
     flowers: tuple[tuple[int, date], ...] = ()
     met: tuple[tuple[Body, date], ...] = ()
     placed: int = 0
+    # Each batch made in the kitchen: its method and the day it was made.
+    jars: tuple[tuple[str, date], ...] = ()
     frost_nights: frozenset[date] = frozenset()
     # Every care log a project counts, each season afresh; `grew` only into bloom.
     logs: tuple[tuple[int, Category, LogAction, date], ...] = ()
@@ -65,6 +67,10 @@ def have(step: Step, facts: Facts, window: Window | None) -> int:
             return sum(within(day) and step.body in (None, body) for body, day in facts.met)
         case StepKind.pieces_placed:
             return facts.placed
+        case StepKind.jars_made:
+            return sum(map(within, (day for _, day in facts.jars)))
+        case StepKind.methods_made:
+            return len({method for method, day in facts.jars if within(day)})
         case StepKind.frost_nights_sheltered:
             return sum(map(within, facts.frost_nights))
         case StepKind.plants_logged:

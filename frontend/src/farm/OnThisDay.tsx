@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { useOnThisDay } from '../api/queries'
+import { useOnThisDay, useYearOnYear } from '../api/queries'
 import type { Memory } from '../api/types'
 import { CameraIcon, FruitIcon, JournalIcon, LeafIcon, SnowIcon, StageIcon } from '../components/icons'
+import { ComparisonLine } from './YearOnYear'
 
 const SHOWN = 3
 
@@ -40,6 +41,7 @@ const ICONS: Record<Memory['kind'], ReactNode> = {
 // His own records from today's date in earlier years. Year one has none, and then there is no card.
 export function OnThisDay({ day }: { day: string }) {
   const memories = useOnThisDay(day).data?.memories.slice(0, SHOWN)
+  const compared = useYearOnYear(Number(day.slice(0, 4)), day, !!memories?.length).data
   if (!memories?.length) return null
   return (
     <section
@@ -77,6 +79,11 @@ export function OnThisDay({ day }: { day: string }) {
           </li>
         ))}
       </ul>
+      {compared?.lines[0] && (
+        <div className="border-line border-t border-dashed pt-2">
+          <ComparisonLine line={compared.lines[0]} toDate={compared.to_date} />
+        </div>
+      )}
     </section>
   )
 }
