@@ -773,6 +773,8 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             open={overlay.tab}
             farm={farm}
             sightings={sightings ?? []}
+            latitude={latitude}
+            longitude={longitude}
             timezone={garden.timezone}
             season={season.season}
             postcards={{

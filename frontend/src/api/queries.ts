@@ -14,7 +14,10 @@ export const keys = {
   larder: ['larder'],
   recipeBook: ['recipe-book'],
   projects: ['projects'],
+  gardenYear: ['projects', 'year'],
   almanac: ['almanac'],
+  firsts: ['firsts'],
+  onThisDay: (day: string) => ['on-this-day', day],
   pantry: ['pantry'],
   plantCards: ['almanac', 'plants'],
   photos: (filter: PhotoFilter) => ['photos', filter],
@@ -55,7 +58,10 @@ export const useHarvests = () => useQuery({ queryKey: keys.harvests, queryFn: ap
 export const useLarder = () => useQuery({ queryKey: keys.larder, queryFn: api.getLarder })
 export const useRecipeBook = () => useQuery({ queryKey: keys.recipeBook, queryFn: api.getRecipeBook })
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: api.getProjects })
+export const useGardenYear = () => useQuery({ queryKey: keys.gardenYear, queryFn: api.getGardenYear })
 export const useAlmanac = () => useQuery({ queryKey: keys.almanac, queryFn: api.getAlmanac })
+export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.getFirsts })
+export const useOnThisDay = (day: string) => useQuery({ queryKey: keys.onThisDay(day), queryFn: api.getOnThisDay })
 export const usePantry = () => useQuery({ queryKey: keys.pantry, queryFn: api.getPantry })
 export const usePlantCards = () => useQuery({ queryKey: keys.plantCards, queryFn: api.getPlantCards })
 export const usePhotos = (filter: PhotoFilter) =>
