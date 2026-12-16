@@ -328,8 +328,8 @@ export function popMarker(marker: THREE.Object3D) {
   })
 }
 
-const SCALE: Record<Kind, number> = { butterfly: 0.21, moth: 0.17, bee: 0.09, bird: 0.25 }
-const RISE: Record<Kind, number> = { butterfly: 0.05, moth: 0, bee: 0, bird: 0.43 }
+const SCALE: Record<Kind, number> = { butterfly: 0.21, moth: 0.17, bee: 0.09, bird: 0.25, mammal: 0.3, amphibian: 0.28 }
+const RISE: Record<Kind, number> = { butterfly: 0.05, moth: 0, bee: 0, bird: 0.43, mammal: 0, amphibian: 0 }
 const turn = new THREE.Euler(0, 0, 0, 'YXZ')
 const FIREFLIES = 36
 const ABOUT_EVERY = 0.5
@@ -378,6 +378,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     ponds: [],
     arches: [],
     hosts: new Map(),
+    banks: [],
   }
   const flock = createFlock(habitat, rng(hash(`${bounds.min.x},${bounds.min.z}`)))
   const models = loadVisitorFlock(object)
