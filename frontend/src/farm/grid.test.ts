@@ -11,6 +11,7 @@ import {
   findPath,
   freeForDecoration,
   interactionAt,
+  nearestRoute,
   owned,
   panelAt,
   placeable,
@@ -597,6 +598,19 @@ test('a visit stops behind a pot only when no other side is near, even if he alr
   expect(visitRoute(boxed, blockedTiles(boxed), at(3, 1), boxed.pots[0])).toEqual([at(3, 2)])
   const beside = meadow([pot(1, 3, 3), pot(2, 3, 4)])
   expect(visitRoute(beside, blockedTiles(beside), at(3, 2), beside.pots[0])).toEqual([at(2, 2), at(2, 3)])
+})
+
+test('a visit never ends beside a pot with a hedge between him and it', () => {
+  const map = { ...meadow([pot(1, 3, 3)]), landscape: [{ x: 3, y: 4, layer: 'edge_n' as const, kind: 'hedge' }] }
+  expect(visitRoute(map, blockedTiles(map), at(3, 6), map.pots[0])?.at(-1)).not.toEqual(at(3, 4))
+})
+
+test('with every side of a spot cut off he walks to the reachable tile nearest it, by the shortest way', () => {
+  const map = meadow([pot(1, 3, 2), pot(2, 2, 3), pot(3, 4, 3), pot(4, 3, 4)])
+  const blocked = blockedTiles(map)
+  expect(visitRoute(map, blocked, at(3, 6), { tiles: [[3, 3]], tile_y: 3, h: 1 })).toBeNull()
+  expect(nearestRoute(map, blocked, at(3, 6), at(3, 3))).toEqual([at(3, 5), at(2, 5), at(2, 4)])
+  expect(nearestRoute(map, blocked, at(2, 4), at(3, 3))).toEqual([])
 })
 
 test('standing at the stake of land for sale opens it, and tapping its gap walks there and opens it at once', () => {

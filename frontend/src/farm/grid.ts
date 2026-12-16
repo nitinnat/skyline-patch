@@ -85,22 +85,37 @@ export function blockedTiles(farm: FarmOut): Set<string> {
   return blocked
 }
 
-export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: Point): Point[] | null {
+// The tiles he can walk to from `from`, fewest steps first, up to `to` if it is among them, and the walk to each.
+function explore(farm: FarmOut, blocked: Set<string>, from: Point, to?: Point) {
   const cameFrom = new Map<string, Point>()
   const queue = [from]
   for (const at of queue) {
-    if (same(at, to)) {
-      const path: Point[] = []
-      for (let step = at; !same(step, from); step = cameFrom.get(key(step)) ?? from) path.push(step)
-      return path.reverse()
-    }
+    if (to && same(at, to)) break
     for (const next of neighbours(at)) {
       if (same(next, from) || cameFrom.has(key(next)) || !open(farm, blocked, next) || blocked.has(crossing(at, next))) continue
       cameFrom.set(key(next), at)
       queue.push(next)
     }
   }
-  return null
+  const walk = (at: Point) => {
+    const path: Point[] = []
+    for (let step = at; !same(step, from); step = cameFrom.get(key(step)) ?? from) path.push(step)
+    return path.reverse()
+  }
+  return { reached: queue, walk }
+}
+
+export function findPath(farm: FarmOut, blocked: Set<string>, from: Point, to: Point): Point[] | null {
+  const { reached, walk } = explore(farm, blocked, from, to)
+  return reached.some((at) => same(at, to)) ? walk(to) : null
+}
+
+// The closest he can get to a spot that every side of is cut off from him: the reachable tile nearest it, by the
+// shortest walk among equally near ones.
+export function nearestRoute(farm: FarmOut, blocked: Set<string>, from: Point, to: Point): Point[] {
+  const { reached, walk } = explore(farm, blocked, from)
+  const distance = (at: Point) => Math.hypot(at.x - to.x, at.y - to.y)
+  return walk(reached.reduce((best, at) => (distance(at) < distance(best) ? at : best)))
 }
 
 // The camera looks north, so a tall plant hides a hero standing behind it and its leaves can reach over him at its
@@ -117,7 +132,7 @@ export function visitRoute(
 ): Point[] | null {
   const scored = pot.tiles.flatMap((tile) =>
     neighbours(pointOf(tile)).flatMap((beside) => {
-      const path = findPath(farm, blocked, from, beside)
+      const path = !blocked.has(crossing(beside, pointOf(tile))) && findPath(farm, blocked, from, beside)
       const extra = beside.y < pot.tile_y ? BEHIND_STEPS : beside.y < pot.tile_y + pot.h ? SIDE_STEPS : 0
       return path ? [{ path, cost: path.length + extra }] : []
     }),
