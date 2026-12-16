@@ -2,10 +2,10 @@ import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { BLINK, type Cat, type CatHome, type CatSky, createCat, STRETCH } from './cat'
+import { BLINK, type Cat, type CatHome, type CatSky, createCat, POUNCE, RUB, STRETCH, SWAT, type Wild } from './cat'
 import type { Spot } from './flock'
 import { modelFiles } from './modelFiles'
-import { play, reducedMotion } from './motion'
+import { play, reducedMotion, type Sight } from './motion'
 import { hash, rng } from './plants/kit'
 import { keep } from './shared'
 
@@ -545,7 +545,118 @@ function stretch(pose: Pose, time: number) {
   for (let j = 0; j < TAIL; j++) pose[C.tailPitch + j] = [0.55, 0.25, 0.1, -0.1, -0.25, -0.35, -0.3][j] * (0.6 + 0.4 * k)
 }
 
+const bump = (from: number, to: number, x: number) => (x > from && x < to ? Math.sin((Math.PI * (x - from)) / (to - from)) : 0)
+const lowTail = (pose: Pose, clock: number) => {
+  for (let k = 0; k < TAIL; k++) {
+    pose[C.tailPitch + k] = [0.05, -0.08, -0.04, 0, 0.04, 0.1, 0.18][k]
+    pose[C.tailYaw + k] = k >= 4 ? 0.25 * Math.sin(clock * 5 - k) * (k - 3) * 0.4 : 0
+  }
+}
+
+// Creeping up on a bird: body low, neck out and head level, every step lifted only just clear of the grass.
+function stalk(pose: Pose, phase: number, speed: number, clock: number) {
+  walk(pose, phase, speed, clock)
+  pose[C.height] -= 0.12
+  pose[C.pitch] += 0.04
+  pose[C.neckPitch] = 0.3
+  pose[C.headPitch] = -0.22
+  pose[C.headYaw] *= 0.3
+  for (let paw = 0; paw < PAWS; paw++) pose[pawAt(paw, UP)] = PAW + (pose[pawAt(paw, UP)] - PAW) * 0.55
+  lowTail(pose, clock)
+}
+
+// Flattened and still but for its back end, which sways side to side as its hind feet tread, before it springs.
+function crouch(pose: Pose, clock: number, time: number) {
+  stand(pose)
+  const wiggle = smooth(0.2, 0.5, time) * Math.sin(time * 15)
+  pose[C.height] = -0.2
+  pose[C.pitch] = 0.1
+  pose[C.hipsYaw] = 0.12 * wiggle
+  pose[C.roll] = 0.04 * wiggle
+  pose[C.neckPitch] = 0.2
+  pose[C.headPitch] = -0.35
+  for (let paw = 0; paw < 2; paw++) {
+    pose[pawAt(paw, FORWARD)] = 0.12
+    pose[pawAt(paw, UP)] = PAW + 0.02 * Math.max(0, Math.sin(time * 15 + paw * Math.PI))
+  }
+  for (let paw = 2; paw < 4; paw++) pose[pawAt(paw, FORWARD)] = 0.06
+  lowTail(pose, clock)
+}
+
+// The spring: up off its hind legs, forepaws reaching out ahead, tail streaming behind.
+function pounce(pose: Pose, time: number) {
+  stand(pose)
+  const p = Math.min(1, time / POUNCE.seconds)
+  const air = Math.sin(Math.PI * p)
+  pose[C.height] = -0.12 + 0.2 * air
+  pose[C.pitch] = 0.22 * (p - 0.45)
+  pose[C.neckPitch] = 0.1
+  pose[C.headPitch] = -0.15
+  for (let paw = 0; paw < 2; paw++) {
+    pose[pawAt(paw, FORWARD)] = -0.22 * air
+    pose[pawAt(paw, UP)] = PAW + 0.1 * air
+  }
+  for (let paw = 2; paw < 4; paw++) {
+    pose[pawAt(paw, FORWARD)] = 0.26 * air
+    pose[pawAt(paw, UP)] = PAW + 0.16 * air
+    pose[pawAt(paw, TOE)] = 0.8 * air
+  }
+  for (let k = 0; k < TAIL; k++) pose[C.tailPitch + k] = [0.2, 0, -0.04, -0.04, -0.02, 0, 0.05][k]
+}
+
+// Sitting up, it licks a raised forepaw a while, then wipes the paw over its face.
+function groom(pose: Pose, clock: number) {
+  sit(pose, clock, 0)
+  const wipe = smooth(0.35, 0.65, 0.5 + 0.5 * Math.sin(clock * 0.9))
+  pose[C.eyes] = 0.3
+  pose[C.neckPitch] = 0.3 + 0.75 * (1 - wipe)
+  pose[C.headPitch] = 0.5 + 0.2 * (1 - wipe) + 0.08 * (1 - wipe) * Math.sin(clock * 10)
+  pose[C.headYaw] = 0.25 * (1 - wipe)
+  pose[C.headRoll] = 0.35 * wipe
+  pose[pawAt(2, FORWARD)] = 0.1 + 0.04 * wipe * Math.sin(clock * 6)
+  pose[pawAt(2, UP)] = 0.6 + 0.1 * wipe
+  pose[pawAt(2, TOE)] = 1.3
+}
+
+// Over on its back with its belly up, forepaws curled and hind legs loose, tail swishing on the grass. A rub sets
+// its paws kneading the air and its eyes narrowing.
+function roll(pose: Pose, clock: number, rub: number) {
+  stand(pose)
+  const happy = smooth(0, 0.4, rub) * smooth(0, 0.4, RUB - rub + 0.4)
+  pose[C.eyes] = 0.6 - 0.45 * happy
+  pose[C.height] = -0.42
+  pose[C.roll] = 1.95 + 0.1 * Math.sin(clock * 0.8) + 0.12 * happy * Math.sin(clock * 5)
+  pose[C.spineYaw] = 0.2
+  pose[C.chestYaw] = 0.15
+  pose[C.neckYaw] = 0.25
+  pose[C.headRoll] = -0.7
+  pose[C.headPitch] = 0.2
+  pose[C.breath] = 0.8
+  for (let paw = 0; paw < PAWS; paw++) {
+    const knead = happy * 0.05 * Math.sin(clock * 9 + paw * Math.PI)
+    pose[pawAt(paw, FORWARD)] = paw < 2 ? 0.12 : -0.08
+    pose[pawAt(paw, UP)] = 0.2 + knead
+    pose[pawAt(paw, TOE)] = paw < 2 ? 0.4 : 1.3
+  }
+  for (let k = 0; k < TAIL; k++) {
+    pose[C.tailPitch + k] = 0
+    pose[C.tailYaw + k] = 0.18 + 0.12 * Math.sin(clock * 1.3 - k * 0.5)
+  }
+}
+
+// Sitting and watching a butterfly, it swats twice, reaching up with a forepaw.
+function swat(pose: Pose, clock: number, time: number, look: number) {
+  sit(pose, clock, look)
+  const swipe = Math.max(bump(0.2, 0.7, time), bump(0.95, 1.45, time))
+  pose[C.pitch] -= 0.08 * swipe
+  pose[C.headPitch] = 0.1 - 0.3 * smooth(0, SWAT.up, time)
+  pose[pawAt(2, FORWARD)] = -0.09 + 0.3 * swipe
+  pose[pawAt(2, UP)] = PAW + 0.36 * swipe
+  pose[pawAt(2, TOE)] = swipe
+}
+
 const BLEND = 0.55
+const QUICK = 0.15
 const S = 0.5
 
 // The farm cat drawn: one skinned, vertex-coloured mesh on one material, the authored one once its file has loaded.
@@ -635,7 +746,14 @@ export function buildCat() {
         since = 0
       }
       since += dt
-      if (cat.mode === 'walk') walk(target, (cat.stride / S / STRIDE) % 1, cat.speed / S, time)
+      const phase = (cat.stride / S / STRIDE) % 1
+      if (cat.mode === 'walk') walk(target, phase, cat.speed / S, time)
+      else if (cat.mode === 'stalk') stalk(target, phase, cat.speed / S, time)
+      else if (cat.mode === 'crouch') crouch(target, time, cat.time)
+      else if (cat.mode === 'pounce') pounce(target, cat.time)
+      else if (cat.mode === 'swat') swat(target, time, cat.time, cat.look)
+      else if (cat.mode === 'groom') groom(target, time)
+      else if (cat.mode === 'roll') roll(target, time, cat.rub)
       else if (cat.mode === 'sit') sit(target, time, cat.look)
       else if (cat.mode === 'loaf') loaf(target, cat.look)
       else if (cat.mode === 'nap') nap(target, time)
@@ -645,7 +763,7 @@ export function buildCat() {
         const slow = cat.slowBlink > 0 ? 1 - Math.sin((Math.PI * cat.slowBlink) / 1.4) * 0.92 : 1
         target[C.eyes] *= Math.min(blink, slow)
       }
-      const k = smooth(0, BLEND, since)
+      const k = smooth(0, cat.mode === 'pounce' || cat.mode === 'swat' ? QUICK : BLEND, since)
       for (let i = 0; i < CHANNELS; i++) shown[i] = from[i] + (target[i] - from[i]) * k
       object.position.set(cat.x, 0, cat.z)
       object.rotation.y = cat.heading
@@ -664,12 +782,14 @@ export type CatBody = ReturnType<typeof buildCat>
 export interface CatOptions {
   hero: Spot
   sound: () => void
+  wild?: Wild | null
+  sight?: Sight
 }
 
 // The cat in the scene, stepped on the shared motion runner from the scene's glow and rain. Under reduced motion it
 // lies asleep in its first sunny spot and never moves.
-export function addCat(scene: THREE.Object3D, home: CatHome, { hero, sound }: CatOptions) {
-  const farm = createCat(home, rng(hash(`cat:${home.porch.x},${home.porch.z}`)))
+export function addCat(scene: THREE.Object3D, home: CatHome, { hero, sound, wild = null, sight }: CatOptions) {
+  const farm = createCat(home, rng(hash(`cat:${home.porch.x},${home.porch.z}`)), wild)
   const body = buildCat()
   scene.add(body.object)
   const sky: CatSky = { dark: 0, wet: 0 }
@@ -685,7 +805,8 @@ export function addCat(scene: THREE.Object3D, home: CatHome, { hero, sound }: Ca
         last = t
         sky.dark = Number(scene.userData.glow ?? 0)
         sky.wet = Number(scene.userData.precip ?? 0)
-        farm.step(dt, sky, hero)
+        sight?.look()
+        farm.step(dt, sky, hero, sight?.sees(farm.cat.x, 0.2, farm.cat.z) ?? true)
         if (farm.cat.heard) sound()
         body.pose(farm.cat, dt, t)
         return true
@@ -693,6 +814,12 @@ export function addCat(scene: THREE.Object3D, home: CatHome, { hero, sound }: Ca
   return {
     cat: farm.cat,
     object: body.object,
+    // A belly rub, if it is rolled over beside him; it mews.
+    rub() {
+      if (!farm.rub(hero)) return false
+      sound()
+      return true
+    },
     dispose() {
       stop()
       scene.remove(body.object)

@@ -7,6 +7,7 @@ import type {
   Firsts,
   Asking,
   Area,
+  Brood,
   CodeLeft,
   Decoration,
   Furniture,
@@ -38,6 +39,7 @@ import type {
   IndoorPot,
   Journal,
   Garden,
+  GardenYear,
   HistoryEntry,
   Land,
   LastCare,
@@ -828,6 +830,17 @@ export const demoFarm: FarmOut = {
     { key: 'perch_post', name: 'Perch post', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'bird_table' },
     { key: 'keepers_lamp', name: "Keeper's lamp stone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'winter_keeper' },
     { key: 'milestone', name: "Settler's milestone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'settled_in' },
+    ...['Pavilion footings', 'Pavilion frame', 'Roofed pavilion', 'Garden pavilion'].map((name, i) => ({
+      key: `pavilion_${i + 1}`,
+      name,
+      price: 0,
+      level: 0,
+      walkable: false,
+      w: 3,
+      h: 3,
+      season: null,
+      project: 'garden_year',
+    })),
   ],
   decorations: [
     { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0 },
@@ -1218,6 +1231,16 @@ const project = (key: string, name: string, steps: [string, number, number][], f
 })
 
 // One project of each state: in progress, ready to claim, claimed, and seasonal between its seasons.
+export const demoGardenYear: GardenYear = {
+  stage: 1,
+  seasons: [
+    { season: 'spring', kept_on: null },
+    { season: 'summer', kept_on: null },
+    { season: 'autumn', kept_on: '2026-10-12' },
+    { season: 'winter', kept_on: null },
+  ],
+}
+
 export const demoProjects: Project[] = [
   project('bird_table', 'Bird Table', [['Birds met', 3, 5]], { purse: 250 }),
   project('herb_shelf', 'Herb Shelf', [['Herbs picked', 3, 3]]),
@@ -1426,8 +1449,10 @@ export const handlers = [
   // demoProjects whole.
   http.get('/api/projects', () => HttpResponse.json(demoProjects.filter(({ complete, claimed }) => !complete || claimed))),
   http.post('/api/projects/:key/claim', () => HttpResponse.json(demoClaim)),
+  http.get('/api/projects/year', () => HttpResponse.json(demoGardenYear)),
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
   http.get('/api/firsts', () => HttpResponse.json(demoFirsts)),
+  http.get('/api/on-this-day', () => HttpResponse.json({ memories: [] })),
   http.get('/api/kitchen/pantry', () => HttpResponse.json([])),
   http.get('/api/almanac/plants', () => HttpResponse.json(demoPlantCards)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
@@ -1452,6 +1477,7 @@ export const handlers = [
     HttpResponse.json({ ...storedPiece, id: idOf(params), interior: null, x: null, y: null } satisfies Furniture),
   ),
   http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
+  http.get('/api/farm/broods', () => HttpResponse.json([] satisfies Brood[])),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
     HttpResponse.json({ kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),
