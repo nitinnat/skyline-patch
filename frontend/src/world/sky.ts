@@ -229,10 +229,10 @@ void main() {
   vec2 face = (vSky - uMoon.xy) / ${MOON_SIZE};
   float turned = 6.2831853 * uMoonPhase;
   float sunlit = dot(vec3(face, sqrt(max(0.0, 1.0 - dot(face, face)))), vec3(-sin(turned), 0.0, -cos(turned)));
-  float lit = smoothstep(-0.06, 0.06, sunlit);
+  float bright = smoothstep(-0.06, 0.06, sunlit);
   vec3 moon = vec3(0.9, 0.93, 1.0) * (1.25 - 0.3 * noise((vSky - uMoon.xy) * 22.0 + 4.0));
   color += vec3(0.5, 0.6, 0.9) * uMoon.z * 0.18 * (0.5 - 0.5 * cos(turned)) * exp(-moonFar * moonFar * 20.0);
-  color = mix(color, moon, smoothstep(${MOON_SIZE} + soft, ${MOON_SIZE} - soft, moonFar) * uMoon.z * mix(0.07, 1.0, lit));
+  color = mix(color, moon, smoothstep(${MOON_SIZE} + soft, ${MOON_SIZE} - soft, moonFar) * uMoon.z * mix(0.07, 1.0, bright));
 
   float sunFar = distance(vSky, uSun.xy);
   color += uGlowTint * uSun.z * 0.5 * exp(-sunFar * sunFar * 7.0) * smoothstep(0.0, 0.15, y);
