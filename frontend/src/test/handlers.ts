@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import type {
   AccessOut,
+  ClaimOut,
   Almanac,
   Asking,
   Area,
@@ -9,13 +10,18 @@ import type {
   Decoration,
   Furniture,
   Harvests,
+  Larder,
+  RecipeBook,
   PhotosPage,
+  Project,
   LandBought,
   Landscaped,
   PickedOut,
   PushOut,
   PlantChanged,
+  PlantCards,
   Pot,
+  Propagation,
   Sighting,
   UndoOut,
   UpgradeHomeOut,
@@ -339,6 +345,16 @@ export const demoProfile: CareProfile = {
 const restReasons: Partial<Record<number, string>> = { 3: 'You found the soil still wet.' }
 const expectations: Partial<Record<number, string>> = { 2: 'first fruit around July 20' }
 const harvests: Partial<Record<string, 'pick' | 'cut'>> = { tomato: 'pick', basil: 'cut', rosemary: 'cut' }
+export const basilPropagation: Propagation = {
+  species: 'Ocimum basilicum',
+  cutting: 'Roots easily from shoot-tip cuttings.',
+  division: null,
+  seed: 'Sown from seed indoors on a sunny windowsill.',
+  sources: [
+    'https://www.purdue.edu/hla/sites/yardandgarden/propagate-herbs-now-for-yearlong-enjoyment/',
+    'https://www.rhs.org.uk/propagation/propagating-herbs',
+  ],
+}
 
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
@@ -355,19 +371,22 @@ export const demoToday: TodayOut = {
       planted_on: null,
       last_fed_on: null,
       plants: plants.map(({ pot_id, profile, ...plant }) => {
-        const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
+        const { id, display_name, ...looks } = profile
         const expected = expectations[plant.id] ?? null
         const harvest = harvests[looks.catalogue_key ?? ''] ?? null
         return {
           ...plant,
           ...looks,
           profile_id: id,
+          scientific_name: null,
+          sources: [],
           expected,
           expected_footing: expected ? ('times' as const) : null,
           harvest,
           harvest_now: plant.stage === 'seedling' || (harvest === 'pick' && plant.stage !== 'blooming') ? null : harvest,
           harvest_ends: false,
           harvest_months: null,
+          propagation: looks.catalogue_key === 'basil' ? basilPropagation : null,
           deciduous: false,
         }
       }),
@@ -569,7 +588,7 @@ const indoorPot = (id: number, room: IndoorPot['room'], size: IndoorPot['size'],
     tiles: [[0, 0]],
     size,
     sheltered: false,
-    plants: [{ id, name, stage: 'growing', category, catalogue_key, model, form, look, light, notes, estimated, deciduous: false }],
+    plants: [{ id, name, stage: 'growing', category, catalogue_key, model, form, look, light, notes, estimated, deciduous: false, scientific_name: null }],
     last_care: null,
     open_quests: water ? [`Water the ${name}`] : [],
     open_quest_kinds: water ? ['water'] : [],
@@ -730,7 +749,7 @@ export const demoFarm: FarmOut = {
       sheltered: pot.sheltered,
       plants: pot.plants.map(({ id, name, stage, profile }) => {
         const { category, catalogue_key, model, form, look, light, notes, estimated } = profile
-        return { id, name, stage, category, catalogue_key, model, form, look, light, notes, estimated, deciduous: false }
+        return { id, name, stage, category, catalogue_key, model, form, look, light, notes, estimated, deciduous: false, scientific_name: null }
       }),
       last_care: lastCare[pot.id] ?? null,
       ...openQuests(pot.id),
@@ -794,6 +813,14 @@ export const demoFarm: FarmOut = {
     { key: 'frosted_evergreen', name: 'Frosted evergreen', price: 320, level: 1, walkable: false, w: 1, h: 1, season: 'winter' },
     { key: 'brazier', name: 'Brazier', price: 420, level: 1, walkable: false, w: 1, h: 1, season: 'winter' },
     { key: 'woodpile', name: 'Woodpile', price: 260, level: 1, walkable: false, w: 1, h: 1, season: 'winter' },
+  ],
+  landmarks: [
+    { key: 'harvest_cairn', name: 'Harvest cairn', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'first_fruits' },
+    { key: 'herb_drying_frame', name: 'Herb drying frame', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'herb_shelf' },
+    { key: 'skep_plinth', name: 'Bee skep plinth', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'pollinator_patch' },
+    { key: 'perch_post', name: 'Perch post', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'bird_table' },
+    { key: 'keepers_lamp', name: "Keeper's lamp stone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'winter_keeper' },
+    { key: 'milestone', name: "Settler's milestone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'settled_in' },
   ],
   decorations: [
     { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0 },
@@ -1069,6 +1096,96 @@ export const demoPhotos: PhotosPage = {
   areas: [{ id: 1, name: 'Front yard' }],
 }
 
+const noTiming = { on: null, days: null, books: null, months: null, against: null }
+
+// A tomato sown in the greenhouse and set against the catalogue, a bought basil with only its own record, and a
+// radish since harvested whole.
+export const demoPlantCards: PlantCards = {
+  plants: [
+    {
+      plant: harvested(basil, 1, 'Basil', 'growing'),
+      place: 'Front yard',
+      removed: null,
+      sown_on: null,
+      day: null,
+      flowers: noTiming,
+      harvest: { ...noTiming, on: '2026-04-28', books: [60, 80] },
+      watering: [
+        { start: '2026-07-01', waterings: 14, every_days: 2 },
+        { start: '2026-06-01', waterings: 2, every_days: null },
+      ],
+      harvests: 4,
+      picked: null,
+      frosts_sheltered: 0,
+      sources: ['https://www.johnnyseeds.com/herbs/basil/'],
+    },
+    {
+      plant: harvested(tomato, 2, 'Tomato', 'blooming'),
+      place: 'Front yard',
+      removed: null,
+      sown_on: '2026-03-01',
+      day: 140,
+      flowers: { on: '2026-04-20', days: 50, books: [56, 56], months: null, against: 'earlier' },
+      harvest: { on: null, days: null, books: [82, 146], months: null, against: null },
+      watering: [{ start: '2026-07-01', waterings: 20, every_days: 1.5 }],
+      harvests: 0,
+      picked: null,
+      frosts_sheltered: 2,
+      sources: ['https://hgic.clemson.edu/factsheet/tomato/', 'https://extension.umd.edu/resource/growing-tomatoes-home-garden'],
+    },
+    {
+      plant: harvested(basil, 90, 'Radish', 'growing'),
+      place: 'Vegetable bed',
+      removed: { on: '2026-05-12', how: 'harvested' },
+      sown_on: '2026-02-14',
+      day: null,
+      flowers: noTiming,
+      harvest: { on: '2026-04-30', days: 75, books: [30, 70], months: null, against: 'later' },
+      watering: [],
+      harvests: 2,
+      picked: null,
+      frosts_sheltered: 0,
+      sources: ['https://eagriorg.github.io/eagri50/HORT281/pdf/lec28.pdf'],
+    },
+  ],
+}
+
+const project = (key: string, name: string, steps: [string, number, number][], fields: Partial<Project> = {}): Project => ({
+  key,
+  name,
+  blurb: `${name}, a demo project.`,
+  season: null,
+  purse: 200,
+  steps: steps.map(([label, have, need]) => ({ label, have, need })),
+  complete: steps.every(([, have, need]) => have === need),
+  claimed: false,
+  claimed_on: null,
+  in_season: true,
+  ...fields,
+})
+
+// One project of each state: in progress, ready to claim, claimed, and seasonal between its seasons.
+export const demoProjects: Project[] = [
+  project('bird_table', 'Bird Table', [['Birds met', 3, 5]], { purse: 250 }),
+  project('herb_shelf', 'Herb Shelf', [['Herbs picked', 3, 3]]),
+  project('settled_in', 'Settled In', [['Pieces set out', 6, 6]], { purse: 150, claimed: true, claimed_on: '2026-04-02' }),
+  project('winter_keeper', 'Winter Keeper', [['Frost nights sheltered', 0, 5]], { season: 'winter', purse: 400, in_season: false }),
+]
+
+export const demoClaim: ClaimOut = {
+  coins_earned: 200,
+  coins: 320,
+  xp_earned: 200,
+  xp: 320,
+  level: 3,
+  level_xp: 20,
+  next_level_xp: 180,
+  leveled_up: true,
+  unlocked: [],
+  message: 'Herb Shelf done. +200 coins.',
+  project: { ...demoProjects[1], claimed: true, claimed_on: '2026-04-20' },
+}
+
 // A year and a half of measured days: a settled 2025 frost year and a 2026 still running.
 export const demoAlmanac: Almanac = {
   measured_days: 420,
@@ -1147,6 +1264,36 @@ export const demoHarvests: Harvests = {
   ],
 }
 
+const page = (key: string, name: string, kind: RecipeBook['methods'][number]['kind'], vessel: RecipeBook['methods'][number]['vessel'], produce: string, takes: string[], amount: number) => ({
+  key, name, kind, vessel, produce, takes, amount, source: { title: `Home preserving: ${name}`, url: `https://example.org/${key}` }, batches: 0, first_made: null,
+})
+
+export const demoRecipeBook: RecipeBook = {
+  methods: [
+    { ...page('dried-herbs', 'Dried herbs', 'dry', 'bunch', 'Rosemary, basil or mint', ['rosemary', 'basil', 'mint'], 1), batches: 2, first_made: '2026-06-03' },
+    page('pesto', 'Frozen pesto', 'freeze', 'jar', 'Basil', ['basil'], 2),
+    page('tomato-sauce', 'Tomato sauce', 'preserve', 'bottle', 'Tomatoes', ['tomato'], 15),
+  ],
+}
+
+export const demoLarder: Larder = {
+  shelves: [
+    {
+      category: 'fruiting',
+      lines: [
+        { plant_key: 'tomato', name: 'Tomato', unit: 'fruit', count: 4, first_picked: '2026-06-12', last_picked: '2026-06-12', plant: harvested(tomato, 2, 'Tomato', 'blooming') },
+      ],
+    },
+    {
+      category: 'leafy_herb',
+      lines: [
+        { plant_key: 'basil', name: 'Basil', unit: 'bunches', count: 7, first_picked: '2025-09-20', last_picked: '2026-05-30', plant: harvested(basil, 1, 'Basil', 'growing') },
+        { plant_key: 'radish', name: 'Radish', unit: 'roots', count: 2, first_picked: '2026-04-30', last_picked: '2026-05-12', plant: harvested(basil, 90, 'Radish', 'growing') },
+      ],
+    },
+  ],
+}
+
 export const demoWrapUp: WrapUp = {
   day: '2026-06-15',
   show: false,
@@ -1216,8 +1363,16 @@ export const handlers = [
   http.post('/api/season/seen', noContent),
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
+  http.get('/api/kitchen/larder', () => HttpResponse.json(demoLarder)),
+  http.get('/api/kitchen/book', () => HttpResponse.json(demoRecipeBook)),
+  http.post('/api/kitchen/batches', () => HttpResponse.json({ id: 1, method: 'pesto', plant_key: 'basil', made_on: '2026-07-01' }, { status: 201 })),
+  // Nothing waits to be claimed by default, so the album opens on the level; a test that wants a ready project serves
+  // demoProjects whole.
+  http.get('/api/projects', () => HttpResponse.json(demoProjects.filter(({ complete, claimed }) => !complete || claimed))),
+  http.post('/api/projects/:key/claim', () => HttpResponse.json(demoClaim)),
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
   http.get('/api/kitchen/pantry', () => HttpResponse.json([])),
+  http.get('/api/almanac/plants', () => HttpResponse.json(demoPlantCards)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),

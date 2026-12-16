@@ -150,6 +150,7 @@ const okra = (stage: Stage): TodayPlant => ({
   catalogue_key: 'okra',
   harvest_now: null,
   harvest_months: null,
+  propagation: null,
   harvest_ends: true,
   deciduous: false,
 })

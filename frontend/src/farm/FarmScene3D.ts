@@ -23,6 +23,7 @@ import type { CatHome } from '../world/cat'
 import { addCat } from '../world/catBody'
 import type { Habitat } from '../world/flock'
 import { frostFor, type Ground, lies, setFrost } from '../world/frost'
+import { hostsOf } from '../world/hosts'
 import { playMilestone } from '../world/milestone'
 import { reducedMotion } from '../world/motion'
 import { onPlantModel } from '../world/plantModels'
@@ -195,6 +196,14 @@ const POND_SPOTS = [
   [0.35, -0.25],
   [0.3, 0.35],
   [-0.3, 0.3],
+]
+// Where frogs sit on a pond's bank, clear of its reeds.
+const BANK_TURNS = [0.2, 1.3, 3.9, 5]
+const SIDES = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
 ]
 
 const boundsOf = (farm: FarmOut, low: number, high: number) =>
@@ -1652,7 +1661,7 @@ export class FarmScene3D implements Surface {
       sun: this.stage.scene.userData.sun,
       glow: this.glow.level,
     })
-    this.sky.tick(dt, this.stage.scene.userData.sun, this.weather?.sky ?? CALM, windEast(this.weather?.look ?? CLEAR), reducedMotion())
+    this.sky.tick(dt, sun, this.weather?.sky ?? CALM, windEast(this.weather?.look ?? CLEAR), reducedMotion(), this.stage.scene.userData.moon)
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
       const { state, land } = act(this.visiting, dt)
@@ -1858,7 +1867,8 @@ export class FarmScene3D implements Surface {
 
   // Where the wildlife goes, kept to the yards and a few tiles around them so it lives where the gardener walks:
   // blooming pots, flower beds and meadow flowers, open grass and paths, ground beside the trees, fence posts, just in
-  // front of every lamp, the rims of bird baths, the air over ponds, and up and over trellis arches.
+  // front of every lamp, the rims of bird baths, the air over ponds and their banks, the banks of the brook on his own
+  // land, and up and over trellis arches.
   private habitat(): Habitat {
     const { yards } = this.farm.layout
     const land = this.farm.land.filter(({ owned }) => owned)
@@ -1876,13 +1886,14 @@ export class FarmScene3D implements Surface {
           lamps.push(new THREE.Box3().setFromObject(part).getCenter(new THREE.Vector3()))
       })
     const placed = (item: string) => this.plan.decorations.filter(({ key }) => key === item)
+    const tops = this.plan.pots.flatMap(({ pot, x, z }) => {
+      const model = this.models.get(pot.id)
+      return model ? [{ pot, at: { x, y: new THREE.Box3().setFromObject(model).max.y, z } }] : []
+    })
+    const brook = this.plan.scenery.b
+    const water = new Set(brook.map(({ x, y }) => `${x},${y}`))
     const blooms = [
-      ...this.plan.pots
-        .filter(({ pot }) => pot.plants.some(({ stage }) => stage === 'blooming'))
-        .flatMap(({ pot, x, z }) => {
-          const model = this.models.get(pot.id)
-          return model ? [{ x, y: new THREE.Box3().setFromObject(model).max.y, z }] : []
-        }),
+      ...tops.filter(({ pot }) => pot.plants.some(({ stage }) => stage === 'blooming')).map(({ at }) => at),
       ...placed('flower_bed').map(({ x, z }) => ({ x, y: 0.5, z })),
     ]
     return {
@@ -1897,6 +1908,14 @@ export class FarmScene3D implements Surface {
         RIM_TURNS.map((a) => ({ x: x + Math.cos(a) * RIM.radius, y: RIM.height, z: z + Math.sin(a) * RIM.radius })),
       ),
       ponds: placed('pond').flatMap(({ x, z }) => POND_SPOTS.map(([dx, dz]) => ({ x: x + dx, y: 0.32, z: z + dz }))),
+      banks: [
+        ...placed('pond').flatMap(({ x, z }) => BANK_TURNS.map((a) => ({ x: x + Math.cos(a) * 0.95, y: 0.03, z: z - Math.sin(a) * 0.95 }))),
+        ...brook
+          .filter((at) => land.some(({ rect }) => within(rect, at)))
+          .flatMap(({ x, y }) =>
+            SIDES.filter(([dx, dy]) => !water.has(`${x + dx},${y + dy}`)).map(([dx, dy]) => ({ x: x + 0.5 + dx * 0.45, y: 0, z: y + 0.5 + dy * 0.45 })),
+          ),
+      ],
       arches: placed('trellis_arch').flatMap((arch) => {
         const { x, z } = arch
         const turn = yawFor(this.farm, arch)
@@ -1909,6 +1928,7 @@ export class FarmScene3D implements Surface {
         ...lamps.map(({ x, y, z }) => ({ x, y, z: z + 0.25 })),
         ...this.plan.decorations.filter(({ key }) => key === 'lamp_post').map(({ x, z }) => ({ x, y: 2.28, z: z + 0.25 })),
       ],
+      hosts: hostsOf(tops.flatMap(({ pot, at }) => pot.plants.map((plant) => ({ ...plant, at })))),
     }
   }
 
@@ -2012,6 +2032,7 @@ export class FarmScene3D implements Surface {
       sound: (name) => sfx.play(name),
       meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),
       about: (keys) => bridge.emit('visitors-about', keys),
+      laid: ({ key }, plant) => bridge.emit('visitor-laid', { key, plant }),
     })
     this.life.feel(this.weatherNow?.temperature_f ?? null)
     if (this.known) this.life.know(this.known)

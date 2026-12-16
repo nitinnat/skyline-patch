@@ -35,6 +35,8 @@ class Story:
     totals: CareTotals
     threads: list[CareThread]
     waterings: list[date]
+    watered_on: list[date]
+    sheltered_frosts: list[date]
 
 
 @dataclass(frozen=True)
@@ -57,13 +59,14 @@ def a_year_on(day: date) -> date:
     return date(day.year + 1, 3, 1) if (day.month, day.day) == (2, 29) else day.replace(year=day.year + 1)
 
 
-def frost_night(shelter: list[tuple[date, bool]], frosts: Iterable[date]) -> date | None:
-    """The first frost day the pot spent any part of under shelter."""
-    for frost in sorted(frosts):
-        before = [inside for day, inside in shelter if day < frost]
-        if (before and before[-1]) or any(inside for day, inside in shelter if day == frost):
-            return frost
-    return None
+def under_shelter(shelter: list[tuple[date, bool]], day: date) -> bool:
+    """Whether the pot spent any part of `day` under shelter."""
+    before = [inside for moved, inside in shelter if moved < day]
+    return bool(before and before[-1]) or any(inside for moved, inside in shelter if moved == day)
+
+
+def sheltered_through(shelter: list[tuple[date, bool]], frosts: Iterable[date]) -> list[date]:
+    return [frost for frost in sorted(frosts) if under_shelter(shelter, frost)]
 
 
 def noticed(plant: Plant, symptom: str, day: date, fed: date | None) -> CareThread:
@@ -123,14 +126,17 @@ def tell(
         thread.photo = next((photo for photo in reversed(photos) if photo.day == thread.noticed_on), None)
     since = earlier.since or (logs[0].created_at.astimezone(zone).date() if logs else None)
     # No frost before the first move can have been spent under shelter, and there may be years of them.
-    if shelter and (frost := frost_night(shelter, (day for day in frosts if shelter[0][0] <= day <= today))):
-        milestones.append(Milestone(kind="frost", day=frost))
+    sheltered = sheltered_through(shelter, (day for day in frosts if shelter[0][0] <= day <= today)) if shelter else []
+    if sheltered:
+        milestones.append(Milestone(kind="frost", day=sheltered[0]))
     if since and a_year_on(since) <= today:
         milestones.append(Milestone(kind="year", day=a_year_on(since)))
     milestones.sort(key=lambda milestone: milestone.day)
     totals = CareTotals(watered=watered, sheltered=sum(inside for _, inside in shelter), photos=len(photos),
                         harvests=harvests, picked=picked, fed=feeds)
-    return Story(since, photos, milestones, totals, threads, list(reversed(waterings[-RECENT_WATERINGS:])))
+    return Story(
+        since, photos, milestones, totals, threads, list(reversed(waterings[-RECENT_WATERINGS:])), waterings, sheltered
+    )
 
 
 # A log is a plant's when it names the plant, or names no plant and was made on its pot since the plant arrived: a

@@ -53,6 +53,8 @@ test('stepping off a door closes the shop or shed, never a sheet', () => {
 
   expect(run([{ type: 'interact', interaction: { kind: 'shop' } }, offDoor]).overlay).toEqual({ kind: 'none' })
   expect(run([{ type: 'interact', interaction: { kind: 'home' } }, offDoor]).overlay).toEqual({ kind: 'none' })
+  expect(run([{ type: 'interact', interaction: { kind: 'larder' } }]).overlay).toEqual({ kind: 'larder' })
+  expect(run([{ type: 'interact', interaction: { kind: 'larder' } }, offDoor]).overlay).toEqual({ kind: 'none' })
   expect(run([{ type: 'open', overlay: { kind: 'pot', id: 4 } }, offDoor]).overlay).toEqual({ kind: 'pot', id: 4 })
   expect(run([{ type: 'open', overlay: { kind: 'weather' } }, offDoor]).overlay).toEqual({ kind: 'weather' })
 })

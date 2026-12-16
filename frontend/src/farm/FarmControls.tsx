@@ -36,6 +36,7 @@ export function FarmHeader({
   yard,
   onWeather,
   onYard,
+  ready,
   onAlbum,
   hidden = false,
 }: {
@@ -53,6 +54,7 @@ export function FarmHeader({
   yard: number | undefined
   onWeather: () => void
   onYard: (areaId: number) => void
+  ready: boolean
   onAlbum: () => void
   hidden?: boolean
 }) {
@@ -75,7 +77,7 @@ export function FarmHeader({
         {today?.headline && <Headline text={today.headline} />}
       </div>
       <div className="pointer-events-auto grid shrink-0 grid-cols-[auto_auto] items-center justify-self-end gap-2 sm:grid-cols-[auto_auto_auto]">
-        <AlbumButton progress={progress} celebrating={celebrating} onOpen={onAlbum} />
+        <AlbumButton progress={progress} celebrating={celebrating} ready={ready} onOpen={onAlbum} />
         <CoinCounter key={coinsSettled} coins={coins} />
         <SoundControl className="glass text-ink max-sm:col-start-2 max-sm:justify-self-end" />
       </div>
@@ -93,6 +95,13 @@ export function FarmHeader({
 export function headerGap(header: HTMLElement) {
   const [west, east, below] = Array.from(header.children, (child) => child.getBoundingClientRect())
   return { left: west.right, right: east.left, bottom: below?.height ? below.top : window.innerHeight }
+}
+
+// The bottom of the header's buttons in the column of its rightmost one, where the map controls stand under it.
+export function headerEnd(header: HTMLElement) {
+  const boxes = Array.from(header.querySelectorAll('button'), (button) => button.getBoundingClientRect())
+  const column = Math.max(...boxes.map(({ left }) => left))
+  return Math.max(0, ...boxes.filter(({ right }) => right > column).map(({ bottom }) => bottom))
 }
 
 export function FarmDock({

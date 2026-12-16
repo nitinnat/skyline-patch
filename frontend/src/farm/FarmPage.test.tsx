@@ -7,7 +7,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FarmOut } from '../api/types'
 import App from '../App'
-import { demoBuy, demoFarm, demoGarden, demoToday, server } from '../test/handlers'
+import { demoBuy, demoFarm, demoGarden, demoProjects, demoToday, server } from '../test/handlers'
 import { modelFiles } from '../world/modelFiles'
 import { type Season, SEASONS, seasonNow } from '../world/season'
 import { bridge } from './bridge'
@@ -1059,6 +1059,16 @@ test('the album holds the level, field guide, postcards and collection behind on
   expect(screen.queryByRole('button', { name: 'Overview' })).not.toBeInTheDocument()
 })
 
+test('a project ready to claim marks the album button, which then opens on Projects', async () => {
+  server.use(http.get('/api/projects', () => HttpResponse.json(demoProjects)))
+  const { user } = await renderFarm()
+
+  await user.click(await screen.findByRole('button', { name: /^Album: .*, a project is ready to claim$/ }))
+
+  expect(panel('Album').getByRole('tab', { name: 'Projects' })).toHaveAttribute('aria-selected', 'true')
+  expect(await panel('Album').findByRole('button', { name: 'Claim 200 coins' })).toBeInTheDocument()
+})
+
 test('a Buy the coins do not cover says how many more are needed, points to Today, and Escape closes the shop', async () => {
   serveFarm((farm) => {
     farm.coins = 50
@@ -1315,7 +1325,7 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   await user.click(panel('Album').getByRole('tab', { name: 'Field guide' }))
   const guide = panel('Album')
   expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
-  expect(guide.getByText('1 of 27')).toBeInTheDocument()
+  expect(guide.getByText('1 of 32')).toBeInTheDocument()
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
 })
 
