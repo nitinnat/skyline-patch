@@ -567,6 +567,17 @@ test('a tap on the placed hive opens its card, and a hive still in the shed name
   expect(panelAt(hived(null), at(2, 6))).toBeNull()
 })
 
+test('a tap on any tile of the placed henhouse opens its card', () => {
+  const henhouse = { key: 'henhouse', name: 'Henhouse', price: 900, level: 12, walkable: false, w: 2, h: 1, season: null }
+  const housed: FarmOut = {
+    ...farm,
+    catalogue: [...farm.catalogue, henhouse],
+    decorations: [...farm.decorations, { id: 9, item_key: 'henhouse', x: 2, y: 6, turns: 0 }],
+  }
+
+  expect(panelAt(housed, at(3, 6))).toEqual({ kind: 'henhouse' })
+})
+
 
 const meadow = (pots: FarmPot[]): FarmOut => ({ ...farm, layout: { ...farm.layout, rows: Array(7).fill('ggggggg') }, pots })
 

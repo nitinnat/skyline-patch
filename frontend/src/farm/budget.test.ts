@@ -43,6 +43,7 @@ import { dugPond, meadowFiles } from '../test/meadow'
 import { catFiles } from '../test/cat'
 import { heroFiles } from '../test/hero'
 import { loadCatModel } from '../world/catBody'
+import { loadHenModel } from './henBody'
 import { loadTreeModels } from './treeModels'
 import { loadYardModels, PAVED } from './yardModels'
 import { loadPotModels } from './potModels'
@@ -173,6 +174,9 @@ async function measure(
   server.use(http.get('*/models/visitors/:file', ({ params }) =>
     HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/visitors/${params.file}`)).buffer),
   ))
+  server.use(http.get('*/models/hen/:file', ({ params }) =>
+    HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/hen/${params.file}`)).buffer),
+  ))
   server.use(http.get('*/models/buildings/:file', ({ params }) =>
     HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/buildings/${params.file}`)).buffer),
   ))
@@ -192,6 +196,7 @@ async function measure(
     loadPotModels(),
     loadMeadowModels(),
     loadCatModel(),
+    loadHenModel(),
     ...VISITORS.map(({ key }) => visitorAsset(key)),
     ...['shed', 'shop', 'cottage', 'greenhouse'].map(buildingModelReady),
     ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
