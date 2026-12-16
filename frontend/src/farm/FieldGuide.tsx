@@ -191,7 +191,7 @@ export function FieldGuidePage({
   const grown = gardenHosts(
     farm,
     restoration && [
-      ...meadowHosts(farm, { plots: restoration.plots, region: restoration.region, natives: restoration.natives, pondEdge: [], shrubs: [], today }),
+      ...meadowHosts(farm, { plots: restoration.plots, region: restoration.region?.key ?? null, natives: restoration.natives, pondEdge: [], shrubs: [], today }),
       ...woodlandHosts(farm, restoration.plots, restoration.shrubs, today),
     ],
   )

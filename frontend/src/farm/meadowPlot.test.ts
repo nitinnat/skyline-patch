@@ -109,6 +109,7 @@ const commonMilkweed: Native = {
 }
 const sownMeadow = (today: string, future: 'meadow' | null = 'meadow') => ({
   plots: [{ plot_key: plot.key, future, sown_on: future && '2026-04-20' }],
+  region: null,
   natives: [commonMilkweed, hat],
   pondEdge: [],
   shrubs: [],
