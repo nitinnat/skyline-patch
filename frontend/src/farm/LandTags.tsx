@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import type { Land } from '../api/types'
-import { CoinIcon } from '../components/icons'
+import { useRestoration } from '../api/queries'
+import type { Land, PlotFuture } from '../api/types'
+import { CoinIcon, LeafIcon } from '../components/icons'
 import { bridge, type ScreenBox, type ViewInset } from './bridge'
 import type { Point } from './grid'
 import { overlapsOutline } from './outline'
@@ -26,12 +27,35 @@ bridge.on('veiled', (on) => (heard.veiled = on))
 // name-and-level sign for one above it. The scene places it every frame (`land-at`), so it stays over the plot as the
 // camera moves. It is hidden while the plot is off the canvas, while any part of it would be under the HUD or the dock
 // (the page's cover), an open sheet, a visible button floating over the farm or a yard's outline (`yards-at`), over a
-// building's door (`doors-at`), and while a fade veils the scene. It fades in and out rather than blinking.
-export function LandTags({ land, level }: { land: Land[]; level: number }) {
+// building's door (`doors-at`), and while a fade veils the scene. It fades in and out rather than blinking. Each plot
+// he owns has a small tag over its middle that opens the plot, saying what it is becoming.
+export function LandTags({ land, level, onOpen }: { land: Land[]; level: number; onOpen: (key: string) => void }) {
+  const owned = land.filter((plot) => plot.owned)
   return createPortal(
-    land.filter(({ stake }) => stake).map((plot) => <LandTag key={plot.key} plot={plot} within={plot.level <= level} />),
+    <>
+      {land
+        .filter(({ stake }) => stake)
+        .map((plot) => (
+          <LandTag key={plot.key} plot={plot} within={plot.level <= level} />
+        ))}
+      {owned.length > 0 && <OwnedTags owned={owned} onOpen={onOpen} />}
+    </>,
     document.body,
   )
+}
+
+function OwnedTags({ owned, onOpen }: { owned: Land[]; onOpen: (key: string) => void }) {
+  const plots = useRestoration().data?.plots
+  return plots
+    ? owned.map((plot) => (
+        <OwnedTag
+          key={plot.key}
+          plot={plot}
+          future={plots.find(({ plot_key }) => plot_key === plot.key)}
+          onOpen={() => onOpen(plot.key)}
+        />
+      ))
+    : null
 }
 
 const overlaps = (a: ScreenBox, b: ScreenBox) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
@@ -48,14 +72,14 @@ function visible(node: Element) {
   return true
 }
 
-function clearOf(tag: ScreenBox) {
+function clearOf(tag: ScreenBox, self?: Element) {
   const { cover, doors, yards } = heard
   const seen = tag.left > cover.left && tag.right < window.innerWidth - cover.right && tag.top > cover.top && tag.bottom < window.innerHeight - cover.bottom
   const x = (tag.left + tag.right) / 2
   return (
     seen &&
     [...document.querySelectorAll('[role="dialog"], button')].every(
-      (node) => !overlaps(tag, node.getBoundingClientRect()) || !visible(node),
+      (node) => node === self || !overlaps(tag, node.getBoundingClientRect()) || !visible(node),
     ) &&
     yards.every((yard) => !overlapsOutline(tag, yard)) &&
     doors.every((door) => Math.hypot(door.x - x, door.y - tag.bottom) >= DOOR_CLEAR)
@@ -67,21 +91,46 @@ function show(tag: HTMLElement, on: boolean) {
   tag.style.opacity = on ? '1' : '0'
 }
 
-function LandTag({ plot, within }: { plot: Land; within: boolean }) {
-  const node = useRef<HTMLDivElement>(null)
+function useFollow<T extends HTMLElement>(plotKey: string) {
+  const node = useRef<T>(null)
   useEffect(
     () =>
       bridge.on('land-at', ({ key, at }) => {
         const tag = node.current
-        if (key !== plot.key || !tag) return
+        if (key !== plotKey || !tag) return
         if (!at || heard.veiled) return show(tag, false)
         const half = tag.offsetWidth / 2
         const x = Math.min(Math.max(at.x, half + EDGE), window.innerWidth - half - EDGE)
         tag.style.transform = `translate3d(${x}px, ${at.y}px, 0) translate(-50%, -100%)`
-        show(tag, clearOf({ left: x - half, right: x + half, top: at.y - tag.offsetHeight, bottom: at.y }))
+        show(tag, clearOf({ left: x - half, right: x + half, top: at.y - tag.offsetHeight, bottom: at.y }, tag))
       }),
-    [plot.key],
+    [plotKey],
   )
+  return node
+}
+
+const becoming = (future: PlotFuture | undefined) =>
+  future?.future !== 'meadow' ? 'Choose its future' : future.sown_on ? 'Native meadow' : 'Meadow to sow'
+
+function OwnedTag({ plot, future, onOpen }: { plot: Land; future: PlotFuture | undefined; onOpen: () => void }) {
+  const node = useFollow<HTMLButtonElement>(plot.key)
+  return (
+    <button
+      ref={node}
+      type="button"
+      onClick={onOpen}
+      aria-label={`${plot.name}: ${becoming(future)}`}
+      className="glass invisible fixed top-0 left-0 z-20 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-extrabold whitespace-nowrap text-ink opacity-0 transition-[opacity,visibility,scale] duration-200 ease-(--ease-out) active:scale-[0.96] motion-reduce:transition-none"
+    >
+      <LeafIcon size={13} className="text-leaf-deep" />
+      <span>{plot.name}</span>
+      <span className="font-bold text-ink-soft">{becoming(future)}</span>
+    </button>
+  )
+}
+
+function LandTag({ plot, within }: { plot: Land; within: boolean }) {
+  const node = useFollow<HTMLDivElement>(plot.key)
   return (
     <div
       ref={node}
