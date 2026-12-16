@@ -39,6 +39,7 @@ import type {
   PickIn,
   Place,
   Plant,
+  PlantCards,
   PlantChanged,
   PlantCreate,
   PlantingIn,
@@ -174,6 +175,7 @@ export const api = {
   markSeasonSeen: (season: string) => request('/season/seen', jsonBody('POST', { season })),
   getHarvests: () => json<Harvests>('/harvests'),
   getAlmanac: () => json<Almanac>('/almanac'),
+  getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
   getPostcards: () => json<Postcard[]>('/postcards'),
