@@ -29,6 +29,7 @@ import type {
   UpgradeHomeOut,
   BuyPieceOut,
   Postcard,
+  Restoration,
   ActionOut,
   BuyOut,
   CareProfile,
@@ -361,6 +362,8 @@ export const basilPropagation: Propagation = {
   ],
 }
 
+export const unseen = { real_count: 0, real_last_seen_on: null, real_photo_url: null }
+
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
   day: '2026-06-15',
@@ -615,6 +618,7 @@ export const demoLand: Land[] = [
     gap: { x: 38, y: 5, w: 2, h: 3 },
     stake: [37, 6],
     features: [],
+    trail: [],
   },
   {
     key: 'south_orchard',
@@ -632,6 +636,7 @@ export const demoLand: Land[] = [
       [9, 31, 'o'],
       [11, 35, 'o'],
     ],
+    trail: [],
   },
   {
     key: 'brook_clearing',
@@ -649,6 +654,7 @@ export const demoLand: Land[] = [
       [43, 35, 'k'],
       ...[44, 45, 46, 47, 48, 49, 50, 51].map((x): Feature => [x, 33, 'b']),
     ],
+    trail: [],
   },
 ]
 
@@ -1133,6 +1139,7 @@ export const albumPhoto = (id: number, day: string, plant: Named | null, pot: Na
   plant,
   pot,
   area: { id: 1, name: 'Front yard' },
+  batch: null,
 })
 
 // Photos across two months: the Tomato still grows, the Sweet basil was cleared, and one pot photo names no plant.
@@ -1160,6 +1167,7 @@ export const demoFirsts: Firsts = {
   first_flower: { name: 'basil', on: '2026-05-20' },
   first_harvest: { name: 'tomato', on: '2026-07-04' },
   bloom: { name: 'rosemary', on: '2027-06-01', around: 'June 2027' },
+  due: [],
 }
 
 const noTiming = { on: null, days: null, books: null, months: null, against: null }
@@ -1263,6 +1271,58 @@ export const demoClaim: ClaimOut = {
 }
 
 // A year and a half of measured days: a settled 2025 frost year and a 2026 still running.
+export const demoRestoration: Restoration = {
+  region: {
+    key: 'great_plains',
+    name: 'Great Plains',
+    sow: [4, 5],
+    summary: 'Seed native prairie plants in April and early May, when a long wet spell is most likely.',
+    source: 'https://bookstore.ksre.ksu.edu/download/establishing-and-managing-native-prairie-plants-in-small-areas_MF3233',
+  },
+  natives: [
+    {
+      symbol: 'DAPU5',
+      name: 'Purple prairie clover',
+      latin: 'Dalea purpurea',
+      bloom: [6, 7, 8, 9],
+      colours: ['purple'],
+      source: 'https://www.wildflower.org/plants/result.php?id_plant=DAPU5',
+      form: 'blazingstar',
+    },
+    {
+      symbol: 'RACO3',
+      name: 'Mexican hat',
+      latin: 'Ratibida columnifera',
+      bloom: [5, 6, 7, 8, 9, 10],
+      colours: ['orange', 'yellow', 'brown'],
+      source: 'https://www.wildflower.org/plants/result.php?id_plant=RACO3',
+      form: 'blanket',
+    },
+  ],
+  pond_edge: [
+    {
+      symbol: 'LOCA2',
+      name: 'Cardinal flower',
+      latin: 'Lobelia cardinalis',
+      bloom: [5, 6, 7, 8, 9, 10],
+      colours: ['red'],
+      source: 'https://www.wildflower.org/plants/result.php?id_plant=LOCA2',
+      form: 'cardinal',
+    },
+    {
+      symbol: 'SALA2',
+      name: 'Broadleaf arrowhead',
+      latin: 'Sagittaria latifolia',
+      bloom: [7, 8, 9],
+      colours: ['white'],
+      source: 'https://www.wildflower.org/plants/result.php?id_plant=SALA2',
+      form: 'arrowhead',
+    },
+  ],
+  sow_now: false,
+  plots: [],
+}
+
 export const demoAlmanac: Almanac = {
   measured_days: 420,
   since: '2025-02-10',
@@ -1341,12 +1401,20 @@ export const demoHarvests: Harvests = {
 }
 
 const page = (key: string, name: string, kind: RecipeBook['methods'][number]['kind'], vessel: RecipeBook['methods'][number]['vessel'], produce: string, takes: string[], amount: number) => ({
-  key, name, kind, vessel, produce, takes, amount, source: { title: `Home preserving: ${name}`, url: `https://example.org/${key}` }, batches: 0, first_made: null,
+  key, name, kind, vessel, produce, takes, amount, source: { title: `Home preserving: ${name}`, url: `https://example.org/${key}` }, batches: 0, first_made: null, made: [],
 })
 
 export const demoRecipeBook: RecipeBook = {
   methods: [
-    { ...page('dried-herbs', 'Dried herbs', 'dry', 'bunch', 'Rosemary, basil or mint', ['rosemary', 'basil', 'mint'], 1), batches: 2, first_made: '2026-06-03' },
+    {
+      ...page('dried-herbs', 'Dried herbs', 'dry', 'bunch', 'Rosemary, basil or mint', ['rosemary', 'basil', 'mint'], 1),
+      batches: 2,
+      first_made: '2026-06-03',
+      made: [
+        { id: 4, produce: 'Rosemary', made_on: '2026-06-03', made_real_on: '2026-06-04', photo_url: '/media/4444444444444444444444444444444a.jpg' },
+        { id: 6, produce: 'Basil', made_on: '2026-06-10', made_real_on: null, photo_url: null },
+      ],
+    },
     page('pesto', 'Frozen pesto', 'freeze', 'jar', 'Basil', ['basil'], 2),
     page('tomato-sauce', 'Tomato sauce', 'preserve', 'bottle', 'Tomatoes', ['tomato'], 15),
   ],
@@ -1431,6 +1499,8 @@ export const handlers = [
     HttpResponse.json({ log_ids: [demoAction.log_id], message: 'Undone. The quest is open again.' } satisfies UndoOut),
   ),
   http.get('/api/plants/:id/journal', () => HttpResponse.json(demoJournal)),
+  http.get('/api/propagations', () => HttpResponse.json([])),
+  http.get('/api/seed-tin', () => HttpResponse.json([])),
   http.post('/api/plants/:id/journal/seen', noContent),
   http.post('/api/plants/:id/symptoms', () => HttpResponse.json(demoThread)),
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),
@@ -1440,10 +1510,14 @@ export const handlers = [
   http.get('/api/wrap-up', () => HttpResponse.json(demoWrapUp)),
   http.post('/api/wrap-up/seen', noContent),
   http.post('/api/season/seen', noContent),
+  http.post('/api/firsts/seen', noContent),
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
   http.get('/api/kitchen/larder', () => HttpResponse.json(demoLarder)),
   http.get('/api/kitchen/book', () => HttpResponse.json(demoRecipeBook)),
+  http.post('/api/kitchen/batches/:id/real', ({ params }) =>
+    HttpResponse.json({ id: Number(params.id), produce: 'Basil', made_on: '2026-06-10', made_real_on: '2026-06-12', photo_url: null }, { status: 201 }),
+  ),
   http.post('/api/kitchen/batches', () => HttpResponse.json({ id: 1, method: 'pesto', plant_key: 'basil', made_on: '2026-07-01' }, { status: 201 })),
   // Nothing waits to be claimed by default, so the album opens on the level; a test that wants a ready project serves
   // demoProjects whole.
@@ -1451,6 +1525,7 @@ export const handlers = [
   http.post('/api/projects/:key/claim', () => HttpResponse.json(demoClaim)),
   http.get('/api/projects/year', () => HttpResponse.json(demoGardenYear)),
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
+  http.get('/api/restoration', () => HttpResponse.json(demoRestoration)),
   http.get('/api/firsts', () => HttpResponse.json(demoFirsts)),
   http.get('/api/on-this-day', () => HttpResponse.json({ memories: [] })),
   http.get('/api/kitchen/pantry', () => HttpResponse.json([])),
@@ -1479,7 +1554,7 @@ export const handlers = [
   http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
   http.get('/api/farm/broods', () => HttpResponse.json([] satisfies Brood[])),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
-    HttpResponse.json({ kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
+    HttpResponse.json({ ...unseen, kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),
   http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
   http.get('/api/outlook', () => HttpResponse.json(demoOutlook)),

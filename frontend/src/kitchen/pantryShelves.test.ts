@@ -22,6 +22,7 @@ const jar = (id: number, vessel: PantryJar['vessel'], color = '#d42a1e'): Pantry
   plant_key: 'chilli',
   color,
   made_on: '2026-08-01',
+  made_real: false,
 })
 const meshes = (root: THREE.Object3D) => {
   const found: THREE.Mesh[] = []

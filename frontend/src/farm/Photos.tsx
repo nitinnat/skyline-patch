@@ -23,10 +23,11 @@ function byMonth(photos: AlbumPhoto[]) {
   return months
 }
 
-const subject = (photo: AlbumPhoto) => photo.plant?.name ?? photo.pot?.name ?? photo.area?.name ?? ''
+const subject = (photo: AlbumPhoto) =>
+  photo.batch ? `${photo.batch}, made for real` : (photo.plant?.name ?? photo.pot?.name ?? photo.area?.name ?? '')
 
-// Every photo of the garden by month, newest first, the cleared plants' among them. A photo of a plant that still
-// grows leads on to its journal.
+// Every photo of the garden by month, newest first, the cleared plants' among them and the batches he made for real. A
+// photo of a plant that still grows leads on to its journal.
 export function PhotosPage() {
   const [choice, setChoice] = useState('')
   const pages = usePhotos(filterOf(choice))
@@ -69,11 +70,11 @@ export function PhotosPage() {
           </h3>
           <ul className="grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-3">
             {shots.map(({ photo, index }) => (
-              <li key={photo.id} className="pt-2">
+              <li key={photo.url} className="pt-2">
                 <Print
                   id={photo.id}
                   src={photo.thumb_url}
-                  label={`${photo.plant?.name ?? photo.pot?.name ?? 'Photo'}, ${dayWords(photo.day)}`}
+                  label={`${photo.batch ? subject(photo) : (photo.plant?.name ?? photo.pot?.name ?? 'Photo')}, ${dayWords(photo.day)}`}
                   className="w-full"
                   onOpen={() => setViewing(index)}
                 >

@@ -75,7 +75,7 @@ export interface FarmPlan {
   trees: Tree[]
   woods: Tree[]
   wilds: Wild[]
-  scenery: Record<'o' | 'b' | 'k', Point[]>
+  scenery: Record<'o' | 'b' | 'k' | 'd', Point[]>
   posts: Point[]
   rails: Rail[]
   gates: Gate[]
@@ -181,7 +181,7 @@ export function planFarm(farm: FarmOut): FarmPlan {
       const ground = tilesOf(land.rect).filter(({ x, y }) => x >= width || y >= height)
       return [{ land: { ...land, gap, stake }, tiles, ground }]
     }),
-    scenery: { o: [], b: [], k: [] },
+    scenery: { o: [], b: [], k: [], d: [] },
     posts: [],
     rails: [],
     gates: [],

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
-import type { FarmBed, TodayArea, TodayOut } from '../api/types'
+import type { FarmBed, SeedPacket, TodayArea, TodayOut } from '../api/types'
 import { flashBed } from '../beds/bedFlash'
 import { demoGreenhouseFarm, demoToday, server } from '../test/handlers'
 import { GreenhouseSheet } from './GreenhouseSheet'
@@ -14,7 +14,7 @@ vi.mock('../beds/bedFlash', () => ({ flashBed: vi.fn() }))
 const [frontYard] = demoToday.areas
 const emptyPot = (id: number) => ({ ...frontYard.pots[0], id, size: 'L' as const, plants: [] })
 const spot = (id: number, name: string, more: Partial<TodayArea>): TodayArea => ({ ...frontYard, id, name, pots: [emptyPot(id + 10)], ...more })
-const bed: FarmBed = { decoration_id: 7, pot_id: 103, area_id: 93, name: 'Vegetable bed', sun: 'S', w: 4, h: 4, max_w: 4, max_h: 4, plantings: [] }
+const bed: FarmBed = { decoration_id: 7, pot_id: 103, area_id: 93, name: 'Vegetable bed', sun: 'S', w: 4, h: 4, max_w: 4, max_h: 4, plantings: [], trial: null }
 const today: TodayOut = {
   ...demoToday,
   day: '2026-01-15',
@@ -90,6 +90,49 @@ test('sowing picks real seeds from the catalogue, the cells they fill and the da
   await waitFor(() =>
     expect(posted).toEqual([
       { path: '/api/greenhouse/trays/301/sowings', body: { catalogue_key: 'mint', variety: 'Moroccan', cells: 5, sown_on: '2026-01-15' } },
+    ]),
+  )
+})
+
+const basil = frontYard.pots[0].plants[0]
+const packet: SeedPacket = {
+  log_id: 12,
+  saved_on: '2025-09-20',
+  parent: { ...basil, name: 'Basil', variety: 'Genovese', growing: true },
+  viability: { low: 3, high: 5, sources: ['https://my.ucanr.edu/sites/ucmgnevada/files/403269.pdf'] },
+  sown: 1,
+}
+
+test('the seed tin lists each saved packet with its year and how long such seed keeps, with its source', async () => {
+  server.use(http.get('/api/seed-tin', () => HttpResponse.json([packet, { ...packet, log_id: 13, viability: null, sown: 0 }])))
+  const { page } = open()
+
+  const tin = within(await page.findByRole('region', { name: 'Seed tin' }))
+  const [first, second] = tin.getAllByRole('listitem')
+  expect(within(first).getByText('Basil Genovese')).toBeInTheDocument()
+  expect(within(first).getByText('Saved 2025 · Sown once')).toBeInTheDocument()
+  expect(within(first).getByText(/Typically keeps 3 to 5 years, stored cool and dry/)).toBeInTheDocument()
+  expect(within(first).getByRole('link', { name: 'my.ucanr.edu' })).toHaveAttribute('href', packet.viability?.sources[0])
+  expect(within(second).getByText('Saved 2025')).toBeInTheDocument()
+  expect(within(second).queryByText(/Typically keeps/)).not.toBeInTheDocument()
+})
+
+test('a tray sows from a packet in the seed tin', async () => {
+  server.use(http.get('/api/seed-tin', () => HttpResponse.json([packet])))
+  const user = userEvent.setup()
+  const { page, posted } = open()
+  const tray = within(page.getByRole('region', { name: 'Tray 1' }))
+
+  await user.click(tray.getByRole('button', { name: 'Sow seeds' }))
+  const fromTin = within(await tray.findByRole('list', { name: 'From your seed tin' }))
+  await user.click(fromTin.getByRole('button', { name: /^Basil Genovese/ }))
+  expect(tray.getByText('Basil Genovese seed from your tin')).toBeInTheDocument()
+  expect(tray.getByText('Saved 2025 · Typically keeps 3 to 5 years')).toBeInTheDocument()
+  await user.click(tray.getByRole('button', { name: 'Sow 6 cells' }))
+
+  await waitFor(() =>
+    expect(posted).toEqual([
+      { path: '/api/greenhouse/trays/301/sowings', body: { packet: 12, variety: null, cells: 6, sown_on: '2026-01-15' } },
     ]),
   )
 })

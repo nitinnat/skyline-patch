@@ -57,7 +57,13 @@ export const loadFurnitureModels = () => Promise.all([...FURNITURE].map(pieces.r
 // Settles once every authored room, piece and pantry vessel has loaded or could not be. The farm waits for it, so a room or a piece
 // built in code shows only when its file could not be had.
 export const loadRoomModels = () =>
-  Promise.all([...AUTHORED.map(rooms.ready), kitchen.ready('larder'), loadFurnitureModels(), loadVesselModels()]).then(() => undefined)
+  Promise.all([
+    ...AUTHORED.map(rooms.ready),
+    kitchen.ready('larder'),
+    pieces.ready('almanac'),
+    loadFurnitureModels(),
+    loadVesselModels(),
+  ]).then(() => undefined)
 
 // The authored fittings of the room `key`, or undefined while it has none, which it then asks for again so the next
 // visit has them.
@@ -78,6 +84,13 @@ export function pieceParts(key: string) {
 export function larderParts() {
   const parts = kitchen.parts('larder')
   if (!parts) void kitchen.ready('larder')
+  return parts
+}
+
+// The same for the almanac on its reading slope, authored with the furniture but never sold.
+export function almanacParts() {
+  const parts = pieces.parts('almanac')
+  if (!parts) void pieces.ready('almanac')
   return parts
 }
 

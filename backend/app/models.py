@@ -198,7 +198,7 @@ class CareProfile(Base):
 
 class Plant(Base):
     __tablename__ = "plants"
-    __table_args__ = (Index("ix_plants_pot", "pot_id"),)
+    __table_args__ = (Index("ix_plants_pot", "pot_id"), Index("ix_plants_parent_log", "parent_log_id"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     pot_id: Mapped[int] = mapped_column(ForeignKey("pots.id", ondelete="CASCADE"))
@@ -211,6 +211,11 @@ class Plant(Base):
     journal_seen_on: Mapped[date | None]
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     removed_reason: Mapped[str | None]
+    # The logged cutting, division or saved seed the plant grew from, only where he named one.
+    # A care log names its plant too, so this side of the loop is added after both tables.
+    parent_log_id: Mapped[int | None] = mapped_column(
+        ForeignKey("care_logs.id", ondelete="SET NULL", use_alter=True, name="plants_parent_log_id_fkey")
+    )
 
     care_profile: Mapped[CareProfile] = relationship()
 
@@ -332,6 +337,9 @@ class LandPlot(Base):
     garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
     plot_key: Mapped[str]
     bought_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    future: Mapped[str | None]
+    sown_on: Mapped[date | None]
+    trail: Mapped[list[list[int]] | None] = mapped_column(JSONB)
 
 
 class LandscapeTile(Base):
@@ -351,7 +359,11 @@ class Sighting(Base):
 
     garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"), primary_key=True)
     kind: Mapped[str] = mapped_column(primary_key=True)
-    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # When the farm first met it; None for a kind seen only in his real garden so far.
+    first_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    real_count: Mapped[int] = mapped_column(default=0, server_default="0")
+    real_last_seen_on: Mapped[date | None]
+    real_photo_path: Mapped[str | None]
 
 
 class SeasonName(StrEnum):
@@ -379,6 +391,26 @@ class Postcard(Base):
     photo_path: Mapped[str]
     caption: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FirstKind(StrEnum):
+    frost = "frost"
+    snow = "snow"
+    flower = "flower"
+    harvest = "harvest"
+
+
+# A first of the year the farm has marked with its moment: frost and snow keyed by the cold season's year, flower and
+# harvest by the calendar year.
+class YearFirst(Base):
+    __tablename__ = "year_firsts"
+    __table_args__ = (UniqueConstraint("garden_id", "kind", "year"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
+    kind: Mapped[FirstKind] = mapped_column(str_enum(FirstKind))
+    year: Mapped[int]
+    marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class PairedDevice(Base):

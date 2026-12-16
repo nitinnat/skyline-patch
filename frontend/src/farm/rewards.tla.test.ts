@@ -23,6 +23,7 @@ const MOMENTS: { [K in Kind]: (id: number) => Moment & { kind: K } } = {
   home: (id) => ({ kind: 'home', level: id, name: 'A porch' }),
   grow: (id) => ({ kind: 'grow', potId: 1, plantId: id, name: 'Basil', stage: 'blooming' }),
   milestone: (id) => ({ kind: 'milestone', potId: 1, plantId: id, name: 'Tomato', milestone: 'first_fruit' }),
+  first: (id) => ({ kind: 'first', first: { kind: 'harvest', year: 2026, on: '2026-01-14', name: `Basil ${id}` } }),
   visitor: (id) => ({ kind: 'visitor', slot: id, name: 'A robin' }),
   level: (id) => ({ kind: 'level', level: id, unlocked: [] }),
   land: () => ({ kind: 'land', land: demoLand[0] }),
@@ -37,6 +38,7 @@ const CASTS: Partial<Record<Role, Kind>>[] = [
   { toast: 'toast', visit: 'visit', grow: 'grow', milestone: 'milestone', level: 'level', wrap: 'wrap' },
   { toast: 'toast', visit: 'visit', grow: 'level', milestone: 'land', level: 'round', wrap: 'wrap' },
   { toast: 'toast', visit: 'visit', grow: 'grow', milestone: 'milestone', level: 'visitor', wrap: 'land' },
+  { toast: 'toast', visit: 'visit', grow: 'first', milestone: 'grow', level: 'level', wrap: 'wrap' },
   { toast: 'toast', visit: 'visit', grow: 'season', level: 'home', wrap: 'visitor' },
 ]
 
