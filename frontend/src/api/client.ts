@@ -87,6 +87,7 @@ import type {
   TodayOut,
   Town,
   TrialPlantingIn,
+  TrialRecord,
   UndoOut,
   UpgradeHomeOut,
   WaterIn,
@@ -268,6 +269,10 @@ export const api = {
     await request(`/trials/${id}/plantings`, jsonBody('POST', body))
   },
   clearTrial: (id: number, trialId: number) => remove(`/trials/${id}/plantings/${trialId}`),
+  endTrial: async (id: number, trialId: number) => {
+    await request(`/trials/${id}/plantings/${trialId}/end`, { method: 'POST' })
+  },
+  trialRecords: () => json<TrialRecord[]>('/trials/records'),
   buyPiece: oncePerWish((item_key, request_id) =>
     send<BuyPieceOut>('POST', '/farm/furniture/buy', { item_key, request_id }),
   ),

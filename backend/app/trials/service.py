@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime
+from typing import Any
 
 from fastapi import HTTPException
 from sqlalchemy import delete, select
@@ -13,8 +14,10 @@ from app.clock import garden_today
 from app.garden.footprints import Footprint
 from app.garden.service import lock_pot
 from app.models import Garden
-from app.trials.models import TrialBed, TrialPlanting
+from app.trials.models import TrialBed, TrialPlanting, TrialRecord
 from app.trials.schemas import TrialPlantingIn
+from app.trials.verdict import judge
+from app.trials.view import trial_facts, trial_weather
 
 logger = logging.getLogger(__name__)
 
@@ -110,3 +113,46 @@ async def clear_trial(session: AsyncSession, garden: Garden, decoration_id: int,
         raise HTTPException(404, "Trial not found.")
     await session.commit()
     logger.info("[clear_trial] garden=%s bed=%s trial=%s plant=%s", garden.id, decoration_id, trial_id, cleared)
+
+
+async def end_trial(session: AsyncSession, garden: Garden, decoration_id: int, trial_id: int, now: datetime) -> None:
+    """A trial taken out of the bed with its verdict kept as the farm's record, drawn from its facts up to today."""
+    await locked_bed(session, garden, decoration_id)
+    planting = await session.scalar(
+        select(TrialPlanting).where(TrialPlanting.id == trial_id, TrialPlanting.decoration_id == decoration_id)
+    )
+    if planting is None:
+        raise HTTPException(404, "Trial not found.")
+    entry = trial_plant(planting.catalogue_key)
+    today = garden_today(garden.timezone, now)
+    grown, stress = trial_facts(garden, planting, entry, today, *await trial_weather(session, garden, today))
+    judged = judge(entry, grown, stress, today)
+    session.add(
+        TrialRecord(
+            garden_id=garden.id, catalogue_key=entry.key, name=entry.name, count=planting.count,
+            sown_on=planting.sown_on, planted_out_on=planting.planted_out_on, ended_on=today,
+            verdict=judged.verdict, reasons=judged.reasons,
+        )
+    )
+    await session.delete(planting)
+    await session.commit()
+    logger.info(
+        "[end_trial] garden=%s bed=%s trial=%s plant=%s verdict=%s reasons=%s",
+        garden.id, decoration_id, trial_id, entry.key, judged.verdict, len(judged.reasons),
+    )
+
+
+def drawn(key: str) -> dict[str, Any]:
+    entry = get(key)
+    return {look: getattr(entry, look) if entry else None for look in ("model", "form", "look")}
+
+
+async def trial_records(session: AsyncSession, garden: Garden) -> list[dict[str, Any]]:
+    """Ended trials, latest first, each drawn as the catalogue draws its plant while the catalogue still has it."""
+    records = await session.scalars(
+        select(TrialRecord)
+        .where(TrialRecord.garden_id == garden.id)
+        .order_by(TrialRecord.ended_on.desc(), TrialRecord.id.desc())
+    )
+    columns = [column.key for column in TrialRecord.__table__.columns]
+    return [{**{key: getattr(record, key) for key in columns}, **drawn(record.catalogue_key)} for record in records]
