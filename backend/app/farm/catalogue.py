@@ -117,8 +117,13 @@ PAVILION = tuple(
     for stage, name in enumerate(("Pavilion footings", "Pavilion frame", "Roofed pavilion", "Garden pavilion"), 1)
 )
 LANDMARKS += PAVILION
+# What he makes at the workshop bench rather than buys: placed like any piece, never sold.
+CANDLES = Item("beeswax_candles", "Beeswax candles", 0, 0, False)
+MADE = (CANDLES,)
 SHOP = {item.key: item for item in CATALOGUE}
-ITEMS = SHOP | {landmark.key: landmark for landmark in LANDMARKS}
+ITEMS = SHOP | {piece.key: piece for piece in (*LANDMARKS, *MADE)}
+# The pieces that light at dusk and that he can switch off and on.
+LAMPS = frozenset({"lantern", "lamp_post", "lantern_trio", "string_lights", CANDLES.key})
 
 
 @dataclass(frozen=True)

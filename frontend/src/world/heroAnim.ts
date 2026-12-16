@@ -1,4 +1,4 @@
-export type Move = 'idle' | 'walk' | 'sit'
+export type Move = 'idle' | 'walk' | 'sit' | 'sitGround'
 export type Action = 'water' | 'wave' | 'pet'
 export type Pose = Move | Action
 
@@ -37,7 +37,7 @@ export function setMoving(state: AnimState, moving: boolean) {
 export const startAction = (state: AnimState, action: Action) =>
   retarget(state, { ...state, action, actionLeft: ACTION_SECONDS[action] })
 
-const isMove = (pose: Pose): pose is Move => pose === 'idle' || pose === 'walk' || pose === 'sit'
+const isMove = (pose: Pose): pose is Move => pose === 'idle' || pose === 'walk' || pose === 'sit' || pose === 'sitGround'
 
 // A move ends any action still playing: he stops pouring the moment he walks off or is told to stand.
 export const play = (state: AnimState, pose: Pose) =>
@@ -194,6 +194,10 @@ function leg(stride: Gait, speed: number, cycle: number, hips: number) {
 // hips come down by as much as his knees are now below where they stood.
 const SIT_THIGH = 1.35
 const SIT_HIPS = SHIN + ANKLE + THIGH * Math.cos(SIT_THIGH) - HIP
+// Sat on the grass his knees are up and his feet out in front, his hips just off the ground.
+const GROUND_THIGH = 2.2
+const GROUND_SHIN = 0.8
+const GROUND_HIPS = SHIN * Math.cos(GROUND_SHIN) + ANKLE + THIGH * Math.cos(GROUND_THIGH) - HIP
 
 // How far into a wave his elbow is out and his hand starts to rock.
 const WAVE_UP = 0.4
@@ -263,6 +267,23 @@ export function poseAt(pose: Pose, t: number, { cycle, speed, since }: Clip = ST
       elbowL: 0.5,
       elbowR: 0.55,
     }
+  if (pose === 'sitGround')
+    return {
+      ...rest,
+      ...look,
+      hips: GROUND_HIPS + sway,
+      bodyX: -0.12,
+      legL: -GROUND_THIGH,
+      legR: -GROUND_THIGH + 0.08,
+      kneeL: GROUND_THIGH - GROUND_SHIN,
+      kneeR: GROUND_THIGH - GROUND_SHIN + 0.08,
+      footL: -0.3,
+      footR: -0.3,
+      armLX: -0.85,
+      armRX: -0.9,
+      elbowL: 0.9,
+      elbowR: 0.95,
+    }
   if (pose === 'water') return { ...rest, ...look, bodyX: 0.08, neckX: 0.3, armLX: -0.9, canX: 1 + Math.sin(t * 3) * 0.06, elbowL: 0.4 }
   if (pose === 'wave') {
     // The hand comes up beside his shoulder first, the elbow down and the palm turning to whoever he greets; then the
@@ -306,7 +327,7 @@ export function poseAt(pose: Pose, t: number, { cycle, speed, since }: Clip = ST
   return { ...rest, ...look }
 }
 
-const POSES: Pose[] = ['idle', 'walk', 'sit', 'water', 'wave', 'pet']
+const POSES: Pose[] = ['idle', 'walk', 'sit', 'sitGround', 'water', 'wave', 'pet']
 const JOINTS = [
   'bodyY',
   'bodyX',

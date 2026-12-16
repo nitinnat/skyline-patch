@@ -116,8 +116,13 @@ export function keyStep(bed: Pick<FarmBed, 'w' | 'h'>, { x, y }: Square, key: st
 }
 
 // Why `crop` cannot go on `block`, or null when it can.
-export function refusal(bed: FarmBed, block: Block, crop: Pick<Crop, 'name' | 'span'> | undefined) {
-  if (!isFree(bed, block)) return 'Some of those squares are already planted.'
+export function refusal(
+  bed: FarmBed,
+  block: Block,
+  crop: Pick<Crop, 'name' | 'span'> | undefined,
+  taken = 'Some of those squares are already planted.',
+) {
+  if (!isFree(bed, block)) return taken
   if (crop && (block.w % crop.span || block.h % crop.span)) return `Each ${crop.name} needs a block of ${crop.span} x ${crop.span} squares.`
   return null
 }

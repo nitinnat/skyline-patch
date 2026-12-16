@@ -1152,6 +1152,16 @@ const DECORATIONS: Record<string, ReactNode> = {
       <circle cx="17" cy="9.5" r="1.4" fill="#ffd98a" stroke="#c8a04a" />
     </>
   ),
+  beeswax_candles: (
+    <>
+      <path d="M4 17.5h16v3.5H4z" fill="#8a6440" stroke="#4e3b2b" />
+      <path d="M5.5 17.5c2-.8 11-.8 13 0" fill="none" stroke="#b48a5c" />
+      <path d="M3.5 16.5h17l-1 1.6h-15z" fill="#3c434d" stroke="#2f3236" />
+      <path d="M6.5 16.5V9.5h3.4v7zM10.6 16.5v-5h3v5zM14.4 16.5v-3.4h2.8v3.4z" fill="#d9a441" stroke="#8c6420" />
+      <path d="M7.4 9.5v2M13 11.5v1.4M16 13.1v1.2" stroke="#edc66a" strokeWidth="1.1" />
+      <path d="M8.2 9.3c-1-1.2-.4-2.6 0-3.6.5 1 1.1 2.4 0 3.6zM12.1 11.3c-.9-1-.3-2.2 0-3 .4.8 1 2 0 3zM15.8 12.9c-.8-.9-.3-1.9 0-2.6.4.7.8 1.7 0 2.6z" fill="#ffd36a" stroke="#e0441a" strokeWidth=".8" />
+    </>
+  ),
   sky_watch: (
     <>
       <path d="M1.5 18.5L6 13h10l-3.5 5.5z" fill="#3a4b7c" stroke="#e8dcc0" />

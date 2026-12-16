@@ -1,5 +1,6 @@
 import type { Season } from '../world/season'
 import type { ModelId, Outfit, PlantForm, PlantLook } from '../world/types'
+import type { SketchAct } from '../world/sketches'
 
 export type Sun = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
 export type PotSize = 'S' | 'M' | 'L'
@@ -956,6 +957,7 @@ export interface Decoration {
   x: number | null
   y: number | null
   turns: number
+  lit: boolean
 }
 
 // Where an indoor piece goes: furniture stands on the floor, a rug lies under it, art hangs on a wall and curtains
@@ -970,6 +972,8 @@ export interface Piece {
   spot: PieceSpot
   w: number
   h: number
+  // Made at the workshop bench, never sold.
+  made: boolean
 }
 
 // An indoor piece: stored while `interior` is null, otherwise at a tile inside it, turned `turn` quarters from facing
@@ -1115,6 +1119,38 @@ export interface Sighting {
   real_photo_url: string | null
 }
 
+export type Tally = Record<string, number>
+
+export interface VisitorCount {
+  id: number
+  counted_on: string
+  seconds: number
+  tally: Tally
+}
+
+export interface SeasonCount {
+  year: number
+  counts: number
+  days: number
+  visitors: number
+  kinds: Tally
+}
+
+export interface CountsBySeason {
+  season: Season
+  now: SeasonCount
+  before: SeasonCount
+}
+
+// An act he watched a visitor do, with the stored temperature of that hour and the rain of that day.
+export interface Sketch {
+  visitor_key: string
+  act: SketchAct
+  seen_at: string
+  temp_f: number | null
+  precip_in: number | null
+}
+
 export type BroodPhase = 'egg' | 'caterpillar' | 'chrysalis' | 'emerged'
 
 // Eggs a butterfly laid on one of his plants on the farm, and what they have become: the farm's own, never real care.
@@ -1234,6 +1270,27 @@ export interface PlantOutIn {
   h: number
 }
 
+// A crop planned for a block of a bed's squares in a coming season: his intention only, never a plant of the garden's.
+export interface PlanItem {
+  id: number
+  season: string
+  decoration_id: number
+  catalogue_key: string
+  x: number
+  y: number
+  w: number
+  h: number
+  count: number
+}
+
+export type PlanItemIn = Pick<PlanItem, 'decoration_id' | 'catalogue_key' | 'x' | 'y' | 'w' | 'h'>
+
+// The seasons open to plan, the one under way first, each by the day it starts.
+export interface Plans {
+  seasons: { key: string; starts: string }[]
+  items: PlanItem[]
+}
+
 export interface PlantingIn {
   catalogue_key: string
   x: number
@@ -1253,6 +1310,7 @@ export interface FarmOut extends Progress {
   indoor_pots: IndoorPot[]
   catalogue: CatalogueItem[]
   landmarks: Landmark[]
+  made: CatalogueItem[]
   decorations: Decoration[]
   beds: FarmBed[]
   home_level: number
@@ -1265,6 +1323,10 @@ export interface FarmOut extends Progress {
   greenhouse: Greenhouse
   // The cuttings rooting in jars on the kitchen sill, newest first.
   rooting: PropagationLog[]
+  // Whether this season's wreath, made at the workshop, hangs on the cottage door, and how many bunches hang on the
+  // shed's drying rack, drying or tied.
+  door_wreath: boolean
+  hung_bunches: number
 }
 
 export type SowingPhase = 'sown' | 'sprouted' | 'ready'
@@ -1463,6 +1525,102 @@ export interface HoneyVariety {
 export interface HoneyCollected extends Hive {
   taken: number
   taken_variety: HoneyVariety | null
+}
+
+// The workshop: what is in flower on the farm to gather today, the basket of bunches not yet pressed, and the press.
+export type GatherKind = 'pot' | 'plot'
+export type BunchPlant = PlantLooks & { deciduous: boolean }
+
+export interface GatherSource {
+  kind: GatherKind
+  id: number
+  name: string
+  plot_key: string | null
+  plant: BunchPlant | null
+  gathered: boolean
+}
+
+export interface Bunch {
+  id: number
+  name: string
+  gathered_on: string
+  plant: BunchPlant | null
+}
+
+export interface Pressing {
+  id: number
+  bunch: Bunch
+  started_on: string
+  ready_on: string
+  days_left: number
+  ready: boolean
+}
+
+// Pressings mounted in a frame: the wall piece `furniture_id`, in the shed or hung in the cottage.
+export interface PressedFrame {
+  id: number
+  furniture_id: number
+  made_on: string
+  flowers: Bunch[]
+}
+
+export interface Workshop {
+  sources: GatherSource[]
+  basket: Bunch[]
+  pressings: Pressing[]
+  frames: PressedFrame[]
+  press_days: number
+  source: string
+}
+
+// A beeswax candle poured at the bench: curing until `ready_on`, then set out as the farm piece `decoration_id`.
+export interface Candle {
+  id: number
+  poured_on: string
+  ready_on: string
+  ready: boolean
+  decoration_id: number | null
+}
+
+// The wax of every jar of honey he has collected, `wax_per_pound` of its weight, less what his candles took.
+export interface Candles {
+  jars: number
+  wax_oz: number
+  candle_oz: number
+  wax_per_pound: number
+  candles: Candle[]
+  source: string
+}
+
+// The shed's drying rack: the basket's bunches that dry well hung, what hangs drying, and the wreaths and hanging bunches
+// made from them. `season` is a season's key, like "2026-autumn"; `wreath` is the current season's, on the cottage door.
+export type DriedKind = 'wreath' | 'bunch'
+
+export interface Drying {
+  id: number
+  bunch: Bunch
+  hung_on: string
+  ready_on: string
+  days_left: number
+  ready: boolean
+}
+
+export interface DriedPiece {
+  id: number
+  kind: DriedKind
+  season: string
+  made_on: string
+  flowers: string[]
+}
+
+export interface Rack {
+  dries: number[]
+  dryings: Drying[]
+  pieces: DriedPiece[]
+  wreath: DriedPiece | null
+  season: string
+  dry_days: number
+  source: string
 }
 
 // The placed henhouse: the eggs in its nest boxes, the eggs collected into the larder, and today's real day length with

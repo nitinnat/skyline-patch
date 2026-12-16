@@ -432,7 +432,7 @@ test.each(SEASONS)("in %s the shop's shelf carries that season's three pieces an
 
 test('the shed has a Collection view of the seasonal pieces', async () => {
   serveFarm((farm) => {
-    farm.decorations.push({ id: 7, item_key: 'pumpkin_stack', x: null, y: null, turns: 0 })
+    farm.decorations.push({ id: 7, item_key: 'pumpkin_stack', x: null, y: null, turns: 0, lit: true })
   })
   const { user } = await renderFarm()
   await stand(SHED)

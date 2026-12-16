@@ -93,6 +93,14 @@ export async function plantThumb(plants: ThumbPlant[], size: PotSize | null, gla
   return modelThumb(key, build, { snug, noon: true, free: letGo })
 }
 
+// A plant in flower seen from straight above, as it would lie flat in a press.
+const ABOVE = new THREE.Vector3(0, 1, 0.05).normalize()
+export async function pressedThumb(plant: PlantInput): Promise<string | null> {
+  await plantModelReady(plant, 'blooming', 'leaf')
+  const key = JSON.stringify(['pressed', plant.catalogue_key, plant.model, plant.form, plant.look])
+  return modelThumb(key, () => buildPlant(plant, 'blooming'), { snug: true, noon: true, toward: ABOVE, free: letGo })
+}
+
 const FRONT = new THREE.Vector3(0, 0.42, 0.9).normalize()
 const right = new THREE.Vector3()
 const up = new THREE.Vector3()

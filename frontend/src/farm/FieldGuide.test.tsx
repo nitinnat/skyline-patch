@@ -5,12 +5,15 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, expect, test, vi } from 'vitest'
 import { keepReadPass } from '../api/laptop'
 import { keys } from '../api/queries'
-import type { Brood, FarmOut, Sighting } from '../api/types'
+import type { Brood, FarmOut, Sighting, Sketch } from '../api/types'
 import { demoFarm, server, unseen } from '../test/handlers'
 import { bridge } from './bridge'
 import { FieldGuidePage } from './FieldGuide'
 
-vi.mock('../world/portraits', () => ({ portraits: () => new Map([['monarch', 'data:image/png;base64,AA']]) }))
+vi.mock('../world/portraits', () => ({
+  portraits: () => new Map([['monarch', 'data:image/png;base64,AA']]),
+  sketchPlate: async () => 'data:image/png;base64,BB',
+}))
 
 const SIGHTINGS: Sighting[] = [
   { ...unseen, kind: 'monarch', first_seen_at: '2026-07-04T15:00:00Z' },
@@ -21,9 +24,11 @@ afterEach(() => keepReadPass(undefined))
 
 const NO_FARM = { pots: [], layout: demoFarm.layout }
 
-const guide = (farm: Pick<FarmOut, 'pots' | 'layout'> = NO_FARM, sightings = SIGHTINGS, broods: Brood[] = []) => {
+const guide = (farm: Pick<FarmOut, 'pots' | 'layout'> = NO_FARM, sightings = SIGHTINGS, broods: Brood[] = [], sketches: Sketch[] = []) => {
   const client = new QueryClient()
   client.setQueryData(keys.broods, broods)
+  client.setQueryData(keys.sketches, sketches)
+  server.use(http.get('/api/farm/sketches', () => HttpResponse.json(sketches)))
   const { container } = render(
     <QueryClientProvider client={client}>
       <FieldGuidePage sightings={sightings} timezone="America/Chicago" farm={farm} />
@@ -211,6 +216,29 @@ test('a sighting the server refuses keeps the form open with its reason, and can
   expect(posts).toBe(1)
 })
 
+test('a visitor page opens its sketches: each one kept with its source, day, time and weather, the rest not yet seen', async () => {
+  const user = userEvent.setup()
+  const page = guide(NO_FARM, SIGHTINGS, [], [
+    { visitor_key: 'northern_cardinal', act: 'preen', seen_at: '2026-01-16T13:12:00Z', temp_f: 40.6, precip_in: 0.2 },
+  ])
+  const cardinal = within(page.getByText('Northern cardinal').closest('li') ?? document.body)
+
+  await user.click(cardinal.getByRole('button', { name: /Sketches/ }))
+
+  const strip = within(cardinal.getByRole('list', { name: 'Sketches' }))
+  const preen = strip.getByText('Preening').closest('li')
+  expect(preen).toHaveTextContent('Cardinals often preen from a high branch of a shrub.')
+  expect(preen).toHaveTextContent('Jan 16, 7:12 AM, 41 °F, a rainy day')
+  expect(within(preen ?? document.body).getByRole('link', { name: 'Source' })).toHaveAttribute(
+    'href',
+    'https://www.allaboutbirds.org/guide/Northern_Cardinal/lifehistory',
+  )
+  expect(strip.getByText('Perched').closest('li')).toHaveTextContent('Not yet seen')
+  expect(strip.getAllByText('Not yet seen')).toHaveLength(4)
+  expect(strip.getByText('Singing at dawn').closest('li')).toHaveTextContent('Not yet seen. Early mornings in spring.')
+  await vi.waitFor(() => expect(preen?.querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,BB'))
+})
+
 test('a visitor met says when to look for each act that keeps a real hour or weather, with its source', () => {
   const page = guide()
 
@@ -219,4 +247,14 @@ test('a visitor met says when to look for each act that keeps a real hour or wea
   expect(cardinal).toHaveTextContent('Dawn song: early mornings in spring.')
   expect(within(cardinal).getByRole('link', { name: 'Dawn song' })).toHaveAttribute('href', 'https://www.nationalgeographic.com/animals/article/birds-dawn-chorus')
   expect(page.getByText('Monarch').closest('li')).toHaveTextContent('Basking: chilly, dry, sunny mornings.')
+})
+
+test('the quiet count sits in the guide, and counting in the real garden opens Seen for real', async () => {
+  const user = userEvent.setup()
+  const page = guide()
+
+  const count = within(page.getByRole('region', { name: 'A quiet count' }))
+  await user.click(count.getByRole('button', { name: 'Count in the real garden too' }))
+
+  expect(page.getByRole('form', { name: 'Seen for real' })).toBeInTheDocument()
 })
