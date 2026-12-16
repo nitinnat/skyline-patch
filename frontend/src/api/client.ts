@@ -1,6 +1,7 @@
 import type {
   AccessOut,
   ActionOut,
+  Almanac,
   AnswerAllOut,
   Area,
   AreaCreate,
@@ -12,6 +13,7 @@ import type {
   BuyPieceOut,
   CareProfile,
   CataloguePlant,
+  ClaimOut,
   CompleteIn,
   Crop,
   FarmBed,
@@ -52,6 +54,7 @@ import type {
   Postcard,
   PotPhotoOut,
   ProfilePatch,
+  Project,
   PushOut,
   RecipeBook,
   Sighting,
@@ -178,6 +181,9 @@ export const api = {
   getLarder: () => json<Larder>('/kitchen/larder'),
   getRecipeBook: () => json<RecipeBook>('/kitchen/book'),
   makeBatch: (method: string, plantKey: string) => send<Batch>('POST', '/kitchen/batches', { method, plant_key: plantKey }),
+  getProjects: () => json<Project[]>('/projects'),
+  claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
+  getAlmanac: () => json<Almanac>('/almanac'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
   getPostcards: () => json<Postcard[]>('/postcards'),

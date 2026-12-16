@@ -13,7 +13,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.store import add_bed, bed_areas, bed_items, beds_view, load_beds, require_empty_bed
 from app.clock import garden_today
-from app.farm.catalogue import BEDS, CATALOGUE, HOME, ITEMS, LAND, LANDSCAPING, LAYERS, MATERIALS, PLOTS, Item
+from app.farm.catalogue import (
+    BEDS,
+    CATALOGUE,
+    HOME,
+    ITEMS,
+    LAND,
+    LANDMARKS,
+    LANDSCAPING,
+    LAYERS,
+    MATERIALS,
+    PLOTS,
+    SHOP,
+    Item,
+)
 from app.farm.layout import Building, FarmLayout, build_layout, can_landscape, can_place
 from app.farm.purchases import own_once, spend
 from app.farm.visitors import VISITORS
@@ -182,6 +195,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             {**pot_out(pot, Footprint(pot.x, pot.y, pot.w, pot.h)), "room": room} for pot, room in pots if room is not None
         ],
         "catalogue": CATALOGUE,
+        "landmarks": LANDMARKS,
         "decorations": decorations.all(),
         "beds": await beds_view(session, beds),
         "home_level": hero.home_level,
@@ -210,7 +224,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
 async def buy_item(
     session: AsyncSession, garden: Garden, item_key: str, request_id: UUID, now: datetime
 ) -> dict[str, Any]:
-    item = ITEMS.get(item_key)
+    item = SHOP.get(item_key)
     if item is None:
         raise HTTPException(404, "Item not found.")
     decoration, coins = await own_once(session, OwnedDecoration, garden, item.key, request_id)

@@ -23,6 +23,7 @@ import type { CatHome } from '../world/cat'
 import { addCat } from '../world/catBody'
 import type { Habitat } from '../world/flock'
 import { frostFor, type Ground, lies, setFrost } from '../world/frost'
+import { hostsOf } from '../world/hosts'
 import { playMilestone } from '../world/milestone'
 import { reducedMotion } from '../world/motion'
 import { onPlantModel } from '../world/plantModels'
@@ -1652,7 +1653,7 @@ export class FarmScene3D implements Surface {
       sun: this.stage.scene.userData.sun,
       glow: this.glow.level,
     })
-    this.sky.tick(dt, this.stage.scene.userData.sun, this.weather?.sky ?? CALM, windEast(this.weather?.look ?? CLEAR), reducedMotion())
+    this.sky.tick(dt, sun, this.weather?.sky ?? CALM, windEast(this.weather?.look ?? CLEAR), reducedMotion(), this.stage.scene.userData.moon)
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
       const { state, land } = act(this.visiting, dt)
@@ -1876,13 +1877,12 @@ export class FarmScene3D implements Surface {
           lamps.push(new THREE.Box3().setFromObject(part).getCenter(new THREE.Vector3()))
       })
     const placed = (item: string) => this.plan.decorations.filter(({ key }) => key === item)
+    const tops = this.plan.pots.flatMap(({ pot, x, z }) => {
+      const model = this.models.get(pot.id)
+      return model ? [{ pot, at: { x, y: new THREE.Box3().setFromObject(model).max.y, z } }] : []
+    })
     const blooms = [
-      ...this.plan.pots
-        .filter(({ pot }) => pot.plants.some(({ stage }) => stage === 'blooming'))
-        .flatMap(({ pot, x, z }) => {
-          const model = this.models.get(pot.id)
-          return model ? [{ x, y: new THREE.Box3().setFromObject(model).max.y, z }] : []
-        }),
+      ...tops.filter(({ pot }) => pot.plants.some(({ stage }) => stage === 'blooming')).map(({ at }) => at),
       ...placed('flower_bed').map(({ x, z }) => ({ x, y: 0.5, z })),
     ]
     return {
@@ -1909,6 +1909,7 @@ export class FarmScene3D implements Surface {
         ...lamps.map(({ x, y, z }) => ({ x, y, z: z + 0.25 })),
         ...this.plan.decorations.filter(({ key }) => key === 'lamp_post').map(({ x, z }) => ({ x, y: 2.28, z: z + 0.25 })),
       ],
+      hosts: hostsOf(tops.flatMap(({ pot, at }) => pot.plants.map((plant) => ({ ...plant, at })))),
     }
   }
 
@@ -2012,6 +2013,7 @@ export class FarmScene3D implements Surface {
       sound: (name) => sfx.play(name),
       meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),
       about: (keys) => bridge.emit('visitors-about', keys),
+      laid: ({ key }, plant) => bridge.emit('visitor-laid', { key, plant }),
     })
     this.life.feel(this.weatherNow?.temperature_f ?? null)
     if (this.known) this.life.know(this.known)

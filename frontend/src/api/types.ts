@@ -149,6 +149,13 @@ export interface TodayPlant extends PlantLooks {
   variety: string | null
   stage: Stage
   profile_id: number
+  water_interval_days: number
+  min_temp_f: number
+  max_temp_f: number
+  max_wind_mph: number
+  scientific_name: string | null
+  // The catalogue's growth sources for it, none for a plant the catalogue does not know.
+  sources: string[]
   expected: string | null
   expected_footing: ExpectedFooting | null
   harvest: Harvest | null
@@ -305,6 +312,30 @@ export interface AnswerAllOut extends Paid {
   answered: { quest_id: number; pot_id: number; result: ActionOut }[]
 }
 
+export interface ProjectStep {
+  label: string
+  have: number
+  need: number
+}
+
+// `in_season` is false for a seasonal project between its seasons; `claimed_on` is when its latest run was claimed.
+export interface Project {
+  key: string
+  name: string
+  blurb: string
+  season: Season | null
+  purse: number
+  steps: ProjectStep[]
+  complete: boolean
+  claimed: boolean
+  claimed_on: string | null
+  in_season: boolean
+}
+
+export interface ClaimOut extends Paid {
+  project: Project
+}
+
 export interface GrewPlant {
   plant_id: number
   name: string
@@ -411,6 +442,59 @@ export interface Batch {
   method: string
   plant_key: string
   made_on: string
+}
+
+// `settled`: every day it rests on was measured and its half of the year is over; `so_far`: that half is not over;
+// `gaps`: the half is over but some of its days were never measured.
+export interface Frost {
+  on: string | null
+  state: 'settled' | 'so_far' | 'gaps'
+}
+
+export interface FrostYear {
+  year: number
+  last_spring: Frost
+  first_autumn: Frost
+  frost_free_days: number | null
+}
+
+// `days` of the month's `of` were measured.
+export interface AlmanacMonth {
+  start: string
+  days: number
+  of: number
+  rain_in: number
+  high_f: number
+  low_f: number
+}
+
+export interface AlmanacWeek {
+  start: string
+  end: string
+  high_f: number
+  low_f: number
+}
+
+export interface SeasonRecord {
+  season: Season
+  start: string
+  days: number
+  rain_in: number
+  frost_nights: number
+  hot_days: number
+  watered: number
+  sheltered: number
+}
+
+export interface Almanac {
+  measured_days: number
+  since: string | null
+  enough: boolean
+  frosts: FrostYear[]
+  months: AlmanacMonth[]
+  hottest: AlmanacWeek | null
+  coldest: AlmanacWeek | null
+  seasons: SeasonRecord[]
 }
 
 export type PostcardKind = 'season' | 'manual' | 'moment'
@@ -613,6 +697,7 @@ export interface FarmPlant extends PlantLooks {
   name: string
   stage: Stage
   deciduous: boolean
+  scientific_name: string | null
 }
 
 export interface LastCare {
@@ -650,6 +735,11 @@ export interface CatalogueItem {
   w: number
   h: number
   season: Season | null
+}
+
+// A Garden Project's reward piece: earned by claiming the project and never sold.
+export interface Landmark extends CatalogueItem {
+  project: string
 }
 
 export interface HomeUpgrade {
@@ -807,6 +897,7 @@ export interface FarmOut extends Progress {
   pots: FarmPot[]
   indoor_pots: IndoorPot[]
   catalogue: CatalogueItem[]
+  landmarks: Landmark[]
   decorations: Decoration[]
   beds: FarmBed[]
   home_level: number

@@ -83,7 +83,25 @@ BEDS = (
     Item("veg_plot_16x16", "Vegetable plot, 16 x 16 ft", 3600, 28, False, 16, 16),
 )
 CATALOGUE += BEDS
-ITEMS = {item.key: item for item in CATALOGUE}
+
+
+@dataclass(frozen=True)
+class Landmark(Item):
+    project: str = ""
+
+
+# Each Garden Project leaves one of these when it is claimed. They are placed like any piece but never sold.
+LANDMARKS = (
+    Landmark("harvest_cairn", "Harvest cairn", 0, 0, False, project="first_fruits"),
+    Landmark("herb_drying_frame", "Herb drying frame", 0, 0, False, project="herb_shelf"),
+    Landmark("skep_plinth", "Bee skep plinth", 0, 0, False, project="pollinator_patch"),
+    Landmark("perch_post", "Perch post", 0, 0, False, project="bird_table"),
+    Landmark("keepers_lamp", "Keeper's lamp stone", 0, 0, False, project="winter_keeper"),
+    Landmark("milestone", "Settler's milestone", 0, 0, False, project="settled_in"),
+)
+LANDMARK_FOR = {landmark.project: landmark for landmark in LANDMARKS}
+SHOP = {item.key: item for item in CATALOGUE}
+ITEMS = SHOP | {landmark.key: landmark for landmark in LANDMARKS}
 
 
 @dataclass(frozen=True)
