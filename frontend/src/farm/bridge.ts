@@ -1,4 +1,4 @@
-import type { Brood, CareAction, Celebrated, DueFirst, FarmOut, LogAction, PantryJar, PropagationLog, QuestKind, Stage, WeatherNow } from '../api/types'
+import type { Brood, CareAction, Celebrated, DueFirst, FarmOut, LogAction, PantryJar, PressedFrame, PropagationLog, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import type { Spot as FurnishSpot } from '../interior/furniture'
@@ -7,6 +7,7 @@ import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
 import type { Meadows } from './meadowPlot'
 import type { Stroke, Tool } from './landscape'
+import type { GatherSpot } from '../workshop/gather'
 
 // An answer's care at its pots, which an undo takes back.
 export type Answered = { potIds: number[]; care: LogAction }
@@ -60,6 +61,8 @@ type Events = {
   'select-cells': { areaId: number } & CellRect
   'quick-add': { tile: Point; x: number; y: number; fits: boolean }
   'switch-lamp': { id: number; lit: boolean }
+  'gather-offer': GatherSpot & { x: number; y: number }
+  'gather-at': number
   'move-pot': { potId: number; x: number; y: number }
   'move-pot-result': { potId: number; ok: boolean }
   'move-pot-refused': { potId: number; reason: 'occupied' | 'outside' | 'changed' }
@@ -149,6 +152,7 @@ type Events = {
   'piece-picked': number | null
   'piece-shown': number | null
   'set-pantry': PantryJar[]
+  'set-frames': PressedFrame[]
   'jar-picked': PantryJar
   'cutting-picked': PropagationLog
   'jar-at': { x: number; y: number }
@@ -166,6 +170,8 @@ const listeners: Listeners = {
   'select-cells': new Set(),
   'quick-add': new Set(),
   'switch-lamp': new Set(),
+  'gather-offer': new Set(),
+  'gather-at': new Set(),
   'move-pot': new Set(),
   'move-pot-result': new Set(),
   'move-pot-refused': new Set(),
@@ -252,6 +258,7 @@ const listeners: Listeners = {
   'piece-picked': new Set(),
   'piece-shown': new Set(),
   'set-pantry': new Set(),
+  'set-frames': new Set(),
   'jar-picked': new Set(),
   'cutting-picked': new Set(),
   'jar-at': new Set(),

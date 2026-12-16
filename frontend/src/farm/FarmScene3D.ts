@@ -120,6 +120,7 @@ import type { Placed } from './tour'
 import { walkMap, walkSouth } from './treeShade'
 import { frontOf } from './wildLand'
 import { yardKit } from './yardModels'
+import { gatherAt } from '../workshop/gather'
 import {
   act,
   actionFor,
@@ -960,6 +961,11 @@ export class FarmScene3D implements Surface {
     return plantable(this.farm, this.walker.tile, tile, this.footing)
   }
 
+  gatherUnder(clientX: number, clientY: number) {
+    const tile = this.tileUnder(clientX, clientY)
+    return gatherAt(this.farm, this.meadows, this.potUnder(clientX, clientY, tile), tile)
+  }
+
   buildingUnder(clientX: number, clientY: number) {
     return this.stage.pick(clientX, clientY, this.buildings) !== null
   }
@@ -1213,6 +1219,12 @@ export class FarmScene3D implements Surface {
     if (!this.visiting) this.nextVisit()
   }
 
+  // He walks to a pot in flower and crouches to cut a bunch from it.
+  gather(potId: number) {
+    this.visits.push({ potId, kind: 'gather' })
+    if (!this.visiting) this.nextVisit()
+  }
+
   visitAll(potIds: number[], kind: QuestKind, care: CareAction) {
     const order = nearestFirst(potIds, this.walker.tile, (from, potId) => this.routeTo({ potId, kind, care }, from))
     for (const potId of order) this.visit(potId, kind, care)
@@ -1346,6 +1358,7 @@ export class FarmScene3D implements Surface {
 
   private finish(visit: Visit) {
     if (visit.kind === 'stop') return this.arrive(visit.potId)
+    if (visit.kind === 'gather') return
     const { potId, kind } = visit
     this.landed(potId)
     if (kind === 'water') this.splash(potId)
@@ -1411,7 +1424,7 @@ export class FarmScene3D implements Surface {
     if (cloched.length) this.draw()
     for (const visit of unlanded) {
       if (visit.kind === 'stop') this.arrive(visit.potId)
-      else this.landed(visit.potId)
+      else if (visit.kind !== 'gather') this.landed(visit.potId)
     }
     this.announce()
   }
@@ -1431,7 +1444,7 @@ export class FarmScene3D implements Surface {
   // The owner raised the sheet over a visit: every answered effect lands now instead of playing out hidden.
   resolveVisits() {
     for (const visit of this.unlanded()) {
-      if (visit.kind === 'stop') continue
+      if (visit.kind === 'stop' || visit.kind === 'gather') continue
       if (visit.kind === 'water') this.splash(visit.potId)
       this.react(visit)
     }
@@ -1870,7 +1883,7 @@ export class FarmScene3D implements Surface {
     this.footing = ground
     // The walkway and the farm path are both authored once the balcony kit arrives, so its arrival rebuilds them together.
     const kit = Boolean(yardKit())
-    const key = JSON.stringify([this.farm.layout, kit])
+    const key = JSON.stringify([this.farm.layout, kit, this.farm.door_wreath])
     if (key !== this.landKey) {
       this.landKey = key
       this.rebuildLand()
@@ -2402,6 +2415,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     bridge.on('overview', () => scene.overview()),
     bridge.on('retry-hero', () => scene.retryHero()),
     bridge.on('quest-answered', ({ potId, kind, care }) => scene.visit(potId, kind, care)),
+    bridge.on('gather-at', (potId) => scene.gather(potId)),
     bridge.on('quests-answered', ({ potIds, kind, care }) => scene.visitAll(potIds, kind, care)),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
     bridge.on('answers-undone', (undone) => scene.withdrawVisits(undone)),
