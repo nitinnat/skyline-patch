@@ -82,6 +82,7 @@ const farm: FarmOut = {
   pots: [pot(1, 3, 5), pot(2, 5, 6)],
   indoor_pots: [],
   catalogue: demoFarm.catalogue,
+  landmarks: demoFarm.landmarks,
   decorations: [BENCH, STONE, STORED],
   beds: [],
   home_level: 0,
