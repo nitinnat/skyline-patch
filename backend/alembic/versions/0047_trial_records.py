@@ -1,7 +1,7 @@
 """the farm's records of ended trials and their verdicts
 
-Revision ID: 0046
-Revises: 0045
+Revision ID: 0047
+Revises: 0046
 Create Date: 2026-12-16 21:00:00
 
 """
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = '0046'
-down_revision: str | Sequence[str] | None = '0045'
+revision: str = '0047'
+down_revision: str | Sequence[str] | None = '0046'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
