@@ -63,7 +63,6 @@ import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
 import { eyeFor, fogFor, FOV, frameGround, HERO_TALL, HORIZON, nearestFor } from './follow'
 import {
-  blockedTiles,
   BUILDINGS,
   decorationAt,
   decorationDrop,
@@ -104,6 +103,7 @@ import { BedModels, bedGhost } from '../beds/bedModel'
 import { bedOfDecoration, bedOfPot } from '../beds/layout'
 import { POSTCARD } from './postcard'
 import type { Placed } from './tour'
+import { walkBlocked, walkSouth } from './treeShade'
 import { frontOf } from './wildLand'
 import { yardKit } from './yardModels'
 import {
@@ -1778,7 +1778,7 @@ export class FarmScene3D implements Surface {
     this.stage.scene.add(this.things)
     this.drawDecorations()
     this.regrow()
-    this.blocked = blockedTiles(this.farm)
+    this.blocked = walkBlocked(this.farm, this.plan)
     this.walker.setGround(farmGround(this.farm, this.blocked))
     this.overlay.walkTo(this.walker.destination)
     if (this.editing) this.overlay.setEditing(true, this.farm)
@@ -1959,7 +1959,7 @@ export class FarmScene3D implements Surface {
       'yards',
       yards.map(({ area_id, name }) => ({ areaId: area_id, name })),
     )
-    this.camera.setMap(this.plan.world.right, this.plan.world.bottom, yards)
+    this.camera.setMap(this.plan.world.right, this.plan.world.bottom, yards, walkSouth(this.farm, walkBlocked(this.farm, this.plan)))
     this.overlay.setLayout(this.farm)
     this.drift?.dispose()
     this.drift = this.shed(trees)

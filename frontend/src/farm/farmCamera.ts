@@ -109,12 +109,13 @@ export class FarmCamera {
   // back to while that passing one rests.
   private passing: { over: (() => Placed) | null; to: () => Placed } | null = null
   private size: { width: number; height: number } | null = null
-  private map = { width: 1, depth: 1, yards: [] as Box[] }
+  private map = { width: 1, depth: 1, yards: [] as Box[], walked: [] as number[] }
 
   constructor(private readonly view: () => Viewport) {}
 
-  setMap(width: number, depth: number, yards: Box[]) {
-    this.map = { width, depth, yards }
+  // `walked` is the south edge of the ground the gardener can walk, column by column.
+  setMap(width: number, depth: number, yards: Box[], walked: number[] = []) {
+    this.map = { width, depth, yards, walked }
   }
 
   aspect() {
@@ -126,10 +127,13 @@ export class FarmCamera {
     return clampDistance(distance, this.aspect(), this.map.width, this.map.depth)
   }
 
-  private limits(distance = this.distance) {
+  // Where the view may rest, with its centre over the column `x`.
+  private limits(distance = this.distance, x = this.focus.x) {
     const { height } = this.view()
     const top = 1 - (2 * this.inset.top) / Math.max(height, 1)
-    return viewLimits(distance, this.aspect(), this.map.width, this.map.depth, top)
+    const { walked } = this.map
+    const column = walked[Math.min(walked.length - 1, Math.max(0, Math.floor(x)))] ?? Infinity
+    return viewLimits(distance, this.aspect(), this.map.width, this.map.depth, top, column)
   }
 
   // Where the view goes to show `centre` in the middle of the uncovered area, stopping short of the world's edge. A
@@ -146,8 +150,8 @@ export class FarmCamera {
   private placeAt(centre: Ground, distance: number) {
     const shift = this.shiftFrom(centre, distance)
     const goal = { x: centre.x + shift.x, z: centre.z + shift.z }
-    const limits = this.limits(distance)
-    return { goal, placed: { focus: { x: hold(goal.x, limits.x), z: hold(goal.z, limits.z) }, distance } }
+    const x = hold(goal.x, this.limits(distance).x)
+    return { goal, placed: { focus: { x, z: hold(goal.z, this.limits(distance, x).z) }, distance } }
   }
 
   groundUnder(clientX: number, clientY: number, focus = this.focus, distance = this.distance) {

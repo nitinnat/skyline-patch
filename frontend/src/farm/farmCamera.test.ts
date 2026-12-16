@@ -1458,3 +1458,18 @@ test.each([
     }
   }
 })
+
+test('close in, the view stops at the south edge of the ground he can walk instead of going in among the trees', () => {
+  const cam = new FarmCamera(() => ({ left: 0, top: 0, width: 1280, height: 800 }))
+  cam.setMap(40, 30, [YARD], Array(40).fill(24))
+  cam.distance = nearestFor(1.6)
+  cam.focus = { x: 20, z: 34 }
+
+  run(cam, 3)
+
+  expect(cam.focus.z).toBeLessThanOrEqual(24.5)
+  cam.distance = 40
+  cam.focus = { x: 20, z: 34 }
+  run(cam, 3)
+  expect(cam.focus.z).toBeGreaterThan(28)
+})

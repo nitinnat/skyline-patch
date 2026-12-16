@@ -13,6 +13,8 @@ import { beatReducer, type Spot } from './beat'
 import { bridge } from './bridge'
 import { createInput } from './farmInput'
 import { FarmCamera } from './farmCamera'
+import { planFarm } from './farmPlan'
+import { walkBlocked } from './treeShade'
 import { loadTreeModels } from './treeModels'
 import { FarmScene3D, startFarm } from './FarmScene3D'
 import { disposeOwned, TREE } from './farmModels'
@@ -1828,7 +1830,7 @@ test('a door tap takes him inside within 3 s from anywhere on the farm: a quick 
   const { scene } = mount(farm)
   const enter = vi.fn()
   offs.push(bridge.on('enter-building', enter))
-  const blocked = blockedTiles(farm)
+  const blocked = walkBlocked(farm, planFarm(farm))
   const tiles = farm.layout.rows.flatMap((row, y) => [...row].map((_, x) => ({ x, y })))
   for (const name of BUILDINGS) {
     const { door, ...body } = farm.layout[name]
