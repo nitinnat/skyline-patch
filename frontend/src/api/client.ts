@@ -7,6 +7,7 @@ import type {
   AreaCreate,
   AreaPatch,
   Asking,
+  Batch,
   CodeLeft,
   BuyOut,
   BuyPieceOut,
@@ -58,8 +59,10 @@ import type {
   PropagationLog,
   PropagationMethod,
   PushOut,
+  RecipeBook,
   Sighting,
   SowIn,
+  SowingCalendar,
   Symptom,
   SymptomOut,
   TodayOut,
@@ -183,6 +186,8 @@ export const api = {
   markSeasonSeen: (season: string) => request('/season/seen', jsonBody('POST', { season })),
   getHarvests: () => json<Harvests>('/harvests'),
   getLarder: () => json<Larder>('/kitchen/larder'),
+  getRecipeBook: () => json<RecipeBook>('/kitchen/book'),
+  makeBatch: (method: string, plantKey: string) => send<Batch>('POST', '/kitchen/batches', { method, plant_key: plantKey }),
   getProjects: () => json<Project[]>('/projects'),
   claimProject: (key: string) => json<ClaimOut>(`/projects/${key}/claim`, { method: 'POST' }),
   getAlmanac: () => json<Almanac>('/almanac'),
@@ -217,6 +222,8 @@ export const api = {
   addTray: () => json<{ id: number; slot: number }>('/greenhouse/trays', { method: 'POST' }),
   sow: (trayId: number, body: SowIn) =>
     send<{ plant_id: number; first_cell: number }>('POST', `/greenhouse/trays/${trayId}/sowings`, body),
+  getSowingCalendar: (plan: string | null) =>
+    json<SowingCalendar>(`/almanac/sowing${plan ? `?${new URLSearchParams({ plan })}` : ''}`),
   markSprouted: (plantId: number) => request(`/greenhouse/sowings/${plantId}/sprouted`, { method: 'POST' }),
   potUp: (plantId: number, potId: number) =>
     send<{ plant_id: number; pot_id: number }>('POST', `/greenhouse/sowings/${plantId}/pot-up`, { pot_id: potId }),
