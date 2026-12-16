@@ -38,14 +38,21 @@ export const DECOR = [
   'bee_hotel',
   'log_pile',
   'winter_feeder',
+  'deck_chair',
+  'hammock',
+  'citrus_crate',
+  'pumpkin_stack',
+  'leaf_pile',
+  'wheelbarrow',
 ] as const
 export const LANDMARKS = ['harvest_cairn', 'herb_drying_frame', 'skep_plinth', 'perch_post', 'keepers_lamp', 'milestone'] as const
 
 // A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the `Sway` of leaves
 // and flowers that move in the wind, the `Ember` of a fire that brightens as the evening comes, each part named from
-// `Flame`, a tongue of that fire licking about its own foot, and each part named from `Hang`, a chime or feeder that
-// swings whole from the middle of the top of its bounds, where its hook must be. Every geometry is shared by every
-// placed copy and kept for the page.
+// `Flame`, a tongue of that fire licking about its own foot, each part named from `Hang`, a chime or feeder that
+// swings whole from the middle of the top of its bounds, where its hook must be, each named from `Rock`, a hammock that
+// rocks to and fro about the middle of its top, and each named from `Scatter`, a loose leaf that lifts about its own foot
+// when walked through. Every geometry is shared by every placed copy and kept for the page.
 const pieces = partsLoader<string>('models/decor', 'decorModels')
 const living = new Map<string, Baked>()
 
@@ -93,8 +100,8 @@ function boxOf(source: THREE.BufferGeometry) {
 }
 
 // The authored piece `key` as the living decorations draw it, or undefined while it has none. Leaves and flowers bend
-// about the foot of their layer, and a hanging part swings from the middle of its top. A piece with a fire casts a pool
-// of light round it at night.
+// about the foot of their layer, a hanging part swings from the middle of its top, and a loose leaf lifts from its own
+// foot. A piece with a fire casts a pool of light round it at night.
 export function authoredLiving(key: string): Baked | undefined {
   const parts = pieces.parts(key)
   const body = parts?.get('Body')
@@ -103,30 +110,30 @@ export function authoredLiving(key: string): Baked | undefined {
   if (!found) {
     const footed = (name: string, code: number) => {
       const source = parts.get(name)
-      if (!source) return null
+      if (!source) return []
       const foot = boxOf(source).min.y
-      return keep(layer(source, code, (x, z) => [x, foot, z]))
+      return [layer(source, code, (x, z) => [x, foot, z])]
     }
+    const merged = (list: THREE.BufferGeometry[]) => (list.length > 1 ? mergeGeometries(list) : list[0])
+    const joined = (list: THREE.BufferGeometry[]) => (list.length ? keep(merged(list)) : null)
     const whole = (prefix: string, code: number, top: boolean) =>
       [...parts].flatMap(([name, source]) => {
         if (!name.startsWith(prefix)) return []
         const { min, max } = boxOf(source)
         return [layer(source, code, () => [(min.x + max.x) / 2, top ? max.y : min.y, (min.z + max.z) / 2])]
       })
-    const hung = whole('Hang', MOVE.hang, true)
-    const still = layer(body, MOVE.still, (x, z) => [x, 0, z])
-    const solid = keep(hung.length ? mergeGeometries([still, ...hung]) : still)
+    const solid = keep(merged([layer(body, MOVE.still, (x, z) => [x, 0, z]), ...whole('Hang', MOVE.hang, true), ...whole('Rock', MOVE.rock, true)]))
     solid.computeBoundingBox()
-    const detail = footed('Sway', MOVE.stalk)
+    const detail = joined([...footed('Sway', MOVE.stalk), ...whole('Scatter', MOVE.scatter, false)])
+    detail?.computeBoundingBox()
     const coals = footed('Ember', MOVE.flame)
-    const flames = whole('Flame', MOVE.flame, false)
-    const ember = coals && keep(flames.length ? mergeGeometries([coals, ...flames]) : coals)
+    const ember = coals.length ? joined([...coals, ...whole('Flame', MOVE.flame, false)]) : null
     found = {
       solid,
       detail,
       shadow: keep(outline(solid)),
       water: null,
-      glass: footed('Lamp', MOVE.still),
+      glass: joined(footed('Lamp', MOVE.still)),
       ember,
       pool: ember && keep(lightPool()),
       height: Math.max(solid.boundingBox?.max.y ?? 0, detail?.boundingBox?.max.y ?? 0),
