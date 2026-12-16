@@ -13,6 +13,7 @@ import { LIGHT_LABELS, plantNames } from '../labels'
 import { reducedMotion } from '../world/motion'
 import type { SeasonNow } from '../world/season'
 import { type Answer, type CareEvents, HarvestCard, MarkBadge, QuestCard, questAnswers, useCare, waterAnswers } from './care'
+import { Feeding } from './Feeding'
 import { History, useWateredToday } from './History'
 import { JournalSheet } from './Journal'
 import { LookInPhoto } from './LookInPhoto'
@@ -180,6 +181,7 @@ function PotCare({
                   title={quest.title}
                   reason={quest.reason}
                   reward={quest.reward_coins}
+                  paid={quest.paid}
                   answers={questAnswers(quest)}
                   pending={care.isPending}
                   onAnswer={answer(quest)}
@@ -196,6 +198,7 @@ function PotCare({
               }
               note={wateredToday ? 'Watered today.' : undefined}
               reward={water?.reward_coins}
+              paid={water?.paid}
               answers={waterAnswers(pot.id)}
               pending={care.isPending}
               onAnswer={answer({ kind: 'water' })}
@@ -213,6 +216,7 @@ function PotCare({
             <NoteField potId={pot.id} value={draft} onChange={setDraft} onToast={onToast} />
             <PhotoInput potId={pot.id} />
           </div>
+          <Feeding pot={pot} day={day} onToast={onToast} />
           <section aria-label="Journals" className="grid gap-2">
             {pot.plants.map((plant) => (
               <button

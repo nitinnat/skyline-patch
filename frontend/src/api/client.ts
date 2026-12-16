@@ -1,6 +1,7 @@
 import type {
   AccessOut,
   ActionOut,
+  Almanac,
   AnswerAllOut,
   Area,
   AreaCreate,
@@ -16,6 +17,7 @@ import type {
   FarmBed,
   Decoration,
   FarmOut,
+  FedOut,
   Furniture,
   Garden,
   GardenCreate,
@@ -153,6 +155,7 @@ export const api = {
   waterAll: (questIds: number[], on?: string) =>
     send<AnswerAllOut>('POST', '/quests/water/answer-all', { quest_ids: questIds, on }),
   undoAnswers: (logIds: number[]) => send<UndoOut>('POST', '/answers/undo', { log_ids: logIds }),
+  feedPot: (potId: number, on?: string) => send<FedOut>('POST', `/pots/${potId}/fed`, { on }),
   addPotNote: (potId: number, note: string) => send<{ log_id: number }>('POST', `/pots/${potId}/note`, { note }),
   addPotPhoto: (potId: number, file: File) => upload(`/pots/${potId}/photo`, file),
   addPlantPhoto: (plantId: number, file: File) => upload(`/plants/${plantId}/photo`, file),
@@ -170,6 +173,7 @@ export const api = {
   markWrapUpSeen: () => request('/wrap-up/seen', { method: 'POST' }),
   markSeasonSeen: (season: string) => request('/season/seen', jsonBody('POST', { season })),
   getHarvests: () => json<Harvests>('/harvests'),
+  getAlmanac: () => json<Almanac>('/almanac'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
   getPostcards: () => json<Postcard[]>('/postcards'),

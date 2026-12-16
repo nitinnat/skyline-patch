@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Quest } from '../api/types'
-import { asked, progress, type Round, type RoundAction, roundReducer } from './round'
+import { asked, progress, type Round, type RoundAction, roundName, roundReducer } from './round'
 
 const quest = (id: number, potId: number, coins = 10, status: Quest['status'] = 'open'): Quest => ({
   id,
@@ -11,6 +11,7 @@ const quest = (id: number, potId: number, coins = 10, status: Quest['status'] = 
   reason: 'Dry soil',
   reward_coins: coins,
   status,
+  paid: false,
   check_back: false,
   cause: null,
   forecast: null,
@@ -144,4 +145,12 @@ test('a round in progress ignores a second start, and a finish waits to be close
   const finished: Round = { phase: 'finished', looked: 1, of: 1, coins: 10 }
   expect(run([{ type: 'heading', potId: 7 }], finished)).toBe(finished)
   expect(run([{ type: 'leave' }, { type: 'sync', quests: today }], finished)).toBe(finished)
+})
+
+test('the round is named for the part of the garden day it is walked in, on the garden clock', () => {
+  const at = (iso: string) => new Date(iso)
+  expect(roundName('America/Chicago', at('2026-01-15T14:00:00Z'))).toBe('Morning round')
+  expect(roundName('America/Chicago', at('2026-01-15T20:00:00Z'))).toBe('Afternoon round')
+  expect(roundName('America/Chicago', at('2026-01-16T03:00:00Z'))).toBe('Evening round')
+  expect(roundName('America/Chicago', at('2026-01-16T09:00:00Z'))).toBe('Evening round')
 })

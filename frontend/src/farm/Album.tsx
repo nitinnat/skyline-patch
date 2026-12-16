@@ -1,5 +1,5 @@
 import { Tabs } from '@base-ui/react/tabs'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FarmOut, Progress, Sighting } from '../api/types'
 import { useEased } from '../components/CoinCounter'
 import { GuideIcon } from '../components/icons'
@@ -8,6 +8,7 @@ import { play } from '../components/sound'
 import { useWide } from '../components/ui'
 import { keysOf } from '../labels'
 import type { Season } from '../world/season'
+import { AlmanacPage } from './Almanac'
 import { Collection } from './Collection'
 import { FieldGuidePage } from './FieldGuide'
 import { HarvestsPage } from './Harvests'
@@ -23,10 +24,12 @@ export const ALBUM_TABS = {
   postcards: 'Postcards',
   collection: 'Collection',
   harvests: 'Harvests',
+  almanac: 'Almanac',
   photos: 'Photos',
 }
 export type AlbumTab = keyof typeof ALBUM_TABS
-// Six tabs share a phone's width with the close button, so there the longest names are cut to fit.
+// Seven tabs are wider than the sheet, so the row scrolls sideways and keeps the shown tab in view; on a phone the
+// longest names are cut as well.
 const SHORT_TABS: Partial<Record<AlbumTab, string>> = { guide: 'Guide', postcards: 'Cards' }
 
 // The one way into everything collected: the level ring rides around the book, and the level sits on its corner.
@@ -101,6 +104,12 @@ export function AlbumSheet({
 }) {
   const [shown, setShown] = useState(open)
   const wide = useWide()
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const row = list.current
+    const tab = row?.querySelector<HTMLElement>(`[data-tab="${shown}"]`)
+    if (row && tab) row.scrollLeft = tab.offsetLeft + tab.offsetWidth / 2 - row.clientWidth / 2
+  }, [shown])
   return (
     <Tabs.Root
       value={shown}
@@ -117,7 +126,14 @@ export function AlbumSheet({
           </SheetIcon>
         }
         bar={
-          <Tabs.List className="relative flex rounded-[1rem] bg-ink/[0.06] p-1" data-base-ui-swipe-ignore="x">
+          <Tabs.List
+            ref={list}
+            className={
+              'relative flex overflow-x-auto overscroll-x-contain scroll-smooth rounded-[1rem] bg-ink/[0.06] p-1 ' +
+              '[scrollbar-width:none] motion-reduce:scroll-auto'
+            }
+            data-base-ui-swipe-ignore="x"
+          >
             <Tabs.Indicator
               className={
                 'absolute top-1 bottom-1 left-0 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-[0.8rem] ' +
@@ -126,7 +142,7 @@ export function AlbumSheet({
               }
             />
             {keysOf(ALBUM_TABS).map((key) => (
-              <Tabs.Tab key={key} value={key} aria-label={ALBUM_TABS[key]} className={tab}>
+              <Tabs.Tab key={key} value={key} data-tab={key} aria-label={ALBUM_TABS[key]} className={tab}>
                 {(!wide && SHORT_TABS[key]) || ALBUM_TABS[key]}
               </Tabs.Tab>
             ))}
@@ -140,7 +156,7 @@ export function AlbumSheet({
           <LevelPage progress={farm} catalogue={farm.catalogue} pieces={farm.pieces} onItem={onItem} />
         </Tabs.Panel>
         <Tabs.Panel value="guide" className="grid gap-4">
-          <FieldGuidePage sightings={sightings} timezone={timezone} />
+          <FieldGuidePage sightings={sightings} timezone={timezone} farm={farm} />
         </Tabs.Panel>
         <Tabs.Panel value="postcards" className="grid gap-4">
           <PostcardAlbum {...postcards} />
@@ -150,6 +166,9 @@ export function AlbumSheet({
         </Tabs.Panel>
         <Tabs.Panel value="harvests" className="grid gap-4">
           <HarvestsPage />
+        </Tabs.Panel>
+        <Tabs.Panel value="almanac" className="grid gap-4">
+          <AlmanacPage />
         </Tabs.Panel>
         <Tabs.Panel value="photos" className="grid gap-4">
           <PhotosPage />

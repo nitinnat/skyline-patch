@@ -10,6 +10,8 @@ import { loadFarmScene } from '../test/farmScene'
 import { demoAction, demoToday, server } from '../test/handlers'
 import { bridge } from './bridge'
 
+const ROUND = /^(Morning|Afternoon|Evening) round$/
+
 vi.mock('./FarmScene3D', () => ({ startFarm: vi.fn(() => () => {}) }))
 vi.mock('../world/stage', () => ({ createTheatre: () => ({ dispose() {} }) }))
 vi.mock('../components/plantThumbs', () => ({ plantThumb: () => null, modelThumb: () => null }))
@@ -73,7 +75,7 @@ async function startRound(pots = '3 pots') {
   const button = await today.findByRole('button', { name: /Start my round/ })
   expect(button).toHaveTextContent(pots)
   await user.click(button)
-  return { user, round: within(await screen.findByRole('region', { name: 'Morning round' })) }
+  return { user, round: within(await screen.findByRole('region', { name: ROUND })) }
 }
 
 const arrive = (potId: number) => act(() => bridge.emit('round-at', potId))
@@ -108,7 +110,7 @@ test('Start my round closes Today and walks him to the nearest pot with a quest,
 test('a stop with two quests lays them side by side on a wide screen, and a stop with one keeps the narrow card', async () => {
   serveGarden()
   const { user, round } = await startRound()
-  const card = screen.getByRole('region', { name: 'Morning round' })
+  const card = screen.getByRole('region', { name: ROUND })
 
   arrive(2)
   const pair = round.getByRole('group', { name: 'Shelter the Tomato' }).parentElement
@@ -138,7 +140,7 @@ test('every answer of the round pays once, then a finish counts them and the vie
   await user.click(await round.findByRole('button', { name: 'Brought it out' }))
 
   expect(await settled(() => screen.getByText('All 5 done'))).toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: ROUND })).not.toBeInTheDocument()
   expect(ends).toHaveBeenCalledOnce()
   expect(answers.mock.calls).toEqual([[1], [3], [5], [4]])
 })
@@ -158,7 +160,7 @@ test('a pot can be passed by, and ending the round is free: the finish says the 
 
   expect(await settled(() => screen.getByText('2 of 5 done'))).toBeInTheDocument()
   expect(screen.getByText('The rest wait in Today.')).toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: ROUND })).not.toBeInTheDocument()
   expect(ends).toHaveBeenCalledOnce()
   expect(answers.mock.calls).toEqual([[1]])
   await user.click(screen.getByRole('button', { name: /^Today/ }))
@@ -216,7 +218,7 @@ test('a round with nothing answered, passed by or ended at once, still ends on a
   }
   expect(await settled(() => screen.getByText('Round ended'))).toBeInTheDocument()
   expect(screen.getByText('Everything waits in Today. No rush.')).toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Morning round' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: ROUND })).not.toBeInTheDocument()
 })
 
 test('ending the round before any stop still says so', async () => {

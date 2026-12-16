@@ -15,6 +15,7 @@ from app.journal.tips import care_tip
 from app.models import CareLog, Category, Garden, LogAction, Plant, Stage, WeatherDay
 from app.quests.economy import CHECK_BACK_DAYS, FROST_F
 from app.quests.photos import photo_url
+from app.weather.service import measured_here
 
 logger = logging.getLogger(__name__)
 
@@ -65,11 +66,11 @@ def frost_night(shelter: list[tuple[date, bool]], frosts: Iterable[date]) -> dat
     return None
 
 
-def noticed(plant: Plant, symptom: str, day: date) -> CareThread:
+def noticed(plant: Plant, symptom: str, day: date, fed: date | None) -> CareThread:
     return CareThread(
         noticed_on=day,
         symptom=symptom,
-        tip=care_tip(symptom, plant.name, plant.care_profile),
+        tip=care_tip(symptom, plant.name, plant.care_profile, fed and (day - fed).days),
         check_back_on=day + timedelta(days=CHECK_BACK_DAYS),
     )
 
@@ -82,6 +83,7 @@ def tell(
     reached = {stage}
     photos, milestones, shelter, threads, waterings = [], [], [], [], []
     watered, harvests, picked = earlier.watered, earlier.harvests, None
+    fed, feeds = None, 0
     for log in logs:
         day = log.created_at.astimezone(zone).date()
         match log.action:
@@ -107,10 +109,12 @@ def tell(
                 if harvests == 1:
                     kind = "first_fruit" if plant.care_profile.category is Category.fruiting else "first_harvest"
                     milestones.append(Milestone(kind=kind, day=day, log_id=log.id))
+            case LogAction.fed:
+                fed, feeds = day, feeds + 1
             case LogAction.photo:
                 photos.append(JournalPhoto(id=log.id, url=photo_url(log.photo_path), day=day, stage=stage))
             case LogAction.noticed:
-                threads.append(noticed(plant, log.note, day))
+                threads.append(noticed(plant, log.note, day, fed))
             case LogAction.looked_better | LogAction.looked_same | LogAction.looked_worse if (
                 threads and threads[-1].outcome is None
             ):
@@ -125,7 +129,7 @@ def tell(
         milestones.append(Milestone(kind="year", day=a_year_on(since)))
     milestones.sort(key=lambda milestone: milestone.day)
     totals = CareTotals(watered=watered, sheltered=sum(inside for _, inside in shelter), photos=len(photos),
-                        harvests=harvests, picked=picked)
+                        harvests=harvests, picked=picked, fed=feeds)
     return Story(since, photos, milestones, totals, threads, list(reversed(waterings[-RECENT_WATERINGS:])))
 
 
@@ -179,10 +183,21 @@ async def logged_before(
     return dict((await session.execute(select(Plant.id, named + on_its_pot).where(Plant.id.in_(plants)))).all())
 
 
+async def last_fed(session: AsyncSession, garden: Garden, plants: Iterable[Plant]) -> dict[int, date]:
+    """The day of the latest feed the plants own, by the pot each plant is in now."""
+    feeds = owned_logs(garden, plants, CareLog.action == LogAction.fed).subquery()
+    rows = await session.execute(
+        select(Plant.pot_id, func.max(feeds.c.created_at)).join(Plant, Plant.id == feeds.c.owner).group_by(Plant.pot_id)
+    )
+    return {pot_id: garden_today(garden.timezone, at) for pot_id, at in rows}
+
+
 async def frost_days(session: AsyncSession, garden: Garden) -> set[date]:
     return set(
         await session.scalars(
-            select(WeatherDay.day).where(WeatherDay.garden_id == garden.id, WeatherDay.temp_min_f <= FROST_F)
+            select(WeatherDay.day).where(
+                WeatherDay.garden_id == garden.id, WeatherDay.temp_min_f <= FROST_F, measured_here(garden)
+            )
         )
     )
 

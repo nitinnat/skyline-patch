@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
@@ -8,7 +8,7 @@ import type { WrapUp } from '../api/types'
 import App from '../App'
 import { fakeClock, pass, settled } from '../test/clock'
 import { loadFarmScene } from '../test/farmScene'
-import { demoWrapUp, server } from '../test/handlers'
+import { demoToday, demoWrapUp, server } from '../test/handlers'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
 import { WrapUpCard } from './WrapUp'
@@ -78,6 +78,29 @@ test('the wrap-up sums up the day once the farm settles, and one tap puts it awa
 
   await pass(10_000)
   expect(card()).not.toBeInTheDocument()
+  expect(seen).toHaveBeenCalledOnce()
+})
+
+test("once put away, the day can be summed up again from Today's All done card with the latest tallies", async () => {
+  server.use(
+    http.get('/api/today', () =>
+      HttpResponse.json({ ...demoToday, quests: demoToday.quests.map((quest) => ({ ...quest, status: 'done' })) }),
+    ),
+  )
+  const { seen } = serveWrapUp()
+  const user = await renderFarm()
+  await user.click(await settled(goodDay))
+  await pass(1000)
+  expect(card()).not.toBeInTheDocument()
+
+  await user.click(await screen.findByRole('button', { name: /^Today/ }))
+  const today = within(await screen.findByRole('dialog', { name: 'Today' }))
+  await user.click(today.getByRole('button', { name: 'Sum up the day' }))
+
+  const again = await settled(goodDay)
+  await pass(2000)
+  expect(again).toHaveTextContent(/3\s*Quests/)
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Today' })).not.toBeInTheDocument())
   expect(seen).toHaveBeenCalledOnce()
 })
 

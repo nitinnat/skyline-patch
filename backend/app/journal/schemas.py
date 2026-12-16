@@ -48,6 +48,7 @@ class CareTotals(BaseModel):
     photos: int
     harvests: int
     picked: int | None
+    fed: int
 
 
 class CareThread(BaseModel):

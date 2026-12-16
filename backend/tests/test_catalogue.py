@@ -345,9 +345,12 @@ def test_the_owners_real_plants_have_a_harvest_to_expect():
 
 LIFTED = {
     "radish", "red-radish", "carrot", "parsnip", "turnip", "beetroot", "potato", "sweet-potato", "onion", "garlic", "leek",
-    "ginger", "turmeric", "horseradish", "tapioca", "colocasia", "elephant-foot-yam",
+    "ginger", "turmeric", "horseradish", "tapioca", "colocasia", "elephant-foot-yam", "shallot", "arrowroot", "yam-bean",
+    "vetiver", "ashwagandha",
 }
-CUT_WHOLE = {"cabbage", "red-cabbage", "cauliflower", "chinese-cabbage", "kohlrabi", "florence-fennel"}
+CUT_WHOLE = {
+    "cabbage", "red-cabbage", "cauliflower", "chinese-cabbage", "kohlrabi", "florence-fennel", "iceberg-lettuce", "cumin",
+}
 
 
 def test_the_crops_taken_whole_are_the_sourced_ones_and_each_has_a_harvest_time():
@@ -363,6 +366,7 @@ def test_the_crops_taken_whole_are_the_sourced_ones_and_each_has_a_harvest_time(
     [
         (Category.leafy_herb, "radish", True),
         (Category.leafy_herb, "horseradish", True),
+        (Category.leafy_herb, "vetiver", True),
         (Category.leafy_herb, "lettuce", True),
         (Category.fruiting, "tomato", True),
         (Category.leafy_herb, "mint", False),

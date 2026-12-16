@@ -93,6 +93,7 @@ class PotToday(Out):
     next_water_on: date | None = None
     # The garden day of its first live plant: a watering logged before it is refused.
     planted_on: date | None = None
+    last_fed_on: date | None = None
     plants: list[PlantToday]
 
 
@@ -117,6 +118,8 @@ class QuestOut(Out):
     reason: str
     reward_coins: int
     status: QuestStatus
+    # Paid once already: a quest an undo opened again pays nothing for a second answer.
+    paid: bool
     check_back: bool
     cause: Limit | None
     forecast: str | None
@@ -173,6 +176,16 @@ class UndoIn(BaseModel):
 
 class UndoOut(BaseModel):
     log_ids: list[int]
+    message: str
+
+
+class FedIn(BaseModel):
+    on: WateringDay | None = None
+
+
+class FedOut(BaseModel):
+    log_id: int
+    can_undo: bool
     message: str
 
 

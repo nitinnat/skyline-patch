@@ -147,6 +147,18 @@ test.each([
   expect(across).toBeGreaterThan(0.88)
 })
 
+test('a snug picture framed below a height fills its frame with what stands under it, and what rises above runs off the top', () => {
+  const stove = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1, 0.5))
+  const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2).translate(0, 1.5, 0))
+  const model = new THREE.Group().add(stove, flue)
+  modelThumb('stove-and-flue', () => model, { snug: true, fill: 0.78, below: 0.5 })
+
+  const { across } = reachOf(0.6, 1, 0.5, model)
+
+  expect(across).toBeLessThanOrEqual(0.79)
+  expect(across).toBeGreaterThan(0.74)
+})
+
 test.each([
   ['framed by its box', {}],
   ['framed snugly', { snug: true, ...BED_VIEW }],

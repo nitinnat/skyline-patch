@@ -16,17 +16,19 @@ export const earlierDays = (today: string, since: string | null = null) =>
     new Date(Date.parse(today) - (index + 1) * DAY_MS).toISOString().slice(0, 10),
   ).filter((day) => !since || day >= since)
 
-// Watered on a day the game was not opened: a quiet second step under Watered, which stays the one tap for today. It
-// offers only days every one of `potIds` had a plant, which is all the server takes.
+// Care done on a day the game was not opened: a quiet second step under its button, which stays the one tap for today.
+// It offers only days every one of `potIds` had a plant, which is all the server takes.
 export function EarlierDay({
   potIds,
   disabled,
   onPick,
+  verb = 'Watered',
   className = '',
 }: {
   potIds: number[]
   disabled: boolean
   onPick: (day: string, from: Element) => void
+  verb?: string
   className?: string
 }) {
   const today = useToday().data
@@ -49,15 +51,15 @@ export function EarlierDay({
         aria-controls={list}
         onClick={() => setOpen(!open)}
       >
-        Watered on an earlier day?
+        {verb} on an earlier day?
       </Button>
       {open && (
-        <ul id={list} aria-label="Watered on" className="flex flex-wrap gap-1.5">
+        <ul id={list} aria-label={`${verb} on`} className="flex flex-wrap gap-1.5">
           {days.map((day, index) => (
             <li key={day}>
               <button
                 type="button"
-                aria-label={`Watered ${index ? `on ${name(day, 'long')}` : 'yesterday'}`}
+                aria-label={`${verb} ${index ? `on ${name(day, 'long')}` : 'yesterday'}`}
                 disabled={disabled}
                 className="pressable flex min-h-10 items-center rounded-full bg-ink/[0.05] px-3 text-sm font-bold disabled:opacity-45 [@media(hover:hover)]:hover:bg-ink/[0.09]"
                 onClick={(event) => onPick(day, event.currentTarget)}

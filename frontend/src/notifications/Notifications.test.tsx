@@ -8,7 +8,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { demoPush, server } from '../test/handlers'
 import { NotificationsPanel } from './NotificationsPanel'
-import { useTodayAsked } from './openToday'
+import { useTodayAsked, useWeatherAsked } from './openToday'
 
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/stand-in-registration'
 
@@ -277,6 +277,11 @@ function Asked({ ready, open }: { ready: boolean; open: () => void }) {
   return <p>{useLocation().hash || 'no hash'}</p>
 }
 
+function WeatherAsked({ ready, open }: { ready: boolean; open: () => void }) {
+  useWeatherAsked(ready, open)
+  return <p>{useLocation().hash || 'no hash'}</p>
+}
+
 test('the game opened from a note opens Today once it has loaded, and forgets it was asked', async () => {
   const open = vi.fn()
   const page = (ready: boolean) => (
@@ -291,6 +296,43 @@ test('the game opened from a note opens Today once it has loaded, and forgets it
 
   expect(await screen.findByText('no hash')).toBeVisible()
   expect(open).toHaveBeenCalledTimes(1)
+})
+
+test('the game opened from a home-screen shortcut opens Weather once it has loaded, and forgets it was asked', async () => {
+  const open = vi.fn()
+  const page = (ready: boolean) => (
+    <MemoryRouter initialEntries={['/#weather']}>
+      <WeatherAsked ready={ready} open={open} />
+    </MemoryRouter>
+  )
+  const { rerender } = render(page(false))
+  expect(open).not.toHaveBeenCalled()
+
+  rerender(page(true))
+
+  expect(await screen.findByText('no hash')).toBeVisible()
+  expect(open).toHaveBeenCalledTimes(1)
+})
+
+test('a weather hash is not taken for Today, nor a Today hash for Weather', () => {
+  const today = vi.fn()
+  const weather = vi.fn()
+  const { unmount } = render(
+    <MemoryRouter initialEntries={['/#weather']}>
+      <Asked ready open={today} />
+    </MemoryRouter>,
+  )
+  expect(screen.getByText('#weather')).toBeVisible()
+  expect(today).not.toHaveBeenCalled()
+  unmount()
+
+  render(
+    <MemoryRouter initialEntries={['/#today']}>
+      <WeatherAsked ready open={weather} />
+    </MemoryRouter>,
+  )
+  expect(screen.getByText('#today')).toBeVisible()
+  expect(weather).not.toHaveBeenCalled()
 })
 
 test('an open game is told by the worker to open Today', () => {

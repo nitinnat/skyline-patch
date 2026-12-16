@@ -12,11 +12,12 @@ from app.catalogue.harvest import Harvest, ends_with_harvest, harvest_now, harve
 from app.garden.deps import get_plant
 from app.garden.service import lock_pot, remove_plant
 from app.ids import RowId
+from app.journal.almanac import AlmanacOut, read_almanac
 from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
 from app.journal.schemas import AmountIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
-from app.journal.service import celebrated_by, noticed, stories
+from app.journal.service import celebrated_by, last_fed, noticed, stories
 from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot
-from app.quests.actions import add_log, countable
+from app.quests.actions import add_answer, add_log, countable
 from app.quests.sync import UNDER_GLASS
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,15 @@ async def read_journal(
     )
 
 
+@router.get("/almanac", response_model=AlmanacOut)
+async def almanac(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> AlmanacOut:
+    return await read_almanac(session, garden, now)
+
+
 @router.get("/harvests", response_model=HarvestsOut)
 async def harvests(
     garden: Garden = Depends(current_garden), session: AsyncSession = Depends(get_session)
@@ -82,7 +92,9 @@ async def look_closer(
     log_id = await add_log(
         session, garden, now, pot_id=plant.pot_id, plant_id=plant.id, action=LogAction.noticed, note=body.symptom
     )
-    result = SymptomOut(log_id=log_id, **noticed(plant, body.symptom, garden_today(garden.timezone, now)).model_dump())
+    fed = (await last_fed(session, garden, [plant])).get(plant.pot_id)
+    thread = noticed(plant, body.symptom, garden_today(garden.timezone, now), fed)
+    result = SymptomOut(log_id=log_id, **thread.model_dump())
     await session.commit()
     logger.info(
         "[look_closer] plant=%s symptom=%s log=%s check_back_on=%s",
@@ -119,9 +131,12 @@ async def pick(
         await remove_plant(session, plant, "removed", now)
     elif await session.scalar(select(Plant.removed_at).where(Plant.id == plant.id)) is not None:
         raise HTTPException(404, "Plant not found.")
-    log_id = await add_log(
-        session, garden, now, pot_id=plant.pot_id, plant_id=plant.id, action=LogAction.picked, amount=body.count
-    )
+    # A pick is undone from History as an answer is. Harvesting the lot ended the plant, so it is not.
+    fields = {"pot_id": plant.pot_id, "plant_id": plant.id, "action": LogAction.picked, "amount": body.count}
+    if body.lot:
+        log_id = await add_log(session, garden, now, **fields)
+    else:
+        log_id = await add_answer(session, garden, now, now, {}, **fields)
     story = (await stories(session, garden, [plant], now))[plant.id]
     harvests = story.totals.harvests
     said = f"{body.count} picked" if body.count else f"{harvests} {'harvest' if harvests == 1 else 'harvests'} so far"

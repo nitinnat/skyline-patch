@@ -32,7 +32,7 @@ Setting `RowLocks = FALSE` in `Quests.race.cfg` takes the locks away. TLC then f
 - The rules. `sync` may ask for any set of slots at any time.
 - Water quests. They are answered from the pot by `water_pot`, which looks for today's open quest under the same quest lock and pays through the same `close_and_pay`.
 - What an undo puts back besides the quest: the care log row, the pot's watering interval and shelter, and the day the plant was last looked at. `answer_undos` keeps what each answer replaced, and `backend/tests/test_undo.py` checks that each kind of answer comes back to the state before it.
-- An undo of an answer that had no quest, an unasked watering. No quest row is read or written.
+- An undo of an answer that had no quest: an unasked watering, or a pick of fruit. No quest row is read or written.
 - Undoing a group, `undo_answers` with several rows (Watered them all, Sheltered them all): several undos in one transaction, all of them or none. It locks the pots in id order, then the plant a look-in gives its last look back to, then the quests through `lock_quests`, and writes exactly the rows it locked.
 - Answering them all, `answer_all` (Shelter them all and Watered them all): several answers in one transaction. It locks the pots in id order, then each open quest, and answers each through `answer_quest` and `close_and_pay`, so each row takes the spec's `Answer` and `Pay` steps, and they all commit together. A second call finds the rows done and answers nothing.
 - A quest retargeted to another plant after its plant is removed. It keeps its row, so what the row has paid stays, and a paid row keeps its reward: to the spec a retarget changes nothing. The conformance replay below checks it.

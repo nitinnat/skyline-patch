@@ -24,7 +24,7 @@ from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Q
 from app.quests.rules import PlantFacts, PotFacts, Weather, generate_quests
 from app.weather.client import DayWeather
 from app.weather.figures import Coming
-from app.weather.service import coming_weather, get_weather, stored_days
+from app.weather.service import coming_weather, get_weather, measured_here, stored_days
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +124,8 @@ async def load_pot_facts(
     started = await planting_starts(session, garden)
     since = garden.moved_on or date.min
     recorded = (
-        await stored_days(session, garden, since, today) | {day: weather[day] for day in weather if day >= since}
+        await stored_days(session, garden, date.min, today, measured_here(garden))
+        | {day: weather[day] for day in weather if day >= since}
         if growth
         else {}
     )

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { actionFor } from '../controls'
 import { api } from '../api/client'
@@ -18,8 +18,9 @@ const LEAVE_MS = 200
 const COUNT_MS = 700
 
 // Waits for the farm to be free (no reward moment, coin flight, sheet or arranging), then hands the day's wrap-up to
-// the reward queue once and tells the server it was seen, so it never comes back the same day on any device. A season
-// preview is a look, not a visit, so it shows the card without using it up.
+// the reward queue once and tells the server it was seen, so it never comes back by itself the same day on any device.
+// A season preview is a look, not a visit, so it shows the card without using it up. The returned call brings the
+// latest tallies back on request, from Today's All done card.
 export function useWrapUpCard(enabled: boolean, busy: boolean, show: (wrap: WrapUp) => void) {
   const client = useQueryClient()
   const wrap = useWrapUp(enabled).data
@@ -28,15 +29,20 @@ export function useWrapUpCard(enabled: boolean, busy: boolean, show: (wrap: Wrap
     mutationFn: api.markWrapUpSeen,
     onSuccess: () => client.invalidateQueries({ queryKey: keys.wrapUp }),
   })
-  useEffect(() => {
-    if (handed || busy || !wrap?.show) return
-    const timer = setTimeout(() => {
+  const hand = useCallback(
+    (wrap: WrapUp) => {
       setHanded(true)
       show(wrap)
-      if (!previewSeason()) mutate()
-    }, SETTLE_MS)
+      if (wrap.show && !previewSeason()) mutate()
+    },
+    [show, mutate],
+  )
+  useEffect(() => {
+    if (handed || busy || !wrap?.show) return
+    const timer = setTimeout(() => hand(wrap), SETTLE_MS)
     return () => clearTimeout(timer)
-  }, [handed, busy, wrap, show, mutate])
+  }, [handed, busy, wrap, hand])
+  return wrap && (() => hand(wrap))
 }
 
 function Tally({ value, label, delay, icon }: { value: number; label: string; delay: number; icon?: ReactNode }) {

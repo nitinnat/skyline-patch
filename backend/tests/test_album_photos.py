@@ -188,6 +188,24 @@ async def test_photos_narrow_to_one_plant_or_one_area(client, session, garden, a
     assert by_plant["areas"] == [{"id": area.id, "name": "Balcony"}, {"id": porch.id, "name": "Porch"}]
 
 
+async def test_plants_of_one_name_in_different_areas_are_told_apart_in_the_filter(client, session, garden, pot, plant):
+    porch = Area(garden_id=garden.id, name="Porch", width_ft=4, depth_ft=4, sun=Sun.S, rain_reaches=True, sort_order=1)
+    session.add(porch)
+    await session.flush()
+    far_pot = Pot(area_id=porch.id, x=0, y=0, size=PotSize.M, created_at=DEFAULT_NOW)
+    session.add(far_pot)
+    await session.flush()
+    far = Plant(pot_id=far_pot.id, care_profile_id=plant.care_profile_id, name="basil", stage=Stage.growing)
+    session.add(far)
+    await session.commit()
+    await log(session, pot, LogAction.photo, at(date(2025, 6, 2)), plant, photo=photo("a"))
+    await log(session, far_pot, LogAction.photo, at(date(2025, 6, 3)), far, photo=photo("b"))
+
+    assert (await photos(client))["plants"] == [
+        {"id": plant.id, "name": "basil (Balcony)"}, {"id": far.id, "name": "basil (Porch)"}
+    ]
+
+
 async def test_a_garden_without_photos_has_an_empty_page(client, session, garden, pot, plant):
     await log(session, pot, LogAction.watered, at(date(2025, 6, 2)))
 

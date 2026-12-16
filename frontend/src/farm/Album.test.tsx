@@ -37,11 +37,11 @@ test('the album button ring pulses only while a level-up is being celebrated', (
   expect(container.querySelector('[data-pulse]')).not.toBeNull()
 })
 
-test('the album opens on the tab asked for, and its tabs hold the level, field guide, postcards, collection, harvests and photos', async () => {
+test('the album opens on the tab asked for, and its tabs hold the level, field guide, postcards, collection, harvests, almanac and photos', async () => {
   album('postcards')
   const sheet = within(screen.getByRole('dialog', { name: 'Album' }))
 
-  expect(sheet.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'))).toEqual(['Level', 'Field guide', 'Postcards', 'Collection', 'Harvests', 'Photos'])
+  expect(sheet.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'))).toEqual(['Level', 'Field guide', 'Postcards', 'Collection', 'Harvests', 'Almanac', 'Photos'])
   expect(sheet.getByRole('tab', { name: 'Postcards' })).toHaveAttribute('aria-selected', 'true')
   expect(sheet.getByRole('button', { name: 'Take a postcard' })).toBeInTheDocument()
 
@@ -54,6 +54,9 @@ test('the album opens on the tab asked for, and its tabs hold the level, field g
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Harvests' }))
   expect(await sheet.findByRole('region', { name: 'Spring 2026' })).toHaveTextContent('Vegetable bed, harvested whole May 12')
+
+  await userEvent.click(sheet.getByRole('tab', { name: 'Almanac' }))
+  expect(await sheet.findByRole('region', { name: 'Frosts 2025' })).toHaveTextContent('191 frost-free days')
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Photos' }))
   expect(await sheet.findByRole('region', { name: 'June 2026' })).toBeInTheDocument()

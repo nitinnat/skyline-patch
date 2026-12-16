@@ -1164,9 +1164,11 @@
     "growth": {
       "life": "perennial",
       "harvest_days": [540, 540],
+      "whole_plant": "lifted",
       "sources": [
         "https://pop.kau.in/medicinalplants.htm",
-        "https://plants.ces.ncsu.edu/plants/chrysopogon-zizanioides/"
+        "https://plants.ces.ncsu.edu/plants/chrysopogon-zizanioides/",
+        "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/vettiver.pdf"
       ],
       "note": "Roots harvested 18 months after planting slips (KAU)."
     }
@@ -2556,11 +2558,13 @@
       "life": "annual",
       "germinate_days": [7, 14],
       "harvest_days": [100, 150],
+      "whole_plant": "cut",
       "sources": [
         "https://www.johnnyseeds.com/herbs/herbs-for-salad-mix/cumin-herb-seed-2931.html",
         "https://www.johnnyseeds.com/on/demandware.static/-/Library-Sites-JSSSharedLibrary/default/dw65769ddb/assets/information/herb-growing-guide-comparison-chart.pdf",
         "https://blogs.ifas.ufl.edu/osceolaco/files/2018/10/Herb-Planting-Calendar.pdf",
-        "https://www.indianspices.com/sites/default/files/cultivation_practices-CUMIN-1.pdf"
+        "https://www.indianspices.com/sites/default/files/cultivation_practices-CUMIN-1.pdf",
+        "https://eagriorg.github.io/eagri50/HORT282/pdf/lec06.pdf"
       ],
       "note": "Seed harvest: Johnny's 100-115, ICAR-IISR varieties 100-140, UF/IFAS 150 d."
     }
@@ -2683,9 +2687,11 @@
       "life": "annual",
       "germinate_days": [5, 12],
       "harvest_days": [150, 200],
+      "whole_plant": "lifted",
       "sources": [
         "https://epubs.icar.org.in/index.php/IndHort/article/download/119866/46104/473142",
-        "https://plants.ces.ncsu.edu/plants/withania-somnifera/"
+        "https://plants.ces.ncsu.edu/plants/withania-somnifera/",
+        "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/ashwagandha.pdf"
       ],
       "note": "Root harvest 150-180 DAS (ICAR); var. Rakshita 180-200 d."
     }

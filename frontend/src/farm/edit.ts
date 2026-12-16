@@ -16,7 +16,7 @@ export const isTap = (dx: number, dy: number, ms: number) => Math.hypot(dx, dy) 
 
 const within = ({ x, y, w, h }: Rect, at: Point) => at.x >= x && at.x < x + w && at.y >= y && at.y < y + h
 
-export const yardAt = (farm: FarmOut, tile: Point) => farm.layout.yards.find((yard) => within(yard, tile))
+export const yardAt = ({ layout }: Pick<FarmOut, 'layout'>, tile: Point) => layout.yards.find((yard) => within(yard, tile))
 
 export const cellIn = (yard: Yard, tile: Point): Point => ({
   x: Math.max(0, Math.min(yard.w - 1, tile.x - yard.x)),
@@ -39,9 +39,24 @@ export function rectFrom(a: Point, b: Point): Rect {
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
-export function fitsYard(farm: FarmOut, yard: Yard, rect: Rect, ignore: number | null = null) {
+// Pots fit in the cells of the yard that no other pot takes and, given the `ground` he can reach, that lie on it.
+export function fitsYard(
+  farm: FarmOut,
+  yard: Yard,
+  rect: Rect,
+  ignore: number | null = null,
+  ground: Set<string> | null = null,
+) {
   const inside = rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= yard.w && rect.y + rect.h <= yard.h
-  return inside && yardPots(farm, yard).every((pot) => pot.id === ignore || !overlaps(rect, potRect(yard, pot)))
+  const cells = Array.from(
+    { length: rect.w * rect.h },
+    (_, i) => `${yard.x + rect.x + (i % rect.w)},${yard.y + rect.y + Math.floor(i / rect.w)}`,
+  )
+  return (
+    inside &&
+    (!ground || cells.every((cell) => ground.has(cell))) &&
+    yardPots(farm, yard).every((pot) => pot.id === ignore || !overlaps(rect, potRect(yard, pot)))
+  )
 }
 
 export const snapMove = (start: Rect, dx: number, dz: number): Rect => ({

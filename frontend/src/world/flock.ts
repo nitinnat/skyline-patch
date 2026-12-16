@@ -1,5 +1,6 @@
 import type { Rand } from './plants/kit'
-import { type Body, type Habitat, NIGHT, type Sky, type Spot, SPOTS, VISITORS, type Visitor, weight, welcome } from './visitors'
+import type { HostSpot } from './hosts'
+import { type Body, type Habitat, hosted, hostSpots, NIGHT, type Sky, type Spot, SPOTS, VISITORS, type Visitor, weight, welcome } from './visitors'
 
 export type { Habitat, Sky, Spot }
 
@@ -7,10 +8,12 @@ export interface Heard {
   flutter: boolean
   hum: boolean
   met: Creature | null
+  // A visitor that has just settled on a plant its caterpillars eat.
+  laid: Creature | null
 }
 
 export type Kind = Body
-export type Mode = 'away' | 'flying' | 'settled' | 'hover' | 'ground' | 'perched' | 'leaving'
+export type Mode = 'away' | 'flying' | 'settled' | 'laying' | 'hover' | 'ground' | 'perched' | 'leaving'
 
 export interface Creature {
   kind: Kind
@@ -24,6 +27,8 @@ export interface Creature {
   z: number
   from: Spot
   to: Spot
+  // The plant it came to lay on, if a host drew it rather than flowers or a light.
+  host: HostSpot | null
   t: number
   span: number
   lift: number
@@ -39,6 +44,8 @@ export interface Creature {
 
 export const FLEE = { butterfly: 2, bird: 2.5 }
 export const REST = { min: 6, max: 12 }
+// How long a butterfly or moth stays on a host plant, laying, before it goes.
+export const LAY = { min: 6, max: 10 }
 export const PERCH_CHANCE = 0.15
 export const MOST = { butterfly: 4, bee: 3, bird: 3, moth: 6 }
 // How close the gardener comes to a visitor to meet it, in tiles: just outside where birds take flight.
@@ -63,8 +70,11 @@ export function spotsFor({ body, lure }: Visitor, home: Habitat) {
   return lure === 'blooms' ? home.blooms : lure === 'arch' ? home.arches : lure === 'pond' ? home.ponds : home.flowers
 }
 
+// Somewhere for a visitor to go: what drew it, its kind's usual places, or a plant its caterpillars eat.
+const somewhere = (visitor: Visitor, home: Habitat) => spotsFor(visitor, home).length > 0 || hosted(visitor, home) > 0
+
 const open = (body: Body, home: Habitat, sky: Sky) => {
-  for (const visitor of VISITORS) if (visitor.body === body && welcome(visitor, home, sky) && spotsFor(visitor, home).length) return true
+  for (const visitor of VISITORS) if (visitor.body === body && welcome(visitor, home, sky) && somewhere(visitor, home)) return true
   return false
 }
 const some = (body: Body, home: Habitat, sky: Sky, many: number) => (open(body, home, sky) ? Math.min(MOST[body], Math.floor(many)) : 0)
@@ -96,6 +106,7 @@ const creature = (kind: Kind, index: number, seed: number): Creature => ({
   z: 0,
   from: { x: 0, y: 0, z: 0 },
   to: { x: 0, y: 0, z: 0 },
+  host: null,
   t: 0,
   span: 1,
   lift: 0,
@@ -152,7 +163,7 @@ export function createFlock(habitat: Habitat, rand: Rand) {
   }
   const odds = (index: number, c: Creature, sky: Sky) => {
     const one = VISITORS[index]
-    if (one.body !== c.kind || !welcome(one, home, sky) || !spotsFor(one, home).length) return 0
+    if (one.body !== c.kind || !welcome(one, home, sky) || !somewhere(one, home)) return 0
     return weight(one, home) * (out(index) ? ALREADY_OUT : 1)
   }
   const choose = (c: Creature, sky: Sky) => {
@@ -173,8 +184,8 @@ export function createFlock(habitat: Habitat, rand: Rand) {
 
   // A free spot within reach of `near` and clear of the gardener: a few random draws, then a scan of the rest; failing
   // that, the reachable spot farthest from him, taken or not.
-  const pick = (spots: Spot[], hero: Spot, clear: number, near?: Spot, reach = Infinity) => {
-    let best: Spot | null = null
+  const pick = <T extends Spot>(spots: T[], hero: Spot, clear: number, near?: Spot, reach = Infinity) => {
+    let best: T | null = null
     let room = -1
     const draws = Math.min(8, spots.length)
     for (let k = 0; k < draws + spots.length; k++) {
@@ -217,9 +228,25 @@ export function createFlock(habitat: Habitat, rand: Rand) {
 
   const groundFor = (sky: Sky) => (sky.wet >= 0.05 && home.shelter.length ? home.shelter : home.ground)
 
+  // A butterfly or moth comes to lay on a host plant in the share of its weight the hosts give it, and always when
+  // nothing else on the farm draws it.
+  const layOn = (c: Creature, hero: Spot) => {
+    const one = visitor(c)
+    const hosts = hostSpots(one, home)
+    if (!hosts.length || (spotsFor(one, home).length && rand() * weight(one, home) >= one.rarity * hosted(one, home))) return null
+    return pick(hosts, hero, FLEE.butterfly) ?? hosts[0]
+  }
+
   const arrive = (c: Creature, i: number, sky: Sky, hero: Spot) => {
     c.visitor = choose(c, sky)
     c.stay = STAY.min + rand() * (STAY.max - STAY.min)
+    c.host = c.kind === 'butterfly' || c.kind === 'moth' ? layOn(c, hero) : null
+    if (c.host) {
+      const a = rand() * Math.PI * 2
+      copy(c, c.host.x + Math.sin(a) * 2.5, c.host.y + 1.8, c.host.z + Math.cos(a) * 2.5)
+      fly(c, c.host, 0.9 * pace(c), 0.4)
+      return
+    }
     if (c.kind === 'moth') {
       const lamp = home.lamps[i % home.lamps.length]
       copy(c, lamp.x, lamp.y, lamp.z)
@@ -275,6 +302,28 @@ export function createFlock(habitat: Habitat, rand: Rand) {
       const next = pick(flowers(c), hero, FLEE.butterfly, c, 4) ?? pick(flowers(c), hero, FLEE.butterfly)
       if (next) fly(c, next, 0.9 * pace(c), 0.4)
     }
+  }
+
+  // Down on the host plant with its wings held up and still but for a slow quiver, its body bent to the leaf; it
+  // goes when it has laid or when the gardener comes too close.
+  const laying = (c: Creature, sky: Sky, hero: Spot, heard: Heard) => {
+    if (c.mode === 'flying' || c.mode === 'leaving') {
+      c.flap = 0.2 + 1.1 * Math.abs(Math.sin(c.clock * 13))
+      c.tilt = 0
+      if (!flight(c, sky)) return
+      if (c.mode === 'leaving') {
+        c.mode = 'away'
+        c.host = null
+        return
+      }
+      c.mode = 'laying'
+      c.wait = LAY.min + rand() * (LAY.max - LAY.min)
+      heard.laid = c
+      return
+    }
+    c.flap = 1.2 + 0.08 * Math.sin(c.clock * 2.4 + c.seed * 6)
+    c.tilt = 0.3
+    if (c.wait <= 0 || apart(c, hero) < FLEE.butterfly) leave(c)
   }
 
   const bee = (c: Creature, sky: Sky, hero: Spot, heard: Heard) => {
@@ -400,6 +449,7 @@ export function createFlock(habitat: Habitat, rand: Rand) {
       heard.flutter = false
       heard.hum = false
       heard.met = null
+      heard.laid = null
       census(home, sky, wanted)
       for (const c of all) {
         const i = c.index
@@ -414,7 +464,7 @@ export function createFlock(habitat: Habitat, rand: Rand) {
         c.stay -= dt
         if ((!want || c.stay <= 0 || !welcome(visitor(c), home, sky)) && c.mode !== 'leaving') {
           if (want) c.wait = GAP.min + rand() * (GAP.max - GAP.min)
-          if (c.kind === 'moth') c.mode = 'leaving'
+          if (c.kind === 'moth' && !c.host) c.mode = 'leaving'
           else leave(c)
         }
         if (!heard.met && c.shown === 1 && c.mode !== 'leaving' && apart(c, hero) < MEET && meet(c)) heard.met = c
@@ -422,12 +472,14 @@ export function createFlock(habitat: Habitat, rand: Rand) {
         c.hop += dt
         if (c.mode === 'leaving') c.shown = c.kind === 'moth' ? Math.max(0, c.shown - dt / FADE) : 1 - Math.min(1, c.t / c.span)
         else c.shown = Math.min(1, c.shown + dt / FADE)
-        if (c.kind === 'butterfly') butterfly(c, sky, hero)
+        if (c.host) laying(c, sky, hero, heard)
+        else if (c.kind === 'butterfly') butterfly(c, sky, hero)
         else if (c.kind === 'bee') bee(c, sky, hero, heard)
         else if (c.kind === 'bird') bird(c, sky, hero, heard)
-        else {
-          moth(c, i)
-          if (c.mode === 'leaving' && c.shown === 0) c.mode = 'away'
+        else moth(c, i)
+        if (c.kind === 'moth' && c.mode === 'leaving' && c.shown === 0) {
+          c.mode = 'away'
+          c.host = null
         }
       }
     },

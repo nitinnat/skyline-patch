@@ -49,7 +49,7 @@ const crop = (key: string) => CROPS.find((one) => one.key === key) ?? CROPS[0]
 
 export function plantOf(id: number, key: string, stage: Stage = 'growing'): FarmPlant {
   const { name, category, model, form, look } = crop(key)
-  return { id, name, stage, category, catalogue_key: key, model, form, look, light: 'full_sun', notes: null, estimated: false, deciduous: false }
+  return { id, name, stage, category, catalogue_key: key, model, form, look, light: 'full_sun', notes: null, estimated: false, deciduous: false, scientific_name: null }
 }
 
 export const planting = (plant_id: number, key: string, x: number, y: number, w = 1, h = 1): BedPlanting => {
@@ -109,7 +109,7 @@ export function todayPot(farm: FarmOut, bed: FarmBed): TodayPot {
   const pot = farm.pots.find(({ id }) => id === bed.pot_id)
   if (!pot) throw new Error('The bed has no pot on this farm.')
   return {
-    id: pot.id, x: 0, y: 0, w: bed.w, h: bed.h, size: 'L', sheltered: false, rest_reason: null, next_water_on: null, planted_on: null,
+    id: pot.id, x: 0, y: 0, w: bed.w, h: bed.h, size: 'L', sheltered: false, rest_reason: null, next_water_on: null, planted_on: null, last_fed_on: null,
     plants: pot.plants.map((plant) => ({
       ...plant, variety: null, profile_id: plant.id, expected: null, expected_footing: null, harvest: harvestOf(plant), harvest_now: harvestNow(plant), harvest_ends: true, harvest_months: null,
     })),
@@ -120,10 +120,10 @@ export const bedQuests = (bed: FarmBed): Quest[] => [
   {
     id: 51, kind: 'water', pot_id: bed.pot_id, plant_id: bed.plantings[0].plant_id, title: `Water the ${bed.name}`,
     reason: `The ${bed.name} is due for water. Check the soil first, then water the whole bed.`, reward_coins: 10,
-    status: 'open', check_back: false, cause: null, forecast: null,
+    status: 'open', paid: false, check_back: false, cause: null, forecast: null,
   },
   {
     id: 52, kind: 'look_in', pot_id: bed.pot_id, plant_id: bed.plantings[0].plant_id, title: 'Look in on the Tomato',
-    reason: 'How does the Tomato look today?', reward_coins: 5, status: 'open', check_back: false, cause: null, forecast: null,
+    reason: 'How does the Tomato look today?', reward_coins: 5, status: 'open', paid: false, check_back: false, cause: null, forecast: null,
   },
 ]

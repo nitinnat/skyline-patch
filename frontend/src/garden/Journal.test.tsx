@@ -26,7 +26,7 @@ const journal: Journal = {
     { kind: 'first_flower', day: '2025-05-28', stage: 'blooming' },
     { kind: 'frost', day: '2025-12-21', stage: null },
   ],
-  totals: { watered: 23, sheltered: 2, photos: 4, harvests: 0, picked: null },
+  totals: { watered: 23, sheltered: 2, photos: 4, harvests: 0, picked: null, fed: 0 },
   threads: [],
   waterings: [],
 }
@@ -88,7 +88,7 @@ test('the photo strip groups photos by the stage they were taken in, in date ord
 })
 
 test('a plant without photos invites the first one, and milestones not reached are left out', async () => {
-  serveJournal({ ...journal, photos: [], milestones: [], totals: { watered: 0, sheltered: 0, photos: 0, harvests: 0, picked: null } })
+  serveJournal({ ...journal, photos: [], milestones: [], totals: { watered: 0, sheltered: 0, photos: 0, harvests: 0, picked: null, fed: 0 } })
   renderJournal()
   const page = await sheet()
 
@@ -174,13 +174,21 @@ test('a fruiting plant names its first fruit and counts what was picked', async 
   serveJournal({
     ...journal,
     milestones: [{ kind: 'first_fruit', day: '2025-07-02', stage: null }],
-    totals: { watered: 23, sheltered: 2, photos: 4, harvests: 7, picked: 30 },
+    totals: { watered: 23, sheltered: 2, photos: 4, harvests: 7, picked: 30, fed: 0 },
   })
   renderJournal()
   const page = await sheet()
 
   expect(await page.findByText('First fruit')).toBeInTheDocument()
   expect(page.getByText('23 waterings · Sheltered 2 times · 4 photos · 30 picked, 7 harvests')).toBeInTheDocument()
+})
+
+test('feeds count in the journal like other care', async () => {
+  serveJournal({ ...journal, totals: { ...journal.totals, fed: 3 } })
+  renderJournal()
+  const page = await sheet()
+
+  expect(await page.findByText('23 waterings · Sheltered 2 times · 4 photos · Fed 3 times')).toBeInTheDocument()
 })
 
 test('the journal shows individual waterings on their garden dates', async () => {
