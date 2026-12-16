@@ -105,6 +105,21 @@ async def test_a_brood_grows_with_the_days_and_its_emergence_is_kept(client, ses
     assert (await client.get("/api/farm/broods")).json()[0]["emerged_on"] == "2026-02-06"
 
 
+async def test_a_brood_that_emerged_while_unseen_is_kept_when_its_host_has_since_gone(client, session, pot, other_pot, set_now):
+    asleep = await kale(session, pot)
+    gone = await kale(session, other_pot)
+    await lay(client, asleep.id)
+    await lay(client, gone.id)
+
+    asleep.stage = Stage.dormant
+    gone.removed_at = DEFAULT_NOW + timedelta(days=26)
+    await session.commit()
+    set_now(DEFAULT_NOW + timedelta(days=30))
+
+    raised = (await client.get("/api/farm/broods")).json()
+    assert [(b["phase"], b["emerged_on"]) for b in raised] == [("emerged", "2026-02-06")] * 2
+
+
 async def test_a_dormant_or_removed_host_ends_its_brood_quietly(client, session, pot, other_pot):
     first = await kale(session, pot)
     second = await kale(session, other_pot)

@@ -147,8 +147,8 @@ async def _held(session: AsyncSession, garden: Garden):
 
 
 async def list_broods(session: AsyncSession, garden: Garden, now: datetime) -> list[Seen]:
-    """Every brood brought up to today: one that has finished emerges, and one still growing on a plant that has gone
-    dormant or been taken out ends, with nothing said."""
+    """Every brood brought up to today, or a taken-out plant's last day: one that has finished emerges, and one still
+    growing on a plant that has gone dormant or been taken out ends, with nothing said."""
     today = garden_today(garden.timezone, now)
     rows = await _held(session, garden)
     growing = [brood.laid_on for brood, _, _ in rows if brood.emerged_on is None]
@@ -157,10 +157,12 @@ async def list_broods(session: AsyncSession, garden: Garden, now: datetime) -> l
     ended: list[int] = []
     for brood, plant, pot_id in rows:
         if brood.emerged_on is None:
-            if plant is None or plant.removed_at is not None or plant.stage is Stage.dormant:
+            if plant is not None:
+                until = garden_today(garden.timezone, plant.removed_at) if plant.removed_at else today
+                phase, brood.emerged_on = phase_on(brood.kind, brood.laid_on, until, temps)
+            if plant is None or (brood.emerged_on is None and (plant.removed_at is not None or plant.stage is Stage.dormant)):
                 ended.append(brood.id)
                 continue
-            phase, brood.emerged_on = phase_on(brood.kind, brood.laid_on, today, temps)
         else:
             phase = Phase.emerged
         seen.append(Seen(brood.id, brood.kind, brood.plant_id, pot_id, brood.laid_on, phase, brood.emerged_on))
