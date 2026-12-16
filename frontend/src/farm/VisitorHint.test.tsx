@@ -45,14 +45,24 @@ test('the first time a visitor comes to lay on one of his plants, a line names t
   render(<VisitorHint />)
   act(() => bridge.emit('visitors-about', ['cabbage_white']))
 
-  act(() => bridge.emit('visitor-laid', { key: 'cabbage_white', plant: 'Kale' }))
+  act(() => bridge.emit('visitor-laid', { key: 'cabbage_white', plant: 'Kale', plantId: 1 }))
   expect(screen.getByRole('status')).toHaveTextContent('A cabbage white has found your kale')
   act(() => vi.advanceTimersByTime(HINT_MS))
   expect(screen.getByRole('status')).toHaveTextContent("Something's over meadow flowers")
   act(() => vi.advanceTimersByTime(HINT_MS))
 
-  act(() => bridge.emit('visitor-laid', { key: 'cabbage_white', plant: 'kale' }))
+  act(() => bridge.emit('visitor-laid', { key: 'cabbage_white', plant: 'kale', plantId: 1 }))
   expect(screen.queryByRole('status')).toBeNull()
-  act(() => bridge.emit('visitor-laid', { key: 'eastern_tiger_swallowtail', plant: 'Sweet cherry' }))
+  act(() => bridge.emit('visitor-laid', { key: 'eastern_tiger_swallowtail', plant: 'Sweet cherry', plantId: 1 }))
   expect(screen.getByRole('status')).toHaveTextContent('An eastern tiger swallowtail has found your sweet cherry')
+})
+
+test('a butterfly raised on his plant coming out is told once, naming the plant', () => {
+  vi.useFakeTimers()
+  render(<VisitorHint />)
+
+  act(() => bridge.emit('brood-emerged', { key: 'monarch', plant: 'Swamp milkweed' }))
+  expect(screen.getByRole('status')).toHaveTextContent('A monarch raised on your swamp milkweed has come out')
+  act(() => vi.advanceTimersByTime(HINT_MS))
+  expect(screen.queryByRole('status')).toBeNull()
 })
