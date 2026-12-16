@@ -47,6 +47,7 @@ class CropOut(BaseModel):
     per_square: int
     span: int
     min_temp_f: int
+    family: str | None
 
 
 class PlantingIn(BaseModel):

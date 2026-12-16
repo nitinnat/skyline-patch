@@ -5,13 +5,14 @@ from typing import Annotated
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.deps import current_garden, get_http, get_now
+from app.deps import current_garden, get_http, get_now, get_session
 from app.models import Garden
 from app.outside import OPEN_METEO, Lookups
 from app.weather.client import fetch_timezone
 from app.weather.conditions import Condition, condition_for
-from app.weather.service import current_weather
+from app.weather.service import current_weather, dry_days
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -27,6 +28,7 @@ class WeatherNow(BaseModel):
     wind_direction_deg: float | None = None
     is_day: bool | None = None
     observed_at: datetime | None = None
+    dry_days: int | None = None
 
 
 class TimezoneOut(BaseModel):
@@ -38,10 +40,12 @@ async def weather_now(
     garden: Garden = Depends(current_garden),
     now: datetime = Depends(get_now),
     http: httpx.AsyncClient = Depends(get_http),
+    session: AsyncSession = Depends(get_session),
 ) -> WeatherNow:
     current = await current_weather(garden, now, http)
+    dry = await dry_days(session, garden, now)
     if current is None:
-        return WeatherNow(condition=Condition.unknown)
+        return WeatherNow(condition=Condition.unknown, dry_days=dry)
     return WeatherNow(
         condition=condition_for(current.weather_code),
         temperature_f=current.temperature_2m,
@@ -51,6 +55,7 @@ async def weather_now(
         wind_direction_deg=current.wind_direction_10m,
         is_day=current.is_day,
         observed_at=current.time,
+        dry_days=dry,
     )
 
 

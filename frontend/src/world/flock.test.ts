@@ -465,3 +465,20 @@ test('the toad comes out after dark and keeps out in the rain; the day animals g
   run(12, NIGHT)
   expect(out('mammal').map((c) => VISITORS[c.visitor].key)).toEqual(['eastern_cottontail'])
 })
+
+test('birds sing only when the real hour and season hold, and then from a perch', () => {
+  const sung = (sinceRise: number) => {
+    const { flock, run } = world(3)
+    Object.assign(flock.moment, { sinceRise, sinceSet: 12 })
+    const singers = new Set<string>()
+    for (let t = 0; t < 600; t++) {
+      run(1, { ...DAY, season: 'spring', month: 4 })
+      for (const c of flock.all) if (c.habit.act === 'sing') singers.add(`${VISITORS[c.visitor].key} ${c.mode}`)
+    }
+    return [...singers]
+  }
+  const dawn = sung(0.5)
+  expect(dawn.length).toBeGreaterThan(0)
+  expect(dawn.every((one) => one.endsWith('perched'))).toBe(true)
+  expect(sung(5)).toEqual([])
+})

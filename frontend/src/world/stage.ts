@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { sunClock } from './actConditions'
 import { createLightRig, lightFor } from './light'
 import { moonAt } from './moon'
 import { occasionAt } from './occasion'
@@ -142,6 +143,7 @@ function stageOn(house: House, place: Place, { when = () => new Date(), tone = S
     const moon = moonAt(place.latitude, place.longitude, now)
     const occasion = occasionAt(place.latitude, now)
     scene.userData.sun = sun
+    scene.userData.sunClock = sunClock(place.latitude, place.longitude, now)
     scene.userData.moon = moon
     scene.userData.occasion = occasion
     rig.apply(lightFor(sun, sky, tone, moon, occasion.golden))

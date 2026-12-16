@@ -199,6 +199,23 @@ test('on a day too cold for insects only the birds come out', async () => {
   life.dispose()
 })
 
+test('every visitor out near the gardener is told once, whether or not the guide holds it', () => {
+  const scene = new THREE.Scene()
+  const spots = Array.from({ length: 6 }, (_, i) => ({ x: i * 0.2, y: 0, z: 0 }))
+  const near = vi.fn()
+  const life = addAmbientLife(scene, new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(6, 3, 6)), {
+    habitat: { flowers: spots, blooms: spots, ground: spots, shelter: [], perches: [], lamps: [], baths: [], ponds: [], arches: [], hosts: new Map(), nests: [], hotels: [], logs: [], feeders: [], banks: [] },
+    hero: { x: 0.5, y: 0, z: 0 },
+    near,
+  })
+  life.know(VISITORS.map(({ key }) => key))
+  for (let t = 0.1; t < 3; t += 0.1) after(t)
+  for (let t = 3.1; t < 4; t += 0.1) after(t)
+  expect(near.mock.calls.length).toBeGreaterThan(0)
+  expect(near.mock.calls.length).toBeLessThanOrEqual(life.creatures.filter(({ shown }) => shown > 0).length)
+  life.dispose()
+})
+
 test('wildlife tells who is about that the guide does not hold yet, only when that changes', () => {
   const scene = new THREE.Scene()
   const spots = Array.from({ length: 6 }, (_, i) => ({ x: i, y: 0, z: 0 }))

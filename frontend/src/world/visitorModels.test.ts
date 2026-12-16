@@ -30,10 +30,10 @@ test.each(VISITORS.map(({ key, body }) => [key, body] as const))('%s loads a sma
   })
   expect(triangles).toBeGreaterThanOrEqual(1500)
   expect(triangles).toBeLessThanOrEqual(pilots.includes(key) ? 2000 : 4000)
-  if (kind === 'mammal' || kind === 'amphibian') {
-    expect(calls).toBe(kind === 'amphibian' ? 2 : 1)
+  if (kind === 'mammal' || kind === 'amphibian' || kind === 'beetle') {
+    expect(calls).toBe(kind === 'mammal' ? 1 : 2)
     expect(wings).toEqual([])
-    expect(throat === null).toBe(kind === 'mammal')
+    expect(throat === null).toBe(kind !== 'amphibian')
     poseVisitor(model, kind, { flap: 0, spread: 1, throat: 1 })
     if (throat) expect(throat.scale.x).toBeCloseTo(2.3)
     return

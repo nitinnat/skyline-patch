@@ -1,7 +1,9 @@
+import { BAT, type BatKey } from './bats'
+import { FIREFLY } from './fireflies'
 import { DIETS, type HostSpot } from './hosts'
 import type { Season } from './season'
 
-export type Body = 'butterfly' | 'bee' | 'bird' | 'moth' | 'mammal' | 'amphibian'
+export type Body = 'butterfly' | 'bee' | 'bird' | 'moth' | 'mammal' | 'amphibian' | 'bat' | 'beetle'
 export type Lure =
   | 'blooms'
   | 'bath'
@@ -64,6 +66,47 @@ const FEEDS: Haunt = { lure: 'feeder', months: months(11, 4) }
 // Juncos and sparrows take cover in brush and log piles the year round (University of Wisconsin Urban Wildlife,
 // https://urbanwildlifeproject.wisc.edu/wp-content/uploads/sites/108/2017/11/UrbanWildlife-BrushPiles-8-1-2016.pdf).
 const SHELTERS: Haunt = { lure: 'log_pile', months: months(1, 12) }
+
+// The bats hunt only as `batsOut` says, never one by one with the flock; their seasons and months here give the guide its hint.
+export const BAT_VISITORS: Record<BatKey, Visitor> = {
+  big_brown_bat: {
+    key: 'big_brown_bat',
+    name: 'Big brown bat',
+    body: 'bat',
+    seasons: WARM,
+    lure: null,
+    rarity: 1,
+    size: 1,
+    dusk: true,
+    source: BAT.big_brown_bat.from.source,
+  },
+  eastern_red_bat: {
+    key: 'eastern_red_bat',
+    name: 'Eastern red bat',
+    body: 'bat',
+    seasons: WARM,
+    months: months(4, 10),
+    lure: null,
+    rarity: 1,
+    size: 1,
+    dusk: true,
+    source: BAT.eastern_red_bat.season.source,
+  },
+}
+
+// Out only as the evening swarm over the grass that `fireflies` gives, never one by one.
+export const FIREFLY_VISITOR: Visitor = {
+  key: 'common_eastern_firefly',
+  name: 'Common eastern firefly',
+  body: 'beetle',
+  seasons: ['summer'],
+  months: FIREFLY.months.value,
+  lure: null,
+  rarity: 1,
+  size: 1,
+  dusk: true,
+  source: FIREFLY.months.source,
+}
 
 export const VISITORS: Visitor[] = [
   {
@@ -145,7 +188,7 @@ export const VISITORS: Visitor[] = [
     seasons: WARM,
     lure: 'bath',
     rarity: 0.4,
-    size: 0.92,
+    size: 1,
     haunts: [{ lure: 'nest_box', months: NESTS.bluebird }],
   },
   {
@@ -321,6 +364,59 @@ export const VISITORS: Visitor[] = [
     size: 0.7,
     hardy: true,
   },
+  // The moth sheet's catch: the io moth, one brood in the north from May to June and two or three in the south from
+  // February to September (Butterflies and Moths of North America, https://www.butterfliesandmoths.org/species/Automeris-io).
+  {
+    key: 'io_moth',
+    name: 'Io moth',
+    body: 'moth',
+    seasons: WARM,
+    lure: 'lamp',
+    rarity: 0.4,
+    size: 1.1,
+    months: months(5, 9),
+    source: 'https://www.butterfliesandmoths.org/species/Automeris-io',
+  },
+  // The polyphemus, one brood in the north from May to July and two from the Ohio Valley south, April to May and July
+  // to August (https://www.butterfliesandmoths.org/species/Antheraea-polyphemus).
+  {
+    key: 'polyphemus_moth',
+    name: 'Polyphemus moth',
+    body: 'moth',
+    seasons: ['spring', 'summer'],
+    lure: 'lamp',
+    rarity: 0.3,
+    size: 1.6,
+    months: months(4, 8),
+    source: 'https://www.butterfliesandmoths.org/species/Antheraea-polyphemus',
+  },
+  // The five-spotted hawk moth, the tomato hornworm's adult: at least two broods from May to October over most of its
+  // range (https://www.butterfliesandmoths.org/species/Manduca-quinquemaculata), flying after dusk and seen at porch
+  // lights (Colorado State University Extension, https://extension.colostate.edu/?p=4047).
+  {
+    key: 'five_spotted_hawk_moth',
+    name: 'Five-spotted hawk moth',
+    body: 'moth',
+    seasons: WARM,
+    lure: 'lamp',
+    rarity: 0.5,
+    size: 1.35,
+    months: months(5, 10),
+    source: 'https://www.butterfliesandmoths.org/species/Manduca-quinquemaculata',
+  },
+  // The Isabella tiger moth, the woolly bear's adult, flying from early April through September (Missouri Department
+  // of Conservation, https://mdc.mo.gov/discover-nature/field-guide/isabella-tiger-moth-woolly-bear-woolly-worm).
+  {
+    key: 'isabella_tiger_moth',
+    name: 'Isabella tiger moth',
+    body: 'moth',
+    seasons: WARM,
+    lure: 'lamp',
+    rarity: 0.7,
+    size: 0.85,
+    months: months(4, 9),
+    source: 'https://mdc.mo.gov/discover-nature/field-guide/isabella-tiger-moth-woolly-bear-woolly-worm',
+  },
   {
     key: 'honeybee',
     name: 'Honeybee',
@@ -429,6 +525,8 @@ export const VISITORS: Visitor[] = [
     rain: true,
     source: 'https://animaldiversity.org/accounts/Lithobates_clamitans/',
   },
+  ...Object.values(BAT_VISITORS),
+  FIREFLY_VISITOR,
 ]
 
 // Where creatures go and what is on the farm to draw them. `blooms` are his own flowering pots and flower beds; the
@@ -561,6 +659,8 @@ const ANYWHERE: Record<Body, string> = {
   moth: 'near a light',
   mammal: 'on open grass',
   amphibian: 'in the garden',
+  bat: 'over water and open grass',
+  beetle: 'over long grass',
 }
 
 // "Near a light": where a visitor is to be found.
@@ -594,6 +694,8 @@ const WANDERED: Record<Body, string> = {
   moth: 'Drawn in by your lamp light.',
   mammal: 'Grazes on your open grass.',
   amphibian: 'Hunts insects in your garden after dark.',
+  bat: 'Hunts insects over your water and grass after sunset.',
+  beetle: 'Flashes over your long grass and meadow after sunset.',
 }
 
 const HAUNTED: Record<Lure, string> = {

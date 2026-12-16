@@ -87,10 +87,35 @@
   }
 }
 
+/* A pencil plate drawn in: the strokes come across the paper from the left, lightly at first. */
+@keyframes pencil-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.35;
+  }
+  60% {
+    opacity: 0.8;
+  }
+}
+
 @keyframes card-in {
   from {
     opacity: 0;
     transform: translateY(10px) scale(0.98);
+  }
+}
+
+@keyframes page-next {
+  from {
+    opacity: 0;
+    transform: rotateY(-22deg);
+  }
+}
+
+@keyframes page-back {
+  from {
+    opacity: 0;
+    transform: rotateY(22deg);
   }
 }
 

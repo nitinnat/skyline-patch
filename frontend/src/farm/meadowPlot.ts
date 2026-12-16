@@ -7,9 +7,10 @@ import { buildTrails } from './trail'
 import { buildWoodland } from './woodland'
 
 // The farm's sown native meadows, dug pond and woodland edges: the plots he chose a future for, the region's natives
-// for a meadow, for a pond's edge and for a woodland edge, and the garden's day.
+// for a meadow, for a pond's edge and for a woodland edge, the region's key and the garden's day.
 export interface Meadows {
   plots: PlotFuture[]
+  region: string | null
   natives: Native[]
   pondEdge: Native[]
   shrubs: Shrub[]
@@ -171,7 +172,7 @@ function soil(farm: FarmOut, rects: { rect: Tiles; phase: MeadowPhase }[]) {
   return mesh
 }
 
-export const NO_MEADOWS: Meadows = { plots: [], natives: [], pondEdge: [], shrubs: [], today: '' }
+export const NO_MEADOWS: Meadows = { plots: [], region: null, natives: [], pondEdge: [], shrubs: [], today: '' }
 
 const sownPlots = (farm: FarmOut, plots: PlotFuture[], today: string) =>
   plots.flatMap(({ plot_key, future, sown_on }) => {

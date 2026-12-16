@@ -8,7 +8,9 @@ export const keys = {
   outlook: ['outlook'],
   farm: ['farm'],
   sightings: ['sightings'],
+  sketches: ['sketches'],
   broods: ['broods'],
+  counts: ['counts'],
   wrapUp: ['wrap-up'],
   postcards: ['postcards'],
   harvests: ['harvests'],
@@ -18,8 +20,15 @@ export const keys = {
   gardenYear: ['projects', 'year'],
   almanac: ['almanac'],
   hive: ['hive'],
+  workshop: ['workshop'],
+  candles: ['workshop', 'candles'],
+  rack: ['workshop', 'rack'],
+  coop: ['coop'],
+  mothSheet: ['moth-sheet'],
   restoration: ['restoration'],
   firsts: ['firsts'],
+  yearBooks: ['year-book'],
+  yearBook: (year: number) => ['year-book', year],
   onThisDay: (day: string) => ['on-this-day', day],
   yearOnYear: (year: number, day: string) => ['year-on-year', year, day],
   pantry: ['pantry'],
@@ -30,6 +39,7 @@ export const keys = {
   journal: (plantId: number) => ['journal', plantId],
   propagations: ['propagations'],
   seedTin: ['seed-tin'],
+  plans: ['plans'],
 }
 
 export const retry = (failures: number, error: Error) =>
@@ -70,6 +80,14 @@ export const useAlmanac = () => useQuery({ queryKey: keys.almanac, queryFn: api.
 export const useRestoration = () => useQuery({ queryKey: keys.restoration, queryFn: api.getRestoration })
 export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.getFirsts })
 export const useHive = () => useQuery({ queryKey: keys.hive, queryFn: api.getHive })
+export const useWorkshop = () => useQuery({ queryKey: keys.workshop, queryFn: api.getWorkshop })
+export const useCandles = () => useQuery({ queryKey: keys.candles, queryFn: api.getCandles })
+export const useRack = () => useQuery({ queryKey: keys.rack, queryFn: api.getRack })
+export const useCoop = () => useQuery({ queryKey: keys.coop, queryFn: api.getCoop })
+export const useMothSheet = (out: boolean) => useQuery({ queryKey: keys.mothSheet, queryFn: api.getMothSheet, enabled: out })
+export const useYearBooks = () => useQuery({ queryKey: keys.yearBooks, queryFn: api.getYearBooks })
+export const useYearBook = (year: number) =>
+  useQuery({ queryKey: keys.yearBook(year), queryFn: () => api.getYearBook(year) })
 export const useOnThisDay = (day: string) => useQuery({ queryKey: keys.onThisDay(day), queryFn: api.getOnThisDay })
 // `day` refetches a year under way each new day; a past year's lines never change.
 export const useYearOnYear = (year: number, day: string, enabled = true) =>
@@ -85,6 +103,8 @@ export const usePhotos = (filter: PhotoFilter) =>
     getNextPageParam: (page) => page.next_offset ?? undefined,
   })
 export const useSightings = () => useQuery({ queryKey: keys.sightings, queryFn: api.getSightings })
+export const useCounts = () => useQuery({ queryKey: keys.counts, queryFn: api.getCounts })
+export const useSketches = () => useQuery({ queryKey: keys.sketches, queryFn: api.getSketches })
 export const useBroods = () => useQuery({ queryKey: keys.broods, queryFn: api.getBroods })
 export const useJournal = (plantId: number) =>
   useQuery({ queryKey: keys.journal(plantId), queryFn: () => api.getJournal(plantId) })
