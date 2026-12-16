@@ -7,7 +7,7 @@ import type { CountsBySeason } from '../api/types'
 import { noCounts, server } from '../test/handlers'
 import { bridge } from './bridge'
 import { kindsByCount, QuietCountCard, QuietCountChip } from './QuietCount'
-import { endCount, settleCount } from './quietCount'
+import { endCount, settleCount } from './quietTally'
 
 afterEach(() => {
   endCount()
