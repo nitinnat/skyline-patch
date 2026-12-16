@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.farm.catalogue import PLOTS
 from app.models import Garden, LandPlot
+from app.restoration.forms import FORMS
 from app.restoration.natives import mix_for, region_at
 
 logger = logging.getLogger(__name__)
@@ -31,7 +32,7 @@ async def restoration_view(session: AsyncSession, garden: Garden, today: date) -
     plots = await session.scalars(select(LandPlot).where(LandPlot.garden_id == garden.id).order_by(LandPlot.id))
     return {
         "region": region and asdict(region),
-        "natives": [asdict(native) for native in mix_for(region)],
+        "natives": [{**asdict(native), "form": FORMS[native.symbol]} for native in mix_for(region)],
         "sow_now": region is not None and today.month in region.sow,
         "plots": plots.all(),
     }

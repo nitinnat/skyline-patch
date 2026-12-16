@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ambience } from '../audio'
 import { api } from '../api/client'
-import { keys, useFarm, useGarden, useProjects, useSightings, useToday } from '../api/queries'
+import { keys, useFarm, useGarden, useProjects, useRestoration, useSightings, useToday } from '../api/queries'
 import type { FarmOut, Garden, Sighting, WrapUp } from '../api/types'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { CheckIcon, HomeIcon, QuestsIcon, StageIcon, WingIcon } from '../components/icons'
@@ -167,6 +167,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const closeSpot = useCallback(() => setSpot(null), [])
   const { latitude, longitude, timezone } = garden
   const season = useMemo(() => seasonNow(latitude, timezone), [latitude, timezone])
+  const restoration = useRestoration().data
+  const meadows = useMemo(
+    () => restoration && { plots: restoration.plots, natives: restoration.natives, today: gardenDay(timezone, new Date()) },
+    [restoration, timezone],
+  )
   const editing = mode.kind === 'arranging'
   const placing = placingOf(mode)
   const placeId = placing?.id
@@ -185,6 +190,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     sheetPot: overlay.kind === 'pot' ? overlay.id : null,
     season,
     sightings: met,
+    meadows,
     broods,
   })
   const inside = scene.place.kind === 'inside'

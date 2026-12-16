@@ -97,7 +97,8 @@ import { Landscape } from './landscapeModels'
 import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeStep, lanternLit, playDust, playRaise } from './home'
 import { buildHomestead, doorOf } from './homestead'
 import { isAnimated, LivingDecorations, RIM, yawFor } from './living'
-import { buildMeadow, type Detail, meadowPlan, overgrowthPlan, wetMeadow } from './meadow'
+import { buildMeadow, type Detail, overgrowthPlan, wetMeadow } from './meadow'
+import { buildFarmMeadow, type Meadows, NO_MEADOWS } from './meadowPlot'
 import { clientOf, screenOutline } from './outline'
 import { PlaceGhost } from './placeGhost'
 import { startSpot } from './placement'
@@ -296,6 +297,7 @@ export class FarmScene3D implements Surface {
   private meadow: ReturnType<typeof buildMeadow>
   private meadowDetails: Detail[] = []
   private meadowKey = ''
+  private meadows = NO_MEADOWS
   private overgrowth: ReturnType<typeof buildMeadow>
   private wild: ReturnType<typeof buildLand>['wild'] = new Map()
   private forest: THREE.InstancedMesh[] = []
@@ -1077,6 +1079,11 @@ export class FarmScene3D implements Surface {
       if (Math.hypot(x - clientX, y - clientY) < TAP_REACH && life.meet(c)) return true
     }
     return false
+  }
+
+  setMeadows(meadows: Meadows) {
+    this.meadows = meadows
+    this.regrow()
   }
 
   // He rubs the cat's belly if it is rolled over beside him, kneeling at its side.
@@ -2020,14 +2027,16 @@ export class FarmScene3D implements Surface {
       pots.map(({ tiles }) => tiles),
       decorations.map(({ x, y, turns }) => [x, y, turns]),
       landscape,
+      this.meadows,
     ])
     if (key === this.meadowKey) return
     this.meadowKey = key
     this.stage.scene.remove(this.meadow.group)
     this.meadow.dispose()
-    this.meadowDetails = meadowPlan(this.farm)
     const bought = this.farm.land.filter(({ owned }) => owned).map(({ rect }) => rect)
-    this.meadow = buildMeadow(this.meadowDetails, this.look, undefined, bought)
+    const meadow = buildFarmMeadow(this.farm, this.meadows, this.look, bought)
+    this.meadow = meadow
+    this.meadowDetails = meadow.details
     this.stage.scene.add(this.meadow.group)
   }
 
@@ -2372,6 +2381,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     bridge.on('clear-land', (key) => scene.clearLand(key)),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-sightings', (keys) => scene.setSightings(keys)),
+    bridge.on('set-meadows', (meadows) => scene.setMeadows(meadows)),
     bridge.on('set-broods', (broods) => scene.setBroods(broods)),
     bridge.on('show-visitor', (slot) => scene.showVisitor(slot)),
     bridge.on('hold-home', () => scene.holdHome()),

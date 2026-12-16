@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.garden.schemas import Out
+from app.restoration.forms import NativeForm
 
 Future = Literal["meadow"]
 
@@ -33,6 +34,7 @@ class NativeOut(BaseModel):
     bloom: list[int]
     colours: list[str]
     source: str
+    form: NativeForm
 
 
 class RestorationOut(BaseModel):
