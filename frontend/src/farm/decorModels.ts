@@ -34,6 +34,10 @@ export const DECOR = [
   'raised_bed',
   'adirondack_chair',
   'wind_chime',
+  'nest_box',
+  'bee_hotel',
+  'log_pile',
+  'winter_feeder',
 ] as const
 export const LANDMARKS = ['harvest_cairn', 'herb_drying_frame', 'skep_plinth', 'perch_post', 'keepers_lamp', 'milestone'] as const
 // Shop pieces authored from the start, with no code-built model of their own.

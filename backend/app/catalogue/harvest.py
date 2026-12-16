@@ -1,7 +1,7 @@
 from datetime import date
 from enum import StrEnum
 
-from app.catalogue.schemas import Growth, Life
+from app.catalogue.schemas import Growth, Life, WholePlant
 from app.catalogue.service import get
 from app.models import Category, Plant, Stage
 from app.season import Season, plant_season
@@ -14,6 +14,11 @@ class Harvest(StrEnum):
     pick = "pick"
     cut = "cut"
     whole = "whole"
+
+
+# What one harvest of a whole plant is called where it is neither a root lifted nor a head cut.
+WHOLE_WORDS = {"onion": "bulb", "shallot": "bulb", "garlic": "bulb", "florence-fennel": "bulb", "kohlrabi": "bulb", "leek": "stalk"}
+PLURALS = {"fruit": "fruit", "bunch": "bunches"}
 
 
 def growth_of(catalogue_key: str | None) -> Growth | None:
@@ -67,3 +72,14 @@ def harvest_now(plant: Plant, indoor: bool, day: date, latitude: float) -> Harve
         return None
     kind = harvest_of(category, key)
     return None if kind is Harvest.pick and plant.stage is not Stage.blooming and not months else kind
+
+
+def unit_of(kind: Harvest | None, catalogue_key: str | None, count: int) -> str:
+    """The word `count` of a crop is counted in: fruit picked, bunches cut, and a whole plant as the head, bulb or root
+    it is taken for."""
+    if kind is Harvest.whole:
+        growth = growth_of(catalogue_key)
+        word = WHOLE_WORDS.get(catalogue_key) or ("head" if growth and growth.whole_plant is WholePlant.cut else "root")
+    else:
+        word = {Harvest.pick: "fruit", Harvest.cut: "bunch"}.get(kind, "harvest")
+    return word if count == 1 else PLURALS.get(word, f"{word}s")

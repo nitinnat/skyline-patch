@@ -1080,6 +1080,55 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M15 11.2l3-2.6 3 2.6" fill="#5f7a68" stroke="#3f5446" />
     </>
   ),
+  nest_box: (
+    <>
+      <path d="M12 21V15" stroke="#8a9096" strokeWidth="1.6" />
+      <path d="M7 16.5l5-2.5 5 2.5" fill="#c7ccd1" stroke="#7d848a" strokeWidth=".9" />
+      <path d="M8 6.5h8v8H8z" fill="#c08a58" stroke="#7a5236" />
+      <path d="M6.5 6.8l11-2.3" stroke="#6a4a30" strokeWidth="1.9" />
+      <circle cx="12" cy="9.3" r="1.5" fill="#24180f" />
+    </>
+  ),
+  bee_hotel: (
+    <>
+      <path d="M12 21v-6" stroke="#8a6646" strokeWidth="1.8" />
+      <path d="M6 9h12v6H6z" fill="#c9a26e" stroke="#7a5236" />
+      <path d="M5 9.4L12 4l7 5.4" fill="#7c6552" stroke="#55402f" />
+      <path d="M12 9v6" stroke="#7a5236" />
+      <g fill="#3a2a1e">
+        <circle cx="7.9" cy="10.9" r=".75" />
+        <circle cx="10.1" cy="10.9" r=".75" />
+        <circle cx="7.9" cy="13.1" r=".75" />
+        <circle cx="10.1" cy="13.1" r=".75" />
+        <circle cx="13.9" cy="10.9" r=".75" />
+        <circle cx="16.1" cy="13.1" r=".75" />
+      </g>
+      <g fill="#7a6048">
+        <circle cx="16.1" cy="10.9" r=".75" />
+        <circle cx="13.9" cy="13.1" r=".75" />
+      </g>
+    </>
+  ),
+  log_pile: (
+    <>
+      <path d="M5 11h14M6 15.5h12" stroke="#5f7a34" strokeWidth="5" strokeLinecap="round" />
+      <circle cx="6.2" cy="17.4" r="2.6" fill="#e0cfae" stroke="#5a4434" />
+      <circle cx="11.8" cy="17.4" r="2.6" fill="#e0cfae" stroke="#5a4434" />
+      <circle cx="17.4" cy="17.4" r="2.6" fill="#e0cfae" stroke="#5a4434" />
+      <circle cx="9" cy="12.6" r="2.4" fill="#e0cfae" stroke="#5a4434" />
+      <circle cx="14.6" cy="12.6" r="2.4" fill="#e0cfae" stroke="#5a4434" />
+    </>
+  ),
+  winter_feeder: (
+    <>
+      <path d="M12 21V11" stroke="#7f6247" strokeWidth="1.8" />
+      <path d="M6.5 10.5h11" stroke="#9c7650" strokeWidth="1.8" />
+      <path d="M8 10V6.5M16 10V6.5" stroke="#7f6247" strokeWidth="1.1" />
+      <path d="M5.5 7L12 3.5 18.5 7" fill="#67766a" stroke="#465247" />
+      <path d="M9 9.4h6" stroke="#c9a46a" strokeWidth="1.2" />
+      <path d="M10.6 13.5h2.8v3h-2.8z" fill="#e6d6a8" stroke="#6e747c" strokeWidth=".8" />
+    </>
+  ),
   garden_barrow: (
     <>
       <path d="M3.5 10h12l-2 5.5h-8z" fill="#c08a58" stroke="#7a5236" />

@@ -17,6 +17,7 @@ function fakeSurface(drop: Drop = { kind: 'moved', thing: POT, x: 2, y: 1 }, bru
   return {
     thingUnder: vi.fn((x: number) => (x < 200 ? POT : x < 250 ? BENCH : null)),
     tileUnder: vi.fn(() => ({ x: 3, y: 4 })),
+    plantable: vi.fn(() => true),
     buildingUnder: vi.fn(() => false),
     hover: vi.fn(),
     aim: vi.fn(),
@@ -59,7 +60,8 @@ const heard = (
     | 'open-pot'
     | 'open-decoration'
     | 'pot-long-press'
-    | 'landscape-stroke',
+    | 'landscape-stroke'
+    | 'quick-add',
 ) => {
   const listener = vi.fn()
   offs.push(bridge.on(event, listener))
@@ -425,6 +427,62 @@ test('a pot the scene let go of during a refresh is no longer dragged or dropped
   expect(surface.dragLift).not.toHaveBeenCalled()
   expect(surface.drop).not.toHaveBeenCalled()
   expect(input.gesture.kind).toBe('idle')
+})
+
+test('a right-click offers a plant for the tile under it, in Arrange too, and a right-drag only moves the view', () => {
+  for (const editing of [false, true]) {
+    const surface = fakeSurface()
+    const input = createInput(surface, editing)
+    const offered = heard('quick-add')
+    const mouse = { button: 2, pointerType: 'mouse' }
+
+    input.down(pointer('pointerdown', AT_GROUND, mouse))
+    input.up(pointer('pointerup', AT_GROUND, mouse))
+    input.down(pointer('pointerdown', AT_GROUND, mouse))
+    input.move(pointer('pointermove', { x: 360, y: 300 }, mouse))
+    input.up(pointer('pointerup', { x: 360, y: 300 }, mouse))
+
+    expect(offered).toHaveBeenCalledExactlyOnceWith({ tile: { x: 3, y: 4 }, ...AT_GROUND, fits: true })
+    expect(surface.panMove).toHaveBeenCalledExactlyOnceWith(360, 300)
+    expect(surface.panEnd.mock.calls).toEqual([[false], [true]])
+  }
+})
+
+test('a finger held still on open ground offers a plant there, and says when nothing can grow on it', () => {
+  const surface = fakeSurface()
+  surface.plantable.mockReturnValue(false)
+  const input = createInput(surface)
+  const offered = heard('quick-add')
+
+  input.down(pointer('pointerdown', AT_GROUND))
+  vi.advanceTimersByTime(LONG_PRESS_MS)
+  input.up(pointer('pointerup', AT_GROUND))
+
+  expect(offered).toHaveBeenCalledExactlyOnceWith({ tile: { x: 3, y: 4 }, ...AT_GROUND, fits: false })
+  expect(surface.tap).not.toHaveBeenCalled()
+})
+
+test('a held finger that moves pans, a held mouse button or a finger in Arrange never offers a plant', () => {
+  const offered = heard('quick-add')
+  const panned = fakeSurface()
+  const moving = createInput(panned)
+  moving.down(pointer('pointerdown', AT_GROUND))
+  moving.move(pointer('pointermove', { x: 340, y: 300 }))
+  vi.advanceTimersByTime(LONG_PRESS_MS)
+  moving.up(pointer('pointerup', { x: 340, y: 300 }))
+
+  const mouse = createInput(fakeSurface())
+  mouse.down(pointer('pointerdown', AT_GROUND, { pointerType: 'mouse' }))
+  vi.advanceTimersByTime(LONG_PRESS_MS)
+  mouse.up(pointer('pointerup', AT_GROUND, { pointerType: 'mouse' }))
+
+  const arranging = createInput(fakeSurface(), true)
+  arranging.down(pointer('pointerdown', AT_GROUND))
+  vi.advanceTimersByTime(LONG_PRESS_MS)
+  arranging.up(pointer('pointerup', AT_GROUND))
+
+  expect(panned.panMove).toHaveBeenCalled()
+  expect(offered).not.toHaveBeenCalled()
 })
 
 test('a long press still pending when the farm closes never fires', () => {
