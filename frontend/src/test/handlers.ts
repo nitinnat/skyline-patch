@@ -7,6 +7,7 @@ import type {
   Firsts,
   Asking,
   Area,
+  Brood,
   CodeLeft,
   Decoration,
   Furniture,
@@ -1509,6 +1510,7 @@ export const handlers = [
   http.get('/api/firsts', () => HttpResponse.json(demoFirsts)),
   http.get('/api/year-book', () => HttpResponse.json({ years: [2026, 2025] })),
   http.get('/api/year-book/:year', ({ params }) => HttpResponse.json(demoYearBooks[Number(params.year)])),
+  http.get('/api/on-this-day', () => HttpResponse.json({ memories: [] })),
   http.get('/api/kitchen/pantry', () => HttpResponse.json([])),
   http.get('/api/almanac/plants', () => HttpResponse.json(demoPlantCards)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
@@ -1533,6 +1535,7 @@ export const handlers = [
     HttpResponse.json({ ...storedPiece, id: idOf(params), interior: null, x: null, y: null } satisfies Furniture),
   ),
   http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
+  http.get('/api/farm/broods', () => HttpResponse.json([] satisfies Brood[])),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
     HttpResponse.json({ kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),
