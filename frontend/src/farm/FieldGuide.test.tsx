@@ -29,11 +29,15 @@ const guide = (farm: Pick<FarmOut, 'pots' | 'layout'> = NO_FARM, sightings = SIG
 test('the guide counts the visitors met out of every kind, shelf by shelf', () => {
   const page = guide()
 
-  expect(page.getByText('2 of 27')).toBeInTheDocument()
+  expect(page.getByText('2 of 32')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Birds' })).getByText('1 of 11')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('1 of 8')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Moths' })).getByText('0 of 4')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Bees and dragonflies' })).getByText('0 of 4')).toBeInTheDocument()
+  expect(within(page.getByRole('region', { name: 'Mammals' })).getByText('0 of 3')).toBeInTheDocument()
+  expect(within(page.getByRole('region', { name: 'Frogs and toads' })).getByText('0 of 2')).toBeInTheDocument()
+  expect(page.getByText('2 more frogs and toads to find')).toBeInTheDocument()
+  expect(page.getByText("Spring to autumn days, at the water's edge, rain or shine")).toBeInTheDocument()
 })
 
 test('a visitor met shows its name, the garden day it was first seen and what drew it', () => {

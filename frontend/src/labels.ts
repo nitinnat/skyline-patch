@@ -71,6 +71,9 @@ export const ACTION_LABELS: Record<LogAction, string> = {
   planted_out: 'Planted out in a bed',
   noted: 'Note',
   fed: 'Fed',
+  cutting: 'Took a cutting',
+  divided: 'Divided',
+  seed_saved: 'Saved seed',
 }
 
 export const SYMPTOM_LABELS: Record<Symptom, string> = {

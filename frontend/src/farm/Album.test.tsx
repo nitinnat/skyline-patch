@@ -47,7 +47,7 @@ test('the album opens on the tab asked for, and its tabs hold projects, the leve
   expect(sheet.getByRole('button', { name: 'Take a postcard' })).toBeInTheDocument()
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Field guide' }))
-  expect(sheet.getByText('0 of 27')).toBeInTheDocument()
+  expect(sheet.getByText('0 of 32')).toBeInTheDocument()
   expect(sheet.queryByRole('button', { name: 'Take a postcard' })).not.toBeInTheDocument()
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Collection' }))

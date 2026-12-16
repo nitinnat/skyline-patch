@@ -4,10 +4,12 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, computed_field, model_validator
 
+from app.catalogue import get as catalogue_entry
 from app.catalogue.harvest import Harvest, ends_with_harvest, growth_of, harvest_of
+from app.catalogue.propagation import Propagation, propagation_of
 from app.farm.catalogue import unlocked_between
 from app.garden.growth_model import Footing
-from app.garden.schemas import Note, Out, PlantLook, Progress
+from app.garden.schemas import Note, Out, PlantLook, Progress, on_profile
 from app.ids import RowId
 from app.models import AreaKind, Limit, LogAction, PotSize, QuestKind, QuestStatus, Room, Stage, Sun
 from app.quests.economy import level_progress
@@ -62,10 +64,24 @@ class PlantToday(PlantLook):
     variety: str | None
     stage: Stage
     profile_id: int = Field(validation_alias="care_profile_id")
+    water_interval_days: float = on_profile("water_interval_days")
+    min_temp_f: int = on_profile("min_temp_f")
+    max_temp_f: int = on_profile("max_temp_f")
+    max_wind_mph: int = on_profile("max_wind_mph")
     expected: str | None = None
     expected_footing: Footing | None = None
     # The harvest there is to take today, as `harvest_now` decides it.
     harvest_now: Harvest | None = None
+
+    @computed_field
+    def scientific_name(self) -> str | None:
+        entry = catalogue_entry(self.catalogue_key) if self.catalogue_key else None
+        return entry and entry.scientific_name
+
+    @computed_field
+    def sources(self) -> list[str]:
+        growth = growth_of(self.catalogue_key)
+        return growth.sources if growth else []
 
     @computed_field
     def harvest(self) -> Harvest | None:
@@ -79,6 +95,10 @@ class PlantToday(PlantLook):
     def harvest_months(self) -> list[int] | None:
         growth = growth_of(self.catalogue_key)
         return growth.harvest_months if growth else None
+
+    @computed_field
+    def propagation(self) -> Propagation | None:
+        return propagation_of(self.catalogue_key)
 
 
 class PotToday(Out):

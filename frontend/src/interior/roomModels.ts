@@ -37,13 +37,16 @@ export const FURNITURE = new Set([
 // room the gardener enters merges copies.
 const rooms = partsLoader<RoomKey>('models/interiors', 'roomModels')
 const pieces = partsLoader<string>('models/furniture', 'furnitureModels')
+// The kitchen's own pieces authored in Blender by `assets/kitchen/rebuild.sh`, each a file under `models/kitchen`.
+const kitchen = partsLoader<'larder'>('models/kitchen', 'kitchenModels')
 
 // Settles once every authored piece of furniture has loaded or could not be. The Shop's Cottage cards wait for it.
 export const loadFurnitureModels = () => Promise.all([...FURNITURE].map(pieces.ready)).then(() => undefined)
 
 // Settles once every authored room and piece has loaded or could not be. The farm waits for it, so a room or a piece
 // built in code shows only when its file could not be had.
-export const loadRoomModels = () => Promise.all([...AUTHORED.map(rooms.ready), loadFurnitureModels()]).then(() => undefined)
+export const loadRoomModels = () =>
+  Promise.all([...AUTHORED.map(rooms.ready), kitchen.ready('larder'), loadFurnitureModels()]).then(() => undefined)
 
 // The authored fittings of the room `key`, or undefined while it has none, which it then asks for again so the next
 // visit has them.
@@ -57,6 +60,13 @@ export function roomParts(key: RoomKey) {
 export function pieceParts(key: string) {
   const parts = pieces.parts(key)
   if (!parts && FURNITURE.has(key)) void pieces.ready(key)
+  return parts
+}
+
+// The same for the kitchen's larder cupboard.
+export function larderParts() {
+  const parts = kitchen.parts('larder')
+  if (!parts) void kitchen.ready('larder')
   return parts
 }
 

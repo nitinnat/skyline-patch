@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import select
 
-from app.journal.service import a_year_on, frost_night, stage_before
+from app.journal.service import a_year_on, sheltered_through, stage_before
 from app.models import CareLog, Garden, LogAction, Plant, Pot, PotSize, Stage, WeatherDay
 from tests.conftest import DEFAULT_NOW
 from tests.test_pot_photo import PNG
@@ -269,14 +269,15 @@ async def test_a_garden_with_history_badges_the_pots_whose_journal_has_a_milesto
 @pytest.mark.parametrize(
     ("shelter", "found"),
     [
-        ([(date(2025, 12, 20), True)], date(2025, 12, 21)),
-        ([(date(2025, 12, 21), True), (date(2025, 12, 21), False)], date(2025, 12, 21)),
-        ([(date(2025, 12, 20), True), (date(2025, 12, 20), False)], None),
-        ([], None),
+        ([(date(2025, 12, 20), True)], [date(2025, 12, 21), date(2025, 12, 22)]),
+        ([(date(2025, 12, 21), True), (date(2025, 12, 21), False)], [date(2025, 12, 21)]),
+        ([(date(2025, 12, 20), True), (date(2025, 12, 20), False)], []),
+        ([(date(2025, 12, 20), True), (date(2025, 12, 22), False)], [date(2025, 12, 21), date(2025, 12, 22)]),
+        ([], []),
     ],
 )
 def test_a_frost_counts_when_the_pot_was_sheltered_that_day(shelter, found):
-    assert frost_night(shelter, [date(2025, 12, 21)]) == found
+    assert sheltered_through(shelter, [date(2025, 12, 22), date(2025, 12, 21)]) == found
 
 
 async def test_a_forecast_frost_is_not_a_milestone_yet(client, session, garden, pot, plant):

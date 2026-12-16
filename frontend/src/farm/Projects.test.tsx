@@ -36,10 +36,24 @@ test('a claimed project settles as Done with its date', () => {
 test('a seasonal project out of season waits for its season, with no count, no red and no Claim', () => {
   render(<ProjectCard project={demoProjects[3]} onClaim={() => {}} />)
 
-  expect(card('Winter Keeper').getByText('Comes back in winter')).toBeInTheDocument()
+  expect(card('Winter Keeper').getByText('Comes back next winter')).toBeInTheDocument()
   expect(card('Winter Keeper').queryByRole('progressbar')).toBeNull()
   expect(card('Winter Keeper').queryByRole('button')).toBeNull()
   expect(screen.getByRole('listitem', { name: 'Winter Keeper' }).outerHTML).not.toMatch(/berry|red|fail/i)
+})
+
+test('the projects resting until their season come after the rest', async () => {
+  server.use(http.get('/api/projects', () => HttpResponse.json([demoProjects[3], ...demoProjects.slice(0, 3)])))
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ProjectsPage onClaimed={() => {}} />
+    </QueryClientProvider>,
+  )
+
+  await screen.findByRole('listitem', { name: 'Winter Keeper' })
+  const names = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+
+  expect(names).toEqual(['Bird Table', 'Herb Shelf', 'Settled In', 'Winter Keeper'])
 })
 
 test('only a finished, unclaimed project is ready to claim', () => {

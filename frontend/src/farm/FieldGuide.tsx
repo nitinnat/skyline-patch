@@ -16,6 +16,8 @@ const SHELVES: { label: string; bodies: Body[]; noun: [string, string] }[] = [
   { label: 'Butterflies', bodies: ['butterfly'], noun: ['butterfly', 'butterflies'] },
   { label: 'Moths', bodies: ['moth'], noun: ['moth', 'moths'] },
   { label: 'Bees and dragonflies', bodies: ['bee'], noun: ['insect', 'insects'] },
+  { label: 'Mammals', bodies: ['mammal'], noun: ['mammal', 'mammals'] },
+  { label: 'Frogs and toads', bodies: ['amphibian'], noun: ['frog or toad', 'frogs and toads'] },
 ]
 
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1)

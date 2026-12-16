@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 import { tinted } from '../farm/farmModels'
 import type { Hung } from './furniture'
-import { type InteriorPlan, type Opening, roomOf } from './plan'
+import { type InteriorPlan, type Opening, roomOf, type Station } from './plan'
 import type { Fixtures, Glows } from './registry'
-import { authoredFittings, roomParts } from './roomModels'
+import { authoredFittings, larderParts, roomParts } from './roomModels'
 import { block, faceOf, type Finishes, onFace, sizeOn } from './shell'
 
 // The cottage inside: a living room round the hearth and a kitchen through an arch to the east, its front door in the
@@ -153,10 +153,10 @@ function curtains(group: THREE.Group, f: Finishes, opening: Opening) {
     }
 }
 
-// Base cabinets under a timber worktop along the north wall, a ceramic sink under the window, an enamel range at the
-// east end, tiles behind and open shelves of crockery.
+// Base cabinets under a timber worktop along the north wall, east of the larder, a ceramic sink under the window, an
+// enamel range at the east end and tiles behind.
 function kitchen(group: THREE.Group, f: Finishes) {
-  const [x0, x1] = [8.1, 13.9]
+  const [x0, x1] = [9, 13.9]
   block(group, f.matte, 0x8fa38a, [x1 - x0, 0.86, 0.6], [(x0 + x1) / 2, 0.47, 0.32], 0.02)
   block(group, f.matte, 0x5f4a3a, [x1 - x0, 0.08, 0.5], [(x0 + x1) / 2, 0.04, 0.3], 0.01)
   for (let x = x0 + 0.3; x < 12.3; x += 0.6) {
@@ -178,14 +178,6 @@ function kitchen(group: THREE.Group, f: Finishes) {
       if (u > x1 - 0.1 || (u > 9.9 && u < 11.7 && row > 0)) continue
       block(group, f.glossy, row % 2 ? 0xefe8da : 0xf4eee2, [0.28, 0.13, 0.02], [u, 1.05 + row * 0.15, 0.012], 0.01)
     }
-  for (const y of [1.75, 2.3]) {
-    block(group, f.matte, OAK, [1.2, 0.05, 0.28], [8.8, y, 0.14], 0.01)
-    for (let k = 0; k < 4; k++) {
-      const x = 8.4 + k * 0.27
-      if ((k + (y > 2 ? 1 : 0)) % 2) block(group, f.glossy, [0xe9e1cf, 0x9fb3c0, 0xd9a07a][k % 3], [0.2, 0.2, 0.03], [x, y + 0.13, 0.08], 0.09)
-      else block(group, f.glossy, [0xcfd8d2, 0xc9a77a, 0x8fa38a][k % 3], [0.14, 0.18 + hash(k) * 0.08, 0.14], [x, y + 0.12, 0.15], 0.05)
-    }
-  }
   block(group, f.glossy, 0x8c6b3c, [1.2, 0.03, 0.03], [13.1, 2.15, 0.2], 0.01)
   for (const [dx, r] of [[-0.4, 0.13], [-0.05, 0.16], [0.32, 0.11]] as const) {
     block(group, f.glossy, 0x8c6b3c, [0.015, 0.16, 0.015], [13.1 + dx, 2.06, 0.2], 0.005)
@@ -242,14 +234,27 @@ function built(group: THREE.Group, level: number, f: Finishes, glows: Glows) {
   for (const x of [9.62, 12.2]) sconce(group, f, glows, x, 2.05)
 }
 
-// Everything built into the cottage at its home level: the hearth once the chimney is up (a stove before), the kitchen,
-// the window seat, sconces, curtains and rugs, and the ladder up to the loft once there is one. They are authored, and
-// built here in code only while the authored file cannot be had.
+// The larder cupboard in the kitchen's north-west corner, where the counter run starts, and the floor before it where he
+// stands to open it.
+export const LARDER: Station = { at: { x: 8, y: 1 }, by: [{ x: 8, y: 0 }], opens: { kind: 'larder' } }
+
+function larder(f: Finishes, glows: Glows) {
+  const group = new THREE.Group()
+  const parts = larderParts()
+  if (parts) group.add(...authoredFittings(parts, [''], f, glows))
+  group.position.set(LARDER.by[0].x + 0.5, 0, LARDER.by[0].y + 0.5)
+  return group
+}
+
+// Everything built into the cottage at its home level: the hearth once the chimney is up (a stove before), the kitchen
+// and its larder, the window seat, sconces, curtains and rugs, and the ladder up to the loft once there is one. They are
+// authored, and all but the larder built here in code only while the authored file cannot be had.
 export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed: Opening[]): Fixtures {
   const group = new THREE.Group()
   const parts = roomParts('cottage')
   if (parts) group.add(...authoredFittings(parts, ['', level >= 3 ? 'Hearth' : 'Stove', ...(level >= 4 ? ['Ladder'] : [])], f, glows))
   else built(group, level, f, glows)
+  group.add(larder(f, glows))
   for (const opening of COTTAGE.openings)
     if (opening.kind === 'window' && opening.side !== 'south' && !dressed.includes(opening)) curtains(group, f, opening)
   return {
@@ -262,6 +267,6 @@ export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed
       ...[2, 3, 4, 5, 6].map((x) => ({ x, y: 0 })),
       ...(level >= 4 ? [{ x: 0, y: 0 }, { x: 1, y: 0 }] : []),
     ],
-    stations: [],
+    stations: [LARDER],
   }
 }
