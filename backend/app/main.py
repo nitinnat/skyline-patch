@@ -42,6 +42,7 @@ from app.restoration.router import router as restoration_router
 from app.trials.router import router as trials_router
 from app.schema import ensure_schema
 from app.weather.router import router as weather_router
+from app.workshop.router import router as workshop_router
 
 
 class NoQueryStrings(logging.Filter):
@@ -109,7 +110,7 @@ app.add_middleware(Admission)
 for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router,
                pairing_router, journal_router, postcards_router, greenhouse_router, beds_router, push_router,
                projects_router, kitchen_router, propagation_router, hive_router, hens_router, restoration_router, trials_router,
-               year_book_router):
+               year_book_router, workshop_router):
     app.include_router(router, prefix="/api")
 app.include_router(photos_router)
 

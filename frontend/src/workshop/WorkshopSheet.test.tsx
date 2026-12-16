@@ -1,0 +1,77 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { expect, test, vi } from 'vitest'
+import { demoWorkshop, server } from '../test/handlers'
+import { WorkshopSheet } from './WorkshopSheet'
+
+vi.mock('../components/plantThumbs', () => ({ plantThumb: async () => null, pressedThumb: async () => null }))
+
+const sheet = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <WorkshopSheet onClose={() => {}} />
+    </QueryClientProvider>,
+  )
+
+test('the basket lists each unpressed bunch with the day it was gathered and a Press', async () => {
+  sheet()
+
+  const basket = within(await screen.findByRole('region', { name: 'Basket' }))
+  expect(basket.getByRole('listitem')).toHaveTextContent('TomatoGathered Jun 14, 2026Press')
+  expect(screen.queryByText('Flowers in bloom on the farm can be gathered here')).not.toBeInTheDocument()
+})
+
+test('pressing a bunch sends it to the press and reads the workshop again', async () => {
+  const pressed: unknown[] = []
+  server.use(
+    http.post('/api/workshop/press', async ({ request }) => {
+      pressed.push(await request.json())
+      return HttpResponse.json(demoWorkshop.pressings[1], { status: 201 })
+    }),
+  )
+  sheet()
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Press' }))
+
+  await vi.waitFor(() => expect(pressed).toEqual([{ bunch_id: 3 }]))
+})
+
+test('the press counts down to a pressing that is still drying and shows a finished one as pressed', async () => {
+  sheet()
+
+  const press = within(await screen.findByRole('region', { name: 'In the press' }))
+  expect(press.getAllByRole('listitem').map((line) => line.textContent)).toEqual([
+    'WildflowersGathered May 20, 2026Pressed',
+    'TomatoGathered Jun 6, 2026Ready in 9 days',
+  ])
+  expect(screen.getByRole('link', { name: 'RHS' })).toHaveAttribute('href', demoWorkshop.source)
+})
+
+test('one day left reads as a day', async () => {
+  server.use(
+    http.get('/api/workshop', () =>
+      HttpResponse.json({ ...demoWorkshop, pressings: [{ ...demoWorkshop.pressings[1], days_left: 1 }] }),
+    ),
+  )
+  sheet()
+
+  expect(await screen.findByText('Ready in 1 day')).toBeInTheDocument()
+})
+
+test('with nothing gathered the press says where flowers come from and what is in flower', async () => {
+  server.use(http.get('/api/workshop', () => HttpResponse.json({ ...demoWorkshop, basket: [], pressings: [] })))
+  sheet()
+
+  expect(await screen.findByText('Flowers in bloom on the farm can be gathered here')).toBeInTheDocument()
+  expect(screen.getByText(/^In flower now: Tomato\./)).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Basket' })).not.toBeInTheDocument()
+})
+
+test('with nothing in flower the empty press says so', async () => {
+  server.use(http.get('/api/workshop', () => HttpResponse.json({ ...demoWorkshop, sources: [], basket: [], pressings: [] })))
+  sheet()
+
+  expect(await screen.findByText(/^Nothing is in flower on the farm today\./)).toBeInTheDocument()
+})

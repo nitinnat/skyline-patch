@@ -29,7 +29,7 @@ import { SLOTS } from '../kitchen/rootingJars'
 
 const SUMMER = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
 
-const FOLDERS = ['models/hero/', 'models/interiors/', 'models/furniture/', 'models/buildings/', 'models/kitchen/']
+const FOLDERS = ['models/hero/', 'models/interiors/', 'models/furniture/', 'models/buildings/', 'models/kitchen/', 'models/workshop/']
 beforeEach(() => serveModels(...FOLDERS))
 
 const NIGHT: SunPhase = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 }
@@ -77,7 +77,7 @@ async function measure(width: number, height: number, level: number, sun: SunPha
   server.use(
     heroFiles(),
     http.get('*/models/:folder/:file', ({ params }) =>
-      ['interiors', 'buildings', 'kitchen'].includes(String(params.folder))
+      ['interiors', 'buildings', 'kitchen', 'workshop'].includes(String(params.folder))
         ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/${params.folder}/${params.file}`)).buffer)
         : undefined,
     ),

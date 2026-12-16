@@ -1465,6 +1465,43 @@ export interface HoneyCollected extends Hive {
   taken_variety: HoneyVariety | null
 }
 
+// The workshop: what is in flower on the farm to gather today, the basket of bunches not yet pressed, and the press.
+export type GatherKind = 'pot' | 'plot'
+export type BunchPlant = PlantLooks & { deciduous: boolean }
+
+export interface GatherSource {
+  kind: GatherKind
+  id: number
+  name: string
+  plot_key: string | null
+  plant: BunchPlant | null
+  gathered: boolean
+}
+
+export interface Bunch {
+  id: number
+  name: string
+  gathered_on: string
+  plant: BunchPlant | null
+}
+
+export interface Pressing {
+  id: number
+  bunch: Bunch
+  started_on: string
+  ready_on: string
+  days_left: number
+  ready: boolean
+}
+
+export interface Workshop {
+  sources: GatherSource[]
+  basket: Bunch[]
+  pressings: Pressing[]
+  press_days: number
+  source: string
+}
+
 // The placed henhouse: the eggs in its nest boxes, the eggs collected into the larder, and today's real day length with
 // the eggs a day of it gives.
 export interface Coop {
