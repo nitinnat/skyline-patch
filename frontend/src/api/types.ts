@@ -84,7 +84,7 @@ export interface Area {
   depth_ft: number
   sun: Sun
   rain_reaches: boolean
-  kind: AreaKind
+  kind: AreaKind | 'ground'
   room: RoomKey | null
   pots: Pot[]
 }
@@ -123,7 +123,7 @@ export type Town = Omit<Place, 'timezone'>
 
 export type GardenCreate = Pick<Garden, 'name' | 'latitude' | 'longitude' | 'timezone' | 'place_name'>
 export type GardenPatch = Partial<GardenCreate & Pick<Garden, 'outfit' | 'beard'>>
-export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind' | 'room'> & Partial<Pick<Area, 'kind' | 'room'>>
+export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind' | 'room'> & { kind?: AreaKind; room?: RoomKey | null }
 export type AreaPatch = Partial<AreaCreate>
 type PotPlace = Pick<Pot, 'x' | 'y' | 'size'> & Partial<Pick<Pot, 'w' | 'h'>>
 export type PotCreate = PotPlace & { plant?: PlantCreate }
@@ -197,7 +197,7 @@ export interface TodayPot {
 
 // A greenhouse's seed trays come as an area of their own, a `nursery`, which Setup never shows.
 export interface TodayArea extends Omit<Area, 'pots' | 'kind'> {
-  kind: AreaKind | 'nursery'
+  kind: Area['kind'] | 'nursery'
   pots: TodayPot[]
 }
 
@@ -723,7 +723,7 @@ export interface PlantingItem {
 export interface Yard {
   area_id: number
   name: string
-  kind: AreaKind
+  kind: AreaKind | 'ground'
   x: number
   y: number
   w: number

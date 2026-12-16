@@ -38,6 +38,7 @@ class AreaKind(StrEnum):
     bed = "bed"
     indoor = "indoor"
     nursery = "nursery"
+    ground = "ground"
 
 
 class Room(StrEnum):

@@ -1376,6 +1376,8 @@ export const handlers = [
   http.post('/api/areas/:id/pots', () => HttpResponse.json(demoPot, { status: 201 })),
   http.patch('/api/pots/:id', ({ params }) => HttpResponse.json({ ...demoPot, id: idOf(params) } satisfies Pot)),
   http.delete('/api/pots/:id', noContent),
+  http.post('/api/pots/:id/area', ({ params }) => HttpResponse.json({ ...demoPot, id: idOf(params) } satisfies Pot)),
+  http.post('/api/farm/plant', () => HttpResponse.json(demoPot, { status: 201 })),
   http.post('/api/pots/:id/plants', () => HttpResponse.json(demoPlant, { status: 201 })),
   http.post('/api/areas/:id/plantings', () => HttpResponse.json([demoPot], { status: 201 })),
   http.get('/api/catalogue', () => HttpResponse.json(demoCatalogue)),
