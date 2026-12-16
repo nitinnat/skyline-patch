@@ -83,7 +83,7 @@ def addresses(host: str) -> set[str]:
         return set()
 
 
-def require_development(database_url: str, allowed: bool, resolve: Callable[[str], set[str]] = addresses) -> None:
+def require_development(database_url: str, allowed: bool, resolve: Callable[[str], set[str]]) -> None:
     if not allowed:
         raise NotDevelopment(
             f"Refused: --reset works only where {ALLOWED}=1, which only docker-compose.dev.yml sets. Nothing was changed."
@@ -210,7 +210,7 @@ async def main(argv: list[str] | None = None) -> None:
     old = []
     try:
         if args.reset:
-            require_development(settings.database_url, os.environ.get(ALLOWED) == "1")
+            require_development(settings.database_url, os.environ.get(ALLOWED) == "1", addresses)
         async with SessionLocal() as session:
             if args.reset:
                 await require_seeded_here(session)
