@@ -128,9 +128,9 @@ class Plot(decor.Piece):
                          weather=False)
 
     # Leaves lying close over a clipped skin, `count` of them spread evenly over its sides and top above `low`, each a
-    # single blade tilted a little out of it and pointing roughly up its sides: the leafy coat of a clipped shrub,
+    # single blade tilted out of it by `tilt` and pointing roughly up its sides: the leafy coat of a clipped shrub,
     # mottled leaf by leaf, the skin showing dark between them.
-    def coat(self, skin, half, count, length, width, low=0, part="Body"):
+    def coat(self, skin, half, count, length, width, low=0, part="Body", tilt=.2):
         pick = self.random
         half = Vector(half)
         sides = [(axis, side) for axis in range(3) for side in (-1, 1) if not (axis == 1 and side < 0)]
@@ -153,18 +153,18 @@ class Plot(decor.Piece):
                 along = Vector((cos(turn), 0, sin(turn)))
             else:
                 along = (UP - out * out.dot(UP)).normalized()
-            self.leaf(base, out, along, length, width, part)
+            self.leaf(base, out, along, length, width, part, tilt)
 
-    # A single leaf lying close over a surface at `base` facing `out`, pointing roughly `along` it and tilted a little
-    # out of it, lighter at its tip.
-    def leaf(self, base, out, along, length, width, part="Body"):
+    # A single leaf lying close over a surface at `base` facing `out`, pointing roughly `along` it and tilted out of it
+    # by `tilt`, lighter at its tip.
+    def leaf(self, base, out, along, length, width, part="Body", tilt=.2):
         pick = self.random
         across = out.cross(along)
         spin = pick.uniform(-.7, .7)
         along, across = along * cos(spin) + across * sin(spin), across * cos(spin) - along * sin(spin)
         size, reach, light = width * pick.uniform(.8, 1.2), length * pick.uniform(.8, 1.2), pick.uniform(.84, 1.14)
         foot = base - out * .012 - along * size * .3
-        self.surface([foot - across * size, base + along * reach + out * reach * .2, foot + across * size], [(0, 1, 2)],
+        self.surface([foot - across * size, base + along * reach + out * reach * tilt, foot + across * size], [(0, 1, 2)],
                      [tone(light * .8, .3), tone(light * 1.08, .9), tone(light * .86, .4)], part, weather=False)
 
     # A small rounded mass of leaves or florets, lighter on top, with its lumps in its own light.
