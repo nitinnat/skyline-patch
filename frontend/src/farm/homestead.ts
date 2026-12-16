@@ -4,8 +4,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FarmOut } from '../api/types'
 import { at, Builder, finishMaterial, leaf, sphereGeo, tube, v3 } from '../world/plants/kit'
 import type { Season } from '../world/season'
-import { type Glow, paint } from './farmModels'
+import { isShared } from '../world/shared'
+import { type Glow, paint, TINT } from './farmModels'
 import type { FarmPlan } from './farmPlan'
+import { type GroundsKit, groundsKit } from './groundsModels'
 
 const POST_TOP = 0.76
 const SAG = 0.07
@@ -45,24 +47,31 @@ function stringLights(plan: FarmPlan, farm: FarmOut, glow: Glow) {
     return run ? [{ x: rail.x, z: rail.z + run.out * 0.075 }] : []
   })
   const sag = (t: number) => POST_TOP - SAG * 4 * t * (1 - t)
-  const wires = spans.map(({ x, z }) =>
-    tube(Array.from({ length: 7 }, (_, k) => v3(x - 0.5 + k / 6, sag(k / 6), z)), 0.006, 0.006, 4, 10),
-  )
   const group = new THREE.Group()
   if (!spans.length) return group
-  const wire = new THREE.Mesh(mergeGeometries(wires), paint(0x3b3430, 0.6))
-  wires.forEach((part) => part.dispose())
-  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 10, 8).scale(1, 1.3, 1), glow.bulb, spans.length * BULBS)
   const halos = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 12, 8), glow.halo, spans.length * BULBS)
   const place = new THREE.Matrix4()
   spans.forEach(({ x, z }, i) => {
     for (let k = 0; k < BULBS; k++) {
       const t = (k + 0.5) / BULBS
-      place.makeTranslation(x - 0.5 + t, sag(t) - 0.04, z)
-      bulbs.setMatrixAt(i * BULBS + k, place)
-      halos.setMatrixAt(i * BULBS + k, place)
+      halos.setMatrixAt(i * BULBS + k, place.makeTranslation(x - 0.5 + t, sag(t) - 0.04, z))
     }
   })
+  const kit = groundsKit('door')
+  if (kit) {
+    const strung = (part: string) => mergeGeometries(spans.map(({ x, z }) => kit('Lights', part).clone().translate(x, 0, z)))
+    return group.add(new THREE.Mesh(strung('Body'), TINT), new THREE.Mesh(strung('Lamp'), glow.bulb), halos)
+  }
+  const wires = spans.map(({ x, z }) =>
+    tube(Array.from({ length: 7 }, (_, k) => v3(x - 0.5 + k / 6, sag(k / 6), z)), 0.006, 0.006, 4, 10),
+  )
+  const wire = new THREE.Mesh(mergeGeometries(wires), paint(0x3b3430, 0.6))
+  wires.forEach((part) => part.dispose())
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 10, 8).scale(1, 1.3, 1), glow.bulb, spans.length * BULBS)
+  for (let i = 0; i < bulbs.count; i++) {
+    halos.getMatrixAt(i, place)
+    bulbs.setMatrixAt(i, place)
+  }
   group.add(wire, bulbs, halos)
   return group
 }
@@ -134,13 +143,31 @@ function mesh(builder: Builder, sway: boolean) {
   return group
 }
 
+// The authored wreath, doormat and planter at the door, placed where the built ones stand.
+function authoredDoor(kit: GroundsKit, door: { x: number; front: number }, season: Season) {
+  const named = season[0].toUpperCase() + season.slice(1)
+  const piece = (name: string, material: THREE.Material, x: number, z: number) => {
+    const mesh = new THREE.Mesh(kit(name), material)
+    mesh.position.set(x, 0, z)
+    mesh.castShadow = name !== 'Mat'
+    mesh.receiveShadow = true
+    return mesh
+  }
+  const planter = piece('Planter', TINT, door.x - 0.82, door.front + 0.2)
+  planter.add(piece(`Green${named}`, finishMaterial('matte', { sway: true }), 0, 0).translateY(0.27))
+  return [piece(`Wreath${named}`, TINT, door.x, door.front + 0.07), piece('Mat', TINT, door.x, door.front + 0.72), planter]
+}
+
 // The lived-in touches about the home: fairy lights on the yard fences, and at the cottage door a seasonal wreath, a
-// doormat and a planter. Everything here is owned by this group except the shared paints, plant finishes and glow.
+// doormat and a planter, authored once their file has loaded and built in code until then. Everything here is owned by
+// this group except the shared paints, plant finishes, glow and authored pieces.
 export function buildHomestead(plan: FarmPlan, farm: FarmOut, glow: Glow, season: Season) {
   const group = Object.assign(new THREE.Group(), { name: 'homestead' })
   group.add(stringLights(plan, farm, glow))
   const door = doorOf(plan)
-  if (door) {
+  const kit = groundsKit('door')
+  if (door && kit) group.add(...authoredDoor(kit, door, season))
+  else if (door) {
     const look = DOOR[season]
     const ring = mesh(wreath(look), false)
     ring.position.set(door.x, 1.2, door.front + 0.07)
@@ -161,7 +188,7 @@ export function buildHomestead(plan: FarmPlan, farm: FarmOut, glow: Glow, season
       group.removeFromParent()
       group.traverse((part) => {
         if (part instanceof THREE.InstancedMesh) part.dispose()
-        if (part instanceof THREE.Mesh) part.geometry.dispose()
+        if (part instanceof THREE.Mesh && !isShared(part.geometry)) part.geometry.dispose()
       })
     },
   }

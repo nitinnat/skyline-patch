@@ -22,7 +22,7 @@ const HYBRID = {
 
 const site = (url: string) => new URL(url).hostname.replace(/^www\./, '')
 
-function Source({ url }: { url: string }) {
+export function Source({ url }: { url: string }) {
   return (
     <a href={url} target="_blank" rel="noreferrer" className="font-bold text-leaf-deep underline underline-offset-2">
       {site(url)}

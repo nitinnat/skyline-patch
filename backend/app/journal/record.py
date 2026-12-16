@@ -7,7 +7,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
-from sqlalchemy import Date, Row, cast, func, literal_column, or_, select, tuple_
+from sqlalchemy import Date, Integer, Row, String, cast, func, literal_column, null, or_, select, tuple_, union_all
 from sqlalchemy.dialects.postgresql import aggregate_order_by, distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -15,6 +15,8 @@ from sqlalchemy.orm import selectinload
 from app.garden.growth import grows
 from app.garden.schemas import PlantLook
 from app.journal.service import STAGE_LOGS
+from app.kitchen.methods import BY_KEY
+from app.kitchen.models import PantryItem
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Stage
 from app.quests.photos import photo_url
 from app.quests.titles import apart, places_apart
@@ -167,6 +169,8 @@ class AlbumPhoto(BaseModel):
     # A photo of a pot that held several plants at the time, named after them.
     pot: Named | None
     area: Named | None
+    # A photo of a batch made in his real kitchen, by its method's name.
+    batch: str | None
 
 
 class PhotosOut(BaseModel):
@@ -225,16 +229,22 @@ async def read_photos(
     logger.debug("[read_photos] garden=%s offset=%s limit=%s plant=%s pot=%s area=%s",
                  garden.id, offset, limit, plant_id, pot_id, area_id)
     zone = ZoneInfo(garden.timezone)
-    shots = (
+    nothing = null()
+    shots = union_all(
         select(
             CareLog.id, CareLog.photo_path, CareLog.created_at, CareLog.plant_id.label("named_plant_id"),
             func.coalesce(CareLog.plant_id, LONE_PLANT).label("plant_id"), CareLog.pot_id,
-            HELD_NAMES.label("pot_name"), Pot.area_id,
+            HELD_NAMES.label("pot_name"), Pot.area_id, cast(nothing, String).label("batch"),
         )
         .outerjoin(Pot, Pot.id == CareLog.pot_id)
-        .where(CareLog.garden_id == garden.id, CareLog.action == LogAction.photo)
-        .subquery()
-    )
+        .where(CareLog.garden_id == garden.id, CareLog.action == LogAction.photo),
+        # Photos of batches he made in his real kitchen, which belong to no plant or place.
+        select(
+            PantryItem.id, PantryItem.photo_path, PantryItem.made_real_at, cast(nothing, Integer),
+            cast(nothing, Integer), cast(nothing, Integer), cast(nothing, String), cast(nothing, Integer),
+            PantryItem.method,
+        ).where(PantryItem.garden_id == garden.id, PantryItem.photo_path.is_not(None)),
+    ).subquery()
     page = (
         select(
             shots, Plant.name.label("plant_name"), Plant.created_at.label("plant_created_at"),
@@ -328,6 +338,7 @@ async def read_photos(
                 plant=named(row.plant_id, row.plant_name),
                 pot=named(row.pot_id, row.pot_name) if row.plant_id is None and row.pot_name else None,
                 area=named(row.area_id, row.area_name),
+                batch=row.batch and BY_KEY[row.batch].name,
             )
             for row in rows[:limit]
         ],

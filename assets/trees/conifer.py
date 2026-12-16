@@ -1,75 +1,25 @@
 import random
 
-from kit import Tree, Vector, cos, export, sin, tau
+from kit import UP, Tree, Vector, cos, export, sin, tau
 
-# Three conifers: a full spruce, a short one with a crooked top and a tall slim one with a gap in its boughs.
-VARIANTS = {
-    1: dict(top=3.7, lean=(.05, .03), girth=.17, tiers=7, reach=1.0, clear=.9),
-    2: dict(top=3.0, lean=(.2, -.12), girth=.19, tiers=5, reach=1.1, clear=.8, crook=.22),
-    3: dict(top=4.4, lean=(-.08, .1), girth=.16, tiers=8, reach=.84, clear=1.05, gap=3),
+# Three conifers of the eastern United States:
+# eastern white pine (Pinus strobus), tiers of level limbs with soft five-needled tufts at their ends in an open,
+# uneven crown; eastern red cedar (Juniperus virginiana), a dense narrow cone of scale-leaved sprays, crooked near the
+# top; balsam fir (Abies balsamea), a slim spire of flat sprays on short level boughs
+# (https://plants.ces.ncsu.edu/plants/pinus-strobus/, https://plants.ces.ncsu.edu/plants/juniperus-virginiana/,
+# https://plants.ces.ncsu.edu/plants/abies-balsamea/).
+SPECIES = {
+    1: dict(needle="pine", top=3.7, lean=(.05, .03), girth=.17, tiers=7, reach=.74, clear=.9, boughs=5, core=0),
+    2: dict(needle="cedar", top=3.0, lean=(.2, -.12), girth=.19, tiers=9, reach=.74, clear=.3, boughs=7, core=.8, crook=.22),
+    3: dict(needle="fir", top=4.4, lean=(-.08, .1), girth=.16, tiers=10, reach=.62, clear=.95, boughs=6, core=.6),
 }
 
 
-# A whorl of drooping boughs: a ring close to the trunk, a shoulder farther out and a little lower, and an edge of
-# tips with notches between them, each bough its own length so the outline is uneven. With a shoulder it is also
-# closed underneath by a dark ring hanging below the trunk end of the boughs, so each tier is a thick skirt.
-def whorl(tree, rand, centre, radius, droop, boughs, tone, shoulder, missing=None):
-    points, normals, tones, faces = [], [], [], []
-    turn = rand.random() * tau
-    lengths = [rand.uniform(.8, 1.14) * (.55 if k == missing else 1) for k in range(boughs)]
-    for k in range(boughs):
-        angle = turn + tau * k / boughs
-        out = Vector((cos(angle), sin(angle), 0))
-        points.append(centre + out * radius * .16 + Vector((0, 0, droop * .1)))
-        normals.append((out * .35 + Vector((0, 0, 1))).normalized())
-        tones.append(tone - .2)
-    rings = [boughs]
-    if shoulder:
-        for k in range(boughs):
-            angle = turn + tau * (k + .5) / boughs
-            out = Vector((cos(angle), sin(angle), 0))
-            points.append(centre + out * radius * .62 * (lengths[k] + lengths[(k + 1) % boughs]) / 2 - Vector((0, 0, droop * .3)))
-            normals.append((out * .6 + Vector((0, 0, 1))).normalized())
-            tones.append(tone - .04)
-        rings.append(boughs)
-    for k in range(boughs * 2):
-        angle = turn + tau * k / (boughs * 2)
-        out = Vector((cos(angle), sin(angle), 0))
-        tip = k % 2 == 0
-        length = lengths[k // 2] if tip else .66 * (lengths[k // 2] + lengths[(k // 2 + 1) % boughs]) / 2
-        points.append(centre + out * radius * length - Vector((0, 0, droop * (.92 if tip else .66) * length)))
-        normals.append((out * .8 + Vector((0, 0, .7))).normalized())
-        tones.append(tone + (.3 if tip else -.1))
-    edge = sum(rings)
-    if shoulder:
-        under = len(points)
-        for k in range(boughs):
-            angle = turn + tau * k / boughs
-            out = Vector((cos(angle), sin(angle), 0))
-            points.append(centre + out * radius * .3 - Vector((0, 0, droop * .62)))
-            normals.append((out * .5 - Vector((0, 0, 1))).normalized())
-            tones.append(tone - .34)
-        for k in range(boughs):
-            a, b = under + k, under + (k + 1) % boughs
-            faces += [(a, edge + 2 * k + 1, edge + 2 * k), (a, b, edge + 2 * k + 1), (b, edge + (2 * k + 2) % (2 * boughs), edge + 2 * k + 1)]
-        for k in range(boughs):
-            a, b, s, before = k, (k + 1) % boughs, boughs + k, boughs + (k - 1) % boughs
-            faces += [(a, s, b), (a, before, s)]
-            faces += [(s, edge + 2 * k + 1, edge + (2 * k + 2) % (2 * boughs)), (before, edge + 2 * k, s),
-                      (s, edge + 2 * k, edge + 2 * k + 1), (before, edge + (2 * k - 1) % (2 * boughs), edge + 2 * k)]
-    else:
-        for k in range(boughs):
-            a, b = k, (k + 1) % boughs
-            faces += [(a, edge + 2 * k, edge + 2 * k + 1), (a, edge + 2 * k + 1, b), (b, edge + 2 * k + 1, edge + (2 * k + 2) % (2 * boughs))]
-    tree.sheet(points, faces, normals, tones)
-
-
 def conifer(variant, light):
-    spec = VARIANTS[variant]
+    spec = SPECIES[variant]
     rand = random.Random(variant * 7)
     tree = Tree(variant * 50 + light)
-    top, tiers = spec["top"], spec["tiers"]
-    crook = spec.get("crook", 0)
+    top, crook = spec["top"], spec.get("crook", 0)
 
     def spine(share):
         bend = crook * max(0, share - .6) ** 2 * 6
@@ -78,24 +28,46 @@ def conifer(variant, light):
     steps = 3 if light else 6
     path = [spine(.97 * k / steps) - Vector((0, 0, .06 if k == 0 else 0)) for k in range(steps + 1)]
     radii = [spec["girth"] * (1 - .96 * k / steps) ** .8 for k in range(steps)] + [0]
-    tree.limb(path, radii, sides=4 if light else 6, flare=.2)
+    tree.limb(path, radii, sides=4 if light else 7, flare=.3, roots=0 if light else 3)
     low = spec["clear"] / top
-    count = tiers - 1 if light else tiers
-    gap = (.9 - low) * top / (count - 1)
-    for k in range(count):
-        fall = 1 - k / (count - 1)
-        share = low + (.9 - low) * k / (count - 1)
-        radius = spec["reach"] * (.2 + 1.0 * fall ** .8) * rand.uniform(.93, 1.07)
-        boughs = (6 if light else 8) if fall > .3 else (5 if light else 6)
-        missing = rand.randrange(boughs) if k == spec.get("gap") or rand.random() < .3 else None
-        droop = max(gap * 1.2, radius * .58)
-        whorl(tree, rand, spine(share) + Vector((0, 0, droop * .42)), radius, droop, boughs,
-              .16 * (1 - fall) + rand.uniform(-.06, .06), not light, missing)
+    reach = lambda share: spec["reach"] * (.12 + 1.0 * ((.97 - share) / (.97 - low)) ** .85)
+    if spec["core"]:
+        rings = 3 if light else 5
+        shares = [low + (.95 - low) * k / rings for k in range(rings + 1)]
+        tree.spire([spine(s) for s in shares], [reach(s) * spec["core"] for s in shares[:-1]] + [0], 5 if light else 8)
+    tiers = spec["tiers"] - (2 if light else 0)
+    size = {"pine": .62, "cedar": .5, "fir": .5}[spec["needle"]] * (1.5 if light else 1)
+    for k in range(tiers):
+        share = low + (.93 - low) * k / (tiers - 1)
+        boughs = max(3, spec["boughs"] - (2 if light else 0) - (k * 2 // tiers))
+        turn = rand.random() * tau
+        for b in range(boughs):
+            if spec["needle"] == "pine" and rand.random() < .18:
+                continue
+            angle = turn + tau * (b + rand.uniform(-.2, .2)) / boughs
+            out = Vector((cos(angle), sin(angle), 0))
+            length = reach(share) * rand.uniform(.8, 1.12)
+            foot = spine(share)
+            end = foot + out * length + UP * length * (.12 if spec["needle"] == "pine" else -.05)
+            if spec["needle"] == "pine" and not light:
+                tree.limb([foot, foot.lerp(end, .5) + UP * .04, end], [.035, .02, 0], sides=3)
+            axis = (out + UP * (.35 if spec["needle"] == "pine" else .15)).normalized()
+            face = (UP - axis * axis.z).normalized()
+            sprays = 1 if light else 2 if spec["needle"] == "pine" else 3
+            for n in range(sprays):
+                at = foot.lerp(end, .45 + .5 * (n + 1) / sprays) - axis * size * .5
+                lean = (axis + out.cross(UP) * rand.uniform(-.35, .35)).normalized()
+                tree.card(at, lean, face, size * rand.uniform(.85, 1.1), size * rand.uniform(.85, 1.05), spec["needle"],
+                          .12 * share + rand.uniform(-.06, .06))
+    peak = spine(.97)
+    for n in range(1 if light else 2):
+        face = Vector((cos(n * 1.6), sin(n * 1.6), 0))
+        tree.card(peak - UP * size * .9, UP, face, size * 1.1, size * .8, spec["needle"], .18)
     return tree
 
 
 def trees():
-    for variant in VARIANTS:
+    for variant in SPECIES:
         yield f"{variant}-evergreen", conifer(variant, False)
         yield f"{variant}-evergreen-light", conifer(variant, True)
 

@@ -116,3 +116,15 @@ test('more photos load a page at a time', async () => {
   expect(screen.getAllByRole('listitem')).toHaveLength(4)
   expect(screen.queryByRole('button', { name: 'More photos' })).not.toBeInTheDocument()
 })
+
+test('a photo of a batch made for real is labelled as the batch', async () => {
+  server.use(
+    http.get('/api/photos', () =>
+      HttpResponse.json({ ...demoPhotos, photos: [{ ...albumPhoto(21, '2026-06-20', null), area: null, batch: 'Dried herbs' }] }),
+    ),
+  )
+  page()
+
+  const june = within(await screen.findByRole('region', { name: 'June 2026' }))
+  expect(june.getByRole('button', { name: 'Dried herbs, made for real, Jun 20, 2026' })).toHaveTextContent('Dried herbs, made for real')
+})
