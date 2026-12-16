@@ -73,11 +73,11 @@ for k in range(26):
     pile.slab([(-s, 0), (0, -s * .45), (s, 0), (0, s * .45)], .004, at, pick.choice(LITTER),
               Matrix.Rotation(pi / 2 + pick.uniform(-.2, .2), 4, "X") @ Matrix.Rotation(pick.uniform(0, pi), 4, "Z"), shade=(.85, 1.1))
 
-# Ferns at the back corner, their fronds arching and stirring.
+# Ferns at the back corner, their fronds arching.
 for k in range(7):
     a = -1.9 + k * .45
     base = Vector((-.36 + .04 * (k % 2), .02, -.3))
-    pile.leaf(base, Vector((cos(a) * .9, 1, sin(a) * .5 - .2)), pick.uniform(.2, .27), *FERN, part="Sway", outline=species.PEPPER, spokes=5,
+    pile.leaf(base, Vector((cos(a) * .9, 1, sin(a) * .5 - .2)), pick.uniform(.2, .27), *FERN, outline=species.PEPPER, spokes=5,
               rings=2, width=.3, fold=.2, droop=.45)
 
 # Toadstools at the foot of the front log.

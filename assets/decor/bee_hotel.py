@@ -91,17 +91,17 @@ hotel.board((.024, .03, 2 * DEEP + .16), ridge + Vector((0, .02, DEEP + .07)), l
 for x in (-.12, .12):
     hotel.nail((x, FLOOR + TALL - .03, DEEP + .012), (0, 0, 1), .005, IRON)
 
-# Clover through the stones, its white heads stirring.
+# Clover through the stones, in flower.
 for k in range(6):
     a = tau * k / 6 + .2
     base = Vector((cos(a) * .15, .02, sin(a) * .13 + .02))
     for i in range(3):
         turn = a + tau * i / 3
-        hotel.leaf(base, Vector((cos(turn), 1.2, sin(turn))), .035, *CLOVER, part="Sway", outline=species.PEPPER, spokes=3, rings=1, width=.7,
+        hotel.leaf(base, Vector((cos(turn), 1.2, sin(turn))), .035, *CLOVER, outline=species.PEPPER, spokes=3, rings=1, width=.7,
                    fold=.05, droop=.05)
     if k % 2:
         head = base + Vector((0, pick.uniform(.07, .09), 0))
-        hotel.tube([base, head], [.003, .003], CLOVER[0], sides=3, part="Sway")
-        hotel.flower(head, Vector((0, 1, .3)), .022, BLOOM, HEART, part="Sway", petals=8, cup=.9, detail=1)
+        hotel.tube([base, head], [.003, .003], CLOVER[0], sides=3)
+        hotel.flower(head, Vector((0, 1, .3)), .022, BLOOM, HEART, petals=8, cup=.9, detail=1)
 
 hotel.export()

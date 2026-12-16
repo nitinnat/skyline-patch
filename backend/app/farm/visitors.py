@@ -12,6 +12,9 @@ VISITORS = (
     "blue_jay",
     "eastern_screech_owl",
     "great_horned_owl",
+    "black_capped_chickadee_fledgling",
+    "eastern_bluebird_fledgling",
+    "house_wren_fledgling",
     "monarch",
     "eastern_tiger_swallowtail",
     "cabbage_white",
@@ -27,5 +30,6 @@ VISITORS = (
     "honeybee",
     "bumblebee",
     "flower_fly",
+    "mason_bee",
     "green_darner",
 )

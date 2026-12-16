@@ -71,7 +71,10 @@ function expectSameFootprint(was: THREE.Box3, is: THREE.Box3) {
     for (const axis of ['x', 'y', 'z'] as const) expect(Math.abs(is[corner][axis] - was[corner][axis]), `${corner}.${axis}`).toBeLessThan(REACH)
 }
 
-test.each(DECOR.filter((key) => !isAnimated(key)))('the authored %s stands where the code-built one did and costs no more to draw', async (key) => {
+// The wildlife's pieces, authored with no code-built model before them.
+const HABITAT = ['nest_box', 'bee_hotel', 'log_pile', 'winter_feeder']
+
+test.each(DECOR.filter((key) => !isAnimated(key) && !HABITAT.includes(key)))('the authored %s stands where the code-built one did and costs no more to draw', async (key) => {
   expect(new TextDecoder().decode(new Uint8Array(readFileSync(`public/models/decor/${key}.glb`)))).toContain('meshopt_compression')
   const glow = new Glow()
   const built = builtDecoration(key, glow)
@@ -103,6 +106,21 @@ test.each(LANDMARKS)('the landmark %s is authored, stands on its one tile and dr
   expect(view).toBeLessThanOrEqual(2500)
   for (const axis of ['x', 'z'] as const) expect(Math.max(-box.min[axis], box.max[axis]), axis).toBeLessThanOrEqual(0.5)
   expect(box.min.y).toBeGreaterThan(-0.05)
+  expect(meshes(authored).filter((mesh) => mesh.castShadow).map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
+})
+
+test.each(HABITAT)('the authored %s stands on its own tile and draws as one painted mesh and its shadow', async (key) => {
+  expect(new TextDecoder().decode(new Uint8Array(readFileSync(`public/models/decor/${key}.glb`)))).toContain('meshopt_compression')
+  await loadDecorModels()
+  const authored = decoration(key, new Glow())
+  const box = new THREE.Box3().setFromObject(authored)
+  const { materials, view, triangles } = cost(authored)
+  console.info(`[budget] ${key}: ${materials} material, ${view} + ${triangles - view} triangles`)
+  expect(meshes(authored)[0].material).toBe(TINT)
+  expect(materials).toBe(1)
+  expect(view).toBeLessThan(3000)
+  for (const axis of ['x', 'z'] as const) expect(Math.max(-box.min[axis], box.max[axis]), axis).toBeLessThan(0.5)
+  expect(box.min.y).toBeGreaterThan(-0.01)
   expect(meshes(authored).filter((mesh) => mesh.castShadow).map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
 })
 

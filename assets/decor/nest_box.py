@@ -58,11 +58,11 @@ box.board((2 * HALF + .1, .012, .03), (0, FLOOR + WALL + .006, DEEP + .118), lit
 for x in (-.06, .06):
     box.nail((x, FLOOR + WALL + .047, .1), (0, 1, .2), .006, IRON)
 
-# Long grass round the post's foot, stirring in the wind.
+# Long grass round the post's foot.
 for k in range(9):
     a = tau * k / 9 + pick.uniform(-.2, .2)
     base = Vector((cos(a) * pick.uniform(.03, .1), .02, sin(a) * pick.uniform(.03, .1)))
-    box.leaf(base, Vector((cos(a) * .35, 1, sin(a) * .35)), pick.uniform(.12, .2), *GRASS, part="Sway", outline=species.PEPPER, spokes=3, rings=1,
+    box.leaf(base, Vector((cos(a) * .35, 1, sin(a) * .35)), pick.uniform(.12, .2), *GRASS, outline=species.PEPPER, spokes=3, rings=1,
              width=.12, fold=.1, droop=.3)
 
 box.export()

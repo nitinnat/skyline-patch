@@ -22,11 +22,11 @@ const guide = (farm: Pick<FarmOut, 'pots' | 'layout'> = NO_FARM) => {
 test('the guide counts the visitors met out of every kind, shelf by shelf', () => {
   const page = guide()
 
-  expect(page.getByText('2 of 27')).toBeInTheDocument()
-  expect(within(page.getByRole('region', { name: 'Birds' })).getByText('1 of 11')).toBeInTheDocument()
+  expect(page.getByText('2 of 31')).toBeInTheDocument()
+  expect(within(page.getByRole('region', { name: 'Birds' })).getByText('1 of 14')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('1 of 8')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Moths' })).getByText('0 of 4')).toBeInTheDocument()
-  expect(within(page.getByRole('region', { name: 'Bees and dragonflies' })).getByText('0 of 4')).toBeInTheDocument()
+  expect(within(page.getByRole('region', { name: 'Bees and dragonflies' })).getByText('0 of 5')).toBeInTheDocument()
 })
 
 test('a visitor met shows its name, the garden day it was first seen and what drew it', () => {
@@ -43,7 +43,7 @@ test('the visitors not met yet are one card a shelf, with how many are left and 
   const page = guide()
 
   const birds = within(page.getByRole('region', { name: 'Birds' }))
-  expect(birds.getByText('10 more birds to find')).toBeInTheDocument()
+  expect(birds.getByText('13 more birds to find')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('7 more butterflies to find')).toBeInTheDocument()
   const moths = within(page.getByRole('region', { name: 'Moths' }))
   expect(moths.getByText('4 more moths to find')).toBeInTheDocument()

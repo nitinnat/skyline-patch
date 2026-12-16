@@ -30,7 +30,7 @@ import { onPlantModel } from '../world/plantModels'
 import { playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
-import type { SeasonNow } from '../world/season'
+import { monthOf, type SeasonNow } from '../world/season'
 import { letGo } from '../world/shared'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { CLEAR, windEast } from '../world/weatherModel'
@@ -197,6 +197,16 @@ const POND_SPOTS = [
   [0.3, 0.35],
   [-0.3, 0.3],
 ]
+// Where wildlife comes to each piece, across, up and out to the front of it as it stands unturned: over and through the
+// trellis arch, at the nest box's hole and on its roof, before the bee hotel's tubes, along the log pile's top and on
+// the feeder's platform.
+const PIECE_SPOTS: Record<string, [number, number, number][]> = {
+  trellis_arch: [[-0.44, 1.25, 0], [0, 2.2, 0], [0.44, 1.25, 0]],
+  nest_box: [[0, 1.19, 0.15], [0, 1.37, 0]],
+  bee_hotel: [[-0.1, 0.9, 0.2], [0.1, 0.9, 0.2]],
+  log_pile: [[-0.2, 0.37, 0.02], [0.2, 0.36, -0.02], [0, 0.34, 0.19]],
+  winter_feeder: [[-0.14, 1.22, 0], [0.14, 1.22, 0], [0, 1.22, 0.14]],
+}
 
 const boundsOf = (farm: FarmOut, low: number, high: number) =>
   new THREE.Box3(new THREE.Vector3(0, low, 0), new THREE.Vector3(farm.layout.width, high, farm.layout.height))
@@ -1859,7 +1869,7 @@ export class FarmScene3D implements Surface {
 
   // Where the wildlife goes, kept to the yards and a few tiles around them so it lives where the gardener walks:
   // blooming pots, flower beds and meadow flowers, open grass and paths, ground beside the trees, fence posts, just in
-  // front of every lamp, the rims of bird baths, the air over ponds, and up and over trellis arches.
+  // front of every lamp, the rims of bird baths, the air over ponds, up and over trellis arches, and on the habitat pieces.
   private habitat(): Habitat {
     const { yards } = this.farm.layout
     const land = this.farm.land.filter(({ owned }) => owned)
@@ -1881,6 +1891,12 @@ export class FarmScene3D implements Surface {
       const model = this.models.get(pot.id)
       return model ? [{ pot, at: { x, y: new THREE.Box3().setFromObject(model).max.y, z } }] : []
     })
+    const around = (item: string) =>
+      placed(item).flatMap((piece) => {
+        const turn = yawFor(this.farm, piece)
+        const [cos, sin] = [Math.cos(turn), Math.sin(turn)]
+        return PIECE_SPOTS[item].map(([across, y, out]) => ({ x: piece.x + across * cos + out * sin, y, z: piece.z - across * sin + out * cos }))
+      })
     const blooms = [
       ...tops.filter(({ pot }) => pot.plants.some(({ stage }) => stage === 'blooming')).map(({ at }) => at),
       ...placed('flower_bed').map(({ x, z }) => ({ x, y: 0.5, z })),
@@ -1897,11 +1913,11 @@ export class FarmScene3D implements Surface {
         RIM_TURNS.map((a) => ({ x: x + Math.cos(a) * RIM.radius, y: RIM.height, z: z + Math.sin(a) * RIM.radius })),
       ),
       ponds: placed('pond').flatMap(({ x, z }) => POND_SPOTS.map(([dx, dz]) => ({ x: x + dx, y: 0.32, z: z + dz }))),
-      arches: placed('trellis_arch').flatMap((arch) => {
-        const { x, z } = arch
-        const turn = yawFor(this.farm, arch)
-        return [-1, 0, 1].map((side) => ({ x: x + side * 0.44 * Math.cos(turn), y: side ? 1.25 : 2.2, z: z - side * 0.44 * Math.sin(turn) }))
-      }),
+      arches: around('trellis_arch'),
+      nests: around('nest_box'),
+      hotels: around('bee_hotel'),
+      logs: around('log_pile'),
+      feeders: around('winter_feeder'),
       ground: open.filter(({ x, y }) => near(x + 0.5, y + 0.5, 2)).map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 })),
       shelter: open.filter(besideTree).map(({ x, y }) => ({ x: x + 0.5, y: 0, z: y + 0.5 })),
       perches: this.plan.posts.map(({ x, y }) => ({ x: x + 0.5, y: 0.8, z: y + 0.5 })),
@@ -2009,6 +2025,7 @@ export class FarmScene3D implements Surface {
       scale: 1.6,
       winter: this.season.mix.winter > 0.5,
       season: this.season.season,
+      month: monthOf(this.season),
       hero: this.walker.body.position,
       sound: (name) => sfx.play(name),
       meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),
