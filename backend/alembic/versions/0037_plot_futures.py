@@ -1,7 +1,7 @@
 """what each bought plot is becoming
 
 Revision ID: 0037
-Revises: 0031
+Revises: 0033
 Create Date: 2026-12-16 12:00:00
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = '0037'
-down_revision: str | Sequence[str] | None = '0031'
+down_revision: str | Sequence[str] | None = '0033'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

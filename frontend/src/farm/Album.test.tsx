@@ -18,6 +18,7 @@ const album = (open: AlbumTab) =>
         season="spring"
         postcards={{ canSnap: true, snapping: false, onSnap: () => {} }}
         onItem={() => {}}
+        onClaimed={() => {}}
         onClose={() => {}}
       />
     </QueryClientProvider>,
@@ -37,11 +38,11 @@ test('the album button ring pulses only while a level-up is being celebrated', (
   expect(container.querySelector('[data-pulse]')).not.toBeNull()
 })
 
-test('the album opens on the tab asked for, and its tabs hold the level, field guide, postcards, collection, harvests, almanac and photos', async () => {
+test('the album opens on the tab asked for, and its tabs hold projects, the level, field guide, postcards, collection, harvests, almanac and photos', async () => {
   album('postcards')
   const sheet = within(screen.getByRole('dialog', { name: 'Album' }))
 
-  expect(sheet.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'))).toEqual(['Level', 'Field guide', 'Postcards', 'Collection', 'Harvests', 'Almanac', 'Photos'])
+  expect(sheet.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'))).toEqual(['Projects', 'Level', 'Field guide', 'Postcards', 'Collection', 'Harvests', 'Almanac', 'Photos'])
   expect(sheet.getByRole('tab', { name: 'Postcards' })).toHaveAttribute('aria-selected', 'true')
   expect(sheet.getByRole('button', { name: 'Take a postcard' })).toBeInTheDocument()
 
@@ -63,6 +64,18 @@ test('the album opens on the tab asked for, and its tabs hold the level, field g
 
   await userEvent.click(sheet.getByRole('tab', { name: 'Level' }))
   expect(sheet.getByRole('region', { name: 'New in the shop at level 3' })).toBeInTheDocument()
+
+  await userEvent.click(sheet.getByRole('tab', { name: 'Projects' }))
+  expect(await sheet.findByRole('listitem', { name: 'Bird Table' })).toBeInTheDocument()
+})
+
+test('a dot on the album button says a project is ready to claim', () => {
+  const { container, rerender } = render(<AlbumButton progress={demoGarden} onOpen={() => {}} />)
+  expect(container.querySelector('[data-ready]')).toBeNull()
+
+  rerender(<AlbumButton progress={demoGarden} ready onOpen={() => {}} />)
+  expect(container.querySelector('[data-ready]')).not.toBeNull()
+  expect(screen.getByRole('button', { name: /a project is ready to claim$/ })).toBeInTheDocument()
 })
 
 test('five tabs fit a phone by cutting the field guide to Guide, which a laptop spells out', () => {
@@ -90,6 +103,7 @@ test('the album reports the cover it takes to the farm, and clears it once it cl
         season="spring"
         postcards={{ canSnap: true, snapping: false, onSnap: () => {} }}
         onItem={() => {}}
+        onClaimed={() => {}}
         onClose={() => {}}
         onCover={onCover}
       />

@@ -5,11 +5,12 @@ import { api } from '../api/client'
 import type { Condition, TodayOut, WeatherNow } from '../api/types'
 import { CheckIcon, ChevronIcon, ConditionIcon, PinIcon, WindIcon } from '../components/icons'
 import { type Cover, Sheet } from '../components/Sheet'
-import { arrowKeys, tabStop } from '../components/ui'
+import { arrowKeys, Row, tabStop } from '../components/ui'
 import { count, keysOf } from '../labels'
 import { type SeasonNow, seasonLabel } from '../world/season'
 import { sunPhase } from '../world/sun'
 import { DaysAhead } from './DaysAhead'
+import { MoonTonight } from './MoonTonight'
 import { type Choice, CHOICE_LABELS } from './weatherChoice'
 
 const CONDITION_LABELS: Record<Condition, string> = {
@@ -29,15 +30,6 @@ const TEN_MINUTES = 600_000
 
 export const useWeatherNow = () =>
   useQuery({ queryKey: ['weather-now'], queryFn: api.weatherNow, refetchInterval: TEN_MINUTES, staleTime: TEN_MINUTES })
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-1.5">
-      <dt className="text-sm font-semibold text-ink-soft">{label}</dt>
-      <dd className="tabular text-sm font-extrabold">{value}</dd>
-    </div>
-  )
-}
 
 const TILE_CONDITIONS: Record<Exclude<Choice, 'live'>, string> = {
   clear: 'clear',
@@ -153,9 +145,11 @@ export function WeatherSheet({
   onClose,
   onCover,
   live,
+  timezone,
   ...props
 }: ChipProps & {
   live: WeatherNow | undefined
+  timezone: string
   season: SeasonNow
   onChoose: (choice: Choice) => void
   onLocation: () => void
@@ -245,6 +239,7 @@ export function WeatherSheet({
         </dl>
         {today?.headline && <p className="rounded-card bg-sun-soft px-3.5 py-2.5 text-sm font-bold">{today.headline}</p>}
       </section>
+      <MoonTonight latitude={props.latitude} longitude={props.longitude} timeZone={timezone} />
       <DaysAhead today={today?.day} live={isLive} />
       {/* A scrolling row as a grid item of its own collapses while the compact sheet clips the content. */}
       <div role="group" aria-labelledby="weather-sky" aria-describedby="weather-sky-note" className="min-w-0">

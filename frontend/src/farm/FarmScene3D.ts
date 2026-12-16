@@ -1657,7 +1657,7 @@ export class FarmScene3D implements Surface {
       sun: this.stage.scene.userData.sun,
       glow: this.glow.level,
     })
-    this.sky.tick(dt, this.stage.scene.userData.sun, this.weather?.sky ?? CALM, windEast(this.weather?.look ?? CLEAR), reducedMotion())
+    this.sky.tick(dt, sun, this.weather?.sky ?? CALM, windEast(this.weather?.look ?? CLEAR), reducedMotion(), this.stage.scene.userData.moon)
     if (this.visiting?.phase === 'acting') {
       const { visit } = this.visiting
       const { state, land } = act(this.visiting, dt)

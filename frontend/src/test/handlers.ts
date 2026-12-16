@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import type {
   AccessOut,
+  ClaimOut,
   Almanac,
   Asking,
   Area,
@@ -9,7 +10,9 @@ import type {
   Decoration,
   Furniture,
   Harvests,
+  Larder,
   PhotosPage,
+  Project,
   LandBought,
   Landscaped,
   PickedOut,
@@ -356,13 +359,15 @@ export const demoToday: TodayOut = {
       planted_on: null,
       last_fed_on: null,
       plants: plants.map(({ pot_id, profile, ...plant }) => {
-        const { id, display_name, water_interval_days, min_temp_f, max_temp_f, max_wind_mph, ...looks } = profile
+        const { id, display_name, ...looks } = profile
         const expected = expectations[plant.id] ?? null
         const harvest = harvests[looks.catalogue_key ?? ''] ?? null
         return {
           ...plant,
           ...looks,
           profile_id: id,
+          scientific_name: null,
+          sources: [],
           expected,
           expected_footing: expected ? ('times' as const) : null,
           harvest,
@@ -1077,6 +1082,42 @@ export const demoPhotos: PhotosPage = {
   areas: [{ id: 1, name: 'Front yard' }],
 }
 
+const project = (key: string, name: string, steps: [string, number, number][], fields: Partial<Project> = {}): Project => ({
+  key,
+  name,
+  blurb: `${name}, a demo project.`,
+  season: null,
+  purse: 200,
+  steps: steps.map(([label, have, need]) => ({ label, have, need })),
+  complete: steps.every(([, have, need]) => have === need),
+  claimed: false,
+  claimed_on: null,
+  in_season: true,
+  ...fields,
+})
+
+// One project of each state: in progress, ready to claim, claimed, and seasonal between its seasons.
+export const demoProjects: Project[] = [
+  project('bird_table', 'Bird Table', [['Birds met', 3, 5]], { purse: 250 }),
+  project('herb_shelf', 'Herb Shelf', [['Herbs picked', 3, 3]]),
+  project('settled_in', 'Settled In', [['Pieces set out', 6, 6]], { purse: 150, claimed: true, claimed_on: '2026-04-02' }),
+  project('winter_keeper', 'Winter Keeper', [['Frost nights sheltered', 0, 5]], { season: 'winter', purse: 400, in_season: false }),
+]
+
+export const demoClaim: ClaimOut = {
+  coins_earned: 200,
+  coins: 320,
+  xp_earned: 200,
+  xp: 320,
+  level: 3,
+  level_xp: 20,
+  next_level_xp: 180,
+  leveled_up: true,
+  unlocked: [],
+  message: 'Herb Shelf done. +200 coins.',
+  project: { ...demoProjects[1], claimed: true, claimed_on: '2026-04-20' },
+}
+
 // A year and a half of measured days: a settled 2025 frost year and a 2026 still running.
 export const demoRestoration: Restoration = {
   region: {
@@ -1185,6 +1226,24 @@ export const demoHarvests: Harvests = {
   ],
 }
 
+export const demoLarder: Larder = {
+  shelves: [
+    {
+      category: 'fruiting',
+      lines: [
+        { plant_key: 'tomato', name: 'Tomato', unit: 'fruit', count: 4, first_picked: '2026-06-12', last_picked: '2026-06-12', plant: harvested(tomato, 2, 'Tomato', 'blooming') },
+      ],
+    },
+    {
+      category: 'leafy_herb',
+      lines: [
+        { plant_key: 'basil', name: 'Basil', unit: 'bunches', count: 7, first_picked: '2025-09-20', last_picked: '2026-05-30', plant: harvested(basil, 1, 'Basil', 'growing') },
+        { plant_key: 'radish', name: 'Radish', unit: 'roots', count: 2, first_picked: '2026-04-30', last_picked: '2026-05-12', plant: harvested(basil, 90, 'Radish', 'growing') },
+      ],
+    },
+  ],
+}
+
 export const demoWrapUp: WrapUp = {
   day: '2026-06-15',
   show: false,
@@ -1254,6 +1313,11 @@ export const handlers = [
   http.post('/api/season/seen', noContent),
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
+  http.get('/api/kitchen/larder', () => HttpResponse.json(demoLarder)),
+  // Nothing waits to be claimed by default, so the album opens on the level; a test that wants a ready project serves
+  // demoProjects whole.
+  http.get('/api/projects', () => HttpResponse.json(demoProjects.filter(({ complete, claimed }) => !complete || claimed))),
+  http.post('/api/projects/:key/claim', () => HttpResponse.json(demoClaim)),
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
   http.get('/api/restoration', () => HttpResponse.json(demoRestoration)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),

@@ -149,6 +149,13 @@ export interface TodayPlant extends PlantLooks {
   variety: string | null
   stage: Stage
   profile_id: number
+  water_interval_days: number
+  min_temp_f: number
+  max_temp_f: number
+  max_wind_mph: number
+  scientific_name: string | null
+  // The catalogue's growth sources for it, none for a plant the catalogue does not know.
+  sources: string[]
   expected: string | null
   expected_footing: ExpectedFooting | null
   harvest: Harvest | null
@@ -305,6 +312,30 @@ export interface AnswerAllOut extends Paid {
   answered: { quest_id: number; pot_id: number; result: ActionOut }[]
 }
 
+export interface ProjectStep {
+  label: string
+  have: number
+  need: number
+}
+
+// `in_season` is false for a seasonal project between its seasons; `claimed_on` is when its latest run was claimed.
+export interface Project {
+  key: string
+  name: string
+  blurb: string
+  season: Season | null
+  purse: number
+  steps: ProjectStep[]
+  complete: boolean
+  claimed: boolean
+  claimed_on: string | null
+  in_season: boolean
+}
+
+export interface ClaimOut extends Paid {
+  project: Project
+}
+
 export interface GrewPlant {
   plant_id: number
   name: string
@@ -371,6 +402,21 @@ export interface YearHarvests {
 
 export interface Harvests {
   years: YearHarvests[]
+}
+
+// Everything picked, counted by the plant it came from, less what the kitchen has taken. `unit` agrees with `count`.
+export interface LarderLine {
+  plant_key: string
+  name: string
+  unit: string
+  count: number
+  first_picked: string
+  last_picked: string
+  plant: HarvestedPlant
+}
+
+export interface Larder {
+  shelves: { category: Category; lines: LarderLine[] }[]
 }
 
 // `settled`: every day it rests on was measured and its half of the year is over; `so_far`: that half is not over;

@@ -6,6 +6,7 @@ import pytest
 
 from app.farm.catalogue import BEDS, CATALOGUE, GREENHOUSE, HOME, ITEMS, LAND
 from app.interior.catalogue import FURNITURE
+from app.projects.catalogue import PROJECTS
 from app.quests.simulate import DAYS, LATITUDE, START, WANTED, WARES, saved_for, simulate, weekly_table
 from app.season import season_on
 
@@ -162,3 +163,11 @@ def test_each_vegetable_bed_is_bought_within_sixteen_weeks_of_unlocking_and_the_
     assert set(bought) == set(unlocked), weekly_table(two_years)
     assert max(waits.values()) <= BED_WAIT, f"Days from unlocking to buying: {waits}.\n{weekly_table(two_years)}"
     assert bought["veg_plot_16x16"] > DAYS
+
+
+def test_each_starter_project_is_claimed_once_in_the_first_year_and_winter_keeper_each_winter(two_years):
+    claimed = [(day.day, key) for day in two_years for key in day.claimed]
+    first_year = Counter(key for day, key in claimed if day <= DAYS)
+
+    assert first_year == dict.fromkeys(PROJECTS, 1), claimed
+    assert [key for day, key in claimed if day > DAYS] == ["winter_keeper"], claimed
