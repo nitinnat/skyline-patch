@@ -5,7 +5,8 @@ cd "$(dirname "$0")/../.."
 docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/repo" "$image" sh -eu -c '
   if [ "$#" -eq 0 ]; then
     set -- plant_stand side_table landscape braided_rug armchair floor_lamp dining_chair linen_curtains bookshelf coffee_table \
-      dining_table round_mirror sofa kitchen_dresser striped_runner wall_clock blanket_chest butcher_block kitchen_stool wall_shelf pantry_shelf almanac seed_tin
+      dining_table round_mirror sofa kitchen_dresser striped_runner wall_clock blanket_chest butcher_block kitchen_stool wall_shelf pantry_shelf almanac \
+      writing_desk velvet_curtains wool_rug wood_stove botanical_prints tall_clock daybed upright_piano quilted_bed seed_tin
   fi
   out=frontend/public/models/furniture
   mkdir -p "$out"
