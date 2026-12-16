@@ -28,6 +28,9 @@ export type LogAction =
   | 'planted_out'
   | 'noted'
   | 'fed'
+  | 'cutting'
+  | 'divided'
+  | 'seed_saved'
 export type CareAction = Exclude<
   LogAction,
   'stage_changed' | 'grew' | 'photo' | 'noticed' | 'picked' | 'sown' | 'sprouted' | 'potted_up' | 'planted_out' | 'noted'
@@ -143,12 +146,24 @@ export type Harvest = 'pick' | 'cut' | 'whole'
 // or seasons guessed from its latitude. Stalled has no date, because that guess puts it more than a year off.
 export type ExpectedFooting = 'times' | 'records' | 'seasons' | 'stalled'
 
+export type PropagationMethod = 'cutting' | 'division' | 'seed'
+
+// What extension sources say of each way to make more of the plant; a null method is one no source names for it.
+export type Propagation = Record<PropagationMethod, string | null> & { species: string; sources: string[] }
+
 export interface TodayPlant extends PlantLooks {
   id: number
   name: string
   variety: string | null
   stage: Stage
   profile_id: number
+  water_interval_days: number
+  min_temp_f: number
+  max_temp_f: number
+  max_wind_mph: number
+  scientific_name: string | null
+  // The catalogue's growth sources for it, none for a plant the catalogue does not know.
+  sources: string[]
   expected: string | null
   expected_footing: ExpectedFooting | null
   harvest: Harvest | null
@@ -159,6 +174,7 @@ export interface TodayPlant extends PlantLooks {
   harvest_ends: boolean
   // The months a perennial crops in, as the northern hemisphere has them.
   harvest_months: number[] | null
+  propagation: Propagation | null
   // Whether the catalogue says it drops its leaves for winter.
   deciduous: boolean
 }
@@ -403,6 +419,136 @@ export interface Harvests {
   years: YearHarvests[]
 }
 
+// Everything picked, counted by the plant it came from, less what the kitchen has taken. `unit` agrees with `count`.
+export interface LarderLine {
+  plant_key: string
+  name: string
+  unit: string
+  count: number
+  first_picked: string
+  last_picked: string
+  plant: HarvestedPlant
+}
+
+export interface Larder {
+  shelves: { category: Category; lines: LarderLine[] }[]
+}
+
+// A method of the kitchen's recipe book: what it takes by larder key, how many of it one batch takes, and its source.
+export interface RecipePage {
+  key: string
+  name: string
+  kind: 'dry' | 'pickle' | 'preserve' | 'freeze' | 'infuse' | 'ferment'
+  vessel: 'jar' | 'bottle' | 'crock' | 'bunch'
+  produce: string
+  takes: string[]
+  amount: number
+  source: { title: string; url: string }
+  batches: number
+  first_made: string | null
+}
+
+export interface RecipeBook {
+  methods: RecipePage[]
+}
+
+export interface Batch {
+  id: number
+  method: string
+  plant_key: string
+  made_on: string
+}
+
+// `settled`: every day it rests on was measured and its half of the year is over; `so_far`: that half is not over;
+// `gaps`: the half is over but some of its days were never measured.
+export interface Frost {
+  on: string | null
+  state: 'settled' | 'so_far' | 'gaps'
+}
+
+export interface FrostYear {
+  year: number
+  last_spring: Frost
+  first_autumn: Frost
+  frost_free_days: number | null
+}
+
+// `days` of the month's `of` were measured.
+export interface AlmanacMonth {
+  start: string
+  days: number
+  of: number
+  rain_in: number
+  high_f: number
+  low_f: number
+}
+
+export interface AlmanacWeek {
+  start: string
+  end: string
+  high_f: number
+  low_f: number
+}
+
+export interface SeasonRecord {
+  season: Season
+  start: string
+  days: number
+  rain_in: number
+  frost_nights: number
+  hot_days: number
+  watered: number
+  sheltered: number
+}
+
+export interface Almanac {
+  measured_days: number
+  since: string | null
+  enough: boolean
+  frosts: FrostYear[]
+  months: AlmanacMonth[]
+  hottest: AlmanacWeek | null
+  coldest: AlmanacWeek | null
+  seasons: SeasonRecord[]
+}
+
+// A first flower or harvest against the catalogue: its day range from sowing where the sowing day is known, else
+// its months. `later` is only as sure as the log, which comes on or after the day itself.
+export interface PlantTiming {
+  on: string | null
+  days: number | null
+  books: [number, number] | null
+  months: number[] | null
+  against: 'earlier' | 'within' | 'later' | 'in_season' | 'out_of_season' | null
+}
+
+// `every_days` is the usual gap between watering days, named once the month holds three of them.
+export interface WateringMonth {
+  start: string
+  waterings: number
+  every_days: number | null
+}
+
+// `day` is how many days since sowing a plant that still grows is today.
+export interface PlantCard {
+  plant: HarvestedPlant
+  place: string
+  removed: Removal | null
+  sown_on: string | null
+  day: number | null
+  flowers: PlantTiming
+  harvest: PlantTiming
+  watering: WateringMonth[]
+  harvests: number
+  picked: number | null
+  frosts_sheltered: number
+  sources: string[]
+}
+
+export interface PlantCards {
+  plants: PlantCard[]
+}
+
 export type PostcardKind = 'season' | 'manual' | 'moment'
 
 export interface Postcard {
@@ -603,6 +749,7 @@ export interface FarmPlant extends PlantLooks {
   name: string
   stage: Stage
   deciduous: boolean
+  scientific_name: string | null
 }
 
 export interface LastCare {
@@ -857,6 +1004,40 @@ export interface SowIn {
   variety?: string | null
   cells: number
   sown_on?: string
+}
+
+// `measured` is the frost the calendar rests on, from a year measured through; `on` is the same day in its season.
+// `none`: the measured years held no frost. `unknown`: no half of a year has been measured through yet.
+export interface FrostLine {
+  state: 'dated' | 'none' | 'unknown'
+  measured: string | null
+  on: string | null
+}
+
+// Sowing dates from his frosts and the catalogue's day counts, null where either is missing. `short`: the days to
+// `crop` run past the first frost even when sown the day after the last, so there is no outdoor window.
+export interface SowingRow {
+  key: string
+  name: string
+  scientific_name: string
+  growing: boolean
+  sow_indoors: string | null
+  transplant: string | null
+  direct_from: string | null
+  direct_until: string | null
+  short: boolean
+  germinate_days: [number, number]
+  transplant_days: [number, number] | null
+  crop_days: [number, number] | null
+  crop: 'harvest' | 'flower' | null
+  sources: string[]
+}
+
+export interface SowingCalendar {
+  season: number
+  spring: FrostLine
+  autumn: FrostLine
+  rows: SowingRow[]
 }
 
 export type Access = 'local' | 'paired' | 'none'

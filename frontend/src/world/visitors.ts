@@ -1,7 +1,8 @@
+import { DIETS, type HostSpot } from './hosts'
 import type { Season } from './season'
 
-export type Body = 'butterfly' | 'bee' | 'bird' | 'moth'
-export type Lure = 'blooms' | 'bath' | 'pond' | 'lamp' | 'arch'
+export type Body = 'butterfly' | 'bee' | 'bird' | 'moth' | 'mammal' | 'amphibian'
+export type Lure = 'blooms' | 'bath' | 'pond' | 'lamp' | 'arch' | 'cover' | 'water'
 
 export interface Visitor {
   key: string
@@ -14,11 +15,15 @@ export interface Visitor {
   size: number
   // Birds that stay out in the rain.
   rain?: boolean
-  // Birds that come after dark rather than by day.
+  // Birds, mammals and amphibians that come after dark rather than by day.
   night?: boolean
+  // Animals out from dusk on and through the night.
+  dusk?: boolean
   // Moths that fly on cold nights.
   hardy?: boolean
   speed?: number
+  // Where its habits here come from.
+  source?: string
 }
 
 const ALL: Season[] = ['spring', 'summer', 'autumn', 'winter']
@@ -278,10 +283,67 @@ export const VISITORS: Visitor[] = [
     size: 1.7,
     speed: 2,
   },
+  {
+    key: 'eastern_cottontail',
+    name: 'Eastern cottontail',
+    body: 'mammal',
+    seasons: ALL,
+    lure: null,
+    rarity: 1,
+    size: 1.7,
+    dusk: true,
+    source: 'https://animaldiversity.org/accounts/Sylvilagus_floridanus/',
+  },
+  {
+    key: 'eastern_chipmunk',
+    name: 'Eastern chipmunk',
+    body: 'mammal',
+    seasons: WARM,
+    lure: 'cover',
+    rarity: 0.8,
+    size: 0.95,
+    speed: 1.4,
+    source: 'https://animaldiversity.org/accounts/Tamias_striatus/',
+  },
+  {
+    key: 'gray_squirrel',
+    name: 'Gray squirrel',
+    body: 'mammal',
+    seasons: ALL,
+    lure: 'cover',
+    rarity: 0.7,
+    size: 1.5,
+    speed: 1.2,
+    source: 'https://animaldiversity.org/accounts/Sciurus_carolinensis/',
+  },
+  {
+    key: 'american_toad',
+    name: 'American toad',
+    body: 'amphibian',
+    seasons: WARM,
+    lure: null,
+    rarity: 0.8,
+    size: 1.1,
+    rain: true,
+    night: true,
+    speed: 0.7,
+    source: 'https://animaldiversity.org/accounts/Anaxyrus_americanus/',
+  },
+  {
+    key: 'green_frog',
+    name: 'Green frog',
+    body: 'amphibian',
+    seasons: WARM,
+    lure: 'water',
+    rarity: 1,
+    size: 1.2,
+    rain: true,
+    source: 'https://animaldiversity.org/accounts/Lithobates_clamitans/',
+  },
 ]
 
 // Where creatures go and what is on the farm to draw them. `blooms` are his own flowering pots and flower beds; the
-// meadow's flowers count among `flowers` but draw no one in particular.
+// meadow's flowers count among `flowers` but draw no one in particular. `hosts` are his pots in leaf, by genus.
 export interface Habitat {
   flowers: Spot[]
   blooms: Spot[]
@@ -292,6 +354,9 @@ export interface Habitat {
   baths: Spot[]
   ponds: Spot[]
   arches: Spot[]
+  hosts: Map<string, HostSpot[]>
+  // The water's edge, round ponds and along the brook on his own land.
+  banks: Spot[]
 }
 
 export interface Spot {
@@ -308,29 +373,55 @@ export interface Sky {
   season: Season
 }
 
-const LURED: Record<Lure, keyof Habitat> = { blooms: 'blooms', bath: 'baths', pond: 'ponds', lamp: 'lamps', arch: 'arches' }
+const LURED: Record<Lure, Exclude<keyof Habitat, 'hosts'>> = {
+  blooms: 'blooms',
+  bath: 'baths',
+  pond: 'ponds',
+  lamp: 'lamps',
+  arch: 'arches',
+  cover: 'shelter',
+  water: 'banks',
+}
 
 // How many spots each thing that draws visitors offers them.
-export const SPOTS: Record<Lure, number> = { blooms: 1, bath: 3, pond: 4, lamp: 1, arch: 3 }
+export const SPOTS: Record<Lure, number> = { blooms: 1, bath: 3, pond: 4, lamp: 1, arch: 3, cover: 4, water: 4 }
 
 // How many of what draws a visitor are on the farm, counting at most four.
 export const lured = (habitat: Habitat, lure: Lure) => Math.min(4, habitat[LURED[lure]].length / SPOTS[lure])
 
-// From this much dark on, the day birds have gone to roost and the night birds are out.
+// How many pots hold plants a visitor's caterpillars eat, counting at most four like `lured`.
+export function hosted({ key }: Visitor, habitat: Habitat) {
+  let count = 0
+  for (const { genus } of DIETS[key]?.hosts ?? []) count += habitat.hosts.get(genus)?.length ?? 0
+  return Math.min(4, count)
+}
+
+export const hostSpots = ({ key }: Visitor, habitat: Habitat) =>
+  (DIETS[key]?.hosts ?? []).flatMap(({ genus }) => habitat.hosts.get(genus) ?? [])
+
+// From this much dark on, the day birds have gone to roost and the night birds are out; from DUSK on, the animals of
+// the evening.
 export const NIGHT = 0.5
+const DUSK = 0.2
 
-export const nocturnal = ({ body, night }: Visitor) => body === 'moth' || !!night
+export const nocturnal = ({ body, night, dusk }: Visitor) => body === 'moth' || !!night || !!dusk
 
-// A visitor may come in its seasons, in weather it accepts and cold it can fly in, once what draws it is on the farm. A
-// bird comes in its own half of the day; whether it is the hour for insects is the census's to say.
+export const insect = (body: Body) => body === 'butterfly' || body === 'bee' || body === 'moth'
+
+const awake = ({ night, dusk }: Visitor, dark: number) => (dusk ? dark >= DUSK : !!night === dark >= NIGHT)
+
+// A visitor may come in its seasons, in weather it accepts and cold it can be out in, once what draws it is on the
+// farm. Birds and animals come in their own hours; whether it is the hour for insects is the census's to say. A plant
+// its caterpillars eat draws it as a lure does.
 export const welcome = (visitor: Visitor, habitat: Habitat, sky: Sky) =>
   visitor.seasons.includes(sky.season) &&
   (sky.wet < 0.05 || !!visitor.rain) &&
-  (!sky.cold || visitor.body === 'bird' || !!visitor.hardy) &&
-  (visitor.body !== 'bird' || !!visitor.night === sky.dark >= NIGHT) &&
-  (!visitor.lure || lured(habitat, visitor.lure) > 0)
+  (!sky.cold || visitor.body === 'bird' || visitor.body === 'mammal' || !!visitor.hardy) &&
+  (insect(visitor.body) || awake(visitor, sky.dark)) &&
+  (!visitor.lure || lured(habitat, visitor.lure) > 0 || hosted(visitor, habitat) > 0)
 
-export const weight = (visitor: Visitor, habitat: Habitat) => visitor.rarity * (1 + (visitor.lure ? lured(habitat, visitor.lure) : 0))
+export const weight = (visitor: Visitor, habitat: Habitat) =>
+  visitor.rarity * (1 + (visitor.lure ? lured(habitat, visitor.lure) : 0) + hosted(visitor, habitat))
 
 export const visitorsOf = (body: Body) => VISITORS.filter((visitor) => visitor.body === body)
 
@@ -349,8 +440,17 @@ const WHERE: Record<Lure, string> = {
   pond: 'over a pond',
   lamp: 'near a light',
   arch: 'on a trellis arch',
+  cover: 'on grass near trees',
+  water: "at the water's edge",
 }
-const ANYWHERE: Record<Body, string> = { bird: 'on open grass', butterfly: 'over meadow flowers', bee: 'over meadow flowers', moth: 'near a light' }
+const ANYWHERE: Record<Body, string> = {
+  bird: 'on open grass',
+  butterfly: 'over meadow flowers',
+  bee: 'over meadow flowers',
+  moth: 'near a light',
+  mammal: 'on open grass',
+  amphibian: 'in the garden',
+}
 
 // "Near a light": where a visitor is to be found.
 export const whereOf = ({ lure, body }: Visitor) => (lure ? WHERE[lure] : ANYWHERE[body])
@@ -358,7 +458,7 @@ export const whereOf = ({ lure, body }: Visitor) => (lure ? WHERE[lure] : ANYWHE
 // "Summer nights, near a light": when and where to look for a visitor not yet in the guide.
 export function hint(visitor: Visitor) {
   const { seasons, rain } = visitor
-  const time = nocturnal(visitor) ? 'nights' : 'days'
+  const time = visitor.dusk ? 'evenings' : nocturnal(visitor) ? 'nights' : 'days'
   const when = seasons.length === 4 ? `Any ${time.slice(0, -1)} of the year` : `${RUN[seasons.join()] ?? capital(seasons[0])} ${time}`
   return `${when}, ${whereOf(visitor)}${rain ? ', rain or shine' : ''}`
 }
@@ -369,13 +469,18 @@ const DREW: Record<Lure, string> = {
   pond: 'Hunts over your pond.',
   lamp: 'Drawn in by your lamp light.',
   arch: 'Came to your trellis arch.',
+  cover: 'Came for the cover of your trees.',
+  water: 'Sits at the edge of your water.',
 }
 const WANDERED: Record<Body, string> = {
   bird: 'Forages on your open grass.',
   butterfly: 'Drifted in over the meadow flowers.',
   bee: 'Works the meadow flowers.',
   moth: 'Drawn in by your lamp light.',
+  mammal: 'Grazes on your open grass.',
+  amphibian: 'Hunts insects in your garden after dark.',
 }
 
 // One line on what drew a visitor in, for its page in the guide.
-export const drewIt = ({ lure, body, night }: Visitor) => (lure ? DREW[lure] : night ? 'Hunts over your open grass after dark.' : WANDERED[body])
+export const drewIt = ({ lure, body, night }: Visitor) =>
+  lure ? DREW[lure] : night && body === 'bird' ? 'Hunts over your open grass after dark.' : WANDERED[body]
