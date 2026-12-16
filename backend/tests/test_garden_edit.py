@@ -75,7 +75,7 @@ async def test_a_new_place_forgets_the_forecast_but_keeps_the_past(client, sessi
     assert (r.json()["latitude"], r.json()["longitude"], r.json()["timezone"]) == (41.24, -101.5, "America/Denver")
     assert await stored_days(session) == [TODAY - timedelta(days=2), TODAY - timedelta(days=1)]
     assert await session.scalar(select(func.count()).select_from(CareLog)) == 1
-    assert await session.scalar(select(Garden.moved_on)) == TODAY
+    assert (await session.execute(select(Garden.moved_on, Garden.moved_at))).one() == (TODAY, DEFAULT_NOW)
     assert garden.id not in retry_at
 
 
