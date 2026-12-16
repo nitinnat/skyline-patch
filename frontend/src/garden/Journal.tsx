@@ -4,7 +4,17 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { privateUrl } from '../api/laptop'
 import { keys, useJournal } from '../api/queries'
-import type { CareThread, JournalPhoto, Milestone, Outcome, Stage, TodayPlant, TodayPot } from '../api/types'
+import type {
+  CareThread,
+  JournalPhoto,
+  Kin,
+  Milestone,
+  Outcome,
+  PropagationMethod,
+  Stage,
+  TodayPlant,
+  TodayPot,
+} from '../api/types'
 import { CameraIcon, ChevronIcon, CloseIcon, DropIcon, FruitIcon, LeafIcon, ShieldIcon, StageIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { Sheet } from '../components/Sheet'
@@ -248,6 +258,60 @@ function Milestones({ milestones }: { milestones: Milestone[] }) {
   )
 }
 
+const TAKEN: Record<PropagationMethod, string> = { cutting: 'Cutting taken', division: 'Divided', seed: 'Seed saved' }
+
+function Branch({ children }: { children: ReactNode }) {
+  return <ul className="mt-1 ml-[0.3125rem] grid gap-1 border-l-2 border-leaf-soft pl-4">{children}</ul>
+}
+
+function Relative({ name, role, kin, children }: { name: string; role?: string; kin?: Kin; children?: ReactNode }) {
+  return (
+    <li className="grid">
+      <span className="flex items-center gap-2.5">
+        <span aria-hidden className={`size-3 shrink-0 rounded-full ${kin ? 'bg-leaf' : 'bg-wood'}`} />
+        <span className="font-bold">{name}</span>
+        {role && <span className="text-xs font-extrabold tracking-[0.08em] text-leaf-deep uppercase">{role}</span>}
+      </span>
+      {kin && (
+        <span className="pl-5.5 font-display text-sm text-ink-soft italic">
+          {TAKEN[kin.method]} {dayWords(kin.on)}
+          {!kin.growing && ' · no longer growing'}
+        </span>
+      )}
+      {children}
+    </li>
+  )
+}
+
+// One generation each way, only as he linked them: the plant this one grew from, this plant, and what grew from it.
+function Family({ name, parent, children }: { name: string; parent?: Kin | null; children: Kin[] }) {
+  const self = (
+    <Relative name={name} role="This plant">
+      {children.length > 0 && (
+        <Branch>
+          {children.map((kin) => (
+            <Relative key={kin.plant_id} name={kin.name} kin={kin} />
+          ))}
+        </Branch>
+      )}
+    </Relative>
+  )
+  return (
+    <section aria-label="Family" className="grid gap-3">
+      <h4 className="font-display text-lg font-semibold">Family</h4>
+      <ul className="rounded-card bg-cream p-4 shadow-card ring-1 ring-line">
+        {parent ? (
+          <Relative name={parent.name} role="Parent" kin={parent}>
+            <Branch>{self}</Branch>
+          </Relative>
+        ) : (
+          self
+        )}
+      </ul>
+    </section>
+  )
+}
+
 const OUTCOMES: Record<Outcome, { words: string; dot: string }> = {
   better: { words: 'Perking up', dot: 'bg-leaf' },
   same: { words: 'About the same', dot: 'bg-ink/30' },
@@ -365,6 +429,9 @@ export function JournalSheet({
             <PhotoInput potId={pot.id} plantId={plant.id} />
           </div>
           {journal.data.milestones.length > 0 && <Milestones milestones={journal.data.milestones} />}
+          {(journal.data.parent || !!journal.data.children?.length) && (
+            <Family name={plant.name} parent={journal.data.parent} children={journal.data.children ?? []} />
+          )}
           {journal.data.threads.length > 0 && <Threads threads={journal.data.threads} />}
           {!!journal.data.waterings?.length && (
             <section aria-label="Recent waterings" className="grid gap-2">

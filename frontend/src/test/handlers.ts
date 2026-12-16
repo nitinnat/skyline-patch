@@ -1339,6 +1339,7 @@ export const handlers = [
     HttpResponse.json({ log_ids: [demoAction.log_id], message: 'Undone. The quest is open again.' } satisfies UndoOut),
   ),
   http.get('/api/plants/:id/journal', () => HttpResponse.json(demoJournal)),
+  http.get('/api/propagations', () => HttpResponse.json([])),
   http.post('/api/plants/:id/journal/seen', noContent),
   http.post('/api/plants/:id/symptoms', () => HttpResponse.json(demoThread)),
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),

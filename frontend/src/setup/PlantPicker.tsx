@@ -1,13 +1,14 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, ApiError } from '../api/client'
-import { invalidateGarden, useGarden } from '../api/queries'
-import type { CataloguePlant, Light, Plant, PlantSource, PotSize, Stage } from '../api/types'
+import { invalidateGarden, useGarden, usePropagations } from '../api/queries'
+import type { CataloguePlant, Light, Plant, PlantSource, PotSize, PropagationLog, Stage } from '../api/types'
 import { Sheet } from '../components/Sheet'
 import { Button, ErrorText, SearchField } from '../components/ui'
-import { count, LIGHT_LABELS, roomFor, SIZE_LABELS, STAGE_LABELS } from '../labels'
+import { count, LIGHT_LABELS, roomFor, SIZE_LABELS, STAGE_LABELS, takenFrom } from '../labels'
 import { MinusIcon, PlusIcon, SearchIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
+import { dayWords } from '../garden/Journal'
 import type { PlantLook } from '../world/types'
 import { Chips } from './controls'
 import { type Rect, unless409 } from './footprint'
@@ -21,6 +22,7 @@ interface Pending {
   scientific?: string
   plant?: Pick<Choice, 'key' | 'model' | 'form' | 'look'>
   light: Light | null
+  from?: string
 }
 
 interface Choice {
@@ -126,12 +128,13 @@ export function PlantPicker({
   const [online, setOnline] = useState('')
   const [basket, setBasket] = useState<{ plant: Choice; count: number }[]>([])
   const recent = useRecent()
+  const several = target.kind === 'several'
+  const propagations = usePropagations().data ?? []
   const title = titleFor(target, useGarden().data?.areas.find(({ id }) => id === areaId)?.name)
   const subtitle = target.kind === 'spot' && (
     <p className="text-sm font-semibold text-ink-soft">Room for {roomFor(target.w, target.h)}</p>
   )
   const q = useSettled(term.trim(), 250)
-  const several = target.kind === 'several'
   const found = useQuery({
     queryKey: ['catalogue', q],
     queryFn: () => api.searchCatalogue(q),
@@ -199,6 +202,21 @@ export function PlantPicker({
       onPick={() => pick(plant)}
     />
   )
+  const grownFrom = ({ log_id, method, on, plant }: PropagationLog) => {
+    const look = plant.catalogue_key ? { ...plant, key: plant.catalogue_key } : undefined
+    const from = `${takenFrom(method, plant.name)}, ${dayWords(on)}`
+    return (
+      <Row
+        key={log_id}
+        name={takenFrom(method, plant.name)}
+        scientific={[plant.variety, dayWords(on)].filter(Boolean).join(' · ')}
+        plant={look}
+        light={plant.light}
+        disabled={busy}
+        onPick={() => setPending({ source: { from_log: log_id }, name: plant.name, plant: look, light: plant.light, from })}
+      />
+    )
+  }
   const results: CataloguePlant[] = q && found.data ? found.data : []
   const offline = lookup.error instanceof ApiError && lookup.error.status === 503
 
@@ -224,6 +242,7 @@ export function PlantPicker({
             <p className="text-sm text-ink-soft">Found online: its care numbers will be estimates you can check.</p>
           )}
           {'name' in pending.source && <p className="text-sm text-ink-soft">It goes in with standard care numbers.</p>}
+          {pending.from && <p className="text-sm text-ink-soft">Grown from: {pending.from}. Its journal will name its parent.</p>}
         </div>
         <Chips label="Stage" options={STAGE_LABELS} value={stage} disabled={busy} onChange={setStage} />
         {target.kind !== 'pot' && (
@@ -269,14 +288,24 @@ export function PlantPicker({
       )}
       <ErrorText error={add.error} />
       {!q ? (
-        recent.length > 0 && (
-          <section className="grid gap-2">
-            <h4 className="text-lg font-semibold">Recently added</h4>
-            <ul aria-label="Recently added" className="-mx-1.5 grid gap-0.5">
-              {recent.map(row)}
-            </ul>
-          </section>
-        )
+        <>
+          {!several && propagations.length > 0 && (
+            <section className="grid gap-2">
+              <h4 className="text-lg font-semibold">Grown from your plants</h4>
+              <ul aria-label="Grown from your plants" className="-mx-1.5 grid gap-0.5">
+                {propagations.map(grownFrom)}
+              </ul>
+            </section>
+          )}
+          {recent.length > 0 && (
+            <section className="grid gap-2">
+              <h4 className="text-lg font-semibold">Recently added</h4>
+              <ul aria-label="Recently added" className="-mx-1.5 grid gap-0.5">
+                {recent.map(row)}
+              </ul>
+            </section>
+          )}
+        </>
       ) : (
         <>
           {found.isFetching && !found.data && <p role="status">Searching...</p>}

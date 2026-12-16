@@ -18,6 +18,7 @@ export const keys = {
   photos: (filter: PhotoFilter) => ['photos', filter],
   history: (potId: number) => ['history', potId],
   journal: (plantId: number) => ['journal', plantId],
+  propagations: ['propagations'],
 }
 
 export const retry = (failures: number, error: Error) =>
@@ -64,4 +65,5 @@ export const usePhotos = (filter: PhotoFilter) =>
 export const useSightings = () => useQuery({ queryKey: keys.sightings, queryFn: api.getSightings })
 export const useJournal = (plantId: number) =>
   useQuery({ queryKey: keys.journal(plantId), queryFn: () => api.getJournal(plantId) })
+export const usePropagations = () => useQuery({ queryKey: keys.propagations, queryFn: api.getPropagations })
 export const useWrapUp = (enabled: boolean) => useQuery({ queryKey: keys.wrapUp, queryFn: api.getWrapUp, enabled })

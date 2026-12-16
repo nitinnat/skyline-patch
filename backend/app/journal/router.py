@@ -14,6 +14,7 @@ from app.garden.service import lock_pot, remove_plant
 from app.ids import RowId
 from app.journal.almanac import AlmanacOut, read_almanac
 from app.journal.report_cards import PlantCardsOut, read_report_cards
+from app.journal.propagation import family
 from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
 from app.journal.schemas import AmountIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, last_fed, noticed, stories
@@ -34,6 +35,7 @@ async def read_journal(
 ) -> JournalOut:
     yard = await session.scalar(select(Area.name).join(Pot).where(Pot.id == plant.pot_id))
     story = (await stories(session, garden, [plant], now))[plant.id]
+    parent, children = await family(session, garden, plant)
     return JournalOut(
         plant={
             "id": plant.id,
@@ -50,6 +52,8 @@ async def read_journal(
         totals=story.totals,
         threads=story.threads,
         waterings=story.waterings,
+        parent=parent,
+        children=children,
     )
 
 
@@ -148,6 +152,7 @@ async def pick(
     else:
         log_id = await add_answer(session, garden, now, now, {}, **fields)
     story = (await stories(session, garden, [plant], now))[plant.id]
+    parent, children = await family(session, garden, plant)
     harvests = story.totals.harvests
     said = f"{body.count} picked" if body.count else f"{harvests} {'harvest' if harvests == 1 else 'harvests'} so far"
     result = PickedOut(
