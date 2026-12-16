@@ -51,6 +51,7 @@ CATALOGUE = [
     {"key": "well", "name": "Well", "price": 520, "level": 4, "walkable": False},
     {"key": "wind_chime", "name": "Wind chime", "price": 300, "level": 6, "walkable": False},
     {"key": "bird_bath", "name": "Bird bath", "price": 450, "level": 9, "walkable": False},
+    {"key": "beehive", "name": "Beehive", "price": 650, "level": 10, "walkable": False},
     {"key": "trellis_arch", "name": "Trellis arch", "price": 400, "level": 12, "walkable": True},
     {"key": "sundial", "name": "Sundial", "price": 600, "level": 16, "walkable": False},
     {"key": "lamp_post", "name": "Lamp post", "price": 500, "level": 20, "walkable": False},

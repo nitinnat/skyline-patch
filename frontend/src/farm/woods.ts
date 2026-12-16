@@ -6,7 +6,7 @@ import { type Season, type SeasonMix, SEASONS } from '../world/season'
 import { outlineOf, paint, TREE } from './farmModels'
 import type { FarmPlan, Tree } from './farmPlan'
 import { farTwin, shadowTwin } from './slim'
-import { TREE_KINDS, treeKey, type TreeLook, treeModels, type TreeModels } from './treeModels'
+import { TREE_KINDS, treeAtlas, treeKey, type TreeLook, treeModels, type TreeModels } from './treeModels'
 
 const SWAY = `#include <begin_vertex>
 #ifdef USE_INSTANCING
@@ -24,10 +24,18 @@ vColor = vec4(1.0);
 vTreePaint *= mix(vec3(1.0), instanceColor.rgb * 2.0, paint.a);
 #endif`
 
-// The one material of an authored tree: its wood as painted, its foliage's painted light and shade multiplied by
-// twice the tree's own colour, and the whole of it bending in the wind from the trunk up.
+// A card of leaves or needles, whose texture coordinates run one atlas width over, thins away as it turns edge on to
+// the eye, where its cut-out would show as streaks.
+const EDGE_ON = `#ifdef USE_MAP
+if (vMapUv.x > 1.0) diffuseColor.a *= smoothstep(0.12, 0.35, abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))));
+#endif
+#include <alphatest_fragment>`
+
+// The one material of an authored tree: its bark, leaves and needles cut out of the atlas, its wood as painted, its
+// foliage's painted light and shade multiplied by twice the tree's own colour, and the whole of it bending in the wind
+// from the trunk up.
 export function treeMaterial() {
-  const material = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide })
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide, map: treeAtlas() ?? null, alphaTest: 0.4 })
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSwayTime = clock
     shader.uniforms.uSwayAmp = swayAmp
@@ -38,6 +46,7 @@ export function treeMaterial() {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTreePaint;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTreePaint;')
+      .replace('#include <alphatest_fragment>', EDGE_ON)
   }
   material.customProgramCacheKey = () => 'tree'
   return material
@@ -45,6 +54,8 @@ export function treeMaterial() {
 
 const matrix = new THREE.Matrix4()
 const quaternion = new THREE.Quaternion()
+const turned = new THREE.Quaternion()
+const across = new THREE.Vector3()
 const up = new THREE.Vector3(0, 1, 0)
 const at = new THREE.Vector3()
 const scale = new THREE.Vector3()
@@ -71,9 +82,13 @@ const LEAFY: Record<Season, TreeLook<'broadleaf'>> = { spring: 'spring', summer:
 
 // Which of its kind's variants a tree is, and how far it is stretched off the model's own shape, from where it stands.
 export const variantOf = ({ x, z }: Pick<Tree, 'x' | 'z'>, variants: number) => Math.floor(noise(x * 5.3, z * 9.1) * variants)
+// The most a tree leans off upright, in radians.
+export const LEAN = 0.035
 const placed = ({ x, z, scale: size, turn }: Tree) => {
   const wide = size * (0.92 + 0.16 * noise(x * 3.1, z * 1.7))
-  return matrix.compose(at.set(x, 0, z), quaternion.setFromAxisAngle(up, turn), scale.set(wide, size * (0.9 + 0.2 * noise(x * 7.7, z * 4.3)), wide))
+  const way = noise(x * 6.1, z * 2.7) * Math.PI * 2
+  quaternion.setFromAxisAngle(across.set(Math.cos(way), 0, Math.sin(way)), LEAN * noise(x * 2.3, z * 5.9)).multiply(turned.setFromAxisAngle(up, turn))
+  return matrix.compose(at.set(x, 0, z), quaternion, scale.set(wide, size * (0.9 + 0.2 * noise(x * 7.7, z * 4.3)), wide))
 }
 
 const keyOf = (tree: Standing, season: Season) =>
@@ -81,9 +96,9 @@ const keyOf = (tree: Standing, season: Season) =>
     ? treeKey('conifer', variantOf(tree, TREE_KINDS.conifer.variants), 'evergreen')
     : treeKey('broadleaf', variantOf(tree, TREE_KINDS.broadleaf.variants), tree.bare ? 'bare' : LEAFY[season])
 
-// The authored trees: an instanced mesh for each variant and look standing, each tree turned and stretched its own
-// way and its foliage in its own colour for the season. A tree on the map casts its shadow from its light version and,
-// if it has a crown, is drawn from its far one zoomed out.
+// The authored trees: an instanced mesh for each variant and look standing, each tree turned, leant and stretched its
+// own way and its foliage in its own colour for the season. A tree on the map casts its shadow from its light version
+// and is drawn from it zoomed out.
 function authored(group: THREE.Group, trees: Standing[], look: WorldLook, light: boolean, models: TreeModels, material: THREE.Material) {
   const season = mainSeason(look.mix)
   const stands = new Map<string, Standing[]>()
@@ -92,7 +107,7 @@ function authored(group: THREE.Group, trees: Standing[], look: WorldLook, light:
     stands.set(key, [...(stands.get(key) ?? []), tree])
   }
   return [...stands].flatMap(([key, standing]) => {
-    const [geometry, coarse, far] = [models.get(key), models.get(`${key}-light`), models.get(`${key}-far`)]
+    const [geometry, coarse] = [models.get(key), models.get(`${key}-light`)]
     if (!geometry || !coarse) return []
     const mesh = instances(light ? coarse : geometry, material, standing.length, `${light ? 'woods' : 'tree'}-${key}`)
     standing.forEach((tree, i) => {
@@ -101,7 +116,7 @@ function authored(group: THREE.Group, trees: Standing[], look: WorldLook, light:
     })
     group.add(mesh)
     if (light) mesh.castShadow = false
-    else group.add(shadowTwin(mesh, coarse), ...(far ? [farTwin(mesh, far)] : []))
+    else group.add(shadowTwin(mesh, coarse), farTwin(mesh, coarse))
     return [mesh]
   })
 }

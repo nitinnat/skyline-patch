@@ -16,7 +16,8 @@ from app.farm.catalogue import GREENHOUSE
 from app.farm.purchases import spend
 from app.farm.service import lock_farm, reconcile_decorations
 from app.garden.footprints import Footprint
-from app.garden.service import catalogue_entry, lock_area, lock_pot
+from app.catalogue import Entry
+from app.garden.service import Propagated, catalogue_entry, lock_area, lock_pot, propagated_from
 from app.greenhouse.catalogue import BENCH_TRAYS, TRAY_CELLS
 from app.greenhouse.models import Sowing
 from app.greenhouse.schemas import PlantOutIn, SowIn
@@ -76,8 +77,31 @@ def free_run(sown: Iterable[tuple[int, int]], cells: int) -> int | None:
     return next((at for at in range(TRAY_CELLS - cells + 1) if not used & set(range(at, at + cells))), None)
 
 
+async def seed_source(session: AsyncSession, garden: Garden, body: SowIn) -> Entry | Propagated:
+    if body.packet is None:
+        return catalogue_entry(body.catalogue_key)
+    source = await propagated_from(session, garden.id, body.packet)
+    if source.log.action is not LogAction.seed_saved:
+        raise HTTPException(422, "Choose a packet from your seed tin.")
+    return source
+
+
+async def seedlings(session: AsyncSession, source: Entry | Propagated, body: SowIn, now: datetime) -> Plant:
+    """Seed from the tin grows under its parent's name and care and names the packet; seed may not come true, so it
+    takes no variety he does not give."""
+    if isinstance(source, Propagated):
+        return Plant(
+            care_profile=source.parent.care_profile, name=source.parent.name, variety=body.variety,
+            stage=Stage.seedling, created_at=now, parent_log_id=source.log.id,
+        )
+    return Plant(
+        care_profile=await get_or_create_profile(session, source), name=source.name, variety=body.variety,
+        stage=Stage.seedling, created_at=now,
+    )
+
+
 async def sow(session: AsyncSession, garden: Garden, tray_id: int, body: SowIn, now: datetime) -> Sowing:
-    entry = catalogue_entry(body.catalogue_key)
+    source = await seed_source(session, garden, body)
     today = garden_today(garden.timezone, now)
     sown_on = body.sown_on or today
     if sown_on > today:
@@ -94,18 +118,16 @@ async def sow(session: AsyncSession, garden: Garden, tray_id: int, body: SowIn, 
     first = free_run(sown.all(), body.cells)
     if first is None:
         raise HTTPException(409, f"This tray has no run of {body.cells} empty cells.")
-    plant = Plant(
-        pot_id=tray.id, care_profile=await get_or_create_profile(session, entry), name=entry.name,
-        variety=body.variety, stage=Stage.seedling, created_at=now,
-    )
+    plant = await seedlings(session, source, body, now)
+    plant.pot_id = tray.id
     session.add(plant)
     await session.flush()
     sowing = Sowing(plant_id=plant.id, first_cell=first, cells=body.cells, sown_on=sown_on)
     session.add(sowing)
     await add_log(session, garden, now, pot_id=tray.id, plant_id=plant.id, action=LogAction.sown)
     logger.info(
-        "[sow] garden=%s tray=%s plant=%s species=%s cells=%s-%s sown_on=%s",
-        garden.id, tray.id, plant.id, entry.key, first, first + body.cells - 1, sown_on,
+        "[sow] garden=%s tray=%s plant=%s species=%s packet=%s cells=%s-%s sown_on=%s",
+        garden.id, tray.id, plant.id, plant.care_profile.catalogue_key, body.packet, first, first + body.cells - 1, sown_on,
     )
     return sowing
 

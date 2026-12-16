@@ -87,6 +87,18 @@ export const CameraIcon = (p: IconProps) => (
   </Line>
 )
 
+export const PlayIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />
+  </Line>
+)
+
+export const PauseIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M8.5 5.5v13M15.5 5.5v13" strokeWidth={3} />
+  </Line>
+)
+
 export const PostcardIcon = (p: IconProps) => (
   <Line {...p}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -881,6 +893,18 @@ const DECORATIONS: Record<string, ReactNode> = {
       <circle cx="15.4" cy="9.4" r=".8" fill="#e58aa8" />
       <path d="M6 14.5h12l-1.3 6.5H7.3z" fill="#a6764b" stroke="#6b4a2f" />
       <path d="M5.5 14h13v2h-13z" fill="#c08c5d" stroke="#6b4a2f" />
+    </>
+  ),
+  beehive: (
+    <>
+      <path d="M6.5 17.5v4M17.5 17.5v4" stroke="#6b4a2f" strokeWidth="1.6" />
+      <path d="M5 16.3h14v1.5H5z" fill="#a37a4f" stroke="#6b4a2f" />
+      <path d="M6 11.5h12v4.8H6z" fill="#e6b84e" stroke="#8a6a3a" />
+      <path d="M6 7.4h12v4.1H6z" fill="#8fb47c" stroke="#4f6e44" />
+      <path d="M6 5h12v2.4H6z" fill="#8db8cc" stroke="#4d7385" />
+      <path d="M5 3.5h14v1.7H5z" fill="#a9b0b4" stroke="#5f6669" />
+      <path d="M9 15.4h6" stroke="#1c130b" strokeWidth="1.1" />
+      <path d="M10.6 9.2h2.8M10.6 13.2h2.8" stroke="#5a4632" strokeWidth="1.2" />
     </>
   ),
   birdhouse: (

@@ -37,7 +37,9 @@ MEDIA = "/media/"
 # The game's own fetches send this header. A page on another site cannot add it without a CORS preflight, which
 # nothing here answers, and a link or form cannot add it at all, so no navigation can trigger a write or a sync.
 REQUEST_HEADER = "x-garden-request"
-UPLOADS = re.compile(r"^/api/((pots|plants)/[^/]+/photo|postcards)$")
+UPLOADS = re.compile(
+    r"^/api/((pots|plants)/[^/]+/photo|postcards|farm/sightings/[a-z_]+/real|kitchen/batches/[0-9]+/real)$"
+)
 MAX_UPLOAD_BYTES = MAX_PHOTO_BYTES + 64 * 1024
 # The largest JSON body is a landscaping stroke of MAX_SPOTS spots, about 40 bytes each: some 330 KB.
 MAX_JSON_BYTES = 512 * 1024
