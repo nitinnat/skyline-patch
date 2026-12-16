@@ -21,6 +21,7 @@ import type {
   PlantChanged,
   PlantCards,
   Pot,
+  Propagation,
   Sighting,
   UndoOut,
   UpgradeHomeOut,
@@ -344,6 +345,16 @@ export const demoProfile: CareProfile = {
 const restReasons: Partial<Record<number, string>> = { 3: 'You found the soil still wet.' }
 const expectations: Partial<Record<number, string>> = { 2: 'first fruit around July 20' }
 const harvests: Partial<Record<string, 'pick' | 'cut'>> = { tomato: 'pick', basil: 'cut', rosemary: 'cut' }
+export const basilPropagation: Propagation = {
+  species: 'Ocimum basilicum',
+  cutting: 'Roots easily from shoot-tip cuttings.',
+  division: null,
+  seed: 'Sown from seed indoors on a sunny windowsill.',
+  sources: [
+    'https://www.purdue.edu/hla/sites/yardandgarden/propagate-herbs-now-for-yearlong-enjoyment/',
+    'https://www.rhs.org.uk/propagation/propagating-herbs',
+  ],
+}
 
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
@@ -375,6 +386,7 @@ export const demoToday: TodayOut = {
           harvest_now: plant.stage === 'seedling' || (harvest === 'pick' && plant.stage !== 'blooming') ? null : harvest,
           harvest_ends: false,
           harvest_months: null,
+          propagation: looks.catalogue_key === 'basil' ? basilPropagation : null,
           deciduous: false,
         }
       }),

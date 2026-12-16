@@ -19,6 +19,7 @@ import { History, useWateredToday } from './History'
 import { JournalSheet } from './Journal'
 import { LookInPhoto } from './LookInPhoto'
 import { PhotoInput } from './PhotoInput'
+import { Propagation } from './Propagation'
 import { ShelterSwitch, StageSelect } from './PotSettings'
 
 const LOG_IT = 'Log it whenever you water.'
@@ -216,6 +217,9 @@ function PotCare({
             <PhotoInput potId={pot.id} />
           </div>
           <Feeding pot={pot} day={day} onToast={onToast} />
+          {pot.plants.map((plant) => (
+            <Propagation key={plant.id} potId={pot.id} plant={plant} onToast={onToast} />
+          ))}
           <section aria-label="Journals" className="grid gap-2">
             {pot.plants.map((plant) => (
               <button
