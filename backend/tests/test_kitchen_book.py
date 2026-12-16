@@ -116,3 +116,21 @@ async def test_a_pick_the_kitchen_used_cannot_be_undone_unless_enough_stays(clie
     assert (await undo(client, picks[1])).status_code == 200
     assert (await undo(client, picks[0])).status_code == 409
     assert (await larder(client))[0]["lines"][0]["count"] == 0
+
+
+async def test_the_pantry_lists_each_batch_in_its_vessel_and_the_colour_of_what_went_in(client, session, pot):
+    assert (await client.get("/api/kitchen/pantry")).json() == []
+    tomato, basil = await planted(client, session, pot, "tomato"), await planted(client, session, pot, "basil")
+    await log(session, pot, LogAction.picked, at(date(2026, 7, 1)), tomato, amount=15)
+    await log(session, pot, LogAction.picked, at(date(2026, 7, 1)), basil)
+    assert (await make(client, "tomato-sauce", "tomato")).status_code == 201
+    assert (await make(client, "dried-herbs", "basil")).status_code == 201
+
+    r = await client.get("/api/kitchen/pantry")
+
+    assert r.status_code == 200, r.text
+    jars = [{k: jar[k] for k in ("name", "method", "vessel", "plant_key", "color")} for jar in r.json()]
+    assert jars == [
+        {"name": "Tomato sauce", "method": "tomato-sauce", "vessel": "bottle", "plant_key": "tomato", "color": get("tomato").look.fruit_color},
+        {"name": "Dried herbs", "method": "dried-herbs", "vessel": "bunch", "plant_key": "basil", "color": get("basil").look.leaf_color},
+    ]

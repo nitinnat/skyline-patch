@@ -2,12 +2,16 @@ from contextlib import nullcontext
 from datetime import date, datetime
 from typing import Annotated, Any
 
+import httpx
 from fastapi import APIRouter, Depends, Form, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.deps import current_garden, get_now, get_session
+from app.deps import current_garden, get_http, get_now, get_session
+from app.farm.broods import Seen, lay_brood, list_broods
+from app.farm.ground import plant_at
 from app.farm.schemas import (
+    BroodOut,
     BuyIn,
     BuyOut,
     BuyPieceOut,
@@ -17,8 +21,10 @@ from app.farm.schemas import (
     LandBought,
     Landscaped,
     LandscapeIn,
+    LayIn,
     PlaceIn,
     PlacePieceIn,
+    PlantAtIn,
     SightingOut,
     UpgradeHomeOut,
     UpgradeIn,
@@ -36,10 +42,12 @@ from app.farm.service import (
     store_decoration,
     upgrade_home,
 )
+from app.garden.schemas import PotOut
+from app.garden.service import commit_pot, plant_source
 from app.ids import RowId
 from app.interior.models import OwnedFurniture
 from app.interior.service import buy_piece, place_piece, store_piece
-from app.models import Garden, OwnedDecoration, Sighting
+from app.models import Garden, OwnedDecoration, Pot, Sighting
 from app.quests.photos import stored_photo
 
 router = APIRouter(prefix="/farm")
@@ -92,6 +100,21 @@ async def lay(
     laid = await landscape(session, garden, body.kind, [(spot.x, spot.y, spot.layer) for spot in body.spots])
     await session.commit()
     return laid
+
+
+@router.post("/plant", response_model=PotOut, status_code=201)
+async def plant(
+    body: PlantAtIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+    http: httpx.AsyncClient = Depends(get_http),
+) -> Pot:
+    """The online lookup runs before any lock, as when a pot is made in an area."""
+    source = await plant_source(body.plant, http, now)
+    pot = await plant_at(session, garden, body.x, body.y, body.size, body.plant, source, now)
+    await commit_pot(session)
+    return pot
 
 
 @router.post("/decorations/{decoration_id}/place", response_model=DecorationOut)
@@ -180,3 +203,27 @@ async def seen_for_real(
     if replaced:
         (settings.media_dir / replaced).unlink(missing_ok=True)
     return sighting
+
+
+@router.get("/broods", response_model=list[BroodOut])
+async def broods(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> list[Seen]:
+    seen = await list_broods(session, garden, now)
+    await session.commit()
+    return seen
+
+
+@router.post("/broods", response_model=list[BroodOut])
+async def laid(
+    body: LayIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> list[Seen]:
+    await lay_brood(session, garden, body.kind, body.plant_id, now)
+    seen = await list_broods(session, garden, now)
+    await session.commit()
+    return seen

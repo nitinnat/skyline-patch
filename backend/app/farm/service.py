@@ -56,12 +56,15 @@ from app.season import season_on
 
 logger = logging.getLogger(__name__)
 
+# Indoor rooms and the open ground have no yard: a pot on the open ground stands at its own farm tile.
+OFF_YARD = (AreaKind.indoor, AreaKind.ground)
+
 
 async def load_layout(session: AsyncSession, garden: Garden) -> FarmLayout:
     areas = (
         await session.execute(
             select(Area.id, Area.width_ft, Area.depth_ft, Area.kind)
-            .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Area.kind != AreaKind.indoor)
+            .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Area.kind.not_in(OFF_YARD))
             .where(Area.id.not_in(bed_areas()))
             .order_by(Area.sort_order, Area.id)
         )
@@ -77,7 +80,9 @@ async def lock_farm(session: AsyncSession, garden: Garden) -> None:
     await session.execute(select(Garden.id).where(Garden.id == garden.id).with_for_update(key_share=True))
 
 
-def footprint_on_farm(layout: FarmLayout, pot: Pot) -> Footprint:
+def footprint_on_farm(layout: FarmLayout, pot: Pot, kind: AreaKind) -> Footprint:
+    if kind is AreaKind.ground:
+        return Footprint(pot.x, pot.y, pot.w, pot.h)
     yard = layout.yards[pot.area_id]
     return Footprint(yard.x + pot.x, yard.y + pot.y, pot.w, pot.h)
 
@@ -104,7 +109,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     layout = await load_layout(session, garden)
     pots = (
         await session.execute(
-            select(Pot, Area.room)
+            select(Pot, Area.room, Area.kind)
             .join(Area)
             .where(Area.garden_id == garden.id, Area.removed_at.is_(None), Pot.removed_at.is_(None))
             .where(Area.kind != AreaKind.nursery)
@@ -112,7 +117,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             .options(LIVE_PLANTS)
         )
     ).all()
-    plants = [plant for pot, _ in pots for plant in pot.plants]
+    plants = [plant for pot, *_ in pots for plant in pot.plants]
     fresh = await fresh_milestones(session, garden, plants, now)
     latest = (
         select(CareLog.action, CareLog.created_at)
@@ -124,7 +129,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     last_care = await session.execute(
         select(Pot.id.label("pot_id"), latest.c.action, latest.c.created_at)
         .join(latest, true())
-        .where(Pot.id.in_([pot.id for pot, _ in pots]))
+        .where(Pot.id.in_([pot.id for pot, *_ in pots]))
     )
     last_care_of = {row.pot_id: row for row in last_care}
     quests = await session.execute(
@@ -151,8 +156,8 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
     area_of = {row.id: row for row in areas}
     bed_at = {bed.pot_id: bed.footprint for bed in beds}
 
-    def on_farm(pot: Pot) -> Footprint | None:
-        return bed_at[pot.id] if pot.id in bed_at else footprint_on_farm(layout, pot)
+    def on_farm(pot: Pot, kind: AreaKind) -> Footprint | None:
+        return bed_at[pot.id] if pot.id in bed_at else footprint_on_farm(layout, pot, kind)
 
     def pot_out(pot: Pot, at: Footprint) -> dict[str, Any]:
         return {
@@ -190,9 +195,11 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             "greenhouse": layout.greenhouse and building_out(layout.greenhouse),
             "spawn": layout.spawn,
         },
-        "pots": [pot_out(pot, at) for pot, room in pots if room is None and (at := on_farm(pot))],
+        "pots": [pot_out(pot, at) for pot, room, kind in pots if room is None and (at := on_farm(pot, kind))],
         "indoor_pots": [
-            {**pot_out(pot, Footprint(pot.x, pot.y, pot.w, pot.h)), "room": room} for pot, room in pots if room is not None
+            {**pot_out(pot, Footprint(pot.x, pot.y, pot.w, pot.h)), "room": room}
+            for pot, room, _ in pots
+            if room is not None
         ],
         "catalogue": CATALOGUE,
         "landmarks": LANDMARKS,
@@ -326,6 +333,29 @@ async def landscape_plants(session: AsyncSession, garden: Garden) -> set[tuple[i
     return {(plant.x, plant.y) for plant in plants}
 
 
+async def ground_pot_tiles(session: AsyncSession, garden: Garden, skip: int | None = None) -> set[tuple[int, int]]:
+    pots = await session.execute(
+        select(Pot.x, Pot.y, Pot.w, Pot.h)
+        .join(Area)
+        .where(Area.garden_id == garden.id, Area.kind == AreaKind.ground, Area.removed_at.is_(None))
+        .where(Pot.removed_at.is_(None), Pot.id.is_distinct_from(skip))
+    )
+    return {tile for pot in pots for tile in Footprint(*pot).tiles()}
+
+
+def on_ground(layout: FarmLayout, spot: Footprint, taken: set[tuple[int, int]]) -> bool:
+    return all(can_place(layout, x, y, taken) for x, y in spot.tiles())
+
+
+def nearest_ground(layout: FarmLayout, spot: Footprint, taken: set[tuple[int, int]]) -> Footprint | None:
+    spots = (Footprint(x, y, spot.w, spot.h) for y in range(layout.height) for x in range(layout.width))
+    return min(
+        (free for free in spots if on_ground(layout, free, taken)),
+        key=lambda free: (free.x - spot.x) ** 2 + (free.y - spot.y) ** 2,
+        default=None,
+    )
+
+
 async def landscape(
     session: AsyncSession, garden: Garden, kind: str | None, spots: list[tuple[int, int, str]]
 ) -> dict[str, Any]:
@@ -337,7 +367,7 @@ async def landscape(
     await lock_farm(session, garden)
     if material:
         layout = await load_layout(session, garden)
-        taken = await decoration_tiles(session, garden)
+        taken = await decoration_tiles(session, garden) | await ground_pot_tiles(session, garden)
         if not all(
             layer in LAYERS[material.layer] and can_landscape(layout, x, y, layer, taken) for x, y, layer in spots
         ):
@@ -368,7 +398,11 @@ async def place_decoration(
     session: AsyncSession, garden: Garden, decoration_id: int, x: int, y: int, turns: int
 ) -> OwnedDecoration:
     decoration = await get_decoration(session, garden, decoration_id)
-    taken = await decoration_tiles(session, garden, decoration.id) | await landscape_plants(session, garden)
+    taken = (
+        await decoration_tiles(session, garden, decoration.id)
+        | await landscape_plants(session, garden)
+        | await ground_pot_tiles(session, garden)
+    )
     item = (await sized_items(session, garden))[decoration.id]
     if not fits(await load_layout(session, garden), item, x, y, turns, taken):
         raise HTTPException(409, "That spot is taken.")
@@ -407,6 +441,31 @@ async def reconcile_decorations(session: AsyncSession, garden: Garden) -> None:
             "[reconcile_decorations] garden=%s size=%sx%s returned=%s",
             garden.id, layout.width, layout.height, [decoration.id for decoration in returned],
         )
+    await settle_ground_pots(session, garden, layout)
+
+
+async def settle_ground_pots(session: AsyncSession, garden: Garden, layout: FarmLayout) -> None:
+    """A redrawn map can put a fence, a yard or a building over a pot on the open ground: it moves to the nearest
+    free grass, since a pot, unlike a decoration, cannot wait in the shed."""
+    pots = (
+        await session.scalars(
+            select(Pot)
+            .join(Area)
+            .where(Area.garden_id == garden.id, Area.kind == AreaKind.ground, Area.removed_at.is_(None))
+            .where(Pot.removed_at.is_(None))
+            .order_by(Pot.id)
+        )
+    ).all()
+    taken = await decoration_tiles(session, garden) | await landscape_plants(session, garden)
+    taken |= {tile for pot in pots for tile in Footprint(pot.x, pot.y, pot.w, pot.h).tiles()}
+    for pot in pots:
+        spot = Footprint(pot.x, pot.y, pot.w, pot.h)
+        taken.difference_update(spot.tiles())
+        if not on_ground(layout, spot, taken):
+            moved = nearest_ground(layout, spot, taken) or spot
+            logger.info("[settle_ground_pots] pot=%s from=%s,%s to=%s,%s", pot.id, pot.x, pot.y, moved.x, moved.y)
+            pot.x, pot.y, spot = moved.x, moved.y, moved
+        taken.update(spot.tiles())
 
 
 async def reconcile_every_garden(session: AsyncSession) -> None:

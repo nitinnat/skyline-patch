@@ -5,9 +5,11 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, Field, computed_field
 
 from app.beds.schemas import BedOut
+from app.farm.broods import Phase
 from app.catalogue import get as catalogue_entry
-from app.garden.schemas import Out, PlantLook, Progress
+from app.garden.schemas import Out, PlantCreate, PlantLook, Progress
 from app.greenhouse.schemas import GreenhouseOut
+from app.ids import RowId
 from app.interior.catalogue import Spot as PieceSpot
 from app.interior.grids import InteriorKey
 from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Room, Stage
@@ -245,6 +247,13 @@ class UpgradeHomeOut(BaseModel):
     home_level: int
 
 
+class PlantAtIn(BaseModel):
+    x: int = Field(ge=0, le=500)
+    y: int = Field(ge=0, le=500)
+    size: PotSize
+    plant: PlantCreate
+
+
 class PlaceIn(BaseModel):
     x: int
     y: int
@@ -267,3 +276,18 @@ class SightingOut(Out):
     @property
     def real_photo_url(self) -> str | None:
         return self.real_photo_path and photo_url(self.real_photo_path)
+
+
+class BroodOut(Out):
+    id: int
+    kind: str
+    plant_id: int | None
+    pot_id: int | None
+    laid_on: date
+    phase: Phase
+    emerged_on: date | None
+
+
+class LayIn(BaseModel):
+    kind: str = Field(max_length=40)
+    plant_id: RowId

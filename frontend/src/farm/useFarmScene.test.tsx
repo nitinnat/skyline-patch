@@ -34,6 +34,7 @@ function Farm() {
       sheetPot: null,
       season: seasonOn('2026-07-11', 40),
       sightings: undefined,
+      broods: undefined,
     },
   )
   return <div ref={holder} />

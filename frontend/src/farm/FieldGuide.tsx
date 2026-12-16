@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { useBroods } from '../api/queries'
 import type { FarmOut, Sighting } from '../api/types'
 import { Button } from '../components/ui'
+import { firstRaised } from '../world/broods'
 import { DIETS, genusOf } from '../world/hosts'
 import { type Body, drewIt, hint, type Visitor, VISITORS } from '../world/visitors'
 import { yardAt } from './edit'
@@ -69,8 +71,16 @@ function Plate({
   plate,
   day,
   real,
+  raised,
   grown,
-}: { visitor: Visitor; plate?: string; day?: string; real?: Sighting; grown?: string[] }) {
+}: {
+  visitor: Visitor
+  plate?: string
+  day?: string
+  real?: Sighting
+  raised?: string
+  grown?: string[]
+}) {
   return (
     <li className="grid content-start gap-2 rounded-card bg-cream p-2.5 shadow-card ring-1 ring-line">
       <div className="grid aspect-square place-items-center overflow-hidden rounded-[0.8rem] bg-radial-[at_50%_40%] from-white to-floor">
@@ -81,6 +91,7 @@ function Plate({
       <div className="grid gap-0.5 px-1 pb-1">
         <p className="font-display text-[1.0625rem] leading-tight font-semibold text-balance">{visitor.name}</p>
         {day && <p className="text-xs font-extrabold text-leaf-deep">Met {day}</p>}
+        {raised && <p className="text-xs font-extrabold text-leaf-deep">Raised here {raised}</p>}
         {day && <p className="text-xs text-ink-soft text-pretty">{drewIt(visitor)}</p>}
         {real && <SeenForRealMark sighting={real} />}
         <Diet visitor={visitor} grown={grown} />
@@ -155,6 +166,8 @@ export function FieldGuidePage({
   const real = new Map(sightings.filter(({ real_count }) => real_count > 0).map((sighting) => [sighting.kind, sighting]))
   const found = (key: string) => met.has(key) || real.has(key)
   const count = VISITORS.filter(({ key }) => found(key)).length
+  const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+  const raised = new Map([...firstRaised(useBroods().data ?? [])].map(([kind, on]) => [kind, day.format(new Date(on))]))
   const nearby = useVisitorsAbout().length
   const grown = gardenHosts(farm)
   return (
@@ -219,6 +232,7 @@ export function FieldGuidePage({
                     visitor={visitor}
                     day={met.get(visitor.key)}
                     real={real.get(visitor.key)}
+                    raised={raised.get(visitor.key)}
                     plate={plates?.get(visitor.key)}
                     grown={grown.get(visitor.key)}
                   />

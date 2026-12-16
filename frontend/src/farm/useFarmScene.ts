@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FarmOut, WeatherNow } from '../api/types'
+import type { Brood, FarmOut, WeatherNow } from '../api/types'
 import type { InteriorKey } from '../interior/plan'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
@@ -35,6 +35,7 @@ interface SceneState {
   sheetPot: number | null
   season: SeasonNow
   sightings: string[] | undefined
+  broods: Brood[] | undefined
 }
 
 // Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
@@ -52,7 +53,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   const [attempt, setAttempt] = useState(0)
   const [place, setPlace] = useState<Place>({ kind: 'farm' })
   const { latitude, longitude, timezone } = where
-  const { farm, editing, placing, weather, ground, sheetPot, sightings } = state
+  const { farm, editing, placing, weather, ground, sheetPot, sightings, broods } = state
 
   useEffect(() => {
     latest.current = state
@@ -123,6 +124,9 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   useEffect(() => {
     if (generation && sightings) bridge.emit('set-sightings', sightings)
   }, [generation, sightings])
+  useEffect(() => {
+    if (generation && broods) bridge.emit('set-broods', broods)
+  }, [generation, broods])
 
   return {
     holder,
