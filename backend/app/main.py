@@ -23,6 +23,7 @@ from app.garden.router import router as garden_router
 from app.gate import Admission, LimitBody
 from app.greenhouse.router import router as greenhouse_router
 from app.journal.router import router as journal_router
+from app.kitchen.router import router as kitchen_router
 from app.local_tls import ensure_local_tls
 from app.models import Garden
 from app.pairing.router import router as pairing_router
@@ -99,7 +100,7 @@ app.add_middleware(LimitBody)
 app.add_middleware(Admission)
 
 for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router,
-               pairing_router, journal_router, postcards_router, greenhouse_router, beds_router, push_router):
+               pairing_router, journal_router, postcards_router, greenhouse_router, beds_router, push_router, kitchen_router):
     app.include_router(router, prefix="/api")
 app.include_router(photos_router)
 

@@ -43,6 +43,7 @@ import { useSavePostcard } from './Postcards'
 import { SeasonTurnMoment, useSeasonTurn } from './SeasonTurn'
 import { ShedPanel } from './ShedPanel'
 import { GreenhouseSheet } from '../greenhouse/GreenhouseSheet'
+import { LarderSheet } from '../kitchen/LarderSheet'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
 import { useRewards } from './rewards'
@@ -735,6 +736,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
             onClose={() => dispatch({ type: 'close', kind: 'greenhouse' })}
             onCover={setCover}
           />
+        </ErrorBoundary>
+      )}
+      {overlay.kind === 'larder' && (
+        <ErrorBoundary label="The larder" className={sheetFallback}>
+          <LarderSheet onClose={() => dispatch({ type: 'close', kind: 'larder' })} onCover={setCover} />
         </ErrorBoundary>
       )}
       {overlay.kind === 'album' && (

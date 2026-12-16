@@ -223,6 +223,7 @@ export function useUndo(onToast: CareEvents['onToast'], onFail?: (message: strin
         client.invalidateQueries({ queryKey: ['history'] }),
         client.invalidateQueries({ queryKey: ['journal'] }),
         client.invalidateQueries({ queryKey: keys.harvests }),
+        client.invalidateQueries({ queryKey: keys.larder }),
       ]),
   })
 }
@@ -265,16 +266,17 @@ export function useHarvest(potId: number, plant: TodayPlant, onToast: CareEvents
             caption,
           })
           onToast(previewSeason() ? `${caption}.` : `${caption}. A postcard for your Album.`)
-        } else onToast(message)
-        return Promise.all([invalidateGarden(client), invalidateHistory(client, potId)])
+        } else onToast(`${message} Added to the larder.`)
+        return Promise.all([invalidateGarden(client), invalidateHistory(client, potId), client.invalidateQueries({ queryKey: keys.larder })])
       }
       client.setQueryData<Journal>(keys.journal(plant.id), (journal) =>
         journal && { ...journal, totals: { ...journal.totals, harvests, picked } },
       )
       if (milestone) milestones.logged({ potId, plantId: plant.id, name: plant.name, milestone })
-      else onToast(message)
+      else onToast(`${message} Added to the larder.`)
       return Promise.all([
         client.invalidateQueries({ queryKey: keys.journal(plant.id) }),
+        client.invalidateQueries({ queryKey: keys.larder }),
         client.invalidateQueries({ queryKey: keys.wrapUp }),
         invalidateHistory(client, potId),
       ])

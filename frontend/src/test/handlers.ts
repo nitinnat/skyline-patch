@@ -8,6 +8,7 @@ import type {
   Decoration,
   Furniture,
   Harvests,
+  Larder,
   PhotosPage,
   LandBought,
   Landscaped,
@@ -1114,6 +1115,24 @@ export const demoHarvests: Harvests = {
   ],
 }
 
+export const demoLarder: Larder = {
+  shelves: [
+    {
+      category: 'fruiting',
+      lines: [
+        { plant_key: 'tomato', name: 'Tomato', unit: 'fruit', count: 4, first_picked: '2026-06-12', last_picked: '2026-06-12', plant: harvested(tomato, 2, 'Tomato', 'blooming') },
+      ],
+    },
+    {
+      category: 'leafy_herb',
+      lines: [
+        { plant_key: 'basil', name: 'Basil', unit: 'bunches', count: 7, first_picked: '2025-09-20', last_picked: '2026-05-30', plant: harvested(basil, 1, 'Basil', 'growing') },
+        { plant_key: 'radish', name: 'Radish', unit: 'roots', count: 2, first_picked: '2026-04-30', last_picked: '2026-05-12', plant: harvested(basil, 90, 'Radish', 'growing') },
+      ],
+    },
+  ],
+}
+
 export const demoWrapUp: WrapUp = {
   day: '2026-06-15',
   show: false,
@@ -1183,6 +1202,7 @@ export const handlers = [
   http.post('/api/season/seen', noContent),
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
+  http.get('/api/kitchen/larder', () => HttpResponse.json(demoLarder)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),

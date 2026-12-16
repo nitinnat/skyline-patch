@@ -1965,7 +1965,7 @@ test('a fruiting plant takes Picked and says how many: it counts the harvest, to
   expect(await harvest.findByText('7 picked, 4 harvests')).toBeInTheDocument()
   expect(picked).toHaveBeenCalledExactlyOnceWith('2', { lot: false, count: 7 })
   expect(harvest.queryByRole('form', { name: 'How many did you pick?' })).not.toBeInTheDocument()
-  expect(await screen.findByText('Tomato: 7 picked.')).toBeInTheDocument()
+  expect(await screen.findByText('Tomato: 7 picked. Added to the larder.')).toBeInTheDocument()
   expect(coins()).toHaveLength(0)
   expect(offered).not.toHaveBeenCalled()
   off()
@@ -1987,7 +1987,7 @@ test('Skip logs a pick without saying how many', async () => {
   await user.click(harvest.getByRole('button', { name: 'Skip' }))
 
   await waitFor(() => expect(sent).toHaveBeenCalledExactlyOnceWith({ lot: false }))
-  expect(await screen.findByText('Tomato: 4 picked.')).toBeInTheDocument()
+  expect(await screen.findByText('Tomato: 4 picked. Added to the larder.')).toBeInTheDocument()
 })
 
 test('a plant that gives no harvest has no harvest card', async () => {
@@ -2041,7 +2041,7 @@ test('one plant taken whole has only a confirm, which harvests the lot', async (
   await user.click(within(harvest.getByRole('group', { name: 'Harvested' })).getByRole('button', { name: 'Harvested' }))
 
   await waitFor(() => expect(sent).toHaveBeenCalledExactlyOnceWith({ lot: true }))
-  expect(await screen.findByText('Basil: the whole crop harvested.')).toBeInTheDocument()
+  expect(await screen.findByText('Basil: the whole crop harvested. Added to the larder.')).toBeInTheDocument()
 })
 
 test('a first fruit during a season preview plays on the pot but promises no postcard', async () => {

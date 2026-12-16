@@ -373,6 +373,21 @@ export interface Harvests {
   years: YearHarvests[]
 }
 
+// Everything picked, counted by the plant it came from, less what the kitchen has taken. `unit` agrees with `count`.
+export interface LarderLine {
+  plant_key: string
+  name: string
+  unit: string
+  count: number
+  first_picked: string
+  last_picked: string
+  plant: HarvestedPlant
+}
+
+export interface Larder {
+  shelves: { category: Category; lines: LarderLine[] }[]
+}
+
 export type PostcardKind = 'season' | 'manual' | 'moment'
 
 export interface Postcard {
