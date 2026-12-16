@@ -6,7 +6,8 @@ import { demoFarm } from '../test/handlers'
 import { serveLandscaping } from '../test/landscaping'
 import { worldLook } from '../world/palette'
 import { only, SEASONS } from '../world/season'
-import { SHADOW_ONLY } from '../world/light'
+import { lightFor, SHADOW_ONLY } from '../world/light'
+import { sunPhase } from '../world/sun'
 import { Landscape, LANDSCAPING, loadLandscapeModels } from './landscapeModels'
 import { FAR_ONLY, NEAR_ONLY } from './slim'
 
@@ -160,6 +161,23 @@ test('the evergreens keep their leaves through winter, and the flowering shrub a
   expect(autumn).not.toContain('twigs')
   expect(winter).toEqual(expect.arrayContaining(['hedge', 'box', 'conifer', 'twigs', 'bare']))
   expect(winter.filter((name) => ['shrub', 'bloom', 'crown', 'tuft', 'flower'].includes(name))).toEqual([])
+})
+
+test('foliage glows only by night, following the scene glow, so by day hedges, shrubs and crowns keep their colour', () => {
+  const landscape = build(landscaped)
+  const foliage = new Set(
+    meshes(landscape.group)
+      .filter(({ name }) => ['hedge', 'box', 'shrub', 'conifer', 'crown', 'clump'].some((part) => name.includes(part)))
+      .map(({ material }) => material),
+  )
+  const glowAt = (iso: string) => {
+    landscape.glow(lightFor(sunPhase(40, -100, new Date(iso))).glow)
+    return [...foliage].map((material) => (material instanceof THREE.MeshStandardMaterial ? material.emissiveIntensity : -1))
+  }
+
+  expect(foliage.size).toBe(1)
+  expect(glowAt('2026-06-21T18:42:00Z')).toEqual([0])
+  expect(glowAt('2026-06-21T06:42:00Z')).toEqual([1])
 })
 
 test("the flowering shrub's winter is its own, not the ornamental tree's", () => {

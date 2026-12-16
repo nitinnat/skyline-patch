@@ -29,8 +29,11 @@ const glows = {
 // once the file has loaded.
 const PIECE_VIEW = { snug: true, fill: 0.78 }
 
+// The stove is framed by its firebox and kettle, its flue running on up out of the picture.
+const VIEWS: Record<string, typeof PIECE_VIEW & { below?: number }> = { wood_stove: { ...PIECE_VIEW, below: 1.15 } }
+
 const pieceThumb = (key: string) =>
-  modelThumb(`piece-${key}${pieceParts(key) ? '' : '-built'}`, () => pieceModel(key, finishes, glows, 1.6), PIECE_VIEW)
+  modelThumb(`piece-${key}${pieceParts(key) ? '' : '-built'}`, () => pieceModel(key, finishes, glows, 1.6), VIEWS[key] ?? PIECE_VIEW)
 
 const glow = new Glow()
 const living = new LivingDecorations(glow)

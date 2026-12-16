@@ -45,6 +45,14 @@ type Model = Map<string, THREE.BufferGeometry>
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const material = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86 }))
+// While a pot's plant stands between him and the camera, he shows through it, stippled half see-through, so the plant is
+// never all there is of his face. The pots in front of him are drawn first, in the order SEEN_THROUGH, then this twin,
+// then the rest of the scene and him: it shows only where it lies behind what is already drawn, so through those pots
+// and not through a tree, the cottage or himself.
+export const SEEN_THROUGH = -2
+const behind = keep(
+  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, alphaHash: true, opacity: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false }),
+)
 const at = new THREE.Vector3()
 const UNTURNED = new THREE.Quaternion()
 const WHOLE = new THREE.Vector3(1, 1, 1)
@@ -114,6 +122,8 @@ export interface Figure {
   faceAt: THREE.Vector3
   pose(joints: Joints): void
   blink(shut: boolean): void
+  // Shows him through whatever stands in front of him.
+  seeThrough(on: boolean): void
   // Where the can pours from, in the world.
   spout(into: THREE.Vector3): THREE.Vector3
 }
@@ -135,6 +145,7 @@ export function sculptedFigure(model: Model, outfit: Outfit, beard: boolean): Fi
   mesh.frustumCulled = false
   const root = new THREE.Group()
   root.add(mesh)
+  let ghost: THREE.Group | null = null
   // The skeleton's bone texture is his alone, and goes when he is taken out of his scene.
   root.addEventListener('removed', () => mesh.skeleton.dispose())
 
@@ -181,6 +192,16 @@ export function sculptedFigure(model: Model, outfit: Outfit, beard: boolean): Fi
     },
     blink(shut) {
       eyes.scale.y = shut ? 0.1 : 1
+    },
+    seeThrough(on) {
+      if (on && !ghost) {
+        const twin = new THREE.SkinnedMesh(mesh.geometry, behind)
+        twin.bind(mesh.skeleton, mesh.bindMatrix)
+        twin.frustumCulled = false
+        ghost = Object.assign(new THREE.Group(), { renderOrder: SEEN_THROUGH + 1 }).add(twin)
+        root.add(ghost)
+      }
+      if (ghost) ghost.visible = on
     },
     spout: (into) => can.localToWorld(into.copy(SPOUT)),
   }
