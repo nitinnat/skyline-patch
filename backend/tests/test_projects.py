@@ -2,10 +2,12 @@ import logging
 from collections import Counter
 from datetime import date, timedelta
 
+import pytest
 from sqlalchemy import select
 
 from app.beds.rules import Start
 from app.catalogue import get
+from app.farm.sketches import Act
 from app.farm.visitors import Body
 from app.models import (
     Category, Garden, LandPlot, Limit, LogAction, OwnedDecoration, Plant, Quest, QuestKind, QuestStatus, Sighting,
@@ -23,6 +25,7 @@ from tests.test_farm_api import spots
 from tests.test_journal import at, log
 from tests.test_kitchen_book import make
 from tests.test_larder import planted
+from tests.test_sketches import weather
 from tests.test_today import today
 
 NORTH, SOUTH = 40.0, -35.0
@@ -88,6 +91,19 @@ def test_meadows_sown_and_trials_finished_count_within_the_window():
     assert have(Step(StepKind.meadow_sown, 1, ""), facts(meadows=days), None) == 4
     assert have(Step(StepKind.trials_finished, 2, ""), facts(trials=days[1:]), window) == 2
     assert have(Step(StepKind.trials_finished, 2, ""), facts(trials=days[1:]), None) == 3
+
+
+def test_behaviours_sketched_counts_the_named_acts_or_those_kept_on_a_day_of_measurable_rain():
+    sketches = ((Act.sing, TODAY, 0.0), (Act.sing, TODAY, None), (Act.preen, TODAY, 0.01), (Act.croak, TODAY, 0.3),
+                (Act.dig, TODAY, 0.009), (Act.sing, date(2025, 11, 30), 0.2))
+
+    assert have(Step(StepKind.behaviours_sketched, 5, "", acts=(Act.sing,)), facts(sketches=sketches), None) == 3
+    assert have(Step(StepKind.behaviours_sketched, 3, "", wet=True), facts(sketches=sketches), None) == 3
+    assert have(
+        Step(StepKind.behaviours_sketched, 3, "", wet=True), facts(sketches=sketches), (TODAY, TODAY + timedelta(1))
+    ) == 2
+    assert status(PROJECTS["morning_person"], facts(sketches=sketches), TODAY).steps == ((3, 5),)
+    assert status(PROJECTS["wet_weather"], facts(sketches=sketches), TODAY).complete is True
 
 
 def test_a_trial_finishes_at_its_plants_harvest_age_or_else_its_first_flowers_from_the_day_it_went_in():
@@ -178,7 +194,7 @@ def test_projects_without_a_season_run_once_and_cap_their_count_at_the_target():
 def test_the_starter_seasonal_and_kitchen_projects_each_have_a_purse_of_60_to_400():
     seasons = Counter(project.season for project in PROJECTS.values())
 
-    assert seasons == {None: 9, Season.spring: 3, Season.summer: 4, Season.autumn: 3, Season.winter: 3}
+    assert seasons == {None: 11, Season.spring: 3, Season.summer: 4, Season.autumn: 3, Season.winter: 3}
     assert all(60 <= project.purse <= 400 and len(key) <= 40 for key, project in PROJECTS.items())
 
 
@@ -233,7 +249,7 @@ async def test_progress_reads_picks_sightings_pieces_and_frost_nights(client, se
         "settled_in": [1], "seed_tray": [0, 0], "moving_on": [0], "spring_blossom": [0], "summer_basket": [0],
         "fruit_bowl": [0], "cut_and_come_again": [0], "seed_heads": [0], "first_frost": [0], "last_of_the_harvest": [0],
         "windowsill_herbs": [2], "early_starts": [0], "shelf_of_summer": [0], "well_stocked": [0], "wild_acre": [0],
-        "seed_keeper": [0], "tested_first": [0],
+        "seed_keeper": [0], "tested_first": [0], "morning_person": [0], "wet_weather": [0],
     }
 
 
@@ -274,6 +290,32 @@ async def test_tested_first_pays_its_purse_once_and_puts_the_trial_board_in_the_
     assert second.status_code == 409
     assert await session.scalar(select(Garden.coins)) == 300
     assert "trial_board" in (await session.scalars(select(OwnedDecoration.item_key))).all()
+
+
+@pytest.mark.usefixtures(weather.__name__)
+async def test_dawn_songs_and_acts_sketched_in_rain_count_and_morning_person_pays_once(client, session, garden):
+    for visitor in ("american_robin", "northern_cardinal", "song_sparrow", "house_wren", "eastern_bluebird"):
+        response = await client.post("/api/farm/sketches", json={"visitor_key": visitor, "act": "sing"})
+        assert response.status_code == 201, response.text
+
+    listed = await projects(client)
+    first = await client.post("/api/projects/morning_person/claim")
+    second = await client.post("/api/projects/morning_person/claim")
+
+    assert listed["morning_person"]["steps"] == [{"label": "Dawn songs sketched", "have": 5, "need": 5}]
+    assert listed["wet_weather"]["steps"][0]["have"] == 3
+    assert (first.status_code, first.json()["message"]) == (200, "Morning Person done. +200 coins.")
+    assert second.status_code == 409
+    assert await session.scalar(select(Garden.coins)) == 200
+
+
+async def test_acts_sketched_without_stored_rain_do_not_count_as_wet(client, garden):
+    for visitor, act in (("american_toad", "croak"), ("gray_squirrel", "dig"), ("monarch", "bask")):
+        await client.post("/api/farm/sketches", json={"visitor_key": visitor, "act": act})
+
+    listed = await projects(client)
+
+    assert (listed["wet_weather"]["steps"][0]["have"], listed["wet_weather"]["complete"]) == (0, False)
 
 
 async def test_batches_made_in_the_kitchen_count_for_the_kitchen_projects(client, session, pot):

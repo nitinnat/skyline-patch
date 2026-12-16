@@ -6,6 +6,7 @@ from app.farm.visitors import Body
 from app.models import Category, LogAction
 from app.projects.catalogue import PROJECTS, Project, Step, StepKind
 from app.season import Season, season_on, season_start, season_year
+from app.weather.service import MEASURABLE_IN
 
 # The days from the first to the one after the last.
 Window = tuple[date, date]
@@ -27,6 +28,8 @@ class Facts:
     # The days each plot of land was sown as meadow, and each trial reached the age its plant is harvested at.
     meadows: tuple[date, ...] = ()
     trials: tuple[date, ...] = ()
+    # Each act sketched: the act, the day it was kept and that day's rain in inches, None where not measured.
+    sketches: tuple[tuple[str, date, float | None], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -83,6 +86,11 @@ def have(step: Step, facts: Facts, window: Window | None) -> int:
             return sum(map(within, facts.meadows))
         case StepKind.trials_finished:
             return sum(map(within, facts.trials))
+        case StepKind.behaviours_sketched:
+            return sum(
+                within(day) and (not step.acts or act in step.acts) and (not step.wet or (rain or 0) >= MEASURABLE_IN)
+                for act, day, rain in facts.sketches
+            )
 
 
 def status(project: Project, facts: Facts, today: date) -> Status:

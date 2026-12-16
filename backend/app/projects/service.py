@@ -11,6 +11,7 @@ from app.catalogue import get
 from app.clock import garden_today
 from app.farm.catalogue import LANDMARK_FOR
 from app.farm.landmarks import grant_landmark, raise_pavilion
+from app.farm.sketches import Sketch
 from app.farm.visitors import VISITORS
 from app.journal.service import stories
 from app.kitchen.models import PantryItem
@@ -74,6 +75,9 @@ async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Fa
         select(TrialPlanting).join(OwnedDecoration, TrialPlanting.decoration_id == OwnedDecoration.id)
         .where(OwnedDecoration.garden_id == garden.id)
     )
+    sketches = await session.execute(
+        select(Sketch.act, Sketch.seen_at, Sketch.precip_in).where(Sketch.garden_id == garden.id)
+    )
     today = garden_today(garden.timezone, now)
     finished = (
         finished_on(entry, Start(trial.sown_on, trial.planted_out_on))
@@ -94,6 +98,7 @@ async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Fa
         logs=tuple((plant, category, action, garden_today(garden.timezone, at)) for plant, category, action, at in logs),
         meadows=tuple(meadows),
         trials=tuple(day for day in finished if day and day <= today),
+        sketches=tuple((act, garden_today(garden.timezone, at), rain) for act, at, rain in sketches),
     )
 
 
