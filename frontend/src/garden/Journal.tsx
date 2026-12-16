@@ -5,7 +5,7 @@ import { api } from '../api/client'
 import { privateUrl } from '../api/laptop'
 import { keys, useJournal } from '../api/queries'
 import type { CareThread, JournalPhoto, Milestone, Outcome, Stage, TodayPlant, TodayPot } from '../api/types'
-import { CameraIcon, ChevronIcon, CloseIcon, DropIcon, FruitIcon, LeafIcon, ShieldIcon, StageIcon } from '../components/icons'
+import { CameraIcon, ChevronIcon, CloseIcon, DropIcon, FruitIcon, LeafIcon, PlayIcon, ShieldIcon, StageIcon } from '../components/icons'
 import { PlantThumb } from '../components/PlantThumb'
 import { Sheet } from '../components/Sheet'
 import { ErrorText } from '../components/ui'
@@ -13,6 +13,7 @@ import { count, harvestTally, STAGE_LABELS, SYMPTOM_LABELS } from '../labels'
 import type { SeasonNow } from '../world/season'
 import { checkBackWords } from './LookCloser'
 import { PhotoInput } from './PhotoInput'
+import { TIME_LAPSE_MIN, TimeLapse } from './TimeLapse'
 
 const TILTS = [-2, 1.5, -1, 2.5, -1.5, 1]
 
@@ -318,6 +319,7 @@ export function JournalSheet({
     markSeen()
   }, [markSeen])
   const [viewing, setViewing] = useState<number | null>(null)
+  const [lapsing, setLapsing] = useState(false)
   const facts = journal.data?.plant
   return (
     <Sheet
@@ -349,7 +351,21 @@ export function JournalSheet({
       {journal.data && (
         <>
           <section aria-label="Photos" className="grid gap-2">
-            <h4 className="font-display text-lg font-semibold">Photos</h4>
+            <div className="flex items-center justify-between gap-3">
+              <h4 className="font-display text-lg font-semibold">Photos</h4>
+              {journal.data.photos.length >= TIME_LAPSE_MIN && (
+                <button
+                  type="button"
+                  onClick={() => setLapsing(true)}
+                  className="pressable flex min-h-11 items-center gap-2 rounded-full bg-cream py-1 pr-4 pl-1.5 text-sm font-extrabold shadow-chip ring-1 ring-line"
+                >
+                  <span className="grid size-8 place-items-center rounded-full bg-leaf-soft text-leaf-deep">
+                    <PlayIcon size={16} />
+                  </span>
+                  Play time-lapse
+                </button>
+              )}
+            </div>
             {journal.data.photos.length ? (
               <Strip photos={journal.data.photos} onOpen={setViewing} />
             ) : (
@@ -396,6 +412,9 @@ export function JournalSheet({
               detail={(photo) => STAGE_LABELS[photo.stage]}
               onClose={() => setViewing(null)}
             />
+          )}
+          {lapsing && (
+            <TimeLapse title={`Time-lapse of ${plant.name}`} photos={journal.data.photos} onClose={() => setLapsing(false)} />
           )}
         </>
       )}
