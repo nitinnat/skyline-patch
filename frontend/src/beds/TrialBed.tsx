@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type Ref, useEffect, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { api } from '../api/client'
@@ -9,6 +9,7 @@ import { count, STAGE_LABELS } from '../labels'
 import { useGardenMutation } from '../setup/useGardenMutation'
 import { CropMark } from './CropMark'
 import { Squares } from './BedSheet'
+import { PastTrials, Reasons, TRIAL_RECORDS, VerdictPill } from './TrialVerdict'
 import { blockIn, type Block, composing, IDLE, type Plan, type PlanEvent, planStep, plantingAt, plantsIn, refusal, spacingLabel } from './squares'
 
 const START_LABELS = { sow: 'Seeds', plant_out: 'Seedlings' }
@@ -76,6 +77,11 @@ function TrialStressList({ planting }: { planting: TrialPlanting }) {
 }
 
 function TrialCard({ bed, planting, day }: { bed: FarmBed; planting: TrialPlanting; day: string }) {
+  const client = useQueryClient()
+  const endTrial = async () => {
+    await api.endTrial(bed.decoration_id, planting.id)
+    await client.invalidateQueries({ queryKey: TRIAL_RECORDS })
+  }
   return (
     <section aria-label={planting.name} className="grid gap-2 rounded-card bg-cream p-3.5 shadow-chip ring-1 ring-line">
       <div className="flex items-center gap-3">
@@ -89,14 +95,28 @@ function TrialCard({ bed, planting, day }: { bed: FarmBed; planting: TrialPlanti
       </div>
       <p className="tabular text-sm text-ink-soft">{trialLine(planting, day)}</p>
       {planting.expected && <p className="text-sm font-semibold text-leaf-deep">{`On this weather: ${planting.expected}.`}</p>}
+      {planting.verdict && (
+        <div className="grid gap-1.5">
+          <VerdictPill verdict={planting.verdict} />
+          <Reasons reasons={planting.reasons} />
+        </div>
+      )}
       {planting.stressed && <p className="text-sm font-semibold">{`${STRESS[planting.stressed].today}.`}</p>}
       <TrialStressList planting={planting} />
-      <Confirm
-        label="Clear this trial"
-        look="quiet"
-        question={`Clear the ${planting.name} trial? Nothing in your garden changes.`}
-        choices={{ Clear: () => api.clearTrial(bed.decoration_id, planting.id) }}
-      />
+      <div className="flex flex-wrap gap-2">
+        <Confirm
+          label="End this trial"
+          look="quiet"
+          question={`End the ${planting.name} trial? Its verdict is kept with the farm's past trials. Nothing in your garden changes.`}
+          choices={{ 'End and keep it': endTrial }}
+        />
+        <Confirm
+          label="Clear this trial"
+          look="quiet"
+          question={`Clear the ${planting.name} trial without keeping it? Nothing in your garden changes.`}
+          choices={{ Clear: () => api.clearTrial(bed.decoration_id, planting.id) }}
+        />
+      </div>
     </section>
   )
 }
@@ -237,6 +257,7 @@ export function TrialBed({ bed, trial, day }: { bed: FarmBed; trial: Trial; day:
       </section>
       {planning && block && <TrialForm bed={shown} block={block} plant={plant} search={search} onPlant={setPlant} onDone={clear} />}
       {viewing && <TrialCard key={viewing.id} bed={bed} planting={viewing} day={day} />}
+      {!planning && <PastTrials />}
       {!planning && !trial.plantings.length && (
         <div className="grid gap-1.5">
           <Button size="sm" className="justify-self-start" disabled={end.isPending} onClick={() => end.mutate()}>

@@ -56,9 +56,9 @@ const pot = (id: number, tile_x: number, tile_y: number, w = 1, h = 1): FarmPot 
   new_milestone: false,
 })
 
-const BENCH: Decoration = { id: 1, item_key: 'bench', x: 4, y: 8, turns: 0 }
-const STONE: Decoration = { id: 2, item_key: 'stepping_stone', x: 2, y: 8, turns: 0 }
-const STORED: Decoration = { id: 3, item_key: 'lantern', x: null, y: null, turns: 0 }
+const BENCH: Decoration = { id: 1, item_key: 'bench', x: 4, y: 8, turns: 0, lit: true }
+const STONE: Decoration = { id: 2, item_key: 'stepping_stone', x: 2, y: 8, turns: 0, lit: true }
+const STORED: Decoration = { id: 3, item_key: 'lantern', x: null, y: null, turns: 0, lit: true }
 
 const farm: FarmOut = {
   coins: 0,
@@ -94,6 +94,8 @@ const farm: FarmOut = {
   furniture: [],
   greenhouse: demoFarm.greenhouse,
   rooting: [],
+  door_wreath: false,
+  hung_bunches: 0,
 }
 const walled: FarmOut = { ...farm, layout: { ...farm.layout, rows: NO_GATE } }
 const crowded: FarmOut = { ...farm, pots: [pot(1, 4, 6), pot(2, 3, 6), pot(3, 5, 6), pot(4, 4, 5)] }
@@ -177,12 +179,12 @@ test('no decoration goes on a tile under a pot', () => {
   expect(placeable(onGrass, SPAWN, at(1, 6))).toBe(false)
 })
 
-const POND: Decoration = { id: 9, item_key: 'pond', x: null, y: null, turns: 0 }
+const POND: Decoration = { id: 9, item_key: 'pond', x: null, y: null, turns: 0, lit: true }
 const lawn: FarmOut = {
   ...farm,
   layout: { ...farm.layout, width: 6, height: 5, rows: ['tttttt', 'tggggt', 'tggggt', 'tgggft', 'tttttt'] },
   pots: [],
-  decorations: [POND, { id: 10, item_key: 'bench', x: 4, y: 1, turns: 0 }],
+  decorations: [POND, { id: 10, item_key: 'bench', x: 4, y: 1, turns: 0, lit: true }],
 }
 const pond = (x: number, y: number): FarmOut => ({ ...lawn, decorations: [{ ...POND, x, y }] })
 
@@ -214,7 +216,7 @@ test('a placed pond blocks walking and holds every tile of its footprint', () =>
   expect(placeable(placed, at(4, 3), at(2, 2), POND.id)).toBe(true)
 })
 
-const HAMMOCK: Decoration = { id: 13, item_key: 'hammock', x: null, y: null, turns: 0 }
+const HAMMOCK: Decoration = { id: 13, item_key: 'hammock', x: null, y: null, turns: 0, lit: true }
 const hung = (x: number, y: number, turns: number): FarmOut => ({
   ...lawn,
   decorations: [lawn.decorations[1], { ...HAMMOCK, x, y, turns }],
@@ -255,7 +257,7 @@ test('a decoration dragged in Arrange moves onto free grass, is refused on block
 })
 
 test('a trellis arch is walked through', () => {
-  const arch = { ...lawn, decorations: [{ id: 11, item_key: 'trellis_arch', x: 2, y: 2, turns: 0 }] }
+  const arch = { ...lawn, decorations: [{ id: 11, item_key: 'trellis_arch', x: 2, y: 2, turns: 0, lit: true }] }
 
   expect(blockedTiles(arch).has('2,2')).toBe(false)
   expect(freeForDecoration(arch, at(2, 2))).toBe(false)
@@ -537,7 +539,7 @@ test.each<[Point, Direction]>([
 })
 
 test('a hero fenced in by decorations is trapped, and one with a way to the spawn is not', () => {
-  const fenced: FarmOut = { ...farm, decorations: [...farm.decorations, { id: 4, item_key: 'fence', x: 1, y: 7, turns: 0 }] }
+  const fenced: FarmOut = { ...farm, decorations: [...farm.decorations, { id: 4, item_key: 'fence', x: 1, y: 7, turns: 0, lit: true }] }
 
   expect(trapped(farm, blockedTiles(farm), at(1, 8))).toBe(false)
   expect(trapped(fenced, blockedTiles(fenced), at(1, 8))).toBe(true)
@@ -560,7 +562,7 @@ test('a tap on the placed hive opens its card, and a hive still in the shed name
   const hived = (x: number | null): FarmOut => ({
     ...farm,
     catalogue: [...farm.catalogue, hive],
-    decorations: [...farm.decorations, { id: 9, item_key: 'beehive', x, y: x === null ? null : 6, turns: 0 }],
+    decorations: [...farm.decorations, { id: 9, item_key: 'beehive', x, y: x === null ? null : 6, turns: 0, lit: true }],
   })
 
   expect(panelAt(hived(2), at(2, 6))).toEqual({ kind: 'hive' })
@@ -572,7 +574,7 @@ test('a tap on any tile of the placed henhouse opens its card', () => {
   const housed: FarmOut = {
     ...farm,
     catalogue: [...farm.catalogue, henhouse],
-    decorations: [...farm.decorations, { id: 9, item_key: 'henhouse', x: 2, y: 6, turns: 0 }],
+    decorations: [...farm.decorations, { id: 9, item_key: 'henhouse', x: 2, y: 6, turns: 0, lit: true }],
   }
 
   expect(panelAt(housed, at(3, 6))).toEqual({ kind: 'henhouse' })

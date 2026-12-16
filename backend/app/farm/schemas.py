@@ -2,10 +2,11 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field, computed_field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, computed_field, field_validator
 
 from app.beds.schemas import BedOut
 from app.farm.broods import Phase
+from app.farm.sketches import Act, VisitorKey
 from app.farm.visitors import VISITORS
 from app.catalogue import get as catalogue_entry
 from app.garden.schemas import Out, PlantCreate, PlantLook, Progress
@@ -115,6 +116,7 @@ class DecorationOut(Out):
     x: int | None
     y: int | None
     turns: int
+    lit: bool
 
 
 Layer = Literal["ground", "plant", "edge_n", "edge_w"]
@@ -163,6 +165,7 @@ class PieceOut(Out):
     spot: PieceSpot
     w: int
     h: int
+    made: bool
 
 
 class FurnitureOut(Out):
@@ -216,6 +219,8 @@ class FarmOut(Progress):
     furniture: list[FurnitureOut]
     greenhouse: GreenhouseOut
     rooting: list[PropagationOut]
+    door_wreath: bool
+    hung_bunches: int
 
 
 class BuyIn(BaseModel):
@@ -262,6 +267,12 @@ class PlaceIn(BaseModel):
     x: int
     y: int
     turns: int = Field(default=0, ge=0, le=3)
+
+
+class LampIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lit: StrictBool
 
 
 class LandBought(BaseModel):
@@ -327,3 +338,16 @@ class CountsOut(BaseModel):
     season: str
     now: SeasonCount
     before: SeasonCount
+
+
+class SketchIn(BaseModel):
+    visitor_key: VisitorKey
+    act: Act
+
+
+class SketchOut(Out):
+    visitor_key: str
+    act: str
+    seen_at: datetime
+    temp_f: float | None
+    precip_in: float | None

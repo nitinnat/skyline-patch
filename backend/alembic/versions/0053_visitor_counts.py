@@ -1,7 +1,7 @@
 """visitor counts: the quiet count of every visitor met in ten minutes, kept per day
 
-Revision ID: 0050
-Revises: 0046
+Revision ID: 0053
+Revises: 0052
 Create Date: 2026-12-16 22:00:00
 
 """
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = '0050'
-down_revision: str | Sequence[str] | None = '0046'
+revision: str = '0053'
+down_revision: str | Sequence[str] | None = '0052'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
