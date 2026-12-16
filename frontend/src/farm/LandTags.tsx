@@ -109,8 +109,10 @@ function useFollow<T extends HTMLElement>(plotKey: string) {
   return node
 }
 
-const becoming = (future: PlotFuture | undefined) =>
-  future?.future !== 'meadow' ? 'Choose its future' : future.sown_on ? 'Native meadow' : 'Meadow to sow'
+const becoming = (future: PlotFuture | undefined) => {
+  if (future?.future === 'pond') return 'Dug pond'
+  return future?.future !== 'meadow' ? 'Choose its future' : future.sown_on ? 'Native meadow' : 'Meadow to sow'
+}
 
 function OwnedTag({ plot, future, onOpen }: { plot: Land; future: PlotFuture | undefined; onOpen: () => void }) {
   const node = useFollow<HTMLButtonElement>(plot.key)

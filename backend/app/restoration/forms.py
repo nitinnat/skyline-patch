@@ -19,6 +19,13 @@ NativeForm = Literal[
     "columbine",
     "flax",
     "yarrow",
+    "pickerelweed",
+    "iris",
+    "cardinal",
+    "lobelia",
+    "arrowhead",
+    "marigold",
+    "yerbamansa",
 ]
 
 FORMS: dict[str, NativeForm] = {
@@ -55,4 +62,15 @@ FORMS: dict[str, NativeForm] = {
     "LAPL": "susan",
     "NEME": "flax",
     "ASFA": "showymilkweed",
+    "POCO14": "pickerelweed",
+    "IRVE2": "iris",
+    "IRVI": "iris",
+    "IRMI": "iris",
+    "LOCA2": "cardinal",
+    "LOSI": "lobelia",
+    "SALA2": "arrowhead",
+    "CAPA5": "marigold",
+    "ASIN": "showymilkweed",
+    "VEHA2": "blazingstar",
+    "ANCA10": "yerbamansa",
 }

@@ -317,11 +317,59 @@ function footbridge({ x, y }: Point, across: boolean) {
   return bridge
 }
 
-// What comes with each plot of land, bought or not: the old fruit trees, and the brook with its footbridge.
+// A flat shape on the ground through `outline`, given as points on the ground.
+function flat(outline: THREE.Vector2[]) {
+  return new THREE.ShapeGeometry(new THREE.Shape(outline.map(({ x, y }) => new THREE.Vector2(x, -y))), 1).rotateX(-Math.PI / 2)
+}
+
+// The dug pond: a rounded pool of still water deeper in tone than the brook, filling the rows of its tiles at least
+// three wide, with a short inlet from the brook through the rest, between muddy banks set with stones, and rimed over
+// with the brook when it freezes.
+function pond(tiles: Point[]) {
+  const group = Object.assign(new THREE.Group(), { name: 'pond' })
+  const body = tiles.filter(({ y }) => tiles.filter((tile) => tile.y === y).length >= 3)
+  if (!body.length) return group
+  const left = Math.min(...body.map(({ x }) => x))
+  const top = Math.min(...body.map(({ y }) => y))
+  const middle = new THREE.Vector2((left + Math.max(...body.map(({ x }) => x)) + 1) / 2, (top + Math.max(...body.map(({ y }) => y)) + 1) / 2)
+  const radius = new THREE.Vector2(middle.x - left, middle.y - top)
+  const steps = 40
+  const outline = (out: number) =>
+    Array.from({ length: steps }, (_, i) => {
+      const a = (i / steps) * Math.PI * 2
+      const wobble = 1 + 0.06 * Math.sin(a * 3 + 1) + 0.04 * Math.sin(a * 5)
+      return new THREE.Vector2(middle.x + Math.cos(a) * (radius.x * 0.9 + out) * wobble, middle.y + Math.sin(a) * (radius.y * 0.86 + out) * wobble)
+    })
+  const surface = frosted(
+    new THREE.MeshStandardMaterial({ color: 0x3f7f99, roughness: 0.1, metalness: 0.05, transparent: true, opacity: 0.92 }),
+  )
+  part(group, flat(outline(0.22)), paint(0x6e5a3d, 1), 0, 0.006, 0, false)
+  part(group, flat(outline(0)), surface, 0, 0.018, 0, false)
+  for (const { x, y } of tiles.filter((tile) => !body.includes(tile))) {
+    const down = body.some((tile) => tile.x === x && tile.y === y - 1)
+    const inlet = new THREE.LineCurve3(new THREE.Vector3(x + 0.5, 0, down ? y : y + 1), new THREE.Vector3(x + 0.5, 0, down ? y + 1.4 : y - 0.4))
+    part(group, ribbon(inlet, 1.0, 6), paint(0x6e5a3d, 1), 0, 0.007, 0, false)
+    part(group, ribbon(inlet, 0.62, 6), surface, 0, 0.017, 0, false)
+  }
+  const rim = outline(0.14)
+  const stones = instances(new THREE.DodecahedronGeometry(0.1, 0), paint(0x9c968a, 0.9), Math.floor(steps / 2))
+  const matrix = new THREE.Matrix4()
+  const spin = new THREE.Quaternion()
+  const size = new THREE.Vector3()
+  for (let i = 0; i < stones.count; i++) {
+    const at = rim[(i * 2 + (i % 3)) % steps]
+    size.set(1.2, 0.55, 1).multiplyScalar(0.75 + 0.55 * Math.abs(Math.sin(i * 2.7)))
+    stones.setMatrixAt(i, matrix.compose(new THREE.Vector3(at.x, 0.02, at.y), spin.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, i * 1.9), size))
+  }
+  return group.add(stones)
+}
+
+// What comes with each plot of land, bought or not: the old fruit trees, the brook with its footbridge, and the pond
+// he dug beside it.
 export function buildScenery(plan: FarmPlan, look: WorldLook) {
-  const { o, b, k } = plan.scenery
+  const { o, b, k, d } = plan.scenery
   const water = new Set(b.map(key))
-  const group = new THREE.Group().add(fruitTrees(o, look.mix, look.bark), brook(b, k))
+  const group = new THREE.Group().add(fruitTrees(o, look.mix, look.bark), brook(b, k), pond(d))
   for (const at of k) group.add(footbridge(at, [-1, 1].some((d) => water.has(key({ x: at.x, y: at.y + d })))))
   return group
 }

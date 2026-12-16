@@ -85,3 +85,41 @@ test('the window opens at the next sowing month round the year', () => {
   expect(opensIn([10, 11, 3], 12)).toBe(3)
   expect(opensIn([4], 4)).toBe(4)
 })
+
+const brook = { ...demoLand[2], owned: true, gap: null, stake: null }
+
+test('only Brook Clearing offers a dug pond', async () => {
+  sheet({ plot_key: 'east_meadow', future: null, sown_on: null })
+  expect(await screen.findByRole('radio', { name: /Open grass/ })).toBeInTheDocument()
+  expect(screen.queryByRole('radio', { name: /Dug pond/ })).not.toBeInTheDocument()
+})
+
+test('digging a pond on Brook Clearing sends it and shows its sourced pond-edge natives', async () => {
+  let sent: unknown
+  server.use(
+    http.get('/api/restoration', () =>
+      HttpResponse.json({ ...demoRestoration, plots: [{ plot_key: 'brook_clearing', future: null, sown_on: null }] }),
+    ),
+    http.put('/api/restoration/brook_clearing', async ({ request }) => {
+      sent = await request.json()
+      return HttpResponse.json({ plot_key: 'brook_clearing', future: 'pond', sown_on: null })
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PlotSheet land={brook} onMow={() => {}} onClose={() => {}} />
+    </QueryClientProvider>,
+  )
+
+  await userEvent.click(await screen.findByRole('radio', { name: /Dug pond/ }))
+
+  expect(sent).toEqual({ future: 'pond' })
+  const edge = await screen.findByRole('region', { name: 'The pond edge' })
+  for (const native of demoRestoration.pond_edge) {
+    expect(within(edge).getByText(native.name)).toBeInTheDocument()
+  }
+  expect(within(edge).getAllByRole('link', { name: 'Source' }).map((link) => link.getAttribute('href'))).toEqual(
+    demoRestoration.pond_edge.map(({ source }) => source),
+  )
+  expect(screen.queryByRole('region', { name: 'The mix' })).not.toBeInTheDocument()
+})

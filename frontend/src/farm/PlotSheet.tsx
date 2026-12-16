@@ -35,8 +35,16 @@ const FUTURES: { key: LandFuture | null; name: string; blurb: string }[] = [
     name: 'Native meadow',
     blurb: 'Sown with wildflowers native to your region. It greens, flowers and sets seed over the real seasons.',
   },
+  {
+    key: 'pond',
+    name: 'Dug pond',
+    blurb: 'Dug beside the brook and fed from it, edged with plants native to pond sides in your region.',
+  },
   { key: null, name: 'Open grass', blurb: 'Kept as mown grass, ready for decorations.' },
 ]
+// Only the clearing has a brook to feed a pond.
+const POND_LAND = 'brook_clearing'
+const SUBTITLE: Record<LandFuture, [string, string]> = { meadow: ['Native meadow', 'mix'], pond: ['Dug pond', 'edge'] }
 
 function BloomStrip({ native }: { native: Native }) {
   const colour = tint(native.colours[0])
@@ -166,6 +174,7 @@ export function PlotSheet({
   })
   const error = restoration.error ?? choose.error ?? sow.error
   const region = restoration.data?.region
+  const futures = FUTURES.filter(({ key }) => key !== 'pond' || land.key === POND_LAND)
   return (
     <Sheet
       title={land.name}
@@ -176,7 +185,7 @@ export function PlotSheet({
       }
       subtitle={
         <span className="text-sm font-bold text-ink-soft">
-          {plot?.future === 'meadow' ? (region ? `Native meadow, ${region.name} mix` : 'Native meadow') : 'Open grass'}
+          {plot?.future ? SUBTITLE[plot.future][0] + (region ? `, ${region.name} ${SUBTITLE[plot.future][1]}` : '') : 'Open grass'}
         </span>
       }
       onClose={onClose}
@@ -187,8 +196,8 @@ export function PlotSheet({
         {plot && (
           <section aria-label="Its future" className="grid gap-2">
             <span className={label}>Its future</span>
-            <div role="radiogroup" aria-label="Its future" className="grid gap-2 sm:grid-cols-2">
-              {FUTURES.map((future) => {
+            <div role="radiogroup" aria-label="Its future" className={`grid gap-2 ${futures.length > 2 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+              {futures.map((future) => {
                 const chosen = plot.future === future.key
                 return (
                   <button
@@ -209,6 +218,19 @@ export function PlotSheet({
                 )
               })}
             </div>
+          </section>
+        )}
+        {plot?.future === 'pond' && restoration.data && (
+          <section aria-label="The pond edge" className="grid gap-2">
+            {region ? (
+              <>
+                <span className={label}>{`${region.name} pond-edge natives`}</span>
+                <Mix natives={restoration.data.pond_edge} />
+                <p className="text-sm text-ink-soft">The still water freezes over on hard-frost days.</p>
+              </>
+            ) : (
+              <p className="text-sm text-ink-soft">Pond-edge natives cover gardens in the lower 48 states.</p>
+            )}
           </section>
         )}
         {plot?.future === 'meadow' && restoration.data && (
