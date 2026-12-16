@@ -15,6 +15,8 @@ class StepKind(StrEnum):
     pieces_placed = "pieces_placed"
     frost_nights_sheltered = "frost_nights_sheltered"
     plants_logged = "plants_logged"
+    meadow_sown = "meadow_sown"
+    trials_finished = "trials_finished"
 
 
 # `category` narrows the plants harvested or logged, `body` the visitors met, `seasons` counts first flowers within one
@@ -43,8 +45,9 @@ class Project:
     steps: tuple[Step, ...]
 
 
-PICKED, SOWN, MOVED_ON, BLOOMED = (
-    (LogAction.picked,), (LogAction.sown,), (LogAction.potted_up, LogAction.planted_out), (LogAction.grew,)
+PICKED, SOWN, MOVED_ON, BLOOMED, SAVED = (
+    (LogAction.picked,), (LogAction.sown,), (LogAction.potted_up, LogAction.planted_out), (LogAction.grew,),
+    (LogAction.seed_saved,),
 )
 
 
@@ -80,6 +83,18 @@ PROJECTS = {
         Project(
             "settled_in", "Settled In", "Make the farm your own with six pieces set out.", None, 150,
             (Step(StepKind.pieces_placed, 6, "Pieces set out"),),
+        ),
+        Project(
+            "wild_acre", "Wild Acre", "Sow a plot of your land as a native meadow.", None, 250,
+            (Step(StepKind.meadow_sown, 1, "Meadows sown"),),
+        ),
+        Project(
+            "seed_keeper", "Seed Keeper", "Save seed into the tin from three different plants.", None, 200,
+            (logged(3, "Plants saved from", SAVED),),
+        ),
+        Project(
+            "tested_first", "Tested First", "See two trials through to harvest age in the trial bed.", None, 300,
+            (Step(StepKind.trials_finished, 2, "Trials finished"),),
         ),
         Project(
             "seed_tray", "Seed Tray", "Sow three plants this spring and see two come up.", Season.spring, 80,

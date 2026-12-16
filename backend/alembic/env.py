@@ -12,6 +12,7 @@ from app.farm import broods  # noqa: F401
 from app.interior import models as interior_models  # noqa: F401
 from app.greenhouse import models as greenhouse_models  # noqa: F401
 from app.hive import models as hive_models  # noqa: F401
+from app.hens import models as hens_models  # noqa: F401
 from app.kitchen import models as kitchen_models  # noqa: F401
 from app.push import models as push_models  # noqa: F401
 from app.projects import models as project_models  # noqa: F401
