@@ -33,7 +33,7 @@ from app.farm.visitors import VISITORS
 from app.garden.deps import LIVE_PLANTS
 from app.garden.footprints import Footprint
 from app.greenhouse.view import greenhouse_view
-from app.interior.catalogue import FURNITURE
+from app.interior.catalogue import FURNITURE, MADE
 from app.interior.models import OwnedFurniture
 from app.journal.lineage import rooting
 from app.journal.service import fresh_milestones
@@ -224,7 +224,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
             )
         ).all(),
         "landscaping": LANDSCAPING,
-        "pieces": FURNITURE,
+        "pieces": (*FURNITURE, *MADE),
         "furniture": furniture.all(),
         "greenhouse": await greenhouse_view(session, garden, garden_today(garden.timezone, now)),
         "rooting": await rooting(session, garden),

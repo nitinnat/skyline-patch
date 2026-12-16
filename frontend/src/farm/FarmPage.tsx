@@ -53,6 +53,7 @@ import { GreenhouseSheet } from '../greenhouse/GreenhouseSheet'
 import { SeedTinSheet } from '../greenhouse/SeedTinSheet'
 import { LarderSheet } from '../kitchen/LarderSheet'
 import { GatherCard, type GatherOffer } from '../workshop/GatherCard'
+import { WorkshopFrames } from '../workshop/WorkshopFrames'
 import { WorkshopSheet } from '../workshop/WorkshopSheet'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
@@ -929,6 +930,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {scene.place.kind === 'inside' && <PlaceTitle key={scene.place.key} name={scene.place.name} />}
       {inside && !arranging && <OutsideTag />}
       <PantryJars />
+      <WorkshopFrames />
       <CuttingLabel />
       {scene.game === 'ready' && !sheeted && !arranging && <KeyHint />}
       {current?.kind === 'grow' && (
