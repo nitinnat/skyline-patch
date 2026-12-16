@@ -1,19 +1,22 @@
 # Larder
 
-The larder's count of one crop: what was picked, less what the kitchen took. Written at model level for PR #608 (Kitchen), which adds `make_batch` and `refuse_overdrawn`; the larder itself (`backend/app/kitchen/larder.py`) is on main.
+The larder's count of one crop: what was picked, less what the kitchen took. `read_larder` and `refuse_overdrawn` in `backend/app/kitchen/larder.py`, `make_batch` in `backend/app/kitchen/book.py`, `set_amount` in `backend/app/journal/router.py` and `undo_answers` in `backend/app/quests/actions.py`.
 
 ## What is modelled
 
-- Picks with a count, each corrected down (`set_amount`) or undone, and batches that take from the larder.
+- Picks with a count, each corrected (`set_amount`) or undone, and batches that take a fixed amount from the larder.
 - Each as a transaction. A batch locks the garden row, then reads the larder. A correction or an undo changes the pick's row, which waits for that row's lock, then locks the garden row and checks that the larder still covers what the kitchen took.
 
-`Larder.cfg` checks two picks of up to two with two transactions at once: 5,207 distinct states.
+| Config | Checks | Distinct states |
+|---|---|---|
+| `Larder.cfg` | two picks of one or two batches' worth, one transaction at a time | 437 |
+| `Larder.race.cfg` | the same with two transactions at once | 3,791 |
 
-Setting `Checked = FALSE` leaves the check out. TLC then finds a pick undone after a batch took it, in seven steps, and `LarderNeverNegative` fails.
+Setting `Checked = FALSE` in `Larder.race.cfg` leaves the check out. TLC then finds a pick undone after a batch took it, and `LarderNeverNegative` fails.
 
 ## What is abstracted away
 
-- Crops other than one, and the plant key that groups picks into a larder line.
+- Crops other than one, the plant key that groups picks into a larder line, and the methods: a batch takes one amount.
 - Picks that add to the larder, which cannot take it below nothing.
 
 ## Invariants
@@ -26,4 +29,4 @@ Setting `Checked = FALSE` leaves the check out. TLC then finds a pick undone aft
 
 ## Conformance
 
-Follow-up: once #608 merges, a conformance test replays this graph against `POST /api/kitchen/batches`, `PATCH /api/picked/{id}` and `POST /api/answers/undo`, and the race of two transactions.
+`backend/tests/test_tla_larder.py` replays `larder.tla.json` against `POST /api/plants/{id}/picked`, `PATCH /api/picked/{id}`, `POST /api/answers/undo` and `POST /api/kitchen/batches`, for tomatoes made into tomato sauce, counting in batches. The interleavings of `Larder.race.cfg` are checked by TLC only.

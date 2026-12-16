@@ -38,5 +38,3 @@ Claiming a Garden Project: `claim_project` in `backend/app/projects/service.py`,
 ## Conformance
 
 `backend/tests/test_tla_projects.py` replays `projects.tla.json` against `POST /api/projects/winter_keeper/claim`, with the step's target set to two, frost nights as Protect quests, and the clock moved to the next winter for the season's turn. A second test plays the race of `Projects.race.cfg` with two real transactions: the second claim waits on the garden row and is refused.
-
-The replay found that a claim never granted the landmark: `grant_landmark` had no caller. `claim_project` now grants it.

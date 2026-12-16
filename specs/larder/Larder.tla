@@ -1,16 +1,18 @@
 ------------------------------- MODULE Larder -------------------------------
 (* The larder: what was picked of one crop, less what the kitchen took. A    *)
-(* batch (make_batch of PR #608) takes from it; a pick's count corrected     *)
-(* down (set_amount of backend/app/journal/router.py) or the pick undone     *)
-(* (undo_answers) gives back less. Each is a transaction: a batch locks the  *)
-(* garden row, then reads the larder; a correction or an undo changes the   *)
-(* pick's row, then locks the garden row and checks that the larder still   *)
-(* covers what the kitchen took (refuse_overdrawn of PR #608).               *)
+(* batch (make_batch of backend/app/kitchen/book.py) takes from it; a pick's *)
+(* count corrected (set_amount of backend/app/journal/router.py) or the pick *)
+(* undone (undo_answers) changes what was picked. Each is a transaction: a   *)
+(* batch locks the garden row, then reads the larder; a correction or an    *)
+(* undo changes the pick's row, then locks the garden row and checks that   *)
+(* the larder still covers what the kitchen took (refuse_overdrawn of        *)
+(* backend/app/kitchen/larder.py).                                           *)
 EXTENDS Integers, FiniteSets
 
 CONSTANTS
     Picks,     \* the picks' rows
-    Amounts,   \* what a pick can count, and a batch take
+    Amounts,   \* what a pick can count
+    BatchTakes, \* what a batch takes
     Txs,
     Checked    \* TRUE: corrections and undos are checked. FALSE: not, kept to show what the check prevents.
 
@@ -47,12 +49,12 @@ Pick(i, a) ==
 
 (* The UPDATE or DELETE of the pick's row, which waits for its row lock. A   *)
 (* count of 0 is the undo.                                                    *)
-Lower(t, i, a) ==
+Correct(t, i, a) ==
     /\ tx[t].pc = "idle" /\ rowLock[i] = None
-    /\ a < picks[i]
+    /\ picks[i] > 0 /\ a # picks[i]
     /\ rowLock' = [rowLock EXCEPT ![i] = t]
     /\ tx' = [tx EXCEPT ![t] = [pc |-> "check", pick |-> i, amount |-> a]]
-    /\ act' = [type |-> "lower", tx |-> t, pick |-> i, amount |-> a]
+    /\ act' = [type |-> "correct", tx |-> t, pick |-> i, amount |-> a]
     /\ UNCHANGED <<picks, used, gardenLock>>
 
 (* refuse_overdrawn: the garden row, then the larder with this change in it. *)
@@ -64,10 +66,10 @@ Check(t) ==
     /\ act' = [type |-> "check", tx |-> t]
     /\ UNCHANGED <<picks, used, rowLock>>
 
-Batch(t, a) ==
+Batch(t) ==
     /\ tx[t].pc = "idle"
-    /\ tx' = [tx EXCEPT ![t] = [pc |-> "take", pick |-> 0, amount |-> a]]
-    /\ act' = [type |-> "batch", tx |-> t, amount |-> a]
+    /\ tx' = [tx EXCEPT ![t] = [pc |-> "take", pick |-> 0, amount |-> BatchTakes]]
+    /\ act' = [type |-> "batch", tx |-> t]
     /\ UNCHANGED <<picks, used, rowLock, gardenLock>>
 
 (* make_batch: the garden row, then the larder.                              *)
@@ -100,8 +102,8 @@ Refuse(t) ==
 Next ==
     \/ \E i \in Picks, a \in Amounts : Pick(i, a)
     \/ \E t \in Txs :
-        \/ \E i \in Picks, a \in {0} \cup Amounts : Lower(t, i, a)
-        \/ \E a \in Amounts : Batch(t, a)
+        \/ \E i \in Picks, a \in {0} \cup Amounts : Correct(t, i, a)
+        \/ Batch(t)
         \/ Check(t) \/ Take(t) \/ Commit(t) \/ Refuse(t)
 
 Spec == Init /\ [][Next]_vars
