@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.catalogue.schemas import Form, Look
 from app.models import Category, Stage
+from app.trials.verdict import Verdict
 
 
 class TrialPlantingOut(BaseModel):
@@ -29,6 +30,25 @@ class TrialPlantingOut(BaseModel):
     days: int
     grown_days: int
     expected: str | None
+    verdict: Verdict | None
+    reasons: list[str]
+
+
+class TrialRecordOut(BaseModel):
+    """A trial he ended, kept as the farm's. `look` is None for a plant since gone from the catalogue."""
+
+    id: int
+    catalogue_key: str
+    name: str
+    model: str | None
+    form: Form | None
+    look: Look | None
+    count: int
+    sown_on: date | None
+    planted_out_on: date | None
+    ended_on: date
+    verdict: Verdict
+    reasons: list[str]
 
 
 class TrialOut(BaseModel):

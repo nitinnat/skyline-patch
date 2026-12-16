@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, test, vi } from 'vitest'
-import type { FarmBed, TrialPlanting, TrialPlantingIn } from '../api/types'
+import type { FarmBed, TrialPlanting, TrialPlantingIn, TrialRecord } from '../api/types'
 import { CROPS, plantedBeds, todayPot } from '../test/beds'
 import { demoFarm, server } from '../test/handlers'
 import { BedSheet } from './BedSheet'
@@ -16,7 +16,7 @@ const [radish, , tomato] = CROPS
 const trialOf = (crop: (typeof CROPS)[number], more: Partial<TrialPlanting>): TrialPlanting => ({
   id: 1, catalogue_key: crop.key, name: crop.name, category: crop.category, model: crop.model, form: crop.form, look: crop.look,
   x: 0, y: 0, w: 1, h: 1, count: 1, sown_on: null, planted_out_on: '2026-01-01', up_on: '2025-12-20', stage: 'seedling',
-  days: 14, grown_days: 9, expected: 'first fruit around March 10', ...more,
+  days: 14, grown_days: 9, expected: 'first fruit around March 10', verdict: null, reasons: [], ...more,
 })
 
 function open(trial: FarmBed['trial'], plantings = false) {
@@ -110,4 +110,60 @@ test('the bed model draws a trial once it is up, at the stage its weather grew i
       plant: { id: -4, stage: 'growing', deciduous: false, catalogue_key: 'tomato', model: 'tomato', form: 'staked_vine', look: tomato.look },
     },
   ])
+})
+
+const RECORDS: TrialRecord[] = [
+  {
+    id: 2, catalogue_key: 'tomato', name: 'Tomato', model: tomato.model, form: tomato.form, look: tomato.look, count: 2,
+    sown_on: null, planted_out_on: '2025-06-01', ended_on: '2025-09-10', verdict: 'heat',
+    reasons: ['Ready to harvest at 80 days old; typically 60 to 85 days', '9 days above its 95°F limit, up to 103°F'],
+  },
+  { id: 1, catalogue_key: 'gone-plant', name: 'Old melon', model: null, form: null, look: null, count: 1, sown_on: '2025-04-01', planted_out_on: null, ended_on: '2025-05-01', verdict: 'unfinished', reasons: [] },
+]
+
+test('a trial at harvest age shows its verdict and reasons, and ending it keeps the record', async () => {
+  let ended = ''
+  server.use(
+    http.post('/api/trials/:id/plantings/:trialId/end', ({ params }) => ((ended = String(params.trialId)), new HttpResponse(null, { status: 204 }))),
+  )
+  open({ plantings: [trialOf(tomato, { id: 7, verdict: 'cold', reasons: ['4 nights below its 50°F limit, down to 38°F'] })] })
+  const user = userEvent.setup()
+
+  await user.click(square(1, 1))
+  const card = screen.getByRole('region', { name: 'Tomato' })
+  expect(within(card).getByText('Struggled in the cold')).toBeInTheDocument()
+  expect(within(card).getByText('4 nights below its 50°F limit, down to 38°F')).toBeInTheDocument()
+  await user.click(within(card).getByRole('button', { name: 'End this trial' }))
+  await user.click(within(card).getByRole('button', { name: 'End and keep it' }))
+
+  await vi.waitFor(() => expect(ended).toBe('7'))
+})
+
+test('a trial short of harvest age shows no verdict yet', async () => {
+  open({ plantings: [trialOf(tomato, {})] })
+
+  await userEvent.setup().click(square(1, 1))
+
+  expect(screen.queryByText(/Grew|Struggled|Ended before/)).not.toBeInTheDocument()
+})
+
+test('past trials are listed with their verdicts and reasons, latest first, as the farm’s', async () => {
+  server.use(http.get('/api/trials/records', () => HttpResponse.json(RECORDS)))
+  open({ plantings: [] })
+
+  const past = await screen.findByRole('region', { name: 'Past trials' })
+  const [tomatoRow, melonRow] = within(past).getAllByRole('article')
+  expect(within(past).getByText("Past trials · the farm's")).toBeInTheDocument()
+  expect(within(tomatoRow).getByText('Struggled in the heat')).toBeInTheDocument()
+  expect(within(tomatoRow).getByText('2 plants · Planted out Jun 1, 2025 · ended Sep 10, 2025')).toBeInTheDocument()
+  expect(within(tomatoRow).getByText('9 days above its 95°F limit, up to 103°F')).toBeInTheDocument()
+  expect(within(melonRow).getByText('Ended before harvest')).toBeInTheDocument()
+  expect(melonRow.querySelector('[data-crop]')).toBeNull()
+})
+
+test('with no past trials the list is not shown', async () => {
+  open({ plantings: [] })
+
+  await screen.findByText('0 trials')
+  expect(screen.queryByRole('region', { name: 'Past trials' })).not.toBeInTheDocument()
 })

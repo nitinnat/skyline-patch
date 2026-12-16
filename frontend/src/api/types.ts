@@ -1091,6 +1091,20 @@ export interface TrialPlanting extends Pick<Crop, 'name' | 'category' | 'model' 
   days: number
   grown_days: number
   expected: string | null
+  // Set once it reaches harvest age, drawn from its own milestones and the stored days that went past its limits.
+  verdict: TrialVerdict | null
+  reasons: string[]
+}
+
+export type TrialVerdict = 'well' | 'slow' | 'cold' | 'heat' | 'wind' | 'unfinished'
+
+// A trial he ended, kept as the farm's. `look` is null for a plant since gone from the catalogue.
+export interface TrialRecord extends Pick<TrialPlanting, 'id' | 'catalogue_key' | 'name' | 'count' | 'sown_on' | 'planted_out_on' | 'reasons'> {
+  model: ModelId | null
+  form: PlantForm | null
+  look: PlantLook | null
+  ended_on: string
+  verdict: TrialVerdict
 }
 
 export interface Trial {
