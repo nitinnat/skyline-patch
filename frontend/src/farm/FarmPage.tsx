@@ -54,7 +54,7 @@ import { VisitorHint } from './VisitorHint'
 import { OutsideTag } from '../interior/OutsideTag'
 import { previewed, useWeatherChoice, weatherFor } from './weatherChoice'
 import { KeyHint } from './KeyHint'
-import { useTodayAsked } from '../notifications/openToday'
+import { useTodayAsked, useWeatherAsked } from '../notifications/openToday'
 import { WorldLabel } from './WorldLabel'
 import { useWrapUpCard, WrapUpCard } from './WrapUp'
 
@@ -386,6 +386,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     play('open')
     dispatch({ type: 'open', overlay: { kind: 'weather' } })
   }
+  useWeatherAsked(!!today.data, openWeather)
   // One banner at most sits above the dock, a placement's first, so the bottom never stacks three bars.
   const banner = placing ? (
     (mode.kind === 'aim' || mode.kind === 'save') && (

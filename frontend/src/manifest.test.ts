@@ -45,3 +45,22 @@ test('the page has no inline script or style, which the content security policy 
   expect(page.querySelectorAll('style, [style], script:not([src])')).toHaveLength(0)
   expect(page.querySelector('link[rel="stylesheet"]')?.getAttribute('href')).toBe('/src/boot.css')
 })
+
+test('the home screen shortcuts open Today and Weather from their own icons', () => {
+  const shortcuts: { name: string; url: string; icons: { src: string; sizes: string }[] }[] = manifest.shortcuts
+  expect(shortcuts.map(({ name, url }) => [name, url])).toEqual([
+    ['Today', '/#today'],
+    ['Weather', '/#weather'],
+  ])
+  for (const { url, icons } of shortcuts) {
+    expect(url.startsWith(manifest.scope)).toBe(true)
+    for (const { src, sizes } of icons) {
+      expect(sizes).toBe('96x96')
+      expect(pngSize(src), src).toBe(sizes)
+    }
+  }
+})
+
+test('the tab is named like the installed app', () => {
+  expect(page.querySelector('title')?.textContent).toBe('Skyline Patch')
+})
