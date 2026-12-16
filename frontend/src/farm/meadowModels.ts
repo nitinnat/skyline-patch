@@ -33,9 +33,21 @@ export type MeadowKind = DetailKind | NativeKind
 
 const kinds = partsLoader<MeadowKind>('models/meadow', 'meadowModels')
 
+// A meadow's mown trail: the edge the meadow keeps against it and the lookout bench at its end, authored by
+// `assets/landscaping/rebuild.sh`. Neither has a build in code.
+export const TRAIL_PIECES = ['mown_edge', 'lookout_bench'] as const
+export type TrailPiece = (typeof TRAIL_PIECES)[number]
+const trailPieces = partsLoader<TrailPiece>('models/landscaping', 'trailModels')
+
 // Settles once every kind has loaded or could not be and the ground's grass detail is painted. The farm waits for it,
 // so a kind built in code shows only when its file could not be had; one that could not be is asked for again next time.
 export const loadMeadowModels = () =>
-  Promise.all([...DETAIL_KINDS.map(kinds.ready), ...NATIVE_KINDS.map(kinds.ready), paintGrassDetailSoon()]).then(() => undefined)
+  Promise.all([
+    ...DETAIL_KINDS.map(kinds.ready),
+    ...NATIVE_KINDS.map(kinds.ready),
+    ...TRAIL_PIECES.map(trailPieces.ready),
+    paintGrassDetailSoon(),
+  ]).then(() => undefined)
 
 export const authoredDetail = (kind: MeadowKind) => kinds.parts(kind)?.get('Body')
+export const authoredTrail = (piece: TrailPiece) => trailPieces.parts(piece)?.get('Body')

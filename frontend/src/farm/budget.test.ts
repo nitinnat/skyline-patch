@@ -319,17 +319,29 @@ const inBloom = (farm: FarmOut): Meadows => ({
   today: '2026-07-15',
 })
 
+// A long mown trail through every plot: across near its top, then down nearly all its depth to the bench.
+const trailed = (base: FarmOut): FarmOut => ({
+  ...base,
+  land: base.land.map((land) => {
+    const { x, y, w, h } = land.rect
+    const across = Array.from({ length: w - 2 }, (_, k): [number, number] => [x + 1 + k, y + 2])
+    const down = Array.from({ length: h - 4 }, (_, k): [number, number] => [x + w - 2, y + 3 + k])
+    return { ...land, trail: [...across, ...down].filter(([tx, ty]) => base.layout.rows[ty][tx] === 'g') }
+  }),
+})
+
 test.each([
   ['laptop', 'home', 1440, 900],
   ['laptop', 'whole', 1440, 900],
   ['phone', 'home', 390, 844],
-] as const)('with every plot a native meadow in full bloom the farm stays inside the draw budget on a %s, %s view', async (_size, view, width, height) => {
-  const farm = fullFarm(undefined, demoLandFarm)
+] as const)('with every plot a native meadow in full bloom and a trail through it the farm stays inside the draw budget on a %s, %s view', async (_size, view, width, height) => {
+  const farm = fullFarm(undefined, trailed(demoLandFarm))
   const before = await measure(width, height, 'summer', farm, view)
   const after = await measure(width, height, 'summer', farm, view, (scene) => scene.setMeadows(inBloom(farm)))
   console.info(`[budget] meadows ${view} ${width}x${height}: ${before.calls} -> ${after.calls} calls, ${before.triangles} -> ${after.triangles} triangles`)
 
   drawsMore(after, before, /meadow-(coneflower|susan|lupine)/, 'the sown meadows')
+  drawsMore(after, before, /mown-edge/, "the meadows' edges along their trails")
   expect(after.calls <= FARM_BUDGET.calls && after.triangles <= FARM_BUDGET.triangles, `${after.calls} calls and ${after.triangles} triangles`).toBe(true)
 })
 

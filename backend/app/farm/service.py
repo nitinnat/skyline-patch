@@ -69,9 +69,12 @@ async def load_layout(session: AsyncSession, garden: Garden) -> FarmLayout:
             .order_by(Area.sort_order, Area.id)
         )
     ).all()
-    owned = await session.scalars(select(LandPlot.plot_key).where(LandPlot.garden_id == garden.id))
+    owned = dict(
+        (await session.execute(select(LandPlot.plot_key, LandPlot.trail).where(LandPlot.garden_id == garden.id))).all()
+    )
     yards = [(area_id, width, depth) for area_id, width, depth, kind in areas if kind is not AreaKind.nursery]
-    return build_layout(yards, set(owned), len(yards) < len(areas))
+    trails = {key: trail for key, trail in owned.items() if trail}
+    return build_layout(yards, set(owned), len(yards) < len(areas), trails)
 
 
 async def lock_farm(session: AsyncSession, garden: Garden) -> None:

@@ -1,12 +1,15 @@
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from urllib.parse import urlparse
 
 import pytest
 from sqlalchemy import select
 
+from app.farm.layout import PATH_Y, build_layout, can_place
 from app.models import LandPlot
 from app.restoration.forms import FORMS
 from app.restoration.natives import NATIVES, REGIONS, mix_for, region_at, region_key
+from app.restoration.trail import trail_fault
 from tests.conftest import DEFAULT_NOW
 
 PLAINS = REGIONS["great_plains"]
@@ -130,3 +133,101 @@ async def test_land_not_bought_or_unknown_is_refused(client, garden):
 async def test_an_unknown_future_is_bad_input(client, garden, meadow_land):
     assert (await client.put("/api/restoration/east_meadow", json={"future": "car_park"})).status_code == 422
     assert (await client.put("/api/restoration/east_meadow", json={})).status_code == 422
+
+
+MEADOW = build_layout([], {"east_meadow"})
+EAST = MEADOW.land["east_meadow"].rect
+
+
+def across(y: int, length: int = 4) -> list[tuple[int, int]]:
+    return [(EAST.x + 1 + k, y) for k in range(length)]
+
+
+def test_a_trail_runs_tile_by_tile_over_the_meadow_grass():
+    assert trail_fault(MEADOW, "east_meadow", across(12), set(), set()) is None
+    assert trail_fault(MEADOW, "east_meadow", across(12, 1), set(), set())
+    assert trail_fault(MEADOW, "east_meadow", [(EAST.x + 1, 12), (EAST.x + 3, 12)], set(), set())
+    assert trail_fault(MEADOW, "east_meadow", [*across(12, 3), (EAST.x + 2, 12)], set(), set())
+    assert trail_fault(MEADOW, "east_meadow", [(EAST.x - 1, 12), (EAST.x, 12)], set(), set())
+    assert trail_fault(MEADOW, "east_meadow", across(12), {(EAST.x + 2, 12)}, set())
+
+
+def test_its_bench_never_cuts_off_a_door_a_gate_or_the_path():
+    # A lane of grass into the meadow along the path's row leads to a path tile at its end, and open grass crosses the
+    # meadow lower down. A bench anywhere in the lane would shut that path tile off; one in the open grass is fine.
+    lane = {(EAST.x + k, PATH_Y) for k in range(4)}
+    rows = [
+        "".join(
+            ("p" if (x, y) == (EAST.x + 4, PATH_Y) else "g" if (x, y) in lane or y >= 12 else "t")
+            if x >= EAST.x and EAST.y <= y < EAST.y + EAST.h
+            else tile
+            for x, tile in enumerate(row)
+        )
+        for y, row in enumerate(MEADOW.rows)
+    ]
+    walled = replace(MEADOW, rows=tuple(rows))
+    assert trail_fault(walled, "east_meadow", across(PATH_Y, 2), set(), set()) == (
+        "The bench there would cut off a door, a gate or the path."
+    )
+    assert trail_fault(walled, "east_meadow", across(12), set(), set()) is None
+    hedged = {(EAST.x, PATH_Y, "edge_w")}
+    assert trail_fault(walled, "east_meadow", across(PATH_Y, 2), set(), hedged) is None
+
+
+def test_nothing_is_placed_on_a_trail():
+    laid = build_layout([], {"east_meadow"}, trails={"east_meadow": [[1, 12 - EAST.y], [2, 12 - EAST.y]]})
+    assert laid.land["east_meadow"].trail == ((EAST.x + 1, 12), (EAST.x + 2, 12))
+    assert not can_place(laid, EAST.x + 2, 12, set())
+    assert can_place(laid, EAST.x + 3, 12, set())
+
+
+async def sown_meadow(client, set_now):
+    set_now(in_month(SOWING))
+    await client.put("/api/restoration/east_meadow", json={"future": "meadow"})
+    await client.post("/api/restoration/east_meadow/sow")
+
+
+async def test_mowing_a_trail_through_a_sown_meadow(client, session, garden, meadow_land, set_now):
+    await sown_meadow(client, set_now)
+    east = next(land for land in (await client.get("/api/farm")).json()["land"] if land["key"] == "east_meadow")
+    x, y = east["rect"]["x"], 12
+    tiles = [[x + 1, y], [x + 2, y], [x + 2, y + 1]]
+    response = await client.put("/api/restoration/east_meadow/trail", json={"tiles": tiles})
+    assert response.status_code == 200
+    corner = east["rect"]["y"]
+    assert (await session.scalar(select(LandPlot.trail))) == [[1, y - corner], [2, y - corner], [2, y + 1 - corner]]
+    east = next(land for land in (await client.get("/api/farm")).json()["land"] if land["key"] == "east_meadow")
+    assert east["trail"] == tiles
+    shrub = await client.post("/api/farm/landscape", json={"kind": "box_shrub", "spots": [{"x": x + 2, "y": y, "layer": "plant"}]})
+    assert shrub.json()["detail"] == "That can't go there."
+    assert (await client.put("/api/restoration/east_meadow/trail", json={"tiles": []})).status_code == 200
+    assert (await session.scalar(select(LandPlot.trail))) is None
+
+
+async def test_a_trail_waits_for_the_meadow_to_be_sown(client, garden, meadow_land, set_now):
+    set_now(in_month(SOWING))
+    await client.put("/api/restoration/east_meadow", json={"future": "meadow"})
+    response = await client.put("/api/restoration/east_meadow/trail", json={"tiles": [[60, 12], [61, 12]]})
+    assert response.status_code == 409
+
+
+async def test_a_broken_trail_is_refused(client, session, garden, meadow_land, set_now):
+    await sown_meadow(client, set_now)
+    response = await client.put("/api/restoration/east_meadow/trail", json={"tiles": [[0, 0], [5, 5]]})
+    assert response.status_code == 409
+    assert (await session.scalar(select(LandPlot.trail))) is None
+
+
+async def test_bad_trail_input_is_refused(client, garden, meadow_land, set_now):
+    await sown_meadow(client, set_now)
+    assert (await client.put("/api/restoration/east_meadow/trail", json={"tiles": [["a", 1]]})).status_code == 422
+    assert (await client.put("/api/restoration/east_meadow/trail", json={"tiles": [[1, 1]] * 601})).status_code == 422
+    assert (await client.put("/api/restoration/east_meadow/trail", json={})).status_code == 422
+
+
+async def test_leaving_it_as_grass_lets_the_trail_grow_back(client, session, garden, meadow_land, set_now):
+    await sown_meadow(client, set_now)
+    x = next(land for land in (await client.get("/api/farm")).json()["land"] if land["key"] == "east_meadow")["rect"]["x"]
+    await client.put("/api/restoration/east_meadow/trail", json={"tiles": [[x + 1, 12], [x + 2, 12]]})
+    await client.put("/api/restoration/east_meadow", json={"future": None})
+    assert (await session.scalar(select(LandPlot.trail))) is None

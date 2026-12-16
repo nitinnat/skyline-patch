@@ -21,6 +21,7 @@ import { LandscapeTray } from './LandscapeTray'
 import { PieceBar, Tool } from './PieceBar'
 import { shedNames } from './shedLabels'
 import { StoredPieces } from './StoredPieces'
+import { TrailTray } from './TrailTray'
 
 type Mode =
   | { kind: 'idle' }
@@ -73,10 +74,13 @@ export function FarmEditor({
   onDone,
   onCover,
   scene,
+  mowing = null,
 }: {
   areas: Area[]
   farm: FarmOut
   picked: number | null
+  // The meadow a trail is being mown through, which the tray for mowing it takes the place of the editor for.
+  mowing?: string | null
   dispatch: (action: FarmAction) => void
   onDone: () => void
   onCover: (cover: Cover) => void
@@ -192,6 +196,7 @@ export function FarmEditor({
   })
 
   const area = selection && areas.find(({ id }) => id === selection.areaId)
+  if (mowing) return <TrailTray plot={mowing} scene={scene} onDone={onDone} />
   if (mode.kind === 'landscape') return <LandscapeTray scene={scene} onDone={idle} />
   // On a laptop the cards step left of the open sheet (27rem wide) so it never covers the button that opened it.
   const shift = mode.kind === 'pick' || chosen ? 'lg:mr-[27.75rem]' : ''
