@@ -142,7 +142,7 @@ test('the henhouse is authored, stands on its 3 by 2 tiles and draws within the 
   expect(box.min.y).toBeGreaterThan(-0.05)
 })
 
-test.each(AUTHORED_ONLY)('the Shop piece %s is authored, stands within its two tiles and draws cheaply', async (key) => {
+test.each(AUTHORED_ONLY)('the Shop piece %s is authored, stands within its tiles and draws cheaply: its body, shadow and any lamp', async (key) => {
   expect(new TextDecoder().decode(new Uint8Array(readFileSync(`public/models/decor/${key}.glb`)))).toContain('meshopt_compression')
   await loadDecorModels()
   const authored = decoration(key, new Glow())
@@ -150,7 +150,7 @@ test.each(AUTHORED_ONLY)('the Shop piece %s is authored, stands within its two t
   const { calls, view } = cost(authored)
   const box = new THREE.Box3().setFromObject(authored)
   expect(meshes(authored)[0].material).toBe(TINT)
-  expect(calls).toBeLessThanOrEqual(2)
+  expect(calls).toBeLessThanOrEqual(3)
   expect(view).toBeLessThanOrEqual(2500)
   expect(Math.max(-box.min.x, box.max.x)).toBeLessThanOrEqual(1)
   expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(0.5)

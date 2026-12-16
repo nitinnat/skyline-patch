@@ -21,6 +21,7 @@ export type Overlay =
   | { kind: 'seedTin' }
   | { kind: 'hive' }
   | { kind: 'henhouse' }
+  | { kind: 'mothSheet' }
 
 export interface FarmState {
   mode: Mode

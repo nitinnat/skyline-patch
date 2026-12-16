@@ -84,7 +84,7 @@ export const WORKING = ['beehive', 'henhouse'] as const
 // Marks drawn on other pieces rather than bought: the stake a trial bed carries.
 export const MARKS = ['trial_stake'] as const
 // Shop pieces authored from the start, with no code-built model of their own.
-export const AUTHORED_ONLY = ['sky_watch'] as const
+export const AUTHORED_ONLY = ['sky_watch', 'moth_sheet'] as const
 
 // A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the leaves and flowers
 // that bend in the wind, each part named from `Sway` about its own foot, so a spray high on a tall piece stays on it,

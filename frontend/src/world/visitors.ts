@@ -321,6 +321,59 @@ export const VISITORS: Visitor[] = [
     size: 0.7,
     hardy: true,
   },
+  // The moth sheet's catch: the io moth, one brood in the north from May to June and two or three in the south from
+  // February to September (Butterflies and Moths of North America, https://www.butterfliesandmoths.org/species/Automeris-io).
+  {
+    key: 'io_moth',
+    name: 'Io moth',
+    body: 'moth',
+    seasons: WARM,
+    lure: 'lamp',
+    rarity: 0.4,
+    size: 1.1,
+    months: months(5, 9),
+    source: 'https://www.butterfliesandmoths.org/species/Automeris-io',
+  },
+  // The polyphemus, one brood in the north from May to July and two from the Ohio Valley south, April to May and July
+  // to August (https://www.butterfliesandmoths.org/species/Antheraea-polyphemus).
+  {
+    key: 'polyphemus_moth',
+    name: 'Polyphemus moth',
+    body: 'moth',
+    seasons: ['spring', 'summer'],
+    lure: 'lamp',
+    rarity: 0.3,
+    size: 1.6,
+    months: months(4, 8),
+    source: 'https://www.butterfliesandmoths.org/species/Antheraea-polyphemus',
+  },
+  // The five-spotted hawk moth, the tomato hornworm's adult: at least two broods from May to October over most of its
+  // range (https://www.butterfliesandmoths.org/species/Manduca-quinquemaculata), flying after dusk and seen at porch
+  // lights (Colorado State University Extension, https://extension.colostate.edu/?p=4047).
+  {
+    key: 'five_spotted_hawk_moth',
+    name: 'Five-spotted hawk moth',
+    body: 'moth',
+    seasons: WARM,
+    lure: 'lamp',
+    rarity: 0.5,
+    size: 1.35,
+    months: months(5, 10),
+    source: 'https://www.butterfliesandmoths.org/species/Manduca-quinquemaculata',
+  },
+  // The Isabella tiger moth, the woolly bear's adult, flying from early April through September (Missouri Department
+  // of Conservation, https://mdc.mo.gov/discover-nature/field-guide/isabella-tiger-moth-woolly-bear-woolly-worm).
+  {
+    key: 'isabella_tiger_moth',
+    name: 'Isabella tiger moth',
+    body: 'moth',
+    seasons: WARM,
+    lure: 'lamp',
+    rarity: 0.7,
+    size: 0.85,
+    months: months(4, 9),
+    source: 'https://mdc.mo.gov/discover-nature/field-guide/isabella-tiger-moth-woolly-bear-woolly-worm',
+  },
   {
     key: 'honeybee',
     name: 'Honeybee',

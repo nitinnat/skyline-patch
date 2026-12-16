@@ -88,6 +88,7 @@ CATALOGUE = [
     {"key": "fountain", "name": "Fountain", "price": 1400, "level": 45, "walkable": False, "w": 2, "h": 2},
     {"key": "gazebo", "name": "Gazebo", "price": 1900, "level": 50, "walkable": False, "w": 3, "h": 3},
     {"key": "sky_watch", "name": "Sky-watch blanket", "price": 340, "level": 1, "walkable": False, "w": 2},
+    {"key": "moth_sheet", "name": "Moth sheet", "price": 280, "level": 1, "walkable": False},
     {"key": "blossom_planter", "name": "Blossom planter", "price": 200, "level": 1, "walkable": False, "season": "spring"},
     {"key": "birdhouse", "name": "Birdhouse", "price": 240, "level": 1, "walkable": False, "season": "spring"},
     {"key": "bulb_basket", "name": "Basket of bulbs", "price": 160, "level": 1, "walkable": False, "season": "spring"},

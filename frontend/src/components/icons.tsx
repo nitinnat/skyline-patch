@@ -318,6 +318,15 @@ export const FruitIcon = (p: IconProps) => (
   </Line>
 )
 
+export const MothIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 7.5v11" />
+    <path d="M11.5 8c-1.8-2.6-6.4-3.6-7.6-1.8-1 1.6.6 5 4 5.6-2.4.8-3.2 3.6-1.6 4.8 1.6 1.1 4.2-.6 5.2-3.6" />
+    <path d="M12.5 8c1.8-2.6 6.4-3.6 7.6-1.8 1 1.6-.6 5-4 5.6 2.4.8 3.2 3.6 1.6 4.8-1.6 1.1-4.2-.6-5.2-3.6" />
+    <path d="M11.4 7.2L9.6 4.2M12.6 7.2l1.8-3" />
+  </Line>
+)
+
 export const EggIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M12 3.5c-3.6 0-6.5 5.4-6.5 9.6 0 4.1 2.9 7.4 6.5 7.4s6.5-3.3 6.5-7.4c0-4.2-2.9-9.6-6.5-9.6z" />
@@ -1132,6 +1141,15 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M5.2 12.5h13.6M11 9.5l-3.2 6M15.5 9.5L12 15.5M7 9.5l2-2" stroke="#7d9a7f" strokeWidth="1.6" />
       <path d="M12.5 6.5h6.5v4.5h-6.5z" fill="#cf9f5e" stroke="#7a5236" />
       <path d="M13.5 6.5c0-2.4 4.5-2.4 4.5 0" fill="none" stroke="#7a5236" />
+    </>
+  ),
+  moth_sheet: (
+    <>
+      <path d="M4 4.5v16M20 4.5v16" stroke="#a87e50" strokeWidth="1.5" />
+      <path d="M4 5.5c5.3 1 10.7 1 16 0" fill="none" stroke="#b8a27c" />
+      <path d="M5.5 6.3c4.3.6 8.7.6 13 0V17l-6.5 3-6.5-3z" fill="#f3ecdc" stroke="#9c9480" />
+      <path d="M10 10.5l-1.6-1 .4 2.2zM10 10.5l1.6-1-.4 2.2zM14 13.5l-1.4-.9.3 1.9zM14 13.5l1.4-.9-.3 1.9z" fill="#8a6442" />
+      <circle cx="17" cy="9.5" r="1.4" fill="#ffd98a" stroke="#c8a04a" />
     </>
   ),
   sky_watch: (

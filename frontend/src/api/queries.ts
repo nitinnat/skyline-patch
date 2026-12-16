@@ -19,6 +19,7 @@ export const keys = {
   almanac: ['almanac'],
   hive: ['hive'],
   coop: ['coop'],
+  mothSheet: ['moth-sheet'],
   restoration: ['restoration'],
   firsts: ['firsts'],
   yearBooks: ['year-book'],
@@ -74,6 +75,7 @@ export const useRestoration = () => useQuery({ queryKey: keys.restoration, query
 export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.getFirsts })
 export const useHive = () => useQuery({ queryKey: keys.hive, queryFn: api.getHive })
 export const useCoop = () => useQuery({ queryKey: keys.coop, queryFn: api.getCoop })
+export const useMothSheet = (out: boolean) => useQuery({ queryKey: keys.mothSheet, queryFn: api.getMothSheet, enabled: out })
 export const useYearBooks = () => useQuery({ queryKey: keys.yearBooks, queryFn: api.getYearBooks })
 export const useYearBook = (year: number) =>
   useQuery({ queryKey: keys.yearBook(year), queryFn: () => api.getYearBook(year) })
