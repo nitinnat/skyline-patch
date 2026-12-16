@@ -3,11 +3,11 @@ import * as THREE from 'three'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { serveDecor } from '../test/decor'
 import { SHADOW_ONLY } from '../world/light'
-import { DECOR, decoration, LANDMARKS, loadDecorModels } from './decorModels'
+import { DECOR, decoration, LANDMARKS, loadDecorModels, PAVILION } from './decorModels'
 import { builtDecoration, disposeOwned, Glow, TINT } from './farmModels'
 import { builtFurniture, type FurnitureKey, furnitureModel } from './furnitureModels'
 import { animatedModel, isAnimated } from './living'
-import { type Baked, CHIME, livingModel, MOVE } from './livingModels'
+import { type Baked, CHIME, FROG, livingModel, MOVE } from './livingModels'
 import { builtSeasonal, SEASONAL, seasonalModel } from './seasonalModels'
 
 beforeEach(serveDecor)
@@ -22,12 +22,16 @@ const FURNISHED: FurnitureKey[] = [
   'bird_feeder',
   'raised_bed',
   'adirondack_chair',
+  'potting_bench',
+  'bird_table',
+  'string_lights',
+  'sundial_planter',
 ]
 // The authored pieces drawn in the living decorations' shared layers, beside the code-built model each replaces.
 const LIVING = [
   ...FURNISHED.map((key) => ({ key, built: () => builtFurniture(key), drawn: () => furnitureModel(key) })),
   ...SEASONAL.filter((key) => DECOR.some((decor) => decor === key)).map((key) => ({ key, built: () => builtSeasonal(key), drawn: () => seasonalModel(key) })),
-  { key: 'wind_chime', built: () => livingModel('wind_chime'), drawn: () => animatedModel('wind_chime') },
+  ...(['wind_chime', 'lamp_post', 'pond'] as const).map((key) => ({ key, built: () => livingModel(key), drawn: () => animatedModel(key) })),
 ]
 
 // How far each face of a piece's box may move from the code-built one's, so a placed piece stays on its tile.
@@ -109,6 +113,18 @@ test.each(LANDMARKS)('the landmark %s is authored, stands on its one tile and dr
   expect(meshes(authored).filter((mesh) => mesh.castShadow).map((mesh) => mesh.layers.mask)).toEqual([1 << SHADOW_ONLY])
 })
 
+test.each(PAVILION)('the pavilion stage %s is authored, stands on its 3 by 3 tiles and draws within the budget', async (key) => {
+  await loadDecorModels()
+  const authored = decoration(key, new Glow())
+
+  const { calls, view } = cost(authored)
+  const box = new THREE.Box3().setFromObject(authored)
+  expect(calls).toBeLessThanOrEqual(3)
+  expect(view).toBeLessThanOrEqual(8000)
+  for (const axis of ['x', 'z'] as const) expect(Math.max(-box.min[axis], box.max[axis]), axis).toBeLessThanOrEqual(1.5)
+  expect(box.min.y).toBeGreaterThan(-0.05)
+})
+
 test.each(HABITAT)('the authored %s stands on its own tile and draws as one painted mesh and its shadow', async (key) => {
   expect(new TextDecoder().decode(new Uint8Array(readFileSync(`public/models/decor/${key}.glb`)))).toContain('meshopt_compression')
   await loadDecorModels()
@@ -137,7 +153,8 @@ test.each(LIVING)('the authored $key stands where the code-built one did and cos
   expect(after.view).toBeLessThanOrEqual(before.view + 1500)
   expect(Math.abs(authored.height - built.height), 'the tap target stands as tall').toBeLessThan(REACH)
   expectSameFootprint(bakedBox(built), bakedBox(authored))
-  for (const layer of ['detail', 'glass', 'ember', 'pool'] as const) if (authored[layer]) expect(built[layer], `the built ${key} draws a ${layer} layer`).not.toBeNull()
+  for (const layer of ['detail', 'water', 'glass', 'ember', 'pool'] as const)
+    if (authored[layer]) expect(built[layer], `the built ${key} draws a ${layer} layer`).not.toBeNull()
   for (const layer of [authored.solid, authored.detail, authored.glass, authored.ember])
     if (layer) expect(Object.keys(layer.attributes).sort()).toEqual(Object.keys(built.solid.attributes).sort())
 })
@@ -213,6 +230,51 @@ test("the authored leaf pile's loose leaves each scatter about their own foot, i
   expect(pivots(solid, MOVE.scatter)).toEqual([])
 })
 
+test('the lamp post and the string lights light glass that pools light at dusk, and each bulb swings with its socket', async () => {
+  await loadDecorModels()
+  const lamp = animatedModel('lamp_post')
+  const lights = furnitureModel('string_lights')
+  const pivots = (geometry: THREE.BufferGeometry | null, code: number) => {
+    const moves = geometry?.getAttribute('aMove')
+    const found = new Set<string>()
+    for (let i = 0; i < (moves?.count ?? 0); i++)
+      if (moves?.getW(i) === code) found.add([moves.getX(i), moves.getY(i), moves.getZ(i)].map((n) => n.toFixed(3)).join(' '))
+    return [...found].sort()
+  }
+
+  expect(lamp.pool).not.toBeNull()
+  expect(pivots(lamp.glass, MOVE.still).length).toBeGreaterThan(0)
+  expect(lights.pool).not.toBeNull()
+  expect(pivots(lights.glass, MOVE.still)).toEqual([])
+  expect(pivots(lights.glass, MOVE.hang)).toHaveLength(11)
+  expect(pivots(lights.glass, MOVE.hang)).toEqual(pivots(lights.solid, MOVE.hang))
+  expect(seasonalModel('frosted_evergreen').pool).toBeNull()
+})
+
+test('the authored pond holds water and its frog puffs its throat on the lily pad where the game listens for it', async () => {
+  await loadDecorModels()
+  const { water, detail } = animatedModel('pond')
+  const moves = detail?.getAttribute('aMove')
+  const throat = Array.from({ length: moves?.count ?? 0 }, (_, i) => i).filter((i) => moves?.getW(i) === MOVE.throat)
+
+  expect(water?.getAttribute('aMove').getW(0)).toBe(MOVE.still)
+  expect(throat.length).toBeGreaterThan(0)
+  for (const i of throat) expect(Math.hypot((moves?.getX(i) ?? 0) - FROG.x, (moves?.getZ(i) ?? 0) - FROG.z)).toBeLessThan(0.1)
+})
+
+test("the sundial planter's gnomon shadow turns about the dial's middle", async () => {
+  await loadDecorModels()
+  const moves = furnitureModel('sundial_planter').detail?.getAttribute('aMove')
+  const wedge = Array.from({ length: moves?.count ?? 0 }, (_, i) => i).filter((i) => moves?.getW(i) === MOVE.shadow)
+
+  expect(wedge).toHaveLength(3)
+  for (const i of wedge) {
+    expect(moves?.getX(i)).toBeCloseTo(0, 3)
+    expect(moves?.getY(i)).toBeCloseTo(0.531, 3)
+    expect(moves?.getZ(i)).toBeCloseTo(0, 3)
+  }
+})
+
 test('two fence sections laid end to end meet with no gap and no overlap', async () => {
   await loadDecorModels()
   const glow = new Glow()
@@ -264,6 +326,11 @@ test('a piece whose file cannot be had stays built in code, and frees what it bu
   const seasonal = await import('./seasonalModels')
   for (const key of ['deck_chair', 'hammock', 'citrus_crate', 'pumpkin_stack', 'leaf_pile', 'wheelbarrow'] as const)
     expect(seasonal.seasonalModel(key)).toBe(seasonal.builtSeasonal(key))
+  const living = await import('./living')
+  const built = await import('./livingModels')
+  for (const key of ['potting_bench', 'bird_table', 'string_lights', 'sundial_planter'] as const)
+    expect(furniture.furnitureModel(key)).toBe(furniture.builtFurniture(key))
+  for (const key of ['lamp_post', 'pond'] as const) expect(living.animatedModel(key)).toBe(built.livingModel(key))
   models.disposeOwned(barrel)
   expect(freed).toHaveBeenCalled()
 })
@@ -284,6 +351,6 @@ test('a piece whose file failed is asked for again by the next load, and is auth
   expect(authored()).toBe(false)
   await fresh.loadDecorModels()
 
-  expect(asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/decor/'))).toEqual([...DECOR, ...LANDMARKS].map((key) => `models/decor/${key}.glb`).concat(`models/decor/${first}.glb`))
+  expect(asked.mock.calls.map(([path]) => path).filter((path) => path.startsWith('models/decor/'))).toEqual([...DECOR, ...LANDMARKS, ...PAVILION].map((key) => `models/decor/${key}.glb`).concat(`models/decor/${first}.glb`))
   expect(authored()).toBe(true)
 })

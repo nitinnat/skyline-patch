@@ -341,6 +341,12 @@ export interface Project {
   in_season: boolean
 }
 
+// The Garden Year: each season's first claimed project, and the pavilion's stage, one for each season kept.
+export interface GardenYear {
+  stage: number
+  seasons: { season: Season; kept_on: string | null }[]
+}
+
 export interface ClaimOut extends Paid {
   project: Project
 }
@@ -504,6 +510,37 @@ export interface Almanac {
   hottest: AlmanacWeek | null
   coldest: AlmanacWeek | null
   seasons: SeasonRecord[]
+}
+
+export interface PlantDay {
+  name: string
+  on: string
+}
+
+// What his own records hold for today's date in an earlier year: a plant's best moment of that day, or the first frost
+// of that autumn. `photo` is the plant's photo from that day, where one was taken.
+export interface Memory {
+  kind: 'first_harvest' | 'first_flower' | 'picked' | 'planted_out' | 'sown' | 'photo' | 'first_frost'
+  day: string
+  years_ago: number
+  name: string | null
+  place: string | null
+  picked: number | null
+  low_f: number | null
+  photo: string | null
+}
+
+// The garden's firsts, from its own records. Frost and snow are the cold season's, which turns at midsummer;
+// `last_first_frost` is the season before's, given only where every day up to it was measured. The flower and harvest
+// are the calendar year's, and `bloom` the soonest flowering the growth outlooks expect, named as closely as they allow.
+export interface Firsts {
+  year: number
+  first_frost: string | null
+  first_snow: string | null
+  last_first_frost: string | null
+  first_flower: PlantDay | null
+  first_harvest: PlantDay | null
+  bloom: (PlantDay & { around: string }) | null
 }
 
 // A batch made in the kitchen from the larder (epic #565), in the order it was made: what it is called, the method it
@@ -888,6 +925,19 @@ export interface Landscaped {
 export interface Sighting {
   kind: string
   first_seen_at: string
+}
+
+export type BroodPhase = 'egg' | 'caterpillar' | 'chrysalis' | 'emerged'
+
+// Eggs a butterfly laid on one of his plants on the farm, and what they have become: the farm's own, never real care.
+export interface Brood {
+  id: number
+  kind: string
+  plant_id: number | null
+  pot_id: number | null
+  laid_on: string
+  phase: BroodPhase
+  emerged_on: string | null
 }
 
 // The squares one planting covers from the bed's corner in its unturned frame, and how many plants grow there.
