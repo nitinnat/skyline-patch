@@ -16,6 +16,7 @@ from app.farm.service import reconcile_decorations
 from app.garden.deps import get_area, get_plant, get_pot
 from app.garden.footprints import Footprint, place_all
 from app.garden.growth import grows
+from app.ids import RowId
 from app.journal.service import celebrated_by, stories
 from app.quests.actions import add_log
 from app.garden.schemas import (
@@ -293,11 +294,13 @@ async def create_plantings(
 
 @router.post("/pots/{pot_id}/area", response_model=PotOut)
 async def change_pot_area(
+    pot_id: RowId,
     body: PotArea,
-    pot: Pot = Depends(get_pot),
     garden: Garden = Depends(current_garden),
     session: AsyncSession = Depends(get_session),
 ) -> Pot:
+    """The pot is read in the body of the route, so a bad area id is a 422 before an unknown pot is a 404."""
+    pot = await get_pot(pot_id, garden, session)
     await move_to_area(session, garden, pot, body.area_id)
     await commit_pot(session)
     return pot
