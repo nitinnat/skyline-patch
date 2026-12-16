@@ -87,6 +87,7 @@ CATALOGUE = [
     {"key": "pergola", "name": "Pergola", "price": 1200, "level": 40, "walkable": True, "w": 2, "h": 2},
     {"key": "fountain", "name": "Fountain", "price": 1400, "level": 45, "walkable": False, "w": 2, "h": 2},
     {"key": "gazebo", "name": "Gazebo", "price": 1900, "level": 50, "walkable": False, "w": 3, "h": 3},
+    {"key": "sky_watch", "name": "Sky-watch blanket", "price": 340, "level": 1, "walkable": False, "w": 2},
     {"key": "blossom_planter", "name": "Blossom planter", "price": 200, "level": 1, "walkable": False, "season": "spring"},
     {"key": "birdhouse", "name": "Birdhouse", "price": 240, "level": 1, "walkable": False, "season": "spring"},
     {"key": "bulb_basket", "name": "Basket of bulbs", "price": 160, "level": 1, "walkable": False, "season": "spring"},
@@ -261,7 +262,7 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
 
     assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "indoor_pots", "catalogue", "landmarks", "decorations", "beds",
                             "home_level", "home", "land", "landscape", "landscaping",
-                            "pieces", "furniture", "greenhouse"}
+                            "pieces", "furniture", "greenhouse", "rooting"}
     assert yard == {"area_id": 1, "name": "Balcony", "kind": "balcony", "x": 5, "y": 9, "w": 10, "h": 3}
     assert payload["pots"][0]["tile_x"] == yard["x"] + pot.x and payload["pots"][0]["tile_y"] == yard["y"] + pot.y
     assert payload["pots"][0]["plants"][0]["name"] == "basil"

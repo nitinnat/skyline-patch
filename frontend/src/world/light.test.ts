@@ -94,3 +94,21 @@ test("the sun's shadow sees the shadow-only layer and everything the view sees, 
   expect(sun.shadow.camera.layers.test(new THREE.Object3D().layers)).toBe(true)
   expect(new THREE.PerspectiveCamera().layers.test(standIn.layers)).toBe(false)
 })
+
+test('a solstice evening turns the low western sun gold, and leaves the morning, noon and an ordinary evening alone', () => {
+  const evening = sunPhase(40, -100, new Date('2026-06-22T01:30:00Z'))
+  const morning = sunPhase(40, -100, new Date('2026-06-21T12:30:00Z'))
+  const noon = sunPhase(40, -100, new Date('2026-06-21T18:42:00Z'))
+  const warmth = (hex: number) => {
+    const { r, b } = new THREE.Color(hex)
+    return r - b
+  }
+  const solstice = lightFor(evening, undefined, undefined, undefined, 1)
+  const ordinary = lightFor(evening)
+
+  expect(evening.azimuth).toBeGreaterThan(180)
+  expect(warmth(solstice.sun)).toBeGreaterThan(warmth(ordinary.sun) + 0.05)
+  expect(warmth(solstice.fog)).toBeGreaterThan(warmth(ordinary.fog))
+  expect(lightFor(evening, undefined, undefined, undefined, 0)).toEqual(ordinary)
+  for (const sun of [morning, noon]) expect(lightFor(sun, undefined, undefined, undefined, 1)).toEqual(lightFor(sun))
+})

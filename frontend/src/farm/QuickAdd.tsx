@@ -16,6 +16,7 @@ import type { Point } from './grid'
 export type QuickSpot = { tile: Point; x: number; y: number }
 
 const WIDTH = 288
+const HEIGHT = 480
 const EDGE = 8
 const GAP = 10
 const SHOWN = 6
@@ -24,15 +25,20 @@ type Choice = ReturnType<typeof useRecent>[number]
 
 const option = <K extends string>(labels: Record<K, string>, value: string) => keysOf(labels).find((key) => key === value)
 
-// Where the card stands: beside the pointer, below it in the top half of the screen and above it in the bottom half,
-// held inside the screen, and scaling out of the corner nearest the pointer.
+// Where the card stands: beside the pointer, below it when the whole card fits there and otherwise on whichever side
+// has more room, never taller than that room, so it is always wholly on screen; it scales out of the corner nearest
+// the pointer.
 export function anchorAt({ x, y }: { x: number; y: number }, view: { width: number; height: number }) {
   const width = Math.min(WIDTH, view.width - 2 * EDGE)
   const left = Math.min(Math.max(x - 24, EDGE), view.width - width - EDGE)
-  const below = y < view.height / 2
+  const height = Math.min(HEIGHT, view.height * 0.7)
+  const roomBelow = view.height - y - GAP - EDGE
+  const roomAbove = y - GAP - EDGE
+  const below = roomBelow >= height || (roomAbove < height && roomBelow >= roomAbove)
   return {
     width,
     left,
+    maxHeight: Math.min(height, below ? roomBelow : roomAbove),
     ...(below ? { top: y + GAP } : { bottom: view.height - y + GAP }),
     transformOrigin: `${x - left}px ${below ? 'top' : 'bottom'}`,
   }
@@ -113,7 +119,7 @@ export function QuickAdd({
       aria-label="Plant here"
       style={anchorAt(at, { width: window.innerWidth, height: window.innerHeight })}
       className={
-        'glass fixed z-50 grid max-h-[min(30rem,70dvh)] grid-cols-1 gap-2.5 overflow-y-auto overscroll-contain rounded-[1.25rem] p-3 ' +
+        'glass fixed z-50 grid grid-cols-1 gap-2.5 overflow-y-auto overscroll-contain rounded-[1.25rem] p-3 ' +
         'transition-[opacity,transform] duration-180 ease-(--ease-out) starting:scale-96 starting:opacity-0 ' +
         'motion-reduce:starting:scale-100'
       }

@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import type { ReactNode } from 'react'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
+import { keepReadPass } from '../api/laptop'
 import type { Memory } from '../api/types'
 import { demoToday, server } from '../test/handlers'
 import { OnThisDay } from './OnThisDay'
@@ -46,6 +47,19 @@ test('each memory says how long ago, where, and what happened, with the photo fr
   expect(within(card).getByRole('img', { name: 'Tomato, a year ago today' })).toHaveAttribute(
     'src',
     '/media/tomato.jpg?thumb=1',
+  )
+})
+
+afterEach(() => keepReadPass(undefined))
+
+test("on the laptop the day's photo carries the read pass", async () => {
+  keepReadPass('99.abc')
+  serve([memory({ kind: 'photo', photo: '/media/tomato.jpg' })])
+  wrap(<OnThisDay day="2026-06-10" />)
+
+  expect(await screen.findByRole('img', { name: 'Tomato, a year ago today' })).toHaveAttribute(
+    'src',
+    '/media/tomato.jpg?thumb=1&pass=99.abc',
   )
 })
 
