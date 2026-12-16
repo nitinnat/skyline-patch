@@ -4,8 +4,10 @@ import type {
   AccessOut,
   ClaimOut,
   Almanac,
+  Firsts,
   Asking,
   Area,
+  Brood,
   CodeLeft,
   Decoration,
   Furniture,
@@ -27,6 +29,7 @@ import type {
   UpgradeHomeOut,
   BuyPieceOut,
   Postcard,
+  Restoration,
   ActionOut,
   BuyOut,
   CareProfile,
@@ -37,6 +40,7 @@ import type {
   IndoorPot,
   Journal,
   Garden,
+  GardenYear,
   HistoryEntry,
   Land,
   LastCare,
@@ -357,6 +361,8 @@ export const basilPropagation: Propagation = {
     'https://www.rhs.org.uk/propagation/propagating-herbs',
   ],
 }
+
+export const unseen = { real_count: 0, real_last_seen_on: null, real_photo_url: null }
 
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
@@ -786,6 +792,10 @@ export const demoFarm: FarmOut = {
     { key: 'adirondack_chair', name: 'Adirondack chair', price: 320, level: 5, walkable: false, w: 1, h: 1, season: null },
     { key: 'large_planter', name: 'Large planter', price: 240, level: 6, walkable: false, w: 1, h: 1, season: null },
     { key: 'bird_feeder', name: 'Bird feeder', price: 210, level: 7, walkable: false, w: 1, h: 1, season: null },
+    { key: 'log_pile', name: 'Log pile', price: 120, level: 3, walkable: false, w: 1, h: 1, season: null },
+    { key: 'nest_box', name: 'Nest box', price: 160, level: 4, walkable: false, w: 1, h: 1, season: null },
+    { key: 'bee_hotel', name: 'Bee hotel', price: 180, level: 5, walkable: false, w: 1, h: 1, season: null },
+    { key: 'winter_feeder', name: 'Winter feeder', price: 220, level: 6, walkable: false, w: 1, h: 1, season: null },
     { key: 'garden_barrow', name: 'Garden wheelbarrow', price: 300, level: 8, walkable: false, w: 1, h: 1, season: null },
     { key: 'bistro_set', name: 'Bistro set', price: 420, level: 9, walkable: false, w: 2, h: 1, season: null },
     { key: 'trough_planter', name: 'Trough planter', price: 340, level: 11, walkable: false, w: 2, h: 1, season: null },
@@ -823,6 +833,17 @@ export const demoFarm: FarmOut = {
     { key: 'perch_post', name: 'Perch post', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'bird_table' },
     { key: 'keepers_lamp', name: "Keeper's lamp stone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'winter_keeper' },
     { key: 'milestone', name: "Settler's milestone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'settled_in' },
+    ...['Pavilion footings', 'Pavilion frame', 'Roofed pavilion', 'Garden pavilion'].map((name, i) => ({
+      key: `pavilion_${i + 1}`,
+      name,
+      price: 0,
+      level: 0,
+      walkable: false,
+      w: 3,
+      h: 3,
+      season: null,
+      project: 'garden_year',
+    })),
   ],
   decorations: [
     { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0 },
@@ -873,6 +894,7 @@ export const demoFarm: FarmOut = {
     { key: 'blanket_chest', name: 'Blanket chest', price: 140, level: 14, spot: 'floor', w: 1, h: 1 },
     { key: 'butcher_block', name: 'Butcher block', price: 160, level: 15, spot: 'floor', w: 1, h: 1 },
     { key: 'kitchen_stool', name: 'Kitchen stool', price: 75, level: 15, spot: 'floor', w: 1, h: 1 },
+    { key: 'pantry_shelf', name: 'Pantry shelves', price: 150, level: 15, spot: 'floor', w: 2, h: 1 },
     { key: 'wall_shelf', name: 'Wall shelf', price: 120, level: 17, spot: 'wall', w: 1, h: 1 },
     { key: 'writing_desk', name: 'Writing desk', price: 200, level: 18, spot: 'floor', w: 2, h: 1 },
     { key: 'velvet_curtains', name: 'Velvet curtains', price: 180, level: 20, spot: 'window', w: 1, h: 1 },
@@ -1133,6 +1155,16 @@ export const demoPhotos: PhotosPage = {
   areas: [{ id: 1, name: 'Front yard' }],
 }
 
+export const demoFirsts: Firsts = {
+  year: 2026,
+  first_frost: '2026-11-02',
+  first_snow: null,
+  last_first_frost: '2025-10-27',
+  first_flower: { name: 'basil', on: '2026-05-20' },
+  first_harvest: { name: 'tomato', on: '2026-07-04' },
+  bloom: { name: 'rosemary', on: '2027-06-01', around: 'June 2027' },
+}
+
 const noTiming = { on: null, days: null, books: null, months: null, against: null }
 
 // A tomato sown in the greenhouse and set against the catalogue, a bought basil with only its own record, and a
@@ -1202,6 +1234,16 @@ const project = (key: string, name: string, steps: [string, number, number][], f
 })
 
 // One project of each state: in progress, ready to claim, claimed, and seasonal between its seasons.
+export const demoGardenYear: GardenYear = {
+  stage: 1,
+  seasons: [
+    { season: 'spring', kept_on: null },
+    { season: 'summer', kept_on: null },
+    { season: 'autumn', kept_on: '2026-10-12' },
+    { season: 'winter', kept_on: null },
+  ],
+}
+
 export const demoProjects: Project[] = [
   project('bird_table', 'Bird Table', [['Birds met', 3, 5]], { purse: 250 }),
   project('herb_shelf', 'Herb Shelf', [['Herbs picked', 3, 3]]),
@@ -1224,6 +1266,36 @@ export const demoClaim: ClaimOut = {
 }
 
 // A year and a half of measured days: a settled 2025 frost year and a 2026 still running.
+export const demoRestoration: Restoration = {
+  region: {
+    key: 'great_plains',
+    name: 'Great Plains',
+    sow: [4, 5],
+    summary: 'Seed native prairie plants in April and early May, when a long wet spell is most likely.',
+    source: 'https://bookstore.ksre.ksu.edu/download/establishing-and-managing-native-prairie-plants-in-small-areas_MF3233',
+  },
+  natives: [
+    {
+      symbol: 'DAPU5',
+      name: 'Purple prairie clover',
+      latin: 'Dalea purpurea',
+      bloom: [6, 7, 8, 9],
+      colours: ['purple'],
+      source: 'https://www.wildflower.org/plants/result.php?id_plant=DAPU5',
+    },
+    {
+      symbol: 'RACO3',
+      name: 'Mexican hat',
+      latin: 'Ratibida columnifera',
+      bloom: [5, 6, 7, 8, 9, 10],
+      colours: ['orange', 'yellow', 'brown'],
+      source: 'https://www.wildflower.org/plants/result.php?id_plant=RACO3',
+    },
+  ],
+  sow_now: false,
+  plots: [],
+}
+
 export const demoAlmanac: Almanac = {
   measured_days: 420,
   since: '2025-02-10',
@@ -1371,6 +1443,8 @@ export const handlers = [
   http.post('/api/areas/:id/pots', () => HttpResponse.json(demoPot, { status: 201 })),
   http.patch('/api/pots/:id', ({ params }) => HttpResponse.json({ ...demoPot, id: idOf(params) } satisfies Pot)),
   http.delete('/api/pots/:id', noContent),
+  http.post('/api/pots/:id/area', ({ params }) => HttpResponse.json({ ...demoPot, id: idOf(params) } satisfies Pot)),
+  http.post('/api/farm/plant', () => HttpResponse.json(demoPot, { status: 201 })),
   http.post('/api/pots/:id/plants', () => HttpResponse.json(demoPlant, { status: 201 })),
   http.post('/api/areas/:id/plantings', () => HttpResponse.json([demoPot], { status: 201 })),
   http.get('/api/catalogue', () => HttpResponse.json(demoCatalogue)),
@@ -1410,7 +1484,12 @@ export const handlers = [
   // demoProjects whole.
   http.get('/api/projects', () => HttpResponse.json(demoProjects.filter(({ complete, claimed }) => !complete || claimed))),
   http.post('/api/projects/:key/claim', () => HttpResponse.json(demoClaim)),
+  http.get('/api/projects/year', () => HttpResponse.json(demoGardenYear)),
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
+  http.get('/api/restoration', () => HttpResponse.json(demoRestoration)),
+  http.get('/api/firsts', () => HttpResponse.json(demoFirsts)),
+  http.get('/api/on-this-day', () => HttpResponse.json({ memories: [] })),
+  http.get('/api/kitchen/pantry', () => HttpResponse.json([])),
   http.get('/api/almanac/plants', () => HttpResponse.json(demoPlantCards)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
@@ -1434,8 +1513,9 @@ export const handlers = [
     HttpResponse.json({ ...storedPiece, id: idOf(params), interior: null, x: null, y: null } satisfies Furniture),
   ),
   http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
+  http.get('/api/farm/broods', () => HttpResponse.json([] satisfies Brood[])),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
-    HttpResponse.json({ kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
+    HttpResponse.json({ ...unseen, kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),
   http.get('/api/weather/now', () => HttpResponse.json(demoWeatherNow)),
   http.get('/api/outlook', () => HttpResponse.json(demoOutlook)),

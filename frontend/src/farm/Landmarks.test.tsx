@@ -12,7 +12,7 @@ const earning = (...keys: string[]) => ({
 test('earned landmarks are named and counted, the rest wait as silhouettes', () => {
   render(<Landmarks farm={earning('harvest_cairn', 'milestone', 'fence')} />)
 
-  const section = screen.getByRole('region', { name: 'Landmarks, 2 of 6' })
+  const section = screen.getByRole('region', { name: 'Landmarks, 2 of 7' })
   const slots = within(section).getAllByRole('listitem')
   expect(slots.map((slot) => slot.textContent)).toEqual([
     'Harvest cairn',
@@ -21,7 +21,16 @@ test('earned landmarks are named and counted, the rest wait as silhouettes', () 
     'Perch postNot earned yet, from a Garden Project',
     "Keeper's lamp stoneNot earned yet, from a Garden Project",
     "Settler's milestone",
+    'Garden pavilionNot earned yet, from a Garden Project',
   ])
+})
+
+test('the pavilion takes one slot, at the stage it stands', () => {
+  render(<Landmarks farm={earning('pavilion_2')} />)
+
+  const slots = within(screen.getByRole('region', { name: 'Landmarks, 1 of 7' })).getAllByRole('listitem')
+  expect(slots.at(-1)?.textContent).toBe('Pavilion frame')
+  expect(owned(earning('pavilion_2')).map(({ item }) => [item.name, item.w, item.h])).toEqual([['Pavilion frame', 3, 3]])
 })
 
 test('an earned landmark is an owned piece the shed can place', () => {

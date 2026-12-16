@@ -5,6 +5,8 @@ import {
   cellIn,
   fitsYard,
   freeCells,
+  groundYard,
+  plantable,
   refusal,
   ringTiles,
   gateInset,
@@ -160,3 +162,35 @@ test('arranging shows every free yard cell as plantable and the paved ring aroun
   for (const { x, y } of ring) expect(farm.layout.rows[y][x]).toBe('y')
 })
 
+
+const grass = (from: FarmOut, row: number) => ({ x: from.layout.rows[row].indexOf('ggg') + 1, y: row })
+
+test('a plant goes at once on a free yard square or on free grass he can reach and is not standing on', () => {
+  const lawn = farm.layout.rows.length - 1 - [...farm.layout.rows].reverse().findIndex((row) => row.includes('ggggg'))
+  const open = grass(farm, lawn)
+  const onGrass: FarmOut = { ...farm, pots: [...farm.pots, pot(9, open.x + 1, lawn)] }
+  const hero = { x: open.x - 1, y: lawn }
+  const reach = new Set([`${open.x},${lawn}`, `${open.x + 1},${lawn}`, `${hero.x},${lawn}`, '6,9'])
+
+  expect(plantable(onGrass, hero, { x: 6, y: 9 }, reach)).toBe(true)
+  expect(plantable(onGrass, hero, { x: 5, y: 9 }, null)).toBe(false)
+  expect(plantable(onGrass, hero, open, reach)).toBe(true)
+  expect(plantable(onGrass, hero, { x: open.x + 1, y: lawn }, reach)).toBe(false)
+  expect(plantable(onGrass, hero, hero, reach)).toBe(false)
+  expect(plantable(onGrass, hero, { x: farm.layout.spawn[0], y: farm.layout.spawn[1] }, null)).toBe(false)
+  expect(plantable(onGrass, hero, { x: 0, y: 0 }, null)).toBe(false)
+})
+
+test('a pot on the open ground moves across the whole map, onto free grass only, and may overlap where it stood', () => {
+  const lawn = farm.layout.rows.length - 1 - [...farm.layout.rows].reverse().findIndex((row) => row.includes('ggggg'))
+  const open = grass(farm, lawn)
+  const onGrass: FarmOut = { ...farm, pots: [...farm.pots, pot(9, open.x, lawn), pot(10, open.x + 2, lawn)] }
+  const ground = groundYard(onGrass)
+
+  expect(ground).toMatchObject({ kind: 'ground', x: 0, y: 0, w: farm.layout.width, h: farm.layout.height })
+  expect(fitsYard(onGrass, ground, { x: open.x + 1, y: lawn, w: 1, h: 1 }, 9)).toBe(true)
+  expect(fitsYard(onGrass, ground, { x: open.x, y: lawn, w: 2, h: 1 }, 9)).toBe(true)
+  expect(fitsYard(onGrass, ground, { x: open.x + 2, y: lawn, w: 1, h: 1 }, 9)).toBe(false)
+  expect(fitsYard(onGrass, ground, { x: 6, y: 9, w: 1, h: 1 }, 9)).toBe(false)
+  expect(fitsYard(onGrass, ground, { x: open.x + 1, y: lawn, w: 1, h: 1 }, 9, new Set())).toBe(false)
+})

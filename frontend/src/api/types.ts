@@ -84,7 +84,7 @@ export interface Area {
   depth_ft: number
   sun: Sun
   rain_reaches: boolean
-  kind: AreaKind
+  kind: AreaKind | 'ground'
   room: RoomKey | null
   pots: Pot[]
 }
@@ -123,7 +123,7 @@ export type Town = Omit<Place, 'timezone'>
 
 export type GardenCreate = Pick<Garden, 'name' | 'latitude' | 'longitude' | 'timezone' | 'place_name'>
 export type GardenPatch = Partial<GardenCreate & Pick<Garden, 'outfit' | 'beard'>>
-export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind' | 'room'> & Partial<Pick<Area, 'kind' | 'room'>>
+export type AreaCreate = Omit<Area, 'id' | 'pots' | 'kind' | 'room'> & { kind?: AreaKind; room?: RoomKey | null }
 export type AreaPatch = Partial<AreaCreate>
 type PotPlace = Pick<Pot, 'x' | 'y' | 'size'> & Partial<Pick<Pot, 'w' | 'h'>>
 export type PotCreate = PotPlace & { plant?: PlantCreate }
@@ -198,7 +198,7 @@ export interface TodayPot {
 
 // A greenhouse's seed trays come as an area of their own, a `nursery`, which Setup never shows.
 export interface TodayArea extends Omit<Area, 'pots' | 'kind'> {
-  kind: AreaKind | 'nursery'
+  kind: Area['kind'] | 'nursery'
   pots: TodayPot[]
 }
 
@@ -340,6 +340,12 @@ export interface Project {
   claimed: boolean
   claimed_on: string | null
   in_season: boolean
+}
+
+// The Garden Year: each season's first claimed project, and the pavilion's stage, one for each season kept.
+export interface GardenYear {
+  stage: number
+  seasons: { season: Season; kept_on: string | null }[]
 }
 
 export interface ClaimOut extends Paid {
@@ -505,6 +511,49 @@ export interface Almanac {
   hottest: AlmanacWeek | null
   coldest: AlmanacWeek | null
   seasons: SeasonRecord[]
+}
+
+export interface PlantDay {
+  name: string
+  on: string
+}
+
+// What his own records hold for today's date in an earlier year: a plant's best moment of that day, or the first frost
+// of that autumn. `photo` is the plant's photo from that day, where one was taken.
+export interface Memory {
+  kind: 'first_harvest' | 'first_flower' | 'picked' | 'planted_out' | 'sown' | 'photo' | 'first_frost'
+  day: string
+  years_ago: number
+  name: string | null
+  place: string | null
+  picked: number | null
+  low_f: number | null
+  photo: string | null
+}
+
+// The garden's firsts, from its own records. Frost and snow are the cold season's, which turns at midsummer;
+// `last_first_frost` is the season before's, given only where every day up to it was measured. The flower and harvest
+// are the calendar year's, and `bloom` the soonest flowering the growth outlooks expect, named as closely as they allow.
+export interface Firsts {
+  year: number
+  first_frost: string | null
+  first_snow: string | null
+  last_first_frost: string | null
+  first_flower: PlantDay | null
+  first_harvest: PlantDay | null
+  bloom: (PlantDay & { around: string }) | null
+}
+
+// A batch made in the kitchen from the larder (epic #565), in the order it was made: what it is called, the method it
+// was made by and what it is kept in, and the colour of what was picked for it.
+export interface PantryJar {
+  id: number
+  name: string
+  method: string
+  vessel: RecipePage['vessel']
+  plant_key: string
+  color: string
+  made_on: string
 }
 
 // A first flower or harvest against the catalogue: its day range from sowing where the sowing day is known, else
@@ -730,7 +779,7 @@ export interface PlantingItem {
 export interface Yard {
   area_id: number
   name: string
-  kind: AreaKind
+  kind: AreaKind | 'ground'
   x: number
   y: number
   w: number
@@ -871,6 +920,38 @@ export interface Land {
   features: Feature[]
 }
 
+export type LandFuture = 'meadow'
+
+export interface PlotFuture {
+  plot_key: string
+  future: LandFuture | null
+  sown_on: string | null
+}
+
+export interface NativeRegion {
+  key: string
+  name: string
+  sow: number[]
+  summary: string
+  source: string
+}
+
+export interface Native {
+  symbol: string
+  name: string
+  latin: string
+  bloom: number[]
+  colours: string[]
+  source: string
+}
+
+export interface Restoration {
+  region: NativeRegion | null
+  natives: Native[]
+  sow_now: boolean
+  plots: PlotFuture[]
+}
+
 export type LandscapeLayer = 'ground' | 'plant' | 'edge_n' | 'edge_w'
 
 export interface Material {
@@ -892,9 +973,26 @@ export interface Landscaped {
   spent: number
 }
 
+// One row per kind: the farm's first meeting, and how often he has seen it in his real garden.
 export interface Sighting {
   kind: string
-  first_seen_at: string
+  first_seen_at: string | null
+  real_count: number
+  real_last_seen_on: string | null
+  real_photo_url: string | null
+}
+
+export type BroodPhase = 'egg' | 'caterpillar' | 'chrysalis' | 'emerged'
+
+// Eggs a butterfly laid on one of his plants on the farm, and what they have become: the farm's own, never real care.
+export interface Brood {
+  id: number
+  kind: string
+  plant_id: number | null
+  pot_id: number | null
+  laid_on: string
+  phase: BroodPhase
+  emerged_on: string | null
 }
 
 // The squares one planting covers from the bed's corner in its unturned frame, and how many plants grow there.
@@ -1129,4 +1227,19 @@ export interface BuyPieceOut {
 export interface LandBought {
   coins: number
   key: string
+}
+
+export interface Hive {
+  honey: number
+  holds: number
+  jars: number
+  blooms: number
+  daily: number
+  flying_today: boolean
+  flight_f: number
+  source: string
+}
+
+export interface HoneyCollected extends Hive {
+  taken: number
 }

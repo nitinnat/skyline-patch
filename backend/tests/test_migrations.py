@@ -565,3 +565,23 @@ def test_the_parent_migration_starts_every_plant_unlinked_and_refuses_to_downgra
     assert sql("SELECT parent_log_id FROM plants ORDER BY id") == [(None,), (None,)]
     assert alembic("downgrade", BEFORE_PARENTS).returncode == 0
     assert sql(VERSION) == [(BEFORE_PARENTS,)]
+
+
+BEFORE_REAL_SIGHTINGS = next(
+    script.down_revision for script in SCRIPTS.walk_revisions() if script.path.endswith("_real_sightings.py")
+)
+
+
+def test_real_sightings_start_uncounted_and_the_downgrade_refuses_while_one_is_seen_for_real(scratch_database):
+    stage_one_garden()
+    assert alembic("upgrade", "head").returncode == 0
+    sql("INSERT INTO sightings (garden_id, kind, first_seen_at) VALUES (1, 'american_robin', now())")
+    assert sql("SELECT real_count, real_last_seen_on FROM sightings") == [(0, None)]
+    sql("INSERT INTO sightings (garden_id, kind, real_count, real_last_seen_on) VALUES (1, 'monarch', 1, '2026-07-04')")
+
+    refused = alembic("downgrade", BEFORE_REAL_SIGHTINGS)
+
+    assert refused.returncode != 0 and "1 kinds seen for real" in refused.stderr
+    sql("DELETE FROM sightings WHERE kind = 'monarch'")
+    assert alembic("downgrade", BEFORE_REAL_SIGHTINGS).returncode == 0
+    assert sql("SELECT kind FROM sightings") == [("american_robin",)]

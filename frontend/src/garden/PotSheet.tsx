@@ -20,7 +20,7 @@ import { JournalSheet } from './Journal'
 import { LookInPhoto } from './LookInPhoto'
 import { PhotoInput } from './PhotoInput'
 import { Propagation } from './Propagation'
-import { ShelterSwitch, StageSelect } from './PotSettings'
+import { AreaSelect, ShelterSwitch, StageSelect } from './PotSettings'
 
 const LOG_IT = 'Log it whenever you water.'
 
@@ -247,6 +247,7 @@ function PotCare({
         </p>
       )}
       <ShelterSwitch pot={pot} quests={quests} />
+      <AreaSelect pot={pot} />
       <History potId={pot.id} day={day} timezone={timezone} onToast={onToast} />
     </>
   )

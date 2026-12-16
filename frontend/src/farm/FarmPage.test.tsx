@@ -5,9 +5,9 @@ import { http, HttpResponse } from 'msw'
 import { type ReactNode, StrictMode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { FarmOut } from '../api/types'
+import type { FarmOut, Sighting } from '../api/types'
 import App from '../App'
-import { demoBuy, demoFarm, demoGarden, demoProjects, demoToday, server } from '../test/handlers'
+import { demoBuy, demoFarm, demoGarden, demoProjects, demoToday, server, unseen } from '../test/handlers'
 import { modelFiles } from '../world/modelFiles'
 import { type Season, SEASONS, seasonNow } from '../world/season'
 import { bridge } from './bridge'
@@ -371,12 +371,16 @@ test('a shop interaction opens the shop', async () => {
     '1 ownedBench80Unlocks at Level 3',
     'Garden table220Unlocks at Level 3',
     'Picnic blanket180Unlocks at Level 3',
+    'Log pile120Unlocks at Level 3',
     'Well120Unlocks at Level 4',
     'Raised bed260Unlocks at Level 4',
     'Watering-can stand200Unlocks at Level 4',
+    'Nest box160Unlocks at Level 4',
     'Adirondack chair320Unlocks at Level 5',
+    'Bee hotel180Unlocks at Level 5',
     'Wind chime300Unlocks at Level 6',
     'Large planter240Unlocks at Level 6',
+    'Winter feeder220Unlocks at Level 6',
     'Bird feeder210Unlocks at Level 7',
     'Garden wheelbarrow300Unlocks at Level 8',
     'Bird bath450Unlocks at Level 9',
@@ -423,7 +427,7 @@ test.each(SEASONS)("in %s the shop's shelf carries that season's three pieces an
   )
   for (const name of names(demoFarm.catalogue.filter((item) => item.season && item.season !== season)))
     expect(panel('Shop').queryByText(name)).not.toBeInTheDocument()
-  expect(within(panel('Shop').getByRole('region', { name: 'All year' })).getAllByRole('listitem')).toHaveLength(40)
+  expect(within(panel('Shop').getByRole('region', { name: 'All year' })).getAllByRole('listitem')).toHaveLength(44)
 })
 
 test('the shed has a Collection view of the seasonal pieces', async () => {
@@ -499,6 +503,8 @@ test('Buy is disabled when coins are short', async () => {
     ['Buy Picnic blanket', true],
     ['Buy Raised bed', true],
     ['Buy Watering-can stand', true],
+    ['Buy Log pile', true],
+    ['Buy Nest box', true],
   ])
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.queryByText(/not enough|more coins|afford/i)).not.toBeInTheDocument()
@@ -512,7 +518,7 @@ test('locked items do not ask for quests when everything unlocked is affordable'
 
   await stand(SHOP)
 
-  expect(await panel('Shop').findAllByText('Unlocks at')).toHaveLength(33)
+  expect(await panel('Shop').findAllByText('Unlocks at')).toHaveLength(37)
   expect(panel('Shop').queryByText("Coins come from today's quests.")).not.toBeInTheDocument()
 })
 
@@ -1292,13 +1298,13 @@ test('a bought item kept for later stays in the shed, which the shop opens', asy
 })
 
 function sightings() {
-  const saved: { kind: string; first_seen_at: string }[] = []
+  const saved: Sighting[] = []
   const posted = vi.fn()
   server.use(
     http.get('/api/farm/sightings', () => HttpResponse.json(saved)),
     http.post('/api/farm/sightings/:kind', ({ params }) => {
       posted(params.kind)
-      const sighting = { kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' }
+      const sighting = { ...unseen, kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' }
       if (!saved.some(({ kind }) => kind === sighting.kind)) saved.push(sighting)
       return HttpResponse.json(sighting)
     }),
@@ -1325,8 +1331,23 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   await user.click(panel('Album').getByRole('tab', { name: 'Field guide' }))
   const guide = panel('Album')
   expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
-  expect(guide.getByText('1 of 32')).toBeInTheDocument()
+  expect(guide.getByText('1 of 36')).toBeInTheDocument()
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
+})
+
+test('a kind seen only in his real garden is not told to the farm as met, until the farm meets it', async () => {
+  const real = { ...unseen, kind: 'blue_jay', first_seen_at: null, real_count: 2, real_last_seen_on: '2026-01-10' }
+  server.use(
+    http.get('/api/farm/sightings', () => HttpResponse.json([real] satisfies Sighting[])),
+    http.post('/api/farm/sightings/:kind', () => HttpResponse.json({ ...real, first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting)),
+  )
+  const known = heard('set-sightings')
+  await renderFarm()
+  await waitFor(() => expect(known).toHaveBeenCalledWith([]))
+
+  act(() => bridge.emit('visitor-met', { key: 'blue_jay', name: 'Blue jay', slot: 1 }))
+
+  await waitFor(() => expect(known).toHaveBeenLastCalledWith(['blue_jay']))
 })
 
 test('a farm in a season it has not seen plays the season turn and remembers it', async () => {
