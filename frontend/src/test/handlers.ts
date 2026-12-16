@@ -5,6 +5,7 @@ import type {
   Almanac,
   Asking,
   Area,
+  Brood,
   CodeLeft,
   Decoration,
   Furniture,
@@ -1246,6 +1247,7 @@ export const handlers = [
     HttpResponse.json({ ...storedPiece, id: idOf(params), interior: null, x: null, y: null } satisfies Furniture),
   ),
   http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
+  http.get('/api/farm/broods', () => HttpResponse.json([] satisfies Brood[])),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
     HttpResponse.json({ kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),

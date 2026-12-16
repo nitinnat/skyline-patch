@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { CareAction, Celebrated, FarmOut, Stage as Growth, QuestKind, WeatherNow, Yard } from '../api/types'
+import type { Brood, CareAction, Celebrated, FarmOut, Stage as Growth, QuestKind, WeatherNow, Yard } from '../api/types'
 import { sfx } from '../audio'
 import { GreenhouseOnFarm } from '../greenhouse/exterior'
 import { interiorFor } from '../interior/scenes'
@@ -23,6 +23,8 @@ import type { CatHome } from '../world/cat'
 import { addCat } from '../world/catBody'
 import type { Habitat } from '../world/flock'
 import { frostFor, type Ground, lies, setFrost } from '../world/frost'
+import { createBroodLayer } from '../world/broodLayer'
+import { hatching, placeBroods } from '../world/broods'
 import { hostsOf } from '../world/hosts'
 import { playMilestone } from '../world/milestone'
 import { reducedMotion } from '../world/motion'
@@ -304,6 +306,10 @@ export class FarmScene3D implements Surface {
   private meeting: { slot: number; until: number } | null = null
   // The visitors already in the guide, once the page has read it.
   private known: string[] | null = null
+  private broods: Brood[] = []
+  private broodLayer: ReturnType<typeof createBroodLayer> | null = null
+  // The raised butterflies already let out on the farm this visit.
+  private readonly released = new Set<number>()
   private readonly cloches = new Map<number, boolean>()
   private flourish: ReturnType<typeof playSeasonFlourish> | null = null
   private veil: HTMLCanvasElement | null = null
@@ -1048,6 +1054,27 @@ export class FarmScene3D implements Surface {
   setSightings(keys: string[]) {
     this.known = keys
     this.life?.know(keys)
+  }
+
+  setBroods(broods: Brood[]) {
+    this.broods = broods
+    this.placeBroods()
+  }
+
+  // The caterpillars and chrysalises on his plants, and any butterfly raised there that has just come out.
+  private placeBroods() {
+    const tops = new Map(this.potTops().map(({ pot, at }) => [pot.id, at]))
+    this.broodLayer ??= createBroodLayer(this.stage.scene)
+    void this.broodLayer.place(placeBroods(this.broods, tops))
+    if (!this.life) return
+    for (const { id, kind, pot_id, plant_id } of hatching(this.broods, new Date(), this.released)) {
+      const top = pot_id === null ? undefined : tops.get(pot_id)
+      if (!top) continue
+      this.life.emerge(kind, top)
+      this.released.add(id)
+      const plant = this.farm.pots.flatMap(({ plants }) => plants).find(({ id }) => id === plant_id)
+      if (plant) bridge.emit('brood-emerged', { key: kind, plant: plant.name })
+    }
   }
 
   showVisitor(slot: number) {
@@ -1827,6 +1854,7 @@ export class FarmScene3D implements Surface {
     this.overlay.select(this.selectedBox())
     this.retint()
     this.life?.inhabit(this.habitat())
+    this.placeBroods()
   }
 
   // Every placed decoration but one being carried; the living ones merge into their layer.
@@ -1860,6 +1888,14 @@ export class FarmScene3D implements Surface {
   // Where the wildlife goes, kept to the yards and a few tiles around them so it lives where the gardener walks:
   // blooming pots, flower beds and meadow flowers, open grass and paths, ground beside the trees, fence posts, just in
   // front of every lamp, the rims of bird baths, the air over ponds, and up and over trellis arches.
+  // Each pot with a model, and the middle of its top: the plant's highest leaf, or the rim of an empty pot.
+  private potTops() {
+    return this.plan.pots.flatMap(({ pot, x, z }) => {
+      const model = this.models.get(pot.id)
+      return model ? [{ pot, at: { x, y: new THREE.Box3().setFromObject(model).max.y, z } }] : []
+    })
+  }
+
   private habitat(): Habitat {
     const { yards } = this.farm.layout
     const land = this.farm.land.filter(({ owned }) => owned)
@@ -1877,10 +1913,7 @@ export class FarmScene3D implements Surface {
           lamps.push(new THREE.Box3().setFromObject(part).getCenter(new THREE.Vector3()))
       })
     const placed = (item: string) => this.plan.decorations.filter(({ key }) => key === item)
-    const tops = this.plan.pots.flatMap(({ pot, x, z }) => {
-      const model = this.models.get(pot.id)
-      return model ? [{ pot, at: { x, y: new THREE.Box3().setFromObject(model).max.y, z } }] : []
-    })
+    const tops = this.potTops()
     const blooms = [
       ...tops.filter(({ pot }) => pot.plants.some(({ stage }) => stage === 'blooming')).map(({ at }) => at),
       ...placed('flower_bed').map(({ x, z }) => ({ x, y: 0.5, z })),
@@ -2013,10 +2046,11 @@ export class FarmScene3D implements Surface {
       sound: (name) => sfx.play(name),
       meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),
       about: (keys) => bridge.emit('visitors-about', keys),
-      laid: ({ key }, plant) => bridge.emit('visitor-laid', { key, plant }),
+      laid: ({ key }, { plant, plantId }) => bridge.emit('visitor-laid', { key, plant, plantId }),
     })
     this.life.feel(this.weatherNow?.temperature_f ?? null)
     if (this.known) this.life.know(this.known)
+    this.placeBroods()
     this.homestead?.dispose()
     this.homestead = buildHomestead(this.plan, this.farm, this.glow, this.season.season)
     scene.add(this.homestead.group)
@@ -2130,6 +2164,7 @@ export class FarmScene3D implements Surface {
     this.sightline.dispose()
     this.greenhouse.dispose()
     this.life?.dispose()
+    this.broodLayer?.dispose()
     this.cat?.dispose()
     this.homestead?.dispose()
     this.smoke?.dispose()
@@ -2257,6 +2292,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     bridge.on('clear-land', (key) => scene.clearLand(key)),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-sightings', (keys) => scene.setSightings(keys)),
+    bridge.on('set-broods', (broods) => scene.setBroods(broods)),
     bridge.on('show-visitor', (slot) => scene.showVisitor(slot)),
     bridge.on('hold-home', () => scene.holdHome()),
     bridge.on('show-upgrade', (level) => scene.showUpgrade(level)),

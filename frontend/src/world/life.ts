@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { chilly, type Creature, createFlock, type Habitat, type Heard, type Kind, type Sky, type Spot } from './flock'
+import type { HostSpot } from './hosts'
 import { now, play, reducedMotion, spring } from './motion'
 import { hash, rng, windStrength } from './plants/kit'
 import type { Season } from './season'
@@ -346,7 +347,7 @@ export interface LifeOptions {
   // The visitors not yet in the guide that are out now changed; told at most twice a second.
   about?: (keys: string[]) => void
   // A butterfly or moth settled to lay on one of his plants.
-  laid?: (visitor: Visitor, plant: string) => void
+  laid?: (visitor: Visitor, host: HostSpot) => void
 }
 
 // The flock draws each visitor as its model once that has loaded, and nothing for it until then or if it fails to load;
@@ -354,7 +355,7 @@ export interface LifeOptions {
 // Winter and cold keep only the birds and winter moths. Reduced motion hides all ambient wildlife.
 export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, options: LifeOptions = {}) {
   const object = new THREE.Group()
-  if (reducedMotion()) return { object, creatures: [], inhabit() {}, feel() {}, know() {}, meet: () => false, dispose() {} }
+  if (reducedMotion()) return { object, creatures: [], inhabit() {}, feel() {}, know() {}, emerge() {}, meet: () => false, dispose() {} }
   const {
     scale = 1,
     winter = false,
@@ -418,7 +419,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     flock.step(Math.min(0.05, t - last), sky, hero, heard)
     last = t
     if (heard.met) meet(VISITORS[heard.met.visitor], flock.all.indexOf(heard.met))
-    if (heard.laid?.host) laid(VISITORS[heard.laid.visitor], heard.laid.host.plant)
+    if (heard.laid?.host) laid(VISITORS[heard.laid.visitor], heard.laid.host)
     if (heard.flutter) sound('flutter')
     if (heard.hum && t - hummed > 3.5) {
       hummed = t
@@ -453,6 +454,7 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
       sky.cold = winter || chilly(temperatureF)
     },
     know: flock.know,
+    emerge: flock.emerge,
     // A tap on a visitor not yet in the guide meets it.
     meet(c: Creature) {
       if (!flock.meet(c)) return false

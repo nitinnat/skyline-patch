@@ -146,6 +146,8 @@ export function createFlock(habitat: Habitat, rand: Rand) {
   const wanted: Record<Kind, number> = { butterfly: 0, bee: 0, bird: 0, moth: 0 }
   // The visitors already in the guide; until the caller says which, nobody is new.
   let seen: Set<string> | null = null
+  // Butterflies raised on his plants that have just come out, each to arrive from its plant as the next one does.
+  const hatching: { index: number; at: Spot }[] = []
   const visitor = (c: Creature) => VISITORS[c.visitor]
   const flowers = (c: Creature) => spotsFor(visitor(c), home)
   const perches = (c: Creature) => (visitor(c).lure === 'bath' ? home.baths : home.perches)
@@ -237,7 +239,21 @@ export function createFlock(habitat: Habitat, rand: Rand) {
     return pick(hosts, hero, FLEE.butterfly) ?? hosts[0]
   }
 
+  // A raised butterfly opens its wings on the plant it grew up on and flies off to the flowers.
+  const hatch = (c: Creature, sky: Sky, hero: Spot) => {
+    const born = c.kind === 'butterfly' ? hatching.findIndex(({ index }) => welcome(VISITORS[index], home, sky)) : -1
+    if (born < 0) return false
+    const [{ index, at }] = hatching.splice(born, 1)
+    c.visitor = index
+    c.stay = STAY.min + rand() * (STAY.max - STAY.min)
+    c.host = null
+    copy(c, at.x, at.y, at.z)
+    fly(c, pick(flowers(c), hero, FLEE.butterfly) ?? { x: at.x + 1.5, y: at.y + 0.6, z: at.z + 1 }, 0.7 * pace(c), 0.5)
+    return true
+  }
+
   const arrive = (c: Creature, i: number, sky: Sky, hero: Spot) => {
+    if (hatch(c, sky, hero)) return
     c.visitor = choose(c, sky)
     c.stay = STAY.min + rand() * (STAY.max - STAY.min)
     c.host = c.kind === 'butterfly' || c.kind === 'moth' ? layOn(c, hero) : null
@@ -437,6 +453,10 @@ export function createFlock(habitat: Habitat, rand: Rand) {
     },
     know(keys: string[]) {
       seen = new Set([...(seen ?? []), ...keys])
+    },
+    emerge(key: string, at: Spot) {
+      const index = VISITORS.findIndex((one) => one.key === key)
+      if (index >= 0) hatching.push({ index, at })
     },
     meet,
     // The keys of the visitors out now that are not yet in the guide, each once.

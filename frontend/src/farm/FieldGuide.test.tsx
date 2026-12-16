@@ -1,6 +1,8 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import type { FarmOut } from '../api/types'
+import { keys } from '../api/queries'
+import type { Brood, FarmOut } from '../api/types'
 import { demoFarm } from '../test/handlers'
 import { bridge } from './bridge'
 import { FieldGuidePage } from './FieldGuide'
@@ -14,10 +16,28 @@ const SIGHTINGS = [
 
 const NO_FARM = { pots: [], layout: demoFarm.layout }
 
-const guide = (farm: Pick<FarmOut, 'pots' | 'layout'> = NO_FARM) => {
-  const { container } = render(<FieldGuidePage sightings={SIGHTINGS} timezone="America/Chicago" farm={farm} />)
+const guide = (farm: Pick<FarmOut, 'pots' | 'layout'> = NO_FARM, broods: Brood[] = []) => {
+  const client = new QueryClient()
+  client.setQueryData(keys.broods, broods)
+  const { container } = render(
+    <QueryClientProvider client={client}>
+      <FieldGuidePage sightings={SIGHTINGS} timezone="America/Chicago" farm={farm} />
+    </QueryClientProvider>,
+  )
   return within(container)
 }
+
+test('a butterfly raised on his plants is marked raised here, on the day the first one came out', () => {
+  const brood = { kind: 'monarch', plant_id: 1, pot_id: 1, laid_on: '2026-07-01' } as const
+  const page = guide(NO_FARM, [
+    { ...brood, id: 1, phase: 'emerged', emerged_on: '2026-08-09' },
+    { ...brood, id: 2, phase: 'emerged', emerged_on: '2026-08-02' },
+    { ...brood, id: 3, kind: 'cabbage_white', phase: 'caterpillar', emerged_on: null },
+  ])
+
+  expect(page.getByText('Monarch').closest('li')).toHaveTextContent('Raised here Aug 2')
+  expect(page.queryAllByText(/Raised here/)).toHaveLength(1)
+})
 
 test('the guide counts the visitors met out of every kind, shelf by shelf', () => {
   const page = guide()

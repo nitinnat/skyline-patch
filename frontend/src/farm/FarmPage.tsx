@@ -24,6 +24,7 @@ import { gardenDay, previewSeason, type Season, seasonNow } from '../world/seaso
 import { sunPhase } from '../world/sun'
 import { type AlbumTab, AlbumSheet } from './Album'
 import { useAnswerBeat } from './beat'
+import { useBroodKeeper } from './useBroodKeeper'
 import { type Answered, bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, headerGap, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
@@ -115,6 +116,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const areas = useGarden().data?.areas ?? garden.areas
   const sightings = useSightings().data
   const met = useMemo(() => sightings?.map(({ kind }) => kind), [sightings])
+  const broods = useBroodKeeper()
   const client = useQueryClient()
   const { mutate: record } = useMutation({
     mutationFn: api.recordSighting,
@@ -175,6 +177,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     sheetPot: overlay.kind === 'pot' ? overlay.id : null,
     season,
     sightings: met,
+    broods,
   })
   const inside = scene.place.kind === 'inside'
   const home = scene.place.kind === 'inside' && scene.place.key === 'cottage'

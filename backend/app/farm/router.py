@@ -5,7 +5,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import current_garden, get_now, get_session
+from app.farm.broods import Seen, lay_brood, list_broods
 from app.farm.schemas import (
+    BroodOut,
     BuyIn,
     BuyOut,
     BuyPieceOut,
@@ -15,6 +17,7 @@ from app.farm.schemas import (
     LandBought,
     Landscaped,
     LandscapeIn,
+    LayIn,
     PlaceIn,
     PlacePieceIn,
     SightingOut,
@@ -157,3 +160,27 @@ async def sighted(
     sighting = await record_sighting(session, garden, kind, now)
     await session.commit()
     return sighting
+
+
+@router.get("/broods", response_model=list[BroodOut])
+async def broods(
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> list[Seen]:
+    seen = await list_broods(session, garden, now)
+    await session.commit()
+    return seen
+
+
+@router.post("/broods", response_model=list[BroodOut])
+async def laid(
+    body: LayIn,
+    garden: Garden = Depends(current_garden),
+    session: AsyncSession = Depends(get_session),
+    now: datetime = Depends(get_now),
+) -> list[Seen]:
+    await lay_brood(session, garden, body.kind, body.plant_id, now)
+    seen = await list_broods(session, garden, now)
+    await session.commit()
+    return seen

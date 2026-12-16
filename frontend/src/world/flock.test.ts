@@ -263,7 +263,7 @@ test('a butterfly drawn by a host flies to that pot, lays there a while and leav
     ...habitat,
     blooms: [],
     flowers: [],
-    hosts: hostsOf([{ name: 'Kale', scientific_name: 'Brassica oleracea var. sabellica', stage: 'growing', at: pot }]),
+    hosts: hostsOf([{ id: 1, name: 'Kale', scientific_name: 'Brassica oleracea var. sabellica', stage: 'growing', at: pot }]),
   }
   const { flock } = world(5, home)
   const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
@@ -289,9 +289,26 @@ test('a butterfly drawn by a host flies to that pot, lays there a while and leav
 test('without a host in leaf no butterfly lays', () => {
   const home: Habitat = {
     ...habitat,
-    hosts: hostsOf([{ name: 'Kale', scientific_name: 'Brassica oleracea var. sabellica', stage: 'dormant', at: { x: 3, y: 0.6, z: 3 } }]),
+    hosts: hostsOf([{ id: 1, name: 'Kale', scientific_name: 'Brassica oleracea var. sabellica', stage: 'dormant', at: { x: 3, y: 0.6, z: 3 } }]),
   }
   const { flock, run } = world(5, home)
   run(30, DAY)
   expect(flock.all.every(({ host }) => host === null)).toBe(true)
+})
+
+test('a raised butterfly comes out on the plant it grew up on and flies off to the flowers', () => {
+  const pot = { x: 30, y: 0.9, z: 30 }
+  const milkweed = hostsOf([{ id: 1, name: 'Swamp milkweed', scientific_name: 'Asclepias incarnata', stage: 'growing', at: pot }])
+  const { flock } = world(3, { ...habitat, hosts: milkweed })
+  flock.emerge('monarch', pot)
+  const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
+  let monarch: Creature | undefined
+  for (let t = 0; t < 30 && !monarch; t += 1 / 30) {
+    flock.step(1 / 30, DAY, FAR, heard)
+    monarch = flock.all.find((c) => c.mode === 'flying' && VISITORS[c.visitor].key === 'monarch' && c.from.x === pot.x)
+  }
+  if (!monarch) throw new Error('no monarch came out')
+  expect(monarch.from).toEqual(pot)
+  expect(habitat.flowers.some(({ x, z }) => x === monarch.to.x && z === monarch.to.z)).toBe(true)
+  expect(flock.all.filter((c) => c.from.x === pot.x && c.from.z === pot.z && c.mode !== 'away')).toHaveLength(1)
 })
