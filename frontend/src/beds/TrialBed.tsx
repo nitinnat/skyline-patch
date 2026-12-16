@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { type Ref, useEffect, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { api } from '../api/client'
-import type { Crop, FarmBed, Trial, TrialPlanting } from '../api/types'
+import type { Crop, FarmBed, Limit, Trial, TrialPlanting, TrialStress } from '../api/types'
 import { useSheetRaise } from '../components/Sheet'
 import { Button, Confirm, controlClass, ErrorText, Pill, Segmented, arrowKeys, tabStop } from '../components/ui'
 import { count, STAGE_LABELS } from '../labels'
@@ -32,6 +32,49 @@ export function trialLine(planting: TrialPlanting, day: string) {
   return `${how} ${dateLabel(went)} · ${STAGE_LABELS[planting.stage]}${grew}`
 }
 
+const STRESS: Record<Limit, { said: string; unit: string; tally: string; today: string }> = {
+  cold: { said: 'Down to', unit: '°F', tally: 'cold night', today: 'Feeling the cold today' },
+  heat: { said: 'Up to', unit: '°F', tally: 'hot day', today: 'Feeling the heat today' },
+  wind: { said: 'Gusts to', unit: ' mph', tally: 'gusty day', today: 'Buffeted by the wind today' },
+}
+const REASONS_SHOWN = 5
+
+// Whole, as the weather is shown everywhere else, unless rounding would land on the limit it went past.
+const figureLabel = (figure: number, bound: number) => (Math.round(figure) === bound ? figure.toFixed(1) : String(Math.round(figure)))
+
+export const stressReason = ({ on, limit, figure, bound }: TrialStress) => {
+  const { said, unit } = STRESS[limit]
+  return `${said} ${figureLabel(figure, bound)}${unit} on ${dateLabel(on)}; its limit is ${bound}${unit}`
+}
+
+export const stressTally = (stress: TrialStress[]) =>
+  Object.entries(STRESS)
+    .flatMap(([limit, { tally }]) => {
+      const days = stress.filter((one) => one.limit === limit).length
+      return days ? [count(days, tally)] : []
+    })
+    .join(', ')
+
+// The days the weather went past the trial's limits, newest first: a record of what this climate asks of it, never a fault.
+function TrialStressList({ planting }: { planting: TrialPlanting }) {
+  const { stress } = planting
+  if (!stress.length)
+    return planting.days > 0 ? <p className="text-sm text-ink-soft">No night, heat or gust past its limits since it went in.</p> : null
+  const latest = stress.slice(-REASONS_SHOWN).reverse()
+  const earlier = stress.length - latest.length
+  return (
+    <section aria-label="Weather past its limits" className="grid gap-1 rounded-[0.7rem] bg-paper px-3 py-2 ring-1 ring-line">
+      <p className="text-sm font-bold">{`Past its limits: ${stressTally(stress)}`}</p>
+      <ul className="tabular grid gap-0.5 text-sm text-ink-soft">
+        {latest.map((one) => (
+          <li key={`${one.on}-${one.limit}`}>{stressReason(one)}</li>
+        ))}
+      </ul>
+      {earlier > 0 && <p className="text-sm text-ink-soft">{`and ${earlier} more before`}</p>}
+    </section>
+  )
+}
+
 function TrialCard({ bed, planting, day }: { bed: FarmBed; planting: TrialPlanting; day: string }) {
   return (
     <section aria-label={planting.name} className="grid gap-2 rounded-card bg-cream p-3.5 shadow-chip ring-1 ring-line">
@@ -46,6 +89,8 @@ function TrialCard({ bed, planting, day }: { bed: FarmBed; planting: TrialPlanti
       </div>
       <p className="tabular text-sm text-ink-soft">{trialLine(planting, day)}</p>
       {planting.expected && <p className="text-sm font-semibold text-leaf-deep">{`On this weather: ${planting.expected}.`}</p>}
+      {planting.stressed && <p className="text-sm font-semibold">{`${STRESS[planting.stressed].today}.`}</p>}
+      <TrialStressList planting={planting} />
       <Confirm
         label="Clear this trial"
         look="quiet"

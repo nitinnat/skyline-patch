@@ -2,16 +2,18 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../api/client'
-import { keys } from '../api/queries'
-import type { Garden } from '../api/types'
-import { PostcardIcon } from '../components/icons'
+import { keys, useLessons } from '../api/queries'
+import type { Garden, SeasonLessons } from '../api/types'
+import { JournalIcon, PostcardIcon } from '../components/icons'
 import { useModalFocus } from '../components/modalFocus'
 import { Button } from '../components/ui'
 import { actionFor } from '../controls'
+import { count } from '../labels'
 import { gardenDay, previewSeason, type Season } from '../world/season'
 import { bridge } from './bridge'
 import { postcardTitle, seasonName } from './postcard'
 import { seasonKey, turnFor } from './seasonChange'
+import { SEASON_NAMES } from './seasonal'
 
 const TITLE_MS = 1600
 const HINT_MS = 900
@@ -64,10 +66,12 @@ export function useSeasonTurn(
 type Phase =
   | { kind: 'touring' }
   | { kind: 'revealing'; shot: HTMLCanvasElement }
-  | { kind: 'leaving'; shot: HTMLCanvasElement | null; toAlbum: boolean }
+  | { kind: 'leaving'; shot: HTMLCanvasElement | null; to: Page | null }
 
-const leave = (toAlbum: boolean) => (phase: Phase): Phase =>
-  phase.kind === 'revealing' ? { kind: 'leaving', shot: phase.shot, toAlbum } : phase
+type Page = 'postcards' | 'almanac'
+
+const leave = (to: Page | null) => (phase: Phase): Phase =>
+  phase.kind === 'revealing' ? { kind: 'leaving', shot: phase.shot, to } : phase
 
 // What the page draws over the season's pan: a title card, a summer haze, and a hint that a tap skips it, as do
 // Escape, Enter, Space and the Close key. The pan itself plays in the scene; when it ends (or is skipped) the scene
@@ -87,14 +91,16 @@ export function SeasonTurnMoment({
   year: number
   gardenName: string
   onPostcard: (shot: HTMLCanvasElement) => void
-  onAlbum: () => void
+  onAlbum: (page: Page) => void
   onDone: () => void
 }) {
+  const lessons = useLessons().data
   const [phase, setPhase] = useState<Phase>({ kind: 'touring' })
   const [titled, setTitled] = useState(false)
   const [skipped, setSkipped] = useState(false)
   const asked = useRef(false)
   const album = useRef<HTMLButtonElement>(null)
+  const choices = useRef<HTMLDivElement>(null)
   const latest = useRef({ onPostcard, onAlbum, onDone })
   useEffect(() => {
     latest.current = { onPostcard, onAlbum, onDone }
@@ -115,12 +121,12 @@ export function SeasonTurnMoment({
     if (!touring) return
     const off = bridge.on('tour-ended', (shot) => {
       off()
-      if (!shot) return setPhase({ kind: 'leaving', shot: null, toAlbum: false })
+      if (!shot) return setPhase({ kind: 'leaving', shot: null, to: null })
       latest.current.onPostcard(shot)
       setPhase({ kind: 'revealing', shot })
     })
     const timer = skipped
-      ? setTimeout(() => setPhase({ kind: 'leaving', shot: null, toAlbum: false }), SKIP_WAIT_MS)
+      ? setTimeout(() => setPhase({ kind: 'leaving', shot: null, to: null }), SKIP_WAIT_MS)
       : setTimeout(skip, TOUR_WAIT_MS)
     return () => {
       off()
@@ -130,29 +136,29 @@ export function SeasonTurnMoment({
   useEffect(() => {
     if (phase.kind === 'leaving') {
       const timer = setTimeout(() => {
-        if (phase.toAlbum) latest.current.onAlbum()
+        if (phase.to) latest.current.onAlbum(phase.to)
         latest.current.onDone()
       }, LEAVE_MS)
       return () => clearTimeout(timer)
     }
     const revealing = phase.kind === 'revealing'
     if (revealing) album.current?.focus()
-    const onAlbum = (event: Event) => revealing && event.target instanceof Node && album.current?.contains(event.target)
+    const onChoice = (event: Event) => revealing && event.target instanceof Node && choices.current?.contains(event.target)
     const carryOn = (event: Event) => {
       event.preventDefault()
       event.stopImmediatePropagation()
-      if (revealing) return setPhase(leave(false))
+      if (revealing) return setPhase(leave(null))
       skip()
     }
     const tap = (event: PointerEvent) => {
-      if (!onAlbum(event)) carryOn(event)
+      if (!onChoice(event)) carryOn(event)
     }
     // Every other key, and any key with a modifier, is the browser's or the screen reader's. Enter and Space on the
-    // album button press it.
+    // album and lessons buttons press them.
     const key = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const presses = event.key === 'Enter' || event.key === ' '
-      if (event.key === 'Escape' || actionFor(event) === 'back' || (presses && !onAlbum(event))) carryOn(event)
+      if (event.key === 'Escape' || actionFor(event) === 'back' || (presses && !onChoice(event))) carryOn(event)
     }
     window.addEventListener('keydown', key, { capture: true })
     window.addEventListener('pointerdown', tap, { capture: true })
@@ -223,7 +229,9 @@ export function SeasonTurnMoment({
           shot={phase.shot}
           title={postcardTitle(season, year)}
           album={album}
-          onAlbum={() => setPhase(leave(true))}
+          choices={choices}
+          lessons={lessons}
+          onOpen={(page) => setPhase(leave(page))}
         />
       )}
     </div>,
@@ -236,12 +244,16 @@ function Reveal({
   shot,
   title,
   album,
-  onAlbum,
+  choices,
+  lessons,
+  onOpen,
 }: {
   shot: HTMLCanvasElement
   title: string
   album: RefObject<HTMLButtonElement | null>
-  onAlbum: () => void
+  choices: RefObject<HTMLDivElement | null>
+  lessons: SeasonLessons | undefined
+  onOpen: (page: Page) => void
 }) {
   return (
     <div className="absolute inset-0 grid place-content-center justify-items-center gap-5 bg-[#1d1511]/50 p-6 animate-[fade-in_300ms_var(--ease-out)_both]">
@@ -261,10 +273,18 @@ function Reveal({
       </figure>
       <div className="grid justify-items-center gap-3 text-center text-cream animate-[fade-in_400ms_var(--ease-out)_600ms_both]">
         <p className="text-sm font-bold text-cream/80">Kept in your album</p>
-        <Button ref={album} look="primary" onClick={onAlbum}>
-          <PostcardIcon size={18} />
-          See the album
-        </Button>
+        <div ref={choices} className="flex flex-wrap justify-center gap-2">
+          <Button ref={album} look="primary" onClick={() => onOpen('postcards')}>
+            <PostcardIcon size={18} />
+            See the album
+          </Button>
+          {lessons && lessons.lessons.length > 0 && (
+            <Button look="quiet" onClick={() => onOpen('almanac')}>
+              <JournalIcon size={18} />
+              {`${count(lessons.lessons.length, 'lesson')} from ${SEASON_NAMES[lessons.season].toLowerCase()}`}
+            </Button>
+          )}
+        </div>
         <p className="text-xs font-bold text-cream/65">Tap anywhere to carry on</p>
       </div>
     </div>

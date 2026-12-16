@@ -433,6 +433,15 @@ export interface LarderLine {
 
 export interface Larder {
   shelves: { category: Category; lines: LarderLine[] }[]
+  honey: HoneyLine[]
+}
+
+// The farm's own honey in the larder, a line per variety: jars the hive made, never picked in the real garden.
+export interface HoneyLine {
+  variety: HoneyVariety
+  count: number
+  first_collected: string
+  last_collected: string
 }
 
 // A method of the kitchen's recipe book: what it takes by larder key, how many of it one batch takes, and its source.
@@ -539,6 +548,22 @@ export interface Memory {
   picked: number | null
   low_f: number | null
   photo: string | null
+}
+
+// One fact two years both hold, from his own records. `change` is in days for a first (later is positive) and in
+// harvests for the total (more is positive). `to_date` is set while the year is under way: harvests then count last
+// year's only up to the same date.
+export interface Comparison {
+  kind: 'first_harvest' | 'first_flower' | 'first_frost' | 'harvests'
+  change: number
+  name: string | null
+  on: string | null
+}
+
+export interface YearOnYear {
+  year: number
+  to_date: string | null
+  lines: Comparison[]
 }
 
 // The garden's firsts, from its own records. Frost and snow are the cold season's, which turns at midsummer;
@@ -1075,7 +1100,8 @@ export interface FarmBed {
 }
 
 // A catalogue plant tried in the farm's trial bed, grown on the garden's own weather: never one of the garden's plants.
-// `stage` is null until it is up; `grown_days` of its `days` since it went in grew in full.
+// `stage` is null until it is up; `grown_days` of its `days` since it went in grew in full. `stress` is every stored day
+// since it went in past one of its catalogue limits, oldest first, and `stressed` today's first.
 export interface TrialPlanting extends Pick<Crop, 'name' | 'category' | 'model' | 'form' | 'look'> {
   id: number
   catalogue_key: string
@@ -1091,6 +1117,16 @@ export interface TrialPlanting extends Pick<Crop, 'name' | 'category' | 'model' 
   days: number
   grown_days: number
   expected: string | null
+  stress: TrialStress[]
+  stressed: Limit | null
+}
+
+// A day's low, high or strongest gust, `figure`, past the trial's limit, `bound`.
+export interface TrialStress {
+  on: string
+  limit: Limit
+  figure: number
+  bound: number
 }
 
 export interface Trial {
@@ -1238,6 +1274,20 @@ export interface SowingRow {
   sources: string[]
 }
 
+// One finding from his last season, with the counts it rests on.
+export interface Lesson {
+  kind: 'places' | 'pace' | 'timing' | 'looked' | 'weather'
+  finding: string
+  numbers: string[]
+  source: string | null
+}
+
+export interface SeasonLessons {
+  season: Season
+  start: string
+  lessons: Lesson[]
+}
+
 export interface SowingCalendar {
   season: number
   spring: FrostLine
@@ -1322,8 +1372,21 @@ export interface Hive {
   flying_today: boolean
   flight_f: number
   source: string
+  blend: Partial<Record<HoneyVarietyKey, number>>
+  variety: HoneyVariety
+}
+
+export type HoneyVarietyKey = 'citrus_blossom' | 'herb' | 'wildflower'
+
+// A honey named for the blooms most of it came from, with its sourced note.
+export interface HoneyVariety {
+  key: HoneyVarietyKey
+  name: string
+  note: string
+  source: string
 }
 
 export interface HoneyCollected extends Hive {
   taken: number
+  taken_variety: HoneyVariety | null
 }

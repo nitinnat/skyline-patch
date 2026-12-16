@@ -16,6 +16,8 @@ from app.season import Season
 from tests.conftest import DEFAULT_NOW
 from tests.test_farm_api import spots
 from tests.test_journal import at, log
+from tests.test_kitchen_book import make
+from tests.test_larder import planted
 from tests.test_today import today
 
 NORTH, SOUTH = 40.0, -35.0
@@ -73,6 +75,31 @@ def test_plants_logged_counts_each_plant_once_by_its_actions_and_category():
     ) == 3
 
 
+def test_jars_made_counts_every_batch_and_methods_made_each_method_once_within_the_window():
+    jars = (("pesto", date(2026, 6, 1)), ("pesto", date(2026, 7, 2)), ("dried-herbs", date(2026, 8, 31)),
+            ("marmalade", date(2026, 9, 1)))
+    summer = (date(2026, 6, 1), date(2026, 9, 1))
+
+    assert have(Step(StepKind.jars_made, 12, ""), facts(jars=jars), None) == 4
+    assert have(Step(StepKind.jars_made, 12, ""), facts(jars=jars), summer) == 3
+    assert have(Step(StepKind.methods_made, 5, ""), facts(jars=jars), None) == 3
+    assert have(Step(StepKind.methods_made, 5, ""), facts(jars=jars), summer) == 2
+
+
+def test_a_shelf_of_summer_takes_five_methods_in_one_summer_and_comes_back_the_next():
+    methods = ("pesto", "dried-herbs", "herb-vinegar", "pickled-peppers", "tomato-sauce")
+    jars = tuple((method, date(2026, 7, day)) for day, method in enumerate(methods, 1))
+    shelf = PROJECTS["shelf_of_summer"]
+
+    states = [status(shelf, facts(jars=jars), day) for day in (date(2026, 8, 1), date(2027, 1, 5), date(2027, 6, 2))]
+    spread = status(shelf, facts(jars=(*jars[:4], ("tomato-sauce", date(2026, 9, 2)))), date(2026, 9, 3))
+
+    assert [(state.complete, state.year, state.in_season, state.steps) for state in states] == [
+        (True, 2026, True, ((5, 5),)), (True, 2026, False, ((5, 5),)), (False, 2027, True, ((0, 5),)),
+    ]
+    assert (spread.complete, spread.steps) == (False, ((4, 5),))
+
+
 def test_a_seasonal_project_rolls_over_to_a_fresh_run_each_year_and_an_unfinished_one_only_rests():
     basket = PROJECTS["summer_basket"]
     picks = tuple((plant, Category.fruiting, LogAction.picked, date(2026, 7, plant)) for plant in range(1, 5))
@@ -118,10 +145,10 @@ def test_projects_without_a_season_run_once_and_cap_their_count_at_the_target():
     assert (settled.complete, settled.year, settled.in_season, settled.steps) == (True, None, True, ((6, 6),))
 
 
-def test_there_are_six_starter_projects_and_three_seasonal_ones_a_season_each_with_a_purse_of_60_to_400():
+def test_the_starter_seasonal_and_kitchen_projects_each_have_a_purse_of_60_to_400():
     seasons = Counter(project.season for project in PROJECTS.values())
 
-    assert seasons == {None: 5, Season.spring: 3, Season.summer: 3, Season.autumn: 3, Season.winter: 3}
+    assert seasons == {None: 6, Season.spring: 3, Season.summer: 4, Season.autumn: 3, Season.winter: 3}
     assert all(60 <= project.purse <= 400 and len(key) <= 40 for key, project in PROJECTS.items())
 
 
@@ -175,8 +202,20 @@ async def test_progress_reads_picks_sightings_pieces_and_frost_nights(client, se
         "first_fruits": [2], "herb_shelf": [2], "pollinator_patch": [0], "bird_table": [1], "winter_keeper": [2],
         "settled_in": [1], "seed_tray": [0, 0], "moving_on": [0], "spring_blossom": [0], "summer_basket": [0],
         "fruit_bowl": [0], "cut_and_come_again": [0], "seed_heads": [0], "first_frost": [0], "last_of_the_harvest": [0],
-        "windowsill_herbs": [2], "early_starts": [0],
+        "windowsill_herbs": [2], "early_starts": [0], "shelf_of_summer": [0], "well_stocked": [0],
     }
+
+
+async def test_batches_made_in_the_kitchen_count_for_the_kitchen_projects(client, session, pot):
+    basil = await planted(client, session, pot, "basil")
+    await log(session, pot, LogAction.picked, at(TODAY - timedelta(days=1)), basil, amount=3)
+    for method in ("dried-herbs", "dried-herbs", "herb-vinegar"):
+        assert (await make(client, method, "basil")).status_code == 201
+
+    listed = await projects(client)
+
+    assert listed["well_stocked"]["steps"] == [{"label": "Batches made", "have": 3, "need": 12}]
+    assert (listed["shelf_of_summer"]["steps"][0]["have"], listed["shelf_of_summer"]["in_season"]) == (0, False)
 
 
 async def test_claiming_pays_the_purse_once_through_a_project_quest(client, session, garden, pot, plant, caplog):
@@ -200,6 +239,7 @@ async def test_claiming_pays_the_purse_once_through_a_project_quest(client, sess
     assert "[claim_project] garden=1 key=herb_shelf purse=200 year=None quest=1" in caplog.messages
     assert (await projects(client))["herb_shelf"]["claimed_on"] == TODAY.isoformat()
     assert "project" not in {quest["kind"] for quest in (await today(client))["quests"]}
+    assert (await session.scalars(select(OwnedDecoration.item_key))).all() == ["herb_drying_frame"]
 
 
 async def test_an_unfinished_project_cannot_be_claimed(client, session, garden, pot, plant):

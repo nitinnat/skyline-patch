@@ -14,6 +14,8 @@ from sqlalchemy.orm import selectinload
 from app.catalogue.harvest import harvest_of, unit_of
 from app.catalogue.service import get
 from app.farm.service import lock_farm
+from app.hive.schemas import HoneyLine
+from app.hive.service import read_honey
 from app.journal.record import HarvestedPlant
 from app.kitchen.models import LarderUse
 from app.models import CareLog, CareProfile, Category, Garden, LogAction, Plant
@@ -48,6 +50,7 @@ class LarderShelf(BaseModel):
 
 class LarderOut(BaseModel):
     shelves: list[LarderShelf]
+    honey: list[HoneyLine]
 
 
 def key_of(plant: Plant) -> str:
@@ -101,7 +104,7 @@ async def read_larder(session: AsyncSession, garden: Garden) -> LarderOut:
     used = await used_of(session, garden)
     shelves = stock(picks, used)
     logger.info("[read_larder] garden=%s picks=%s used=%s lines=%s", garden.id, len(picks), len(used), sum(len(s.lines) for s in shelves))
-    return LarderOut(shelves=shelves)
+    return LarderOut(shelves=shelves, honey=await read_honey(session, garden))
 
 
 # What the kitchen took stays taken: a pick corrected down or undone after a batch used it must leave at least that
