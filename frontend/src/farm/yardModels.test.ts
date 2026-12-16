@@ -150,6 +150,39 @@ test.each(SIZES)('balconies of %j are railed on every side but at the gate, wher
   disposeOwned(built)
 })
 
+test("a bed yard's garden fence is the kit's posts and spans, one span a tile long between each two posts, standing on the ground", async () => {
+  const { land, authored, disposeOwned, TINT } = await fresh()
+  const farm = withYards([[6, 4]])
+  const beds = { ...farm, layout: { ...farm.layout, yards: farm.layout.yards.map((yard) => ({ ...yard, kind: 'bed' as const })) } }
+  const fenceOf = (root: THREE.Object3D) =>
+    ['fence-post', 'fence'].map((name) => {
+      const mesh = root.getObjectByName(name)
+      assert(mesh instanceof THREE.InstancedMesh)
+      return mesh
+    })
+  const built = land(beds).land
+  const [codePosts, codeRails] = fenceOf(built).map(({ count }) => count)
+  disposeOwned(built)
+  await authored()
+  const { land: drawn } = land(beds)
+  const [posts, rails] = fenceOf(drawn)
+
+  expect(posts.count).toBe(codePosts)
+  expect(rails.count).toBe(codeRails / 2)
+  for (const mesh of [posts, rails]) {
+    expect(mesh.material).toBe(TINT)
+    mesh.geometry.computeBoundingBox()
+    const box = mesh.geometry.boundingBox
+    assert(box)
+    expect(box.min.y).toBeGreaterThanOrEqual(-0.01)
+    expect(box.max.y).toBeGreaterThan(0.6)
+    expect(box.max.y).toBeLessThan(0.9)
+    expect(Math.max(-box.min.x, box.max.x)).toBeLessThanOrEqual(0.51)
+    expect(Math.max(-box.min.z, box.max.z)).toBeLessThan(0.15)
+  }
+  disposeOwned(drawn)
+})
+
 const KERB_TOP = 0.037
 const kerbed = (height: number) => expect(height).toBeCloseTo(KERB_TOP, 2)
 const paved = (height: number) => {

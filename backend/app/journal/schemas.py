@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from app.catalogue.propagation import Method
 from app.journal.tips import Symptom
 from app.models import FirstKind, Stage
 
@@ -30,6 +31,14 @@ class JournalPlant(BaseModel):
     stage: Stage
     yard: str
     since: date | None
+
+
+class Kin(BaseModel):
+    plant_id: int
+    name: str
+    method: Method
+    on: date
+    growing: bool
 
 
 class JournalPhoto(BaseModel):
@@ -102,3 +111,5 @@ class JournalOut(BaseModel):
     totals: CareTotals
     threads: list[CareThread]
     waterings: list[date]
+    parent: Kin | None
+    children: list[Kin]

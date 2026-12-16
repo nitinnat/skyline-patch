@@ -18,6 +18,7 @@ export const keys = {
   gardenYear: ['projects', 'year'],
   almanac: ['almanac'],
   hive: ['hive'],
+  restoration: ['restoration'],
   firsts: ['firsts'],
   onThisDay: (day: string) => ['on-this-day', day],
   pantry: ['pantry'],
@@ -25,6 +26,7 @@ export const keys = {
   photos: (filter: PhotoFilter) => ['photos', filter],
   history: (potId: number) => ['history', potId],
   journal: (plantId: number) => ['journal', plantId],
+  propagations: ['propagations'],
 }
 
 export const retry = (failures: number, error: Error) =>
@@ -62,6 +64,7 @@ export const useRecipeBook = () => useQuery({ queryKey: keys.recipeBook, queryFn
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: api.getProjects })
 export const useGardenYear = () => useQuery({ queryKey: keys.gardenYear, queryFn: api.getGardenYear })
 export const useAlmanac = () => useQuery({ queryKey: keys.almanac, queryFn: api.getAlmanac })
+export const useRestoration = () => useQuery({ queryKey: keys.restoration, queryFn: api.getRestoration })
 export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.getFirsts })
 export const useHive = () => useQuery({ queryKey: keys.hive, queryFn: api.getHive })
 export const useOnThisDay = (day: string) => useQuery({ queryKey: keys.onThisDay(day), queryFn: api.getOnThisDay })
@@ -78,4 +81,5 @@ export const useSightings = () => useQuery({ queryKey: keys.sightings, queryFn: 
 export const useBroods = () => useQuery({ queryKey: keys.broods, queryFn: api.getBroods })
 export const useJournal = (plantId: number) =>
   useQuery({ queryKey: keys.journal(plantId), queryFn: () => api.getJournal(plantId) })
+export const usePropagations = () => useQuery({ queryKey: keys.propagations, queryFn: api.getPropagations })
 export const useWrapUp = (enabled: boolean) => useQuery({ queryKey: keys.wrapUp, queryFn: api.getWrapUp, enabled })

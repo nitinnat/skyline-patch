@@ -6,6 +6,7 @@ import type { Ground } from '../world/frost'
 import type { SeasonNow } from '../world/season'
 import { bridge, type PlaceMode } from './bridge'
 import type { CameraView } from './farmCamera'
+import type { Meadows } from './meadowPlot'
 
 export type Game = 'loading' | 'ready' | 'recovering' | 'failed' | 'no-webgl'
 
@@ -35,6 +36,7 @@ interface SceneState {
   sheetPot: number | null
   season: SeasonNow
   sightings: string[] | undefined
+  meadows: Meadows | undefined
   broods: Brood[] | undefined
 }
 
@@ -53,7 +55,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   const [attempt, setAttempt] = useState(0)
   const [place, setPlace] = useState<Place>({ kind: 'farm' })
   const { latitude, longitude, timezone } = where
-  const { farm, editing, placing, weather, ground, sheetPot, sightings, broods } = state
+  const { farm, editing, placing, weather, ground, sheetPot, sightings, meadows, broods } = state
 
   useEffect(() => {
     latest.current = state
@@ -124,6 +126,9 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   useEffect(() => {
     if (generation && sightings) bridge.emit('set-sightings', sightings)
   }, [generation, sightings])
+  useEffect(() => {
+    if (generation && meadows) bridge.emit('set-meadows', meadows)
+  }, [generation, meadows])
   useEffect(() => {
     if (generation && broods) bridge.emit('set-broods', broods)
   }, [generation, broods])

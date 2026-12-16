@@ -50,6 +50,11 @@ export const DECOR = [
   'pumpkin_stack',
   'leaf_pile',
   'wheelbarrow',
+  'heron_statue',
+  'armillary',
+  'pergola',
+  'fountain',
+  'gazebo',
 ] as const
 export const LANDMARKS = ['harvest_cairn', 'herb_drying_frame', 'skep_plinth', 'perch_post', 'keepers_lamp', 'milestone'] as const
 export const PAVILION = ['pavilion_1', 'pavilion_2', 'pavilion_3', 'pavilion_4'] as const
