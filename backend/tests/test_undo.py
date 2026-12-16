@@ -21,7 +21,7 @@ from app.quests import actions, sync
 from app.weather.service import current_cache, retry_at
 from tests.conftest import DEFAULT_NOW, LAPTOP_KEY, LAPTOP_TOKEN, add_log
 from tests.test_actions import complete, notice, open_quest, planted_days_ago, todays_look_in, water
-from tests.test_harvests import pepper, pick  # noqa: F401
+from tests.test_harvests import grow, harvest, pepper, pick  # noqa: F401
 from tests.test_races import Held, in_order, todays_waters, water_all
 
 PAID_EARLIER = "Logged. This quest paid its coins earlier."
@@ -57,7 +57,7 @@ async def state(client, session) -> dict:
         for table, names in TABLES.items()
     }
     for quest in today["quests"]:
-        del quest["reward_coins"]
+        del quest["reward_coins"], quest["paid"]
     del today["garden"]
     histories = {pot_id: [
         {name: value for name, value in entry.items() if name != "can_undo"}
@@ -173,7 +173,7 @@ async def test_a_reopened_quest_offers_no_coins_and_pays_nothing_when_answered_a
 
     again = (await water(client, "soil_wet")).json()
 
-    assert reopened["reward_coins"] == 0
+    assert (reopened["reward_coins"], reopened["paid"]) == (0, True)
     assert (again["coins_earned"], again["xp_earned"], again["message"]) == (0, 0, PAID_EARLIER)
     assert (again["coins"], again["xp"], again["leveled_up"]) == (10, 10, False)
     assert await balance(session) == (10, 10)
@@ -708,12 +708,31 @@ async def test_a_pot_removed_while_its_answer_is_undone_leaves_the_quest_expired
     assert await balance(session) == (10, 10)
 
 
-async def test_a_pick_offers_no_undo(client, session, pepper):  # noqa: F811  # a fixture imported from another test module
+async def test_a_pick_is_undone_from_history_and_leaves_the_count(client, session, pepper):  # noqa: F811  # a fixture imported from another test module
+    await pick(client, pepper)
     picked = await pick(client, pepper)
 
-    [entry] = (await client.get("/api/pots/1/history")).json()
-    assert (entry["action"], entry["can_undo"]) == ("picked", False)
-    assert (await undo(client, picked["log_id"])).json()["detail"] == "That entry can't be undone."
+    entries = (await client.get("/api/pots/1/history")).json()
+    assert [(entry["action"], entry["can_undo"]) for entry in entries] == [("picked", True), ("picked", True)]
+    assert (await undo(client, picked["log_id"])).json()["message"] == "Undone."
+
+    assert [entry["id"] for entry in (await client.get("/api/pots/1/history")).json()] == [entries[1]["id"]]
+    assert (await client.get(f"/api/plants/{pepper.id}/journal")).json()["totals"]["picked"] == 1
+    assert await balance(session) == (0, 0)
+
+
+async def test_a_pick_from_another_day_is_not_undone(client, session, pepper, set_now):  # noqa: F811
+    picked = await pick(client, pepper)
+    set_now(DEFAULT_NOW + timedelta(days=1))
+
+    assert (await undo(client, picked["log_id"])).json()["detail"] == "Only today's answers can be undone."
+
+
+async def test_harvesting_the_lot_is_not_undone(client, session, pot):
+    okra = await grow(client, pot, "okra", stage="blooming")
+    lot = (await harvest(client, okra, lot=True)).json()["log_id"]
+
+    assert (await undo(client, lot)).json()["detail"] == "That entry can't be undone."
 
 
 # Undoing the entries of a short run in every order: after each undo, the garden is what a fresh garden shows that

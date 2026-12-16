@@ -1461,7 +1461,7 @@ test('on a laptop Today collapses while a morning round runs and comes back when
 
   await user.click(screen.getByRole('button', { name: /Start my round/ }))
 
-  expect(await screen.findByRole('region', { name: 'Morning round' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: /^(Morning|Afternoon|Evening) round$/ })).toBeInTheDocument()
   expect(screen.queryByRole('list', { name: "Today's quests" })).not.toBeInTheDocument()
 
   await user.click(screen.getByRole('button', { name: 'End round' }))

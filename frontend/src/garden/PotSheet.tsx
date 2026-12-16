@@ -180,6 +180,7 @@ function PotCare({
                   title={quest.title}
                   reason={quest.reason}
                   reward={quest.reward_coins}
+                  paid={quest.paid}
                   answers={questAnswers(quest)}
                   pending={care.isPending}
                   onAnswer={answer(quest)}
@@ -196,6 +197,7 @@ function PotCare({
               }
               note={wateredToday ? 'Watered today.' : undefined}
               reward={water?.reward_coins}
+              paid={water?.paid}
               answers={waterAnswers(pot.id)}
               pending={care.isPending}
               onAnswer={answer({ kind: 'water' })}

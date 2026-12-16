@@ -222,6 +222,7 @@ export function useUndo(onToast: CareEvents['onToast'], onFail?: (message: strin
         invalidateCoinsAndQuests(client),
         client.invalidateQueries({ queryKey: ['history'] }),
         client.invalidateQueries({ queryKey: ['journal'] }),
+        client.invalidateQueries({ queryKey: keys.harvests }),
       ]),
   })
 }
@@ -376,17 +377,19 @@ export function HarvestCard({
 }
 
 // A quest that an undo reopened has paid, and offers nothing: it shows no pill.
-export function CoinPill({ coins, done }: { coins: number; done?: boolean }) {
-  if (!coins && !done) return null
+// A quest an undo opened again has paid already, and says so quietly where its coins were.
+export function CoinPill({ coins, done, paid }: { coins: number; done?: boolean; paid?: boolean }) {
+  const quiet = done || (paid && !coins)
+  if (!coins && !quiet) return null
   return (
     <span
       className={
         'tabular inline-flex shrink-0 items-center gap-1 rounded-full py-1 pr-2.5 pl-1 text-sm font-extrabold ' +
-        (done ? 'bg-ink/[0.06] text-ink-soft' : 'bg-coin-soft text-[#7a5408] ring-1 ring-coin/40')
+        (quiet ? 'bg-ink/[0.06] text-ink-soft' : 'bg-coin-soft text-[#7a5408] ring-1 ring-coin/40')
       }
     >
       <CoinIcon size={18} />
-      {done ? 'Done' : `+${coins}`}
+      {done ? 'Done' : quiet ? 'Paid' : `+${coins}`}
     </span>
   )
 }
@@ -410,6 +413,7 @@ export function QuestCard({
   title,
   reason,
   reward,
+  paid,
   answers,
   pending,
   onAnswer,
@@ -425,6 +429,7 @@ export function QuestCard({
   title: string
   reason?: string | null
   reward?: number
+  paid?: boolean
   answers: Answer[]
   pending: boolean
   onAnswer: (answer: Answer, from: Element) => void
@@ -466,7 +471,7 @@ export function QuestCard({
         </span>
         <div className="flex min-h-10 min-w-0 items-center justify-between gap-2 leading-tight font-extrabold">
           <p className="min-w-0">{heading}</p>
-          {reward !== undefined && <CoinPill coins={reward} />}
+          {reward !== undefined && <CoinPill coins={reward} paid={paid} />}
         </div>
         {reason && (
           <div className="relative min-w-0">
@@ -509,7 +514,7 @@ export function QuestCard({
         <div className="grid min-w-0 flex-1 gap-0.5 pt-0.5">
           <p className="flex items-start justify-between gap-2 leading-snug font-extrabold">
             {heading}
-            {reward !== undefined && <CoinPill coins={reward} />}
+            {reward !== undefined && <CoinPill coins={reward} paid={paid} />}
           </p>
           {reason && <p className="text-sm leading-snug text-ink-soft">{reason}</p>}
           {note && <p className="text-sm font-bold text-leaf-deep">{note}</p>}

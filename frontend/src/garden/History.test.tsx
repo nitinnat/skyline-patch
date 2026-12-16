@@ -159,3 +159,31 @@ test('a pick of fruit says how many from the History, and the amount can be chan
   expect(screen.queryByText(/picked$/)).not.toBeInTheDocument()
   expect(sent.mock.calls).toEqual([['3', 12], ['3', null]])
 })
+
+test('a pick made today is undone from the History like an answer, and the harvest counts read again', async () => {
+  const picked: HistoryEntry = { ...entry(3), action: 'picked', note: null, plant_name: 'Okra', countable: true, can_undo: true }
+  const served = { entries: [picked] }
+  const undone = vi.fn()
+  server.use(
+    http.get('/api/pots/1/history', () => HttpResponse.json(served.entries)),
+    http.post('/api/answers/undo', async ({ request }) => {
+      undone(await request.json())
+      served.entries = []
+      return HttpResponse.json({ log_ids: [3], message: 'Undone.' })
+    }),
+  )
+  const client = new QueryClient()
+  const invalidated = vi.spyOn(client, 'invalidateQueries')
+  render(
+    <QueryClientProvider client={client}>
+      <History potId={1} day="2026-01-03" timezone="UTC" onToast={onToast} />
+    </QueryClientProvider>,
+  )
+
+  expect(await screen.findByRole('button', { name: 'Say how many' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Undo Harvested' }))
+
+  await waitFor(() => expect(items()).toHaveLength(0))
+  expect(undone).toHaveBeenCalledExactlyOnceWith({ log_ids: [3] })
+  expect(invalidated).toHaveBeenCalledWith({ queryKey: keys.harvests })
+})

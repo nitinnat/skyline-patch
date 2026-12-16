@@ -50,6 +50,7 @@ export function BedQuests({
             title={quest.title}
             reason={quest.reason}
             reward={quest.reward_coins}
+            paid={quest.paid}
             answers={questAnswers(quest)}
             pending={care.isPending}
             onAnswer={answer(quest)}
@@ -64,6 +65,7 @@ export function BedQuests({
         reason={water ? water.reason : 'The whole bed is watered as one. Log it whenever you water.'}
         note={wateredToday ? 'Watered today.' : undefined}
         reward={water?.reward_coins}
+        paid={water?.paid}
         answers={waterAnswers(pot.id)}
         pending={care.isPending}
         onAnswer={answer({ kind: 'water' })}

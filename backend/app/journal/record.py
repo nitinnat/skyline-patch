@@ -17,6 +17,7 @@ from app.garden.schemas import PlantLook
 from app.journal.service import STAGE_LOGS
 from app.models import Area, AreaKind, CareLog, Garden, LogAction, Plant, Pot, Stage
 from app.quests.photos import photo_url
+from app.quests.titles import apart, places_apart
 from app.season import Season, season_on, season_start
 
 
@@ -295,9 +296,16 @@ async def read_photos(
             .order_by(page.c.created_at.desc(), page.c.id.desc())
         )
     ).all()
-    plants = await session.execute(
-        select(Plant.id, Plant.name).where(Plant.id.in_(select(shots.c.plant_id))).order_by(func.lower(Plant.name), Plant.id)
-    )
+    plants = (
+        await session.execute(
+            select(Plant.id, Plant.name, Area.name)
+            .outerjoin(Pot, Pot.id == Plant.pot_id)
+            .outerjoin(Area, Area.id == Pot.area_id)
+            .where(Plant.id.in_(select(shots.c.plant_id)))
+            .order_by(func.lower(Plant.name), Plant.id)
+        )
+    ).all()
+    places = places_apart(plants)
     shared = shots.c.plant_id.is_(None) & shots.c.pot_name.is_not(None)
     pots = await session.execute(
         select(shots.c.pot_id, shots.c.pot_name)
@@ -324,7 +332,7 @@ async def read_photos(
             for row in rows[:limit]
         ],
         next_offset=offset + limit if len(rows) > limit else None,
-        plants=[Named(id=id, name=name) for id, name in plants],
+        plants=[Named(id=id, name=apart(name, places.get(id))) for id, name, _ in plants],
         pots=sorted((Named(id=id, name=name) for id, name in pots), key=lambda pot: (pot.name.lower(), pot.id)),
         areas=[Named(id=id, name=name) for id, name in areas],
     )

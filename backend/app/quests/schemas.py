@@ -117,6 +117,8 @@ class QuestOut(Out):
     reason: str
     reward_coins: int
     status: QuestStatus
+    # Paid once already: a quest an undo opened again pays nothing for a second answer.
+    paid: bool
     check_back: bool
     cause: Limit | None
     forecast: str | None
