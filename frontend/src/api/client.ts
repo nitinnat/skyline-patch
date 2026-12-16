@@ -34,6 +34,7 @@ import type {
   LandscapeTile,
   Larder,
   Memory,
+  YearOnYear,
   OnlinePlant,
   PantryJar,
   Opened,
@@ -199,6 +200,7 @@ export const api = {
   getAlmanac: () => json<Almanac>('/almanac'),
   getFirsts: () => json<Firsts>('/firsts'),
   getOnThisDay: () => json<{ memories: Memory[] }>('/on-this-day'),
+  getYearOnYear: (year: number) => json<YearOnYear>(`/year-on-year/${year}`),
   getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
