@@ -447,6 +447,16 @@ export interface RecipePage {
   source: { title: string; url: string }
   batches: number
   first_made: string | null
+  made: MadeBatch[]
+}
+
+// One batch of a method, and the day he logged making it in his real kitchen too, with its photo if he took one.
+export interface MadeBatch {
+  id: number
+  produce: string
+  made_on: string
+  made_real_on: string | null
+  photo_url: string | null
 }
 
 export interface RecipeBook {
@@ -564,6 +574,7 @@ export interface PantryJar {
   plant_key: string
   color: string
   made_on: string
+  made_real: boolean
 }
 
 // A first flower or harvest against the catalogue: its day range from sowing where the sowing day is known, else
@@ -668,6 +679,8 @@ export interface AlbumPhoto {
   // A photo of a pot that held several plants then, named after them.
   pot: Named | null
   area: Named | null
+  // A photo of a batch made in his real kitchen, by its method's name.
+  batch: string | null
 }
 
 // `plants`, `pots` and `areas` are every plant, shared pot and area with a photo, for narrowing the list.

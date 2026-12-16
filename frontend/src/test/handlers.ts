@@ -1139,6 +1139,7 @@ export const albumPhoto = (id: number, day: string, plant: Named | null, pot: Na
   plant,
   pot,
   area: { id: 1, name: 'Front yard' },
+  batch: null,
 })
 
 // Photos across two months: the Tomato still grows, the Sweet basil was cleared, and one pot photo names no plant.
@@ -1400,12 +1401,20 @@ export const demoHarvests: Harvests = {
 }
 
 const page = (key: string, name: string, kind: RecipeBook['methods'][number]['kind'], vessel: RecipeBook['methods'][number]['vessel'], produce: string, takes: string[], amount: number) => ({
-  key, name, kind, vessel, produce, takes, amount, source: { title: `Home preserving: ${name}`, url: `https://example.org/${key}` }, batches: 0, first_made: null,
+  key, name, kind, vessel, produce, takes, amount, source: { title: `Home preserving: ${name}`, url: `https://example.org/${key}` }, batches: 0, first_made: null, made: [],
 })
 
 export const demoRecipeBook: RecipeBook = {
   methods: [
-    { ...page('dried-herbs', 'Dried herbs', 'dry', 'bunch', 'Rosemary, basil or mint', ['rosemary', 'basil', 'mint'], 1), batches: 2, first_made: '2026-06-03' },
+    {
+      ...page('dried-herbs', 'Dried herbs', 'dry', 'bunch', 'Rosemary, basil or mint', ['rosemary', 'basil', 'mint'], 1),
+      batches: 2,
+      first_made: '2026-06-03',
+      made: [
+        { id: 4, produce: 'Rosemary', made_on: '2026-06-03', made_real_on: '2026-06-04', photo_url: '/media/4444444444444444444444444444444a.jpg' },
+        { id: 6, produce: 'Basil', made_on: '2026-06-10', made_real_on: null, photo_url: null },
+      ],
+    },
     page('pesto', 'Frozen pesto', 'freeze', 'jar', 'Basil', ['basil'], 2),
     page('tomato-sauce', 'Tomato sauce', 'preserve', 'bottle', 'Tomatoes', ['tomato'], 15),
   ],
@@ -1506,6 +1515,9 @@ export const handlers = [
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
   http.get('/api/kitchen/larder', () => HttpResponse.json(demoLarder)),
   http.get('/api/kitchen/book', () => HttpResponse.json(demoRecipeBook)),
+  http.post('/api/kitchen/batches/:id/real', ({ params }) =>
+    HttpResponse.json({ id: Number(params.id), produce: 'Basil', made_on: '2026-06-10', made_real_on: '2026-06-12', photo_url: null }, { status: 201 }),
+  ),
   http.post('/api/kitchen/batches', () => HttpResponse.json({ id: 1, method: 'pesto', plant_key: 'basil', made_on: '2026-07-01' }, { status: 201 })),
   // Nothing waits to be claimed by default, so the album opens on the level; a test that wants a ready project serves
   // demoProjects whole.
