@@ -10,7 +10,7 @@ import { keyBindings } from '../controls'
 import { DEFAULT_BINDINGS } from '../controls/bindings'
 import { fakeClock, pass, settled } from '../test/clock'
 import { loadFarmScene } from '../test/farmScene'
-import { demoGarden, demoPostcards, demoWrapUp, server } from '../test/handlers'
+import { demoGarden, demoLessons, demoPostcards, demoWrapUp, server } from '../test/handlers'
 import { gardenDay, seasonNow } from '../world/season'
 import { bridge } from './bridge'
 import { startFarm } from './FarmScene3D'
@@ -162,7 +162,34 @@ test('the postcard reveal leads to the album', async () => {
   expect(screen.getByRole('dialog', { name: 'Album' })).toBeInTheDocument()
 })
 
-test('the album button takes focus on the postcard, Tab stays on it and Enter opens the album', async () => {
+test('the postcard reveal leads to the last season’s lessons in the almanac', async () => {
+  serve('2001-spring')
+  const user = await renderFarm()
+  await playing()
+  act(() => bridge.emit('tour-ended', document.createElement('canvas')))
+
+  await user.click(await reveal().findByRole('button', { name: '3 lessons from autumn' }))
+
+  await settled(() => expect(moment()).not.toBeInTheDocument())
+  const album = await screen.findByRole('dialog', { name: 'Album' })
+  expect(within(album).getByRole('tab', { name: 'Almanac' })).toHaveAttribute('aria-selected', 'true')
+  expect(await within(album).findByRole('region', { name: 'Lessons from Autumn 2025' })).toBeInTheDocument()
+})
+
+test('with no lessons the reveal offers only the album', async () => {
+  serve('2001-spring')
+  server.use(http.get('/api/almanac/lessons', () => HttpResponse.json({ ...demoLessons, lessons: [] })))
+  const user = await renderFarm()
+  await playing()
+  act(() => bridge.emit('tour-ended', document.createElement('canvas')))
+
+  await user.tab()
+  await pass(600)
+  expect(reveal().getByRole('button', { name: 'See the album' })).toHaveFocus()
+  expect(reveal().queryByRole('button', { name: /lessons from/ })).not.toBeInTheDocument()
+})
+
+test('the album button takes focus on the postcard, Tab keeps to its buttons and Enter opens the album', async () => {
   serve('2001-spring')
   const user = await renderFarm()
   await playing()
@@ -170,6 +197,8 @@ test('the album button takes focus on the postcard, Tab stays on it and Enter op
 
   const album = reveal().getByRole('button', { name: 'See the album' })
   expect(album).toHaveFocus()
+  await user.tab()
+  expect(reveal().getByRole('button', { name: '3 lessons from autumn' })).toHaveFocus()
   await user.tab()
   await pass(600)
   expect(moment()).toBeInTheDocument()

@@ -921,7 +921,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           year={year}
           gardenName={garden.name}
           onPostcard={(shot) => snapPostcard(shot, 'season')}
-          onAlbum={() => openAlbum('postcards')}
+          onAlbum={openAlbum}
           onDone={next}
         />
       )}

@@ -692,7 +692,8 @@ const BUILDS: Record<string, Build> = {
 export const hasModel = (key: string) => key in BUILDS
 
 // An authored piece's parts by the role its file names: the matte `Body`, the glazed `Gloss`, the `Flat` of a rug or
-// a canvas, painted matte but casting no shadow, and the `Lamp` shade on the shared glow. Curtains draw each drape
+// a canvas, painted matte but casting no shadow, the `Lamp` shade on the shared glow and a stove's fire, its `Ember`,
+// on the hearth's. Curtains draw each drape
 // under `Left` or `Right` about its own edge of the window, and the pole between the edges under `Rail`, one long. A
 // part in any other role is left out.
 function authored(group: THREE.Group, parts: Map<string, THREE.BufferGeometry>, f: Finishes, glows: Glows, span: number) {
@@ -701,6 +702,7 @@ function authored(group: THREE.Group, parts: Map<string, THREE.BufferGeometry>, 
     Gloss: [f.glossy, true],
     Flat: [f.matte, false],
     Lamp: [glows.shade, false],
+    Ember: [glows.ember, false],
   }
   for (const [name, geometry] of parts) {
     const [layer, role] = name.includes('_') ? name.split('_') : ['', name]
