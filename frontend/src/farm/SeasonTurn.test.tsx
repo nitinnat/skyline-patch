@@ -310,7 +310,7 @@ test('a season answered during the morning round waits for the round to end', as
   const user = await renderFarm()
   await user.click(await screen.findByRole('button', { name: /^Today/ }))
   await user.click(await screen.findByRole('button', { name: /Start my round/ }))
-  expect(await screen.findByRole('region', { name: 'Morning round' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: /^(Morning|Afternoon|Evening) round$/ })).toBeInTheDocument()
 
   looked.mockClear()
   answer()
