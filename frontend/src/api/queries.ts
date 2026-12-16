@@ -38,6 +38,7 @@ export const keys = {
   journal: (plantId: number) => ['journal', plantId],
   propagations: ['propagations'],
   seedTin: ['seed-tin'],
+  plans: ['plans'],
 }
 
 export const retry = (failures: number, error: Error) =>
