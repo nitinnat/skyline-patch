@@ -1,8 +1,8 @@
 import type { Quest } from '../api/types'
 
 // The morning round walks him pot to pot through the quests open when it began, and asks all of a pot's quests at its
-// side. Answering anywhere, skipping or a quest going away settles it. Every way out ends on a tally of the pots looked
-// after; leaving is free and leaves the rest in Today.
+// side. Answering anywhere, skipping or a quest going away settles it, and undoing an answer puts its quest back ahead.
+// Every way out ends on a tally of the pots looked after; leaving is free and leaves the rest in Today.
 type Course = { quests: Quest[]; done: number[]; skipped: number[] }
 
 export type Round =
@@ -48,15 +48,19 @@ function onward(course: Course, potId: number | null): Round {
   return left.length ? { ...course, phase: 'walking', toward: potsOf(left), next: null } : finish(course)
 }
 
-function settle(round: Round & Course, today: Quest[]): Round {
+function settle(round: Extract<Round, { phase: 'walking' | 'asking' }>, today: Quest[]): Round {
   const status = (id: number) => today.find((quest) => quest.id === id)?.status
   const left = ahead(round)
   const done = left.filter(({ id }) => status(id) === 'done').map(({ id }) => id)
   const gone = left.filter(({ id }) => status(id) !== 'done' && status(id) !== 'open').map(({ id }) => id)
-  if (!done.length && !gone.length) return round
-  const course = { quests: round.quests, done: [...round.done, ...done], skipped: [...round.skipped, ...gone] }
+  const back = round.done.filter((id) => status(id) === 'open')
+  if (!done.length && !gone.length && !back.length) return round
+  const kept = round.done.filter((id) => !back.includes(id))
+  const course = { quests: round.quests, done: [...kept, ...done], skipped: [...round.skipped, ...gone] }
   if (round.phase === 'asking') return onward(course, round.potId)
-  return ahead(course).length ? { ...round, ...course } : onward(course, null)
+  if (!ahead(course).length) return onward(course, null)
+  const toward = potsOf(round.quests.filter(({ id, pot_id }) => back.includes(id) && !round.toward.includes(pot_id)))
+  return { ...round, ...course, toward: toward.length ? [...round.toward, ...toward] : round.toward }
 }
 
 export function roundReducer(round: Round, action: RoundAction): Round {

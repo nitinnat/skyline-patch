@@ -26,7 +26,7 @@ const MOMENTS: { [K in Kind]: (id: number) => Moment & { kind: K } } = {
   visitor: (id) => ({ kind: 'visitor', slot: id, name: 'A robin' }),
   level: (id) => ({ kind: 'level', level: id, unlocked: [] }),
   land: () => ({ kind: 'land', land: demoLand[0] }),
-  round: (id) => ({ kind: 'round', looked: id, of: 6, coins: 10 }),
+  round: (id) => ({ kind: 'round', looked: id, done: id, of: 6, coins: 10 }),
   wrap: () => ({ kind: 'wrap', wrap: demoWrapUp }),
 }
 
