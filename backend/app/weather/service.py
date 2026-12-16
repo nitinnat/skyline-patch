@@ -4,7 +4,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
-from sqlalchemy import delete, func, select, tuple_
+from sqlalchemy import ColumnElement, delete, func, or_, select, true, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,13 +56,24 @@ async def forecast_held(session: AsyncSession, garden: Garden, today: date) -> t
     return tuple(held.one())
 
 
-async def stored_days(session: AsyncSession, garden: Garden, since: date, until: date) -> dict[date, DayWeather]:
+def measured_here(garden: Garden) -> ColumnElement[bool]:
+    """The stored days that are the garden's own place: a moved garden keeps its old place's past days for the rain
+    in the pots, but a day fetched after the move is the new place's whatever its date."""
+    if garden.moved_on is None:
+        return true()
+    cut = WeatherDay.day >= garden.moved_on
+    return cut if garden.moved_at is None else or_(cut, WeatherDay.fetched_at >= garden.moved_at)
+
+
+async def stored_days(
+    session: AsyncSession, garden: Garden, since: date, until: date, *where: ColumnElement[bool]
+) -> dict[date, DayWeather]:
     rows = await session.execute(
         select(
             WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph,
             WeatherDay.weather_code,
         )
-        .where(WeatherDay.garden_id == garden.id, WeatherDay.day.between(since, until))
+        .where(WeatherDay.garden_id == garden.id, WeatherDay.day.between(since, until), *where)
         .order_by(WeatherDay.day)
     )
     return {row.day: DayWeather(*row) for row in rows}
@@ -140,9 +151,9 @@ async def coming_weather(session: AsyncSession, garden: Garden, now: datetime) -
 async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime, old_timezone: str) -> None:
     """For a garden that moved: a day that is past for either the old place or the new one stays, as the rain that
     fell then is still in the pots. With every future day gone, the next read fetches the new place. The growth
-    estimates read no day before `moved_on`: the kept days are another place's weather."""
+    estimates and the plant stories read only `measured_here` days: the kept days are another place's weather."""
     since = max(garden_today(old_timezone, now), garden_today(garden.timezone, now))
-    garden.moved_on = since
+    garden.moved_on, garden.moved_at = since, now
     await session.execute(delete(WeatherDay).where(WeatherDay.garden_id == garden.id, WeatherDay.day >= since))
     await session.execute(delete(WeatherHour).where(WeatherHour.garden_id == garden.id))
     retry_at.pop(garden.id, None)

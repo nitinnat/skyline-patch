@@ -15,6 +15,7 @@ from app.journal.tips import care_tip
 from app.models import CareLog, Category, Garden, LogAction, Plant, Stage, WeatherDay
 from app.quests.economy import CHECK_BACK_DAYS, FROST_F
 from app.quests.photos import photo_url
+from app.weather.service import measured_here
 
 logger = logging.getLogger(__name__)
 
@@ -182,7 +183,9 @@ async def logged_before(
 async def frost_days(session: AsyncSession, garden: Garden) -> set[date]:
     return set(
         await session.scalars(
-            select(WeatherDay.day).where(WeatherDay.garden_id == garden.id, WeatherDay.temp_min_f <= FROST_F)
+            select(WeatherDay.day).where(
+                WeatherDay.garden_id == garden.id, WeatherDay.temp_min_f <= FROST_F, measured_here(garden)
+            )
         )
     )
 

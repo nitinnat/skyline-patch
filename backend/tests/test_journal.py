@@ -26,9 +26,9 @@ async def log(
     await session.commit()
 
 
-async def frost(session, garden, day: date, low: float = 25.0) -> None:
+async def frost(session, garden, day: date, low: float = 25.0, fetched: datetime = DEFAULT_NOW) -> None:
     session.add(WeatherDay(garden_id=garden.id, day=day, temp_min_f=low, temp_max_f=40.0, precip_in=0.0,
-                           wind_gust_mph=5.0, fetched_at=DEFAULT_NOW))
+                           wind_gust_mph=5.0, fetched_at=fetched))
     await session.commit()
 
 
@@ -284,6 +284,24 @@ async def test_a_forecast_frost_is_not_a_milestone_yet(client, session, garden, 
     await frost(session, garden, TODAY + timedelta(days=2))
 
     assert (await journal(client, plant))["milestones"] == []
+
+
+@pytest.mark.parametrize(
+    ("moved_on", "moved_at", "named"),
+    [
+        pytest.param(None, None, TODAY - timedelta(days=10), id="never moved"),
+        pytest.param(TODAY - timedelta(days=5), None, TODAY - timedelta(days=3), id="moved before the time was stored"),
+        pytest.param(TODAY - timedelta(days=5), DEFAULT_NOW - timedelta(days=5), TODAY - timedelta(days=3), id="moved"),
+    ],
+)
+async def test_a_story_names_no_frost_from_the_old_place(client, session, garden, pot, plant, moved_on, moved_at, named):
+    await log(session, pot, LogAction.sheltered, DEFAULT_NOW - timedelta(days=20))
+    await frost(session, garden, TODAY - timedelta(days=10), fetched=DEFAULT_NOW - timedelta(days=9))
+    await frost(session, garden, TODAY - timedelta(days=3))
+    garden.moved_on, garden.moved_at = moved_on, moved_at
+    await session.commit()
+
+    assert (await journal(client, plant))["milestones"] == [{"kind": "frost", "day": str(named), "stage": None}]
 
 
 @pytest.mark.parametrize(

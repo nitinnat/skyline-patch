@@ -355,6 +355,34 @@ async def test_a_moved_garden_whose_first_fetch_failed_names_its_dates_only_roug
     assert facts.plants[0].outlook.guess_from is not None
 
 
+async def test_a_moved_garden_grows_through_the_days_refetched_after_its_move(session, garden, pot):
+    session.add(profile := okra_profile())
+    await session.flush()
+    session.add(Plant(pot_id=pot.id, care_profile_id=profile.id, name="okra", stage=Stage.seedling,
+                      created_at=noon(ago(60))))
+    session.add_all(
+        WeatherDay(garden_id=garden.id, day=ago(n), temp_min_f=70, temp_max_f=90, precip_in=0, wind_gust_mph=5,
+                   fetched_at=noon(D))
+        for n in range(1, 31)
+    )
+    await session.commit()
+    ahead = {ago(n): DayWeather(ago(n), 70, 90, 0, 5) for n in range(-3, 1)}
+    [alone] = await load_pot_facts(session, garden, D, ahead)
+    session.add_all(
+        WeatherDay(garden_id=garden.id, day=ago(n), temp_min_f=20, temp_max_f=40, precip_in=0, wind_gust_mph=5,
+                   fetched_at=noon(ago(31)))
+        for n in range(31, 61)
+    )
+    garden.moved_on, garden.moved_at = D, noon(D) - timedelta(hours=2)
+    await session.commit()
+
+    [moved] = await load_pot_facts(session, garden, D, ahead)
+    garden.moved_at = None
+    [by_day] = await load_pot_facts(session, garden, D, ahead)
+
+    assert moved.plants[0].outlook == alone.plants[0].outlook != by_day.plants[0].outlook
+
+
 @pytest.mark.parametrize(
     ("key", "day", "stage", "indoors", "bare"),
     [
