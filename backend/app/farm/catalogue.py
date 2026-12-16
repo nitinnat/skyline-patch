@@ -31,6 +31,7 @@ CATALOGUE = (
     Item("well", "Well", 520, 4, False),
     Item("wind_chime", "Wind chime", 300, 6, False),
     Item("bird_bath", "Bird bath", 450, 9, False),
+    Item("beehive", "Beehive", 650, 10, False),
     Item("trellis_arch", "Trellis arch", 400, 12, True),
     Item("sundial", "Sundial", 600, 16, False),
     Item("lamp_post", "Lamp post", 500, 20, False),
