@@ -6,7 +6,7 @@ import { merged } from '../farm/farmModels'
 import { server } from '../test/handlers'
 import { serveModels, withoutModels } from '../test/models'
 import { furnitureFiles } from '../test/furniture'
-import { ALMANAC, COTTAGE, furnishCottage } from './cottage'
+import { ALMANAC, COTTAGE, furnishCottage, YEAR_SHELF } from './cottage'
 import type { Opening } from './plan'
 import { authoredFittings, loadRoomModels } from './roomModels'
 import { furnishShed, SHELF_SLOTS, slotAt } from './shed'
@@ -157,6 +157,18 @@ test('the almanac lies open on the window seat at its station, read from the flo
   expect(seat).toBeGreaterThan(0.67)
   expect(seat).toBeLessThan(0.8)
   expect(landing(group, 5.9, 2, 0.75), 'the floor before the seat stays clear').toBeLessThan(0.1)
+})
+
+test('the year books stand on their shelf under the stairs-corner bookshelf, taken down from the floor before it', async () => {
+  serveModels('models/interiors/', 'models/furniture/')
+  server.use(furnitureFiles())
+  await loadRoomModels()
+  const { group, stations } = furnish(4)
+
+  expect(stations).toContainEqual(YEAR_SHELF)
+  expect(YEAR_SHELF.by).toEqual([{ x: 1, y: 0 }])
+  for (const x of [1.2, 1.475, 1.75]) expect(landing(group, x, 1.9, 0.15), `the board at ${x}`).toBeCloseTo(1.42, 2)
+  expect(landing(group, 1.475, 1.9, 0.4), 'the floor before the shelf stays clear').toBeLessThan(0.1)
 })
 
 test('every stored piece in the shed stands on a clear shelf board', () => {

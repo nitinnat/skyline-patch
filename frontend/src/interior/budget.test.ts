@@ -21,6 +21,7 @@ import { INTERIORS } from './registry'
 import { loadRoomModels } from './roomModels'
 import { SHELF_SLOTS } from './shed'
 import { setPantry } from '../kitchen/pantry'
+import { SHELF_HOLDS, setShelfYears } from '../yearbook/yearShelf'
 
 const SUMMER = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
 
@@ -31,7 +32,8 @@ const NOON: SunPhase = { elevation: 35, azimuth: 180, phase: 'day', day: 1, dusk
 const STORM: WeatherNow = { ...demoWeatherNow, condition: 'heavy_rain', cloud_cover: 100, precipitation_in: 0.4, temperature_f: 38 }
 const CLEAR: WeatherNow = { ...demoWeatherNow, condition: 'clear', cloud_cover: 0, precipitation_in: 0, temperature_f: 70 }
 
-// A cottage furnished about as fully as it fits: furniture, rugs, pictures and curtains in both rooms.
+// A cottage furnished about as fully as it fits: furniture, rugs, pictures and curtains in both rooms, and a year book
+// on every slot of its shelf.
 const FURNISHED: [string, number, number, number][] = [
   ['braided_rug', 2, 2, 0], ['coffee_table', 2, 2, 0], ['sofa', 2, 4, 2], ['armchair', 5, 2, 1], ['side_table', 5, 1, 0],
   ['floor_lamp', 1, 4, 0], ['plant_stand', 0, 1, 0], ['tall_clock', 7, 0, 0], ['landscape', 0, 4, 3], ['round_mirror', 7, 4, 1],
@@ -103,6 +105,7 @@ async function measure(width: number, height: number, level: number, sun: SunPha
     greenhouse: { ...demoFarm.greenhouse, trays: full ? fullTrays : [] },
   }
   setPantry(pantry ? JARS : [])
+  setShelfYears(full ? Array.from({ length: SHELF_HOLDS }, (_, k) => 2014 + k) : [])
   const scene = new InteriorScene(stage, canvas, INTERIORS[building], full ? { ...farm, decorations: crammed } : farm, SUMMER)
   scenes.push(scene)
   scene.setWeather(weather)

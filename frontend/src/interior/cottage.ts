@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { tinted } from '../farm/farmModels'
+import { SHELF_X } from '../yearbook/yearShelf'
 import type { Hung } from './furniture'
 import { type InteriorPlan, type Opening, roomOf, type Station } from './plan'
 import type { Fixtures, Glows } from './registry'
-import { almanacParts, authoredFittings, larderParts, roomParts } from './roomModels'
+import { almanacParts, authoredFittings, larderParts, roomParts, yearShelfParts } from './roomModels'
 import { block, faceOf, type Finishes, onFace, sizeOn } from './shell'
 
 // The cottage inside: a living room round the hearth and a kitchen through an arch to the east, its front door in the
@@ -242,6 +243,10 @@ export const LARDER: Station = { at: { x: 8, y: 1 }, by: [{ x: 8, y: 0 }], opens
 // where he stands to read it.
 export const ALMANAC: Station = { at: { x: 5, y: 1 }, by: [{ x: 5, y: 0 }], opens: { kind: 'almanac' } }
 
+// The year books' shelf on the wall under the stairs-corner bookshelf, and the floor before the corner where he stands
+// to take a book down.
+export const YEAR_SHELF: Station = { at: { x: 1, y: 1 }, by: [{ x: 1, y: 0 }], opens: { kind: 'shelf' } }
+
 function station(parts: Map<string, THREE.BufferGeometry> | undefined, x: number, z: number, f: Finishes, glows: Glows) {
   const group = new THREE.Group()
   if (parts) group.add(...authoredFittings(parts, [''], f, glows))
@@ -250,7 +255,7 @@ function station(parts: Map<string, THREE.BufferGeometry> | undefined, x: number
 }
 
 // Everything built into the cottage at its home level: the hearth once the chimney is up (a stove before), the kitchen
-// and its larder, the window seat and the almanac on it, sconces, curtains and rugs, and the ladder up to the loft once
+// and its larder, the window seat and the almanac on it, the year books' shelf, sconces, curtains and rugs, and the ladder up to the loft once
 // there is one. They are authored, and all but the larder and almanac built here in code only while the authored file
 // cannot be had.
 export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed: Opening[]): Fixtures {
@@ -260,6 +265,7 @@ export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed
   else built(group, level, f, glows)
   group.add(station(larderParts(), LARDER.by[0].x + 0.5, LARDER.by[0].y + 0.5, f, glows))
   group.add(station(almanacParts(), 5.9, 0.5, f, glows))
+  group.add(station(yearShelfParts('year_shelf'), SHELF_X, 0, f, glows))
   for (const opening of COTTAGE.openings)
     if (opening.kind === 'window' && opening.side !== 'south' && !dressed.includes(opening)) curtains(group, f, opening)
   return {
@@ -272,6 +278,6 @@ export function furnishCottage(level: number, f: Finishes, glows: Glows, dressed
       ...[2, 3, 4, 5, 6].map((x) => ({ x, y: 0 })),
       ...(level >= 4 ? [{ x: 0, y: 0 }, { x: 1, y: 0 }] : []),
     ],
-    stations: [LARDER, ALMANAC],
+    stations: [LARDER, ALMANAC, YEAR_SHELF],
   }
 }

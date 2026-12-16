@@ -148,6 +148,7 @@ type Events = {
   'piece-picked': number | null
   'piece-shown': number | null
   'set-pantry': PantryJar[]
+  'set-year-shelf': number[]
   'jar-picked': PantryJar
   'jar-at': { x: number; y: number }
   'reach-at': { label: string; x: number; y: number } | null
@@ -249,6 +250,7 @@ const listeners: Listeners = {
   'piece-picked': new Set(),
   'piece-shown': new Set(),
   'set-pantry': new Set(),
+  'set-year-shelf': new Set(),
   'jar-picked': new Set(),
   'jar-at': new Set(),
   'reach-at': new Set(),

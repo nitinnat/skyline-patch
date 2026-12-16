@@ -20,6 +20,8 @@ export const keys = {
   hive: ['hive'],
   restoration: ['restoration'],
   firsts: ['firsts'],
+  yearBooks: ['year-book'],
+  yearBook: (year: number) => ['year-book', year],
   onThisDay: (day: string) => ['on-this-day', day],
   yearOnYear: (year: number, day: string) => ['year-on-year', year, day],
   pantry: ['pantry'],
@@ -70,6 +72,9 @@ export const useAlmanac = () => useQuery({ queryKey: keys.almanac, queryFn: api.
 export const useRestoration = () => useQuery({ queryKey: keys.restoration, queryFn: api.getRestoration })
 export const useFirsts = () => useQuery({ queryKey: keys.firsts, queryFn: api.getFirsts })
 export const useHive = () => useQuery({ queryKey: keys.hive, queryFn: api.getHive })
+export const useYearBooks = () => useQuery({ queryKey: keys.yearBooks, queryFn: api.getYearBooks })
+export const useYearBook = (year: number) =>
+  useQuery({ queryKey: keys.yearBook(year), queryFn: () => api.getYearBook(year) })
 export const useOnThisDay = (day: string) => useQuery({ queryKey: keys.onThisDay(day), queryFn: api.getOnThisDay })
 // `day` refetches a year under way each new day; a past year's lines never change.
 export const useYearOnYear = (year: number, day: string, enabled = true) =>

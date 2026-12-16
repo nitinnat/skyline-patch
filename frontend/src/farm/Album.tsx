@@ -19,6 +19,7 @@ const AlmanacPage = lazy(() => import('./Almanac').then(({ AlmanacPage }) => ({ 
 const CalendarPage = lazy(() => import('../calendar/CalendarPage').then(({ CalendarPage }) => ({ default: CalendarPage })))
 const HarvestsPage = lazy(() => import('./Harvests').then(({ HarvestsPage }) => ({ default: HarvestsPage })))
 const PhotosPage = lazy(() => import('./Photos').then(({ PhotosPage }) => ({ default: PhotosPage })))
+const YearBookPage = lazy(() => import('./YearBook').then(({ YearBookPage }) => ({ default: YearBookPage })))
 
 const FILL_MS = 900
 
@@ -32,11 +33,12 @@ export const ALBUM_TABS = {
   almanac: 'Almanac',
   calendar: 'Calendar',
   photos: 'Photos',
+  book: 'Year book',
 }
 export type AlbumTab = keyof typeof ALBUM_TABS
-// Nine tabs are wider than the sheet, so the row scrolls sideways and keeps the shown tab in view; on a phone the
+// Ten tabs are wider than the sheet, so the row scrolls sideways and keeps the shown tab in view; on a phone the
 // longest names are cut as well.
-const SHORT_TABS: Partial<Record<AlbumTab, string>> = { guide: 'Guide', postcards: 'Cards' }
+const SHORT_TABS: Partial<Record<AlbumTab, string>> = { guide: 'Guide', postcards: 'Cards', book: 'Book' }
 
 // The one way into everything collected: the level ring rides around the book, the level sits on its corner, and a
 // dot on the other says a project is ready to claim.
@@ -99,6 +101,7 @@ const tab =
 
 export function AlbumSheet({
   open,
+  year,
   farm,
   sightings,
   latitude,
@@ -112,6 +115,7 @@ export function AlbumSheet({
   onCover,
 }: {
   open: AlbumTab
+  year?: number
   farm: FarmOut
   sightings: Sighting[]
   latitude: number
@@ -201,6 +205,9 @@ export function AlbumSheet({
           </Tabs.Panel>
           <Tabs.Panel value="photos" className="grid gap-4">
             <PhotosPage />
+          </Tabs.Panel>
+          <Tabs.Panel value="book" className="grid gap-4">
+            <YearBookPage year={year} />
           </Tabs.Panel>
         </Suspense>
       </Sheet>

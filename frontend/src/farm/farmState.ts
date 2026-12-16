@@ -11,7 +11,7 @@ export type Overlay =
   | { kind: 'today' }
   | { kind: 'pot'; id: number }
   | { kind: 'weather' }
-  | { kind: 'album'; tab: AlbumTab }
+  | { kind: 'album'; tab: AlbumTab; year?: number }
   | { kind: 'shop'; focus?: string[]; tab?: 'home' | 'cottage' }
   | { kind: 'shed' }
   | { kind: 'land'; key: string }
@@ -55,6 +55,7 @@ export function farmReducer(state: FarmState, action: FarmAction): FarmState {
       if (next?.kind === 'plant') return { mode, overlay: { kind: 'pot', id: next.potId } }
       if (next?.kind === 'home') return { mode, overlay: { kind: 'shop', tab: 'home' } }
       if (next?.kind === 'almanac') return { mode, overlay: { kind: 'album', tab: 'almanac' } }
+      if (next?.kind === 'shelf') return { mode, overlay: { kind: 'album', tab: 'book', year: next.year } }
       if (next) return { mode, overlay: next }
       return ['shop', 'shed', 'land', 'greenhouse', 'larder'].includes(overlay.kind) ? { mode, overlay: NONE } : state
     }

@@ -52,6 +52,11 @@ test('the almanac on the window seat opens the Almanac tab of the album', () => 
   expect(run([{ type: 'interact', interaction: { kind: 'almanac' } }]).overlay).toEqual({ kind: 'album', tab: 'almanac' })
 })
 
+test('a volume on the year shelf opens its year in the Book tab of the album, the shelf itself the latest', () => {
+  expect(run([{ type: 'interact', interaction: { kind: 'shelf', year: 2025 } }]).overlay).toEqual({ kind: 'album', tab: 'book', year: 2025 })
+  expect(run([{ type: 'interact', interaction: { kind: 'shelf' } }]).overlay).toEqual({ kind: 'album', tab: 'book', year: undefined })
+})
+
 test('stepping off a door closes the shop or shed, never a sheet', () => {
   const offDoor = { type: 'interact', interaction: null } as const
 

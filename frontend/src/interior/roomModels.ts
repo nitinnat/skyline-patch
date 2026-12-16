@@ -61,6 +61,8 @@ export const loadRoomModels = () =>
     ...AUTHORED.map(rooms.ready),
     kitchen.ready('larder'),
     pieces.ready('almanac'),
+    pieces.ready('year_shelf'),
+    pieces.ready('year_volume'),
     loadFurnitureModels(),
     loadVesselModels(),
   ]).then(() => undefined)
@@ -91,6 +93,13 @@ export function larderParts() {
 export function almanacParts() {
   const parts = pieces.parts('almanac')
   if (!parts) void pieces.ready('almanac')
+  return parts
+}
+
+// The same for the year books' shelf, and for the volume that stands on it for each finished year.
+export function yearShelfParts(key: 'year_shelf' | 'year_volume') {
+  const parts = pieces.parts(key)
+  if (!parts) void pieces.ready(key)
   return parts
 }
 
