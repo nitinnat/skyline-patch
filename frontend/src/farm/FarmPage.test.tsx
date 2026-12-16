@@ -432,7 +432,7 @@ test.each(SEASONS)("in %s the shop's shelf carries that season's three pieces an
 
 test('the shed has a Collection view of the seasonal pieces', async () => {
   serveFarm((farm) => {
-    farm.decorations.push({ id: 7, item_key: 'pumpkin_stack', x: null, y: null, turns: 0 })
+    farm.decorations.push({ id: 7, item_key: 'pumpkin_stack', x: null, y: null, turns: 0, lit: true })
   })
   const { user } = await renderFarm()
   await stand(SHED)
@@ -1331,7 +1331,7 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   await user.click(panel('Album').getByRole('tab', { name: 'Field guide' }))
   const guide = panel('Album')
   expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
-  expect(guide.getByText('1 of 37')).toBeInTheDocument()
+  expect(guide.getByText('1 of 41')).toBeInTheDocument()
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
 })
 

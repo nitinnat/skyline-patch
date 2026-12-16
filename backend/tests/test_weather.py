@@ -51,6 +51,7 @@ FAILURES = {
     "not a number": (200, json.dumps(with_daily(temperature_2m_max=[float("nan")] * DAYS))),
     "not a date": with_daily(time=["soon"] * DAYS),
     "repeated day": with_daily(time=[TODAY.isoformat()] * DAYS),
+    "a wind direction past a full turn": with_daily(wind_direction_10m_dominant=[361.0] * DAYS),
     "every day has a null": with_daily(precipitation_sum=[None] * DAYS),
     "no days": with_daily(**{name: [] for name in ["time", *VARIABLES]}),
 }
@@ -97,15 +98,24 @@ async def test_fetch_forecast_parses_open_meteo(meteo):
     days, hours = await fetch_forecast(40.0, -100.0, "America/Chicago", meteo.http)
 
     assert days == [
-        DayWeather(date(2026, 1, 13), temp_min_f=25.0, temp_max_f=41.0, precip_in=0.0, wind_gust_mph=12.0, weather_code=1),
-        DayWeather(date(2026, 1, 14), temp_min_f=28.5, temp_max_f=45.5, precip_in=0.0, wind_gust_mph=18.5, weather_code=3),
-        DayWeather(date(2026, 1, 15), temp_min_f=22.0, temp_max_f=38.0, precip_in=0.25, wind_gust_mph=31.0, weather_code=71),
-        DayWeather(date(2026, 1, 16), temp_min_f=12.5, temp_max_f=30.5, precip_in=0.5, wind_gust_mph=24.0, weather_code=73),
-        DayWeather(date(2026, 1, 17), temp_min_f=18.0, temp_max_f=36.0, precip_in=0.0, wind_gust_mph=9.5, weather_code=2),
-        DayWeather(date(2026, 1, 18), temp_min_f=27.0, temp_max_f=44.0, precip_in=0.0, wind_gust_mph=15.0, weather_code=0),
-        DayWeather(date(2026, 1, 19), temp_min_f=30.0, temp_max_f=47.5, precip_in=0.0, wind_gust_mph=11.0, weather_code=1),
-        DayWeather(date(2026, 1, 20), temp_min_f=33.5, temp_max_f=51.0, precip_in=0.1, wind_gust_mph=20.5, weather_code=61),
-        DayWeather(date(2026, 1, 21), temp_min_f=24.0, temp_max_f=39.0, precip_in=0.0, wind_gust_mph=28.0, weather_code=3),
+        DayWeather(date(2026, 1, 13), temp_min_f=25.0, temp_max_f=41.0, precip_in=0.0, wind_gust_mph=12.0, weather_code=1,
+                   wind_dir_deg=200),
+        DayWeather(date(2026, 1, 14), temp_min_f=28.5, temp_max_f=45.5, precip_in=0.0, wind_gust_mph=18.5, weather_code=3,
+                   wind_dir_deg=185),
+        DayWeather(date(2026, 1, 15), temp_min_f=22.0, temp_max_f=38.0, precip_in=0.25, wind_gust_mph=31.0, weather_code=71,
+                   wind_dir_deg=330),
+        DayWeather(date(2026, 1, 16), temp_min_f=12.5, temp_max_f=30.5, precip_in=0.5, wind_gust_mph=24.0, weather_code=73,
+                   wind_dir_deg=350),
+        DayWeather(date(2026, 1, 17), temp_min_f=18.0, temp_max_f=36.0, precip_in=0.0, wind_gust_mph=9.5, weather_code=2,
+                   wind_dir_deg=290),
+        DayWeather(date(2026, 1, 18), temp_min_f=27.0, temp_max_f=44.0, precip_in=0.0, wind_gust_mph=15.0, weather_code=0,
+                   wind_dir_deg=270),
+        DayWeather(date(2026, 1, 19), temp_min_f=30.0, temp_max_f=47.5, precip_in=0.0, wind_gust_mph=11.0, weather_code=1,
+                   wind_dir_deg=225),
+        DayWeather(date(2026, 1, 20), temp_min_f=33.5, temp_max_f=51.0, precip_in=0.1, wind_gust_mph=20.5, weather_code=61,
+                   wind_dir_deg=160),
+        DayWeather(date(2026, 1, 21), temp_min_f=24.0, temp_max_f=39.0, precip_in=0.0, wind_gust_mph=28.0, weather_code=3,
+                   wind_dir_deg=315),
     ]
     assert hours == []
     [request] = meteo.requests
@@ -115,7 +125,8 @@ async def test_fetch_forecast_parses_open_meteo(meteo):
         "latitude": "40.0",
         "longitude": "-100.0",
         "timezone": "America/Chicago",
-        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max,weather_code",
+        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max,weather_code,"
+                 "wind_direction_10m_dominant",
         "hourly": "temperature_2m,wind_gusts_10m",
         "past_days": "30",
         "forecast_days": "7",
@@ -145,6 +156,15 @@ async def test_a_day_whose_sky_is_unknown_is_kept(meteo):
     assert [day.weather_code for day in days] == [1, 3, 71, None, 2, 0, 1, 61, 3]
 
 
+async def test_a_day_whose_wind_direction_is_unknown_is_kept(meteo):
+    directions = FIXTURE["daily"]["wind_direction_10m_dominant"]
+    meteo.answer = {**FIXTURE, "daily": {**FIXTURE["daily"], "wind_direction_10m_dominant": [None, *directions[1:]]}}
+
+    days, _ = await fetch_forecast(40.0, -100.0, "America/Chicago", meteo.http)
+
+    assert [day.wind_dir_deg for day in days] == [None, *directions[1:]]
+
+
 def test_past_days_cover_the_longest_watering_interval():
     assert client.PAST_DAYS >= MAX_INTERVAL_DAYS
 
@@ -169,6 +189,7 @@ def test_forecast_body_has_the_shape_of_a_real_answer():
     assert body["daily"]["precipitation_sum"] == [0.6] + [0.0] * 8
     assert body["daily"]["wind_gusts_10m_max"] == [5.0] * 9
     assert body["daily"]["weather_code"] == [1] * 9
+    assert body["daily"]["wind_direction_10m_dominant"] == [None] * 9
 
 
 @pytest.mark.parametrize("overrides", [{"temp_min": {0: 28.0}}, {"temp_min_f": {7: 28.0}}, {"temp_min_f": {-31: 28.0}}])
@@ -275,6 +296,18 @@ async def test_refetch_replaces_the_cached_days(session, garden, meteo):
         yesterday: replace(MILD[yesterday], precip_in=0.6),
     }
     assert (await session.scalars(select(WeatherDay.fetched_at))).all() == [later] * DAYS
+
+
+async def test_a_refresh_fills_in_the_wind_direction_of_a_day_already_stored(session, garden, meteo):
+    await store_three_days_ahead(session, garden, NOW - timedelta(hours=4))
+    meteo.answer = forecast_body(TODAY, wind_dir_deg={-30: 180.0, 0: 350.0})
+
+    weather = await get_weather(session, garden, NOW, meteo.http)
+
+    assert [day for day, row in weather.items() if row.wind_dir_deg is not None] == [WINDOW[0], TODAY]
+    assert weather[TODAY].wind_dir_deg == 350.0
+    stored = await session.scalar(select(WeatherDay.wind_dir_deg).where(WeatherDay.day == WINDOW[0]))
+    assert stored == 180.0
 
 
 async def test_a_day_with_a_null_is_not_cached(session, garden, meteo):

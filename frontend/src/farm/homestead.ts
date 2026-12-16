@@ -143,8 +143,9 @@ function mesh(builder: Builder, sway: boolean) {
   return group
 }
 
-// The authored wreath, doormat and planter at the door, placed where the built ones stand.
-function authoredDoor(kit: GroundsKit, door: { x: number; front: number }, season: Season) {
+// The authored wreath, doormat and planter at the door, placed where the built ones stand. The wreath is the dried one
+// he made at the workshop when this season's hangs on the door.
+function authoredDoor(kit: GroundsKit, door: { x: number; front: number }, season: Season, made: boolean) {
   const named = season[0].toUpperCase() + season.slice(1)
   const piece = (name: string, material: THREE.Material, x: number, z: number) => {
     const mesh = new THREE.Mesh(kit(name), material)
@@ -155,7 +156,7 @@ function authoredDoor(kit: GroundsKit, door: { x: number; front: number }, seaso
   }
   const planter = piece('Planter', TINT, door.x - 0.82, door.front + 0.2)
   planter.add(piece(`Green${named}`, finishMaterial('matte', { sway: true }), 0, 0).translateY(0.27))
-  return [piece(`Wreath${named}`, TINT, door.x, door.front + 0.07), piece('Mat', TINT, door.x, door.front + 0.72), planter]
+  return [piece(made ? 'WreathDried' : `Wreath${named}`, TINT, door.x, door.front + 0.07), piece('Mat', TINT, door.x, door.front + 0.72), planter]
 }
 
 // The lived-in touches about the home: fairy lights on the yard fences, and at the cottage door a seasonal wreath, a
@@ -166,7 +167,7 @@ export function buildHomestead(plan: FarmPlan, farm: FarmOut, glow: Glow, season
   group.add(stringLights(plan, farm, glow))
   const door = doorOf(plan)
   const kit = groundsKit('door')
-  if (door && kit) group.add(...authoredDoor(kit, door, season))
+  if (door && kit) group.add(...authoredDoor(kit, door, season, farm.door_wreath))
   else if (door) {
     const look = DOOR[season]
     const ring = mesh(wreath(look), false)

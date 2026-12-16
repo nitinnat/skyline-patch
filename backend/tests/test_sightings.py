@@ -7,8 +7,8 @@ from app.models import Garden, Sighting
 from tests.conftest import DEFAULT_NOW
 
 
-def test_the_guide_has_thirty_seven_distinct_visitors():
-    assert len(VISITORS) == len(set(VISITORS)) == 37
+def test_the_guide_has_forty_one_distinct_visitors():
+    assert len(VISITORS) == len(set(VISITORS)) == 41
 
 
 async def test_meeting_the_firefly_swarm_saves_the_firefly(client, garden):

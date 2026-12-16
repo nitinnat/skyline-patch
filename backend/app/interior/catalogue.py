@@ -17,6 +17,7 @@ class Piece:
     spot: Spot
     w: int = 1
     h: int = 1
+    made: bool = False
 
     def tiles(self, x: int, y: int, turns: int) -> list[tuple[int, int]]:
         w, h = turned(self.w, self.h, turns)
@@ -57,4 +58,8 @@ FURNITURE = (
     Piece("upright_piano", "Upright piano", 380, 34, "floor", 2, 1),
     Piece("quilted_bed", "Quilted bed", 420, 38, "floor", 2, 2),
 )
-PIECES = {piece.key: piece for piece in FURNITURE}
+# What he makes at the workshop bench rather than buys: never sold, so free of coins and of levels.
+PRESSED_FRAME = Piece("pressed_frame", "Pressed-flower frame", 0, 0, "wall", made=True)
+MADE = (PRESSED_FRAME,)
+SOLD = {piece.key: piece for piece in FURNITURE}
+PIECES = {piece.key: piece for piece in (*FURNITURE, *MADE)}

@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.models import Garden, WeatherDay, WeatherHour
+from app.moths.models import NightHour
+from app.moths.service import keep_night_hours
 from app.outside import OPEN_METEO
 from app.weather.client import (
     FORECAST_DAYS, PAST_DAYS, Current, DayWeather, HourWeather, fetch_current, fetch_forecast,
@@ -20,13 +22,18 @@ logger = logging.getLogger(__name__)
 
 STALE_AFTER = timedelta(hours=3)
 RETRY_AFTER = timedelta(minutes=10)
-REFRESHED = ("temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "weather_code", "fetched_at")
+REFRESHED = (
+    "temp_min_f", "temp_max_f", "precip_in", "wind_gust_mph", "weather_code", "wind_dir_deg", "fetched_at",
+)
 # The quests and the growth model read this far ahead; only the days ahead read the whole forecast.
 QUEST_DAYS_AHEAD = 3
 OUTLOOK_DAYS = FORECAST_DAYS - 1
 # Hours are kept from the start of today for four days, so tomorrow night is still whole after midnight and
 # through a day of failed fetches.
 HOURLY_FOR = timedelta(days=4)
+# A day with less than this is dry: the National Weather Service's smallest measurable amount, in inches.
+MEASURABLE_IN = 0.01
+DRY_LOOKBACK = 14
 
 # Garden id to the earliest next attempt after a failed fetch. Process memory only: a restart allows one attempt.
 retry_at: dict[int, datetime] = {}
@@ -71,7 +78,7 @@ async def stored_days(
     rows = await session.execute(
         select(
             WeatherDay.day, WeatherDay.temp_min_f, WeatherDay.temp_max_f, WeatherDay.precip_in, WeatherDay.wind_gust_mph,
-            WeatherDay.weather_code,
+            WeatherDay.weather_code, WeatherDay.wind_dir_deg,
         )
         .where(WeatherDay.garden_id == garden.id, WeatherDay.day.between(since, until), *where)
         .order_by(WeatherDay.day)
@@ -108,6 +115,7 @@ async def refresh(session: AsyncSession, garden: Garden, now: datetime, http: ht
     await session.execute(delete(WeatherHour).where(WeatherHour.garden_id == garden.id))
     if kept:
         await session.execute(insert(WeatherHour).values([{"garden_id": garden.id, **hour} for hour in kept]))
+    await keep_night_hours(session, garden, [hour for hour in hours if hour.at < start + HOURLY_FOR], start)
 
 
 async def get_weather(
@@ -156,6 +164,7 @@ async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime, 
     garden.moved_on, garden.moved_at = since, now
     await session.execute(delete(WeatherDay).where(WeatherDay.garden_id == garden.id, WeatherDay.day >= since))
     await session.execute(delete(WeatherHour).where(WeatherHour.garden_id == garden.id))
+    await session.execute(delete(NightHour).where(NightHour.garden_id == garden.id))
     retry_at.pop(garden.id, None)
     current_cache.pop(garden.id, None)
     logger.info("[forget_forecast] garden=%s from=%s", garden.id, since)
@@ -181,3 +190,15 @@ async def current_weather(garden: Garden, now: datetime, http: httpx.AsyncClient
         logger.info("[current_weather] garden=%s code=%s observed=%s", garden.id, current.weather_code,
                     current.time.isoformat())
     return current
+
+
+async def dry_days(session: AsyncSession, garden: Garden, now: datetime) -> int | None:
+    """Whole days in a row before today without measurable rain, from the stored days; None with no day stored."""
+    yesterday = garden_today(garden.timezone, now) - timedelta(days=1)
+    days = await stored_days(session, garden, yesterday - timedelta(days=DRY_LOOKBACK - 1), yesterday, measured_here(garden))
+    if not days:
+        return None
+    dry = 0
+    while (day := days.get(yesterday - timedelta(days=dry))) is not None and day.precip_in < MEASURABLE_IN:
+        dry += 1
+    return dry

@@ -13,6 +13,7 @@ import { bridge } from './bridge'
 import { Collection } from './Collection'
 import { type Owned, owned } from './grid'
 import { PostcardsLink } from './Postcards'
+import { Workbench } from '../wood/Workbench'
 import { whereIs } from './shedLabels'
 
 export function ShedPanel({
@@ -109,6 +110,7 @@ export function ShedPanel({
         options={{ stored: 'Stored', collection: 'Collection' }}
         onChange={setView}
       />
+      {view === 'stored' && <Workbench farm={farm} />}
       {view === 'collection' ? (
         <Collection farm={farm} now={season} />
       ) : items.length || stored.length ? (

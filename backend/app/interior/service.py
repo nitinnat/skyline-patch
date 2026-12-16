@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.farm.purchases import own_once, spend
 from app.farm.service import lock_farm
-from app.interior.catalogue import PIECES, Piece
+from app.interior.catalogue import PIECES, SOLD, Piece
 from app.interior.grids import GRIDS, Grid
 from app.interior.models import OwnedFurniture
 from app.models import Garden
@@ -31,7 +31,7 @@ def fits(grid: Grid, piece: Piece, x: int, y: int, turns: int, others: list[tupl
 
 
 async def buy_piece(session: AsyncSession, garden: Garden, key: str, request_id: UUID) -> dict:
-    piece = PIECES.get(key)
+    piece = SOLD.get(key)
     if piece is None:
         raise HTTPException(404, "Piece not found.")
     furniture, coins = await own_once(session, OwnedFurniture, garden, piece.key, request_id)

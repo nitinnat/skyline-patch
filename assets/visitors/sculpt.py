@@ -315,14 +315,14 @@ def spot(center, radii, paint, sides=10):
 
 
 def lepidopteran(name, fore, hind, fore_paint, hind_paint, coat, *, bulk=1, roof=0, comb=0,
-                 fore_marks=(), hind_marks=()):
+                 fore_marks=(), hind_marks=(), abdomen=None):
     fur, shadow, ink = map(rgb, coat)
 
     def body_paint(p):
         return shade(blend(shadow, fur, .56 + 2.4 * p.z + .12 * cos(134 * p.y)), p, .045)
 
     parts = [
-        quill("Abdomen", (0, -.12, .009), (0, .48, -.018), .056 * bulk, .044 * bulk, body_paint, 10, 5),
+        quill("Abdomen", (0, -.12, .009), (0, .48, -.018), .056 * bulk, .044 * bulk, abdomen or body_paint, 10, 5),
         orb("Thorax", (0, -.073, .025), (.082 * bulk, .148, .073 * bulk), body_paint, 12, 6),
         orb("Head", (0, -.204, .031), (.054 * bulk, .056, .055), body_paint, 10, 4),
     ]

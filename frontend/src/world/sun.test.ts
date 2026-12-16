@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { sunPhase, sunPosition, sunsetBefore } from './sun'
+import { dayLength, sunPhase, sunPosition, sunsetBefore } from './sun'
 
 const LAT = 40
 const LON = -100
@@ -79,4 +79,12 @@ describe('sunsetBefore', () => {
     expect(sunsetBefore(LAT, LON, new Date('2026-06-21T18:42:00Z'))).toBeNull()
     expect(sunsetBefore(LAT, LON, new Date('2026-06-22T10:00:00Z'), 60)).toBeNull()
   })
+})
+
+test('day length follows the latitude and the season, with 24 hours or none past the polar circles', () => {
+  expect(dayLength(40, new Date('2026-06-21T05:00:00Z'))).toBeCloseTo(15.0, 1)
+  expect(dayLength(40, new Date('2026-12-21T23:00:00Z'))).toBeCloseTo(9.3, 1)
+  expect(dayLength(-40, new Date('2026-12-21T12:00:00Z'))).toBeCloseTo(15.0, 1)
+  expect(dayLength(70, new Date('2026-06-21T12:00:00Z'))).toBe(24)
+  expect(dayLength(70, new Date('2026-12-21T12:00:00Z'))).toBe(0)
 })

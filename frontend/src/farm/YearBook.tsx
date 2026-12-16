@@ -15,14 +15,16 @@ import {
 import { ErrorText, useWide } from '../components/ui'
 import { onDay } from '../garden/Journal'
 import { count, harvestTally } from '../labels'
+import { gardenDay } from '../world/season'
 import { VISITORS } from '../world/visitors'
+import { YearOnYearLines } from './YearOnYear'
 
 interface Page {
   title: string
   body: ReactNode
 }
 
-type Turn = 'next' | 'back'
+export type Turn = 'next' | 'back'
 
 const day = (on: string) => onDay(on, { month: 'short', day: 'numeric' })
 const degrees = ({ value }: Reading) => `${Math.round(value)}°F`
@@ -32,11 +34,11 @@ const visitorName = new Map(VISITORS.map(({ key, name }) => [key, name]))
 
 const label = 'text-[0.6875rem] leading-none font-extrabold tracking-wide text-ink-soft uppercase'
 // The two pages of an open spread darken toward the spine between them.
-const GUTTERS = [
+export const GUTTERS = [
   'bg-[linear-gradient(to_left,rgb(74_52_37/0.08),transparent_2rem)]',
   'bg-[linear-gradient(to_right,rgb(74_52_37/0.08),transparent_2rem)]',
 ]
-const TURNS: Record<Turn, string> = {
+export const TURNS: Record<Turn, string> = {
   next: 'origin-left animate-[page-next_420ms_var(--ease-out)_both] motion-reduce:animate-none',
   back: 'origin-right animate-[page-back_420ms_var(--ease-out)_both] motion-reduce:animate-none',
 }
@@ -246,8 +248,9 @@ function Book({ year }: { year: number }) {
   )
 }
 
-// The years the garden kept something in, as volumes on a shelf, newest first, and the chosen year's book.
-export function YearBookPage() {
+// The years the garden kept something in, as volumes on a shelf, newest first, and the chosen year's book with how it
+// sat beside the year before.
+export function YearBookPage({ timezone }: { timezone: string }) {
   const books = useYearBooks()
   const years = books.data?.years ?? []
   const [chosen, setChosen] = useState<number>()
@@ -291,7 +294,12 @@ export function YearBookPage() {
           ))}
         </ul>
       )}
-      {year !== undefined && <Book key={year} year={year} />}
+      {year !== undefined && (
+        <>
+          <Book key={year} year={year} />
+          <YearOnYearLines year={year} day={gardenDay(timezone, new Date())} />
+        </>
+      )}
     </>
   )
 }

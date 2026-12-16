@@ -36,6 +36,7 @@ import { monthOf, type SeasonNow } from '../world/season'
 import { letGo } from '../world/shared'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { CLEAR, windEast } from '../world/weatherModel'
+import { stickPiles } from '../wood/sticks'
 import { FIREFLY_VISITOR } from '../world/visitors'
 import { type Answered, bridge, type CellRect, type PlaceMode, type SkyGap, type ViewInset } from './bridge'
 import { FARM_BUDGET } from './budget'
@@ -65,6 +66,8 @@ import { createInput, type Drop, type Surface, type Thing } from './farmInput'
 import { buildLand, drawnFrom, groundShadows, potModel, standBuilding } from './farmLand'
 import { decoration } from './decorModels'
 import { addHiveBees, beeWeather, hiveEntrances } from './hiveBees'
+import { addHens } from './henBody'
+import { coops } from './hens'
 import { contactShadows, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
 import { type FarmPlan, planFarm } from './farmPlan'
@@ -93,11 +96,14 @@ import {
 } from './grid'
 import { tendAt } from './tendAt'
 import { FACING, fadesIn, farmGround, HeroWalker, legStep, STEP_S } from './heroWalker'
+import { VISITORS } from '../world/visitors'
+import { createWatch, watchRoute } from './watch'
 import { farmTargets, Reach, type Target } from './interact'
 import { changes, edgesBetween, layerOf, priceOf, type Spot, type Stroke, swatchOf, tilesBetween, tilesOnly, type Tool } from './landscape'
 import { Landscape } from './landscapeModels'
 import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeStep, lanternLit, playDust, playRaise } from './home'
 import { buildHomestead, doorOf } from './homestead'
+import { isLamp, switchOff } from './lamps'
 import { isAnimated, LivingDecorations, RIM, yawFor } from './living'
 import { buildMeadow, type Detail, overgrowthPlan, wetMeadow } from './meadow'
 import { createFireflyField, fireflyHabitat } from './fireflyField'
@@ -119,6 +125,7 @@ import type { Placed } from './tour'
 import { walkMap, walkSouth } from './treeShade'
 import { frontOf } from './wildLand'
 import { yardKit } from './yardModels'
+import { gatherAt } from '../workshop/gather'
 import {
   act,
   actionFor,
@@ -242,6 +249,9 @@ export class FarmScene3D implements Surface {
   private plan: FarmPlan
   private blocked = new Set<string>()
   private footing = new Set<string>()
+  // The acts already sketched, as `key:act`, and the visitor he is watching, if any.
+  private readonly book = new Set<string>()
+  private readonly watch = createWatch(this.book)
   private placing: number | null = null
   private placeTurns = 0
   private ghost: PlaceGhost | null = null
@@ -286,6 +296,7 @@ export class FarmScene3D implements Surface {
   private life: ReturnType<typeof addAmbientLife> | null = null
   private readonly fireflies: ReturnType<typeof createFireflyField>
   private bees: ReturnType<typeof addHiveBees> | null = null
+  private hens: ReturnType<typeof addHens> | null = null
   private cat: ReturnType<typeof addCat> | null = null
   // The cat keeps this object and reads its porch afresh each time, so building the porch moves it there.
   private readonly catPlace: CatHome = { sunny: [], porch: { x: 0, y: 0, z: 0 }, route: () => null }
@@ -381,6 +392,7 @@ export class FarmScene3D implements Surface {
         if (!rested) return
         this.overlay.walkTo(undefined)
         this.reach()
+        if (this.watch.state.kind === 'going') this.sitToWatch()
       },
       (interaction) => this.interact(interaction),
     )
@@ -634,7 +646,7 @@ export class FarmScene3D implements Surface {
   setWeather(now: WeatherNow) {
     this.weatherNow = now
     this.weather?.set(now)
-    this.life?.feel(now.temperature_f)
+    this.life?.feel(now.temperature_f, now.dry_days)
   }
 
   setGround(ground: Ground) {
@@ -963,8 +975,75 @@ export class FarmScene3D implements Surface {
     return plantable(this.farm, this.walker.tile, tile, this.footing)
   }
 
+  gatherUnder(clientX: number, clientY: number) {
+    const tile = this.tileUnder(clientX, clientY)
+    return gatherAt(this.farm, this.meadows, this.potUnder(clientX, clientY, tile), tile)
+  }
+
+  visitorUnder(clientX: number, clientY: number) {
+    if (!this.life || this.editing || this.placing !== null) return null
+    const slot = this.life.creatures.findIndex((c) => {
+      if (c.shown < 1 || c.mode === 'leaving') return false
+      const { x, y } = this.toClient(creatureAt.set(c.x, c.y, c.z))
+      return Math.hypot(x - clientX, y - clientY) < TAP_REACH
+    })
+    return slot < 0 ? null : { slot, key: VISITORS[this.life.creatures[slot].visitor].key }
+  }
+
+  // He walks to the nearest spot he can watch the visitor from without startling it, and sits down on the grass.
+  watchVisitor(slot: number) {
+    const c = this.life?.creatures[slot]
+    if (!c || c.mode === 'leaving' || c.mode === 'away') return
+    const route = watchRoute(this.farm, this.blocked, this.walker.tile, c)
+    if (!route) return bridge.emit('watch-ended', 'unreachable')
+    this.cancelVisits()
+    this.camera.follow()
+    this.watch.start(slot, c)
+    this.walker.walkTo(route, null)
+    this.overlay.walkTo(this.walker.destination)
+    if (!route.length && !this.walker.moving) this.sitToWatch()
+  }
+
+  setSketched(keys: string[]) {
+    this.book.clear()
+    for (const key of keys) this.book.add(key)
+  }
+
+  private sitToWatch() {
+    const c = this.watch.state.kind === 'going' && this.life?.creatures[this.watch.state.slot]
+    if (!c) return
+    const { x, z } = this.walker.body.position
+    this.walker.sit({ at: { x, z }, face: Math.atan2(c.x - x, c.z - z) }, true)
+    this.watch.sit()
+  }
+
+  private endWatch() {
+    if (this.watch.state.kind === 'idle') return
+    this.watch.end()
+    bridge.emit('watch-ended', 'walked')
+  }
+
+  private stepWatch(dt: number) {
+    const { state } = this.watch
+    const c = state.kind !== 'idle' && this.life?.creatures[state.slot]
+    if (!c) return
+    const step = this.watch.step(c, dt)
+    if (step?.kind === 'gone') return bridge.emit('watch-ended', 'left')
+    if (step) bridge.emit('sketched', { key: step.key, act: step.act })
+    if (this.watch.state.kind !== 'watching') return
+    this.walker.faceTowards(c.x, c.z)
+    bridge.emit('watch-at', { ...this.toClient(creatureAt.set(c.x, c.y + 0.3, c.z)), ring: this.watch.ring })
+  }
+
   buildingUnder(clientX: number, clientY: number) {
     return this.stage.pick(clientX, clientY, this.buildings) !== null
+  }
+
+  lampUnder(clientX: number, clientY: number) {
+    if (this.editing) return null
+    const picked = this.stage.pick(clientX, clientY, this.pickable)
+    const lamp = picked && this.plan.decorations.find(({ id, key }) => id === picked.userData.decorationId && isLamp(key))
+    return lamp ? { id: lamp.id, lit: lamp.lit } : null
   }
 
   hover(potId: number | null) {
@@ -1004,6 +1083,7 @@ export class FarmScene3D implements Surface {
     this.takeOver()
     this.camera.follow()
     this.cancelVisits()
+    this.endWatch()
     this.walker.press(key)
   }
 
@@ -1044,6 +1124,7 @@ export class FarmScene3D implements Surface {
 
   private tapTile(tile: Point) {
     this.cancelVisits()
+    this.endWatch()
     const action = tapAction(this.farm, this.blocked, this.walker.tile, tile, this.footing)
     const opened = panelAt(this.farm, tile)
     const inside = interiorFor(opened)
@@ -1130,6 +1211,11 @@ export class FarmScene3D implements Surface {
     return Math.hypot(x - clientX, y - clientY) < TAP_REACH && this.rubCat()
   }
 
+  // A count beginning counts every visitor beside him now.
+  recount() {
+    this.life?.recount()
+  }
+
   setSightings(keys: string[]) {
     this.known = keys
     this.life?.know(keys)
@@ -1214,6 +1300,12 @@ export class FarmScene3D implements Surface {
     const held = heldShelter(kind)
     if (held !== null && !this.cloches.has(potId)) this.cloches.set(potId, held)
     this.visits.push({ potId, kind, care })
+    if (!this.visiting) this.nextVisit()
+  }
+
+  // He walks to a pot in flower and crouches to cut a bunch from it.
+  gather(potId: number) {
+    this.visits.push({ potId, kind: 'gather' })
     if (!this.visiting) this.nextVisit()
   }
 
@@ -1350,6 +1442,7 @@ export class FarmScene3D implements Surface {
 
   private finish(visit: Visit) {
     if (visit.kind === 'stop') return this.arrive(visit.potId)
+    if (visit.kind === 'gather') return
     const { potId, kind } = visit
     this.landed(potId)
     if (kind === 'water') this.splash(potId)
@@ -1415,7 +1508,7 @@ export class FarmScene3D implements Surface {
     if (cloched.length) this.draw()
     for (const visit of unlanded) {
       if (visit.kind === 'stop') this.arrive(visit.potId)
-      else this.landed(visit.potId)
+      else if (visit.kind !== 'gather') this.landed(visit.potId)
     }
     this.announce()
   }
@@ -1435,7 +1528,7 @@ export class FarmScene3D implements Surface {
   // The owner raised the sheet over a visit: every answered effect lands now instead of playing out hidden.
   resolveVisits() {
     for (const visit of this.unlanded()) {
-      if (visit.kind === 'stop') continue
+      if (visit.kind === 'stop' || visit.kind === 'gather') continue
       if (visit.kind === 'water') this.splash(visit.potId)
       this.react(visit)
     }
@@ -1802,6 +1895,7 @@ export class FarmScene3D implements Surface {
     this.offerGrowth()
     this.placeLabel()
     this.placeVisitor()
+    this.stepWatch(dt)
     this.placeLandTags()
     this.inReach.show(this.walker.tile, this.walker.heading, (at) => this.toClient(at))
   }
@@ -1876,7 +1970,7 @@ export class FarmScene3D implements Surface {
     this.footing = ground
     // The walkway and the farm path are both authored once the balcony kit arrives, so its arrival rebuilds them together.
     const kit = Boolean(yardKit())
-    const key = JSON.stringify([this.farm.layout, kit])
+    const key = JSON.stringify([this.farm.layout, kit, this.farm.door_wreath])
     if (key !== this.landKey) {
       this.landKey = key
       this.rebuildLand()
@@ -1944,6 +2038,7 @@ export class FarmScene3D implements Surface {
     this.life?.inhabit(habitat)
     this.settleFireflies(habitat)
     this.bees?.inhabit(hiveEntrances(this.plan.decorations), habitat.blooms)
+    this.hens?.inhabit(coops(this.plan.decorations))
     this.placeBroods()
   }
 
@@ -1960,6 +2055,7 @@ export class FarmScene3D implements Surface {
     )
     const models = shown.filter(({ key }) => !isAnimated(key)).map((planned) => {
       const model = decoration(planned.key, this.glow)
+      if (!planned.lit) switchOff(model, this.glow)
       model.name = planned.key
       model.position.set(planned.x, 0, planned.z)
       model.rotation.y = yawOf(planned.turns)
@@ -1967,12 +2063,19 @@ export class FarmScene3D implements Surface {
       model.userData.decorationId = planned.id
       return model
     })
+    const sticks = stickPiles(this.farm).map(({ tile, x, z, turn }) => {
+      const model = decoration('fallen_sticks', this.glow)
+      model.position.set(x, 0, z)
+      model.rotation.y = turn
+      model.userData.tile = tile
+      return model
+    })
     this.decorations.children.forEach(disposeOwned)
     this.decorations.clear()
-    if (models.length) this.decorations.add(...models)
+    if (models.length || sticks.length) this.decorations.add(...models, ...sticks)
     this.pickable = [...models, ...proxies]
     const stakes = [...this.wild.values()].map(({ stake }) => stake)
-    this.targets = [...this.models.values(), ...this.pickable, ...this.buildings, ...this.greenhouse.targets, ...stakes]
+    this.targets = [...this.models.values(), ...this.pickable, ...this.buildings, ...this.greenhouse.targets, ...stakes, ...sticks]
   }
 
   // Each pot with a model, and the middle of its top: the plant's highest leaf, or the rim of an empty pot.
@@ -1985,7 +2088,7 @@ export class FarmScene3D implements Surface {
 
   // Where the wildlife goes, kept to the yards and a few tiles around them so it lives where the gardener walks:
   // blooming pots, flower beds and meadow flowers, open grass and paths, ground beside the trees, fence posts, just in
-  // front of every lamp, the rims of bird baths, the air over ponds and their banks, the banks of the brook on his own
+  // front of every lit lamp, the rims of bird baths, the air over ponds and their banks, the banks of the brook on his own
   // land, up and over trellis arches, and on the habitat pieces.
   private habitat(): Habitat {
     const { yards } = this.farm.layout
@@ -2047,7 +2150,7 @@ export class FarmScene3D implements Surface {
       perches: this.plan.posts.map(({ x, y }) => ({ x: x + 0.5, y: 0.8, z: y + 0.5 })),
       lamps: [
         ...lamps.map(({ x, y, z }) => ({ x, y, z: z + 0.25 })),
-        ...this.plan.decorations.filter(({ key }) => key === 'lamp_post').map(({ x, z }) => ({ x, y: 2.28, z: z + 0.25 })),
+        ...this.plan.decorations.filter(({ key, lit }) => key === 'lamp_post' && lit).map(({ x, z }) => ({ x, y: 2.28, z: z + 0.25 })),
       ],
       hosts: hostsOf(tops.flatMap(({ pot, at }) => pot.plants.map((plant) => ({ ...plant, at })))),
     }
@@ -2157,10 +2260,11 @@ export class FarmScene3D implements Surface {
       sound: (name) => sfx.play(name),
       meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),
       about: (keys) => bridge.emit('visitors-about', keys),
+      near: ({ key }) => bridge.emit('visitor-near', key),
       laid: ({ key }, { plant, plantId }) => bridge.emit('visitor-laid', { key, plant, plantId }),
       sight: sightOf(this.stage.camera),
     })
-    this.life.feel(this.weatherNow?.temperature_f ?? null)
+    this.life.feel(this.weatherNow?.temperature_f ?? null, this.weatherNow?.dry_days ?? null)
     this.bees?.dispose()
     this.bees = addHiveBees(
       scene,
@@ -2170,6 +2274,8 @@ export class FarmScene3D implements Surface {
       },
       { season: this.season.season, hero: this.walker.body.position, sound: (name, options) => sfx.play(name, options) },
     )
+    this.hens?.dispose()
+    this.hens = addHens(scene)
     if (this.known) this.life.know(this.known)
     this.placeBroods()
     this.homestead?.dispose()
@@ -2282,6 +2388,7 @@ export class FarmScene3D implements Surface {
       bridge.emit('land-cleared', this.clearing)
     }
     if (this.pending) bridge.emit('visits-pending', false)
+    this.endWatch()
     this.resize.disconnect()
     this.walker.dispose()
     this.living.dispose()
@@ -2292,6 +2399,7 @@ export class FarmScene3D implements Surface {
     this.life?.dispose()
     this.fireflies.dispose()
     this.bees?.dispose()
+    this.hens?.dispose()
     this.broodLayer?.dispose()
     this.cat?.dispose()
     this.homestead?.dispose()
@@ -2405,6 +2513,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     bridge.on('overview', () => scene.overview()),
     bridge.on('retry-hero', () => scene.retryHero()),
     bridge.on('quest-answered', ({ potId, kind, care }) => scene.visit(potId, kind, care)),
+    bridge.on('gather-at', (potId) => scene.gather(potId)),
     bridge.on('quests-answered', ({ potIds, kind, care }) => scene.visitAll(potIds, kind, care)),
     bridge.on('resolve-visits', () => scene.resolveVisits()),
     bridge.on('answers-undone', (undone) => scene.withdrawVisits(undone)),
@@ -2421,8 +2530,11 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     bridge.on('clear-land', (key) => scene.clearLand(key)),
     bridge.on('show-growth', ({ potId, plantId }) => scene.showGrowth(potId, plantId)),
     bridge.on('set-sightings', (keys) => scene.setSightings(keys)),
+    bridge.on('set-sketched', (keys) => scene.setSketched(keys)),
+    bridge.on('watch-visitor', (slot) => scene.watchVisitor(slot)),
     bridge.on('set-meadows', (meadows) => scene.setMeadows(meadows)),
     bridge.on('set-broods', (broods) => scene.setBroods(broods)),
+    bridge.on('count-began', () => scene.recount()),
     bridge.on('show-visitor', (slot) => scene.showVisitor(slot)),
     bridge.on('hold-home', () => scene.holdHome()),
     bridge.on('show-upgrade', (level) => scene.showUpgrade(level)),
