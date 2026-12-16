@@ -341,6 +341,12 @@ export interface Project {
   in_season: boolean
 }
 
+// The Garden Year: each season's first claimed project, and the pavilion's stage, one for each season kept.
+export interface GardenYear {
+  stage: number
+  seasons: { season: Season; kept_on: string | null }[]
+}
+
 export interface ClaimOut extends Paid {
   project: Project
 }
