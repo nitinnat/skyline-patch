@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import { keys, useHive } from '../api/queries'
 import type { FarmOut } from '../api/types'
 import { DecorationIcon } from '../components/icons'
+import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, ErrorText } from '../components/ui'
 import { count } from '../labels'
@@ -75,5 +76,24 @@ export function HiveCard() {
       </div>
       <ErrorText error={collect.error} />
     </section>
+  )
+}
+
+// The placed hive tapped on the farm opens its card straight away, as the Collection shows it.
+export function HiveSheet({ onClose, onCover }: { onClose: () => void; onCover?: (cover: Cover) => void }) {
+  return (
+    <Sheet
+      title="Beehive"
+      media={
+        <SheetIcon>
+          <DecorationIcon item="beehive" size={26} />
+        </SheetIcon>
+      }
+      snap
+      onClose={onClose}
+      onCover={onCover}
+    >
+      <HiveCard />
+    </Sheet>
   )
 }
