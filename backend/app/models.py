@@ -303,6 +303,8 @@ class WeatherDay(Base):
     precip_in: Mapped[float]
     wind_gust_mph: Mapped[float]
     weather_code: Mapped[int | None]
+    # Degrees the day's dominant wind blows from, as Open-Meteo gives it.
+    wind_dir_deg: Mapped[float | None]
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
