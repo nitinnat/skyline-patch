@@ -17,6 +17,7 @@ from app.journal.report_cards import PlantCardsOut, read_report_cards
 from app.journal.record import HarvestsOut, PhotosOut, read_harvests, read_photos
 from app.journal.schemas import AmountIn, JournalOut, PickedOut, PickIn, SymptomIn, SymptomOut
 from app.journal.service import celebrated_by, last_fed, noticed, stories
+from app.kitchen.larder import refuse_overdrawn
 from app.models import Area, CareLog, CareProfile, Garden, LogAction, Plant, Pot
 from app.quests.actions import add_answer, add_log, countable
 from app.quests.sync import UNDER_GLASS
@@ -189,6 +190,7 @@ async def set_amount(
     if plant is None or not countable(*plant, log.created_at):
         raise HTTPException(409, "Only fruit picked one harvest at a time is counted.")
     log.amount = body.count
+    await refuse_overdrawn(session, garden)
     await session.commit()
     logger.info("[picked] log=%s count=%s", log_id, body.count)
 
