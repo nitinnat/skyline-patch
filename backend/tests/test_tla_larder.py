@@ -3,7 +3,6 @@ replayed against the real routes. The spec counts in batches, so a pick of `n` t
 
 from pathlib import Path
 
-import pytest
 from sqlalchemy import delete, func, select
 
 from app.journal import router as journal_router
