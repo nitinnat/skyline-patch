@@ -52,6 +52,7 @@ import { SeasonTurnMoment, useSeasonTurn } from './SeasonTurn'
 import { ShedPanel } from './ShedPanel'
 import { GreenhouseSheet } from '../greenhouse/GreenhouseSheet'
 import { SeedTinSheet } from '../greenhouse/SeedTinSheet'
+import { Sketchbook } from './Sketchbook'
 import { LarderSheet } from '../kitchen/LarderSheet'
 import { GatherCard, type GatherOffer } from '../workshop/GatherCard'
 import { WorkshopFrames } from '../workshop/WorkshopFrames'
@@ -831,6 +832,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {overlay.kind === 'seedTin' && (
         <ErrorBoundary label="The seed tin" className={sheetFallback}>
           <SeedTinSheet onClose={() => dispatch({ type: 'close', kind: 'seedTin' })} onCover={setCover} />
+        </ErrorBoundary>
+      )}
+      {overlay.kind === 'sketchbook' && (
+        <ErrorBoundary label="The sketchbook" className={sheetFallback}>
+          <Sketchbook timezone={garden.timezone} onClose={() => dispatch({ type: 'close', kind: 'sketchbook' })} />
         </ErrorBoundary>
       )}
       {overlay.kind === 'hive' && (

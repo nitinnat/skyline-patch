@@ -17,6 +17,7 @@ export type Interaction =
   | { kind: 'henhouse' }
   | { kind: 'almanac' }
   | { kind: 'seedTin' }
+  | { kind: 'sketchbook' }
 export type Owned = { decoration: Decoration; item: CatalogueItem }
 
 const WALKABLE = 'gpyk'
