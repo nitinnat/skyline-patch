@@ -1224,6 +1224,7 @@ export interface Crop {
   per_square: number
   span: number
   min_temp_f: number
+  family: string | null
 }
 
 export interface PlantOutIn {
@@ -1249,10 +1250,20 @@ export interface PlanItem {
 
 export type PlanItemIn = Pick<PlanItem, 'decoration_id' | 'catalogue_key' | 'x' | 'y' | 'w' | 'h'>
 
-// The seasons open to plan, the one under way first, each by the day it starts.
+// A crop his beds grew on these squares, by the day it was sown or planted out.
+export interface Grown extends Pick<PlanItem, 'decoration_id' | 'catalogue_key' | 'x' | 'y' | 'w' | 'h'> {
+  name: string
+  family: string
+  started: string
+  season: string
+}
+
+// The seasons open to plan, the one under way first, each by the day it starts. A crop family should not come back to
+// the same squares for `rotation.years` years, by `rotation.source`.
 export interface Plans {
   seasons: { key: string; starts: string }[]
   items: PlanItem[]
+  rotation: { years: number; source: string; grown: Grown[] }
 }
 
 export interface PlantingIn {

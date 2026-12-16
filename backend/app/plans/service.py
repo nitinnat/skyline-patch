@@ -10,6 +10,7 @@ from app.clock import garden_today
 from app.garden.footprints import Footprint
 from app.models import Garden
 from app.plans.models import PlanItem
+from app.plans.rotation import SOURCE, YEARS, grown_since
 from app.plans.schemas import PlanItemIn
 from app.season import season_key
 
@@ -37,7 +38,15 @@ async def plans_view(session: AsyncSession, garden: Garden, now: datetime) -> di
         .where(PlanItem.garden_id == garden.id, PlanItem.season.in_(seasons))
         .order_by(PlanItem.id)
     )
-    return {"seasons": [{"key": key, "starts": day} for key, day in seasons.items()], "items": items.all()}
+    first = next(iter(seasons.values()))
+    return {
+        "seasons": [{"key": key, "starts": day} for key, day in seasons.items()],
+        "items": items.all(),
+        "rotation": {
+            "years": YEARS, "source": SOURCE,
+            "grown": await grown_since(session, garden, first.replace(year=first.year - YEARS)),
+        },
+    }
 
 
 async def add_item(session: AsyncSession, garden: Garden, season: str, body: PlanItemIn, now: datetime) -> PlanItem:
