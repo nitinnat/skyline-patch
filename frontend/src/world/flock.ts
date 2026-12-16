@@ -30,8 +30,8 @@ export interface Heard {
   laid: Creature | null
 }
 
-// The kinds the census sends out one by one; bats hunt on their own rules.
-export type Kind = Exclude<Body, 'bat'>
+// The kinds the census sends out one by one; bats hunt on their own rules, and fireflies come as their own swarm.
+export type Kind = Exclude<Body, 'bat' | 'beetle'>
 export type Mode = 'away' | 'flying' | 'settled' | 'laying' | 'hover' | 'ground' | 'perched' | 'running' | 'leaving'
 
 export interface Creature {

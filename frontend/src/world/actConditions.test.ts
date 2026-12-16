@@ -16,7 +16,8 @@ test('every timed act names real visitors that do it, its condition, when to loo
     for (const key of visitors) {
       const visitor = VISITORS.find((one): one is Visitor & { body: Kind } => one.key === key && one.body !== 'bat')
       expect(visitor, key).toBeDefined()
-      expect(ACTS[visitor?.body ?? 'bird'].some(({ name }) => name === act), `${key} ${act}`).toBe(true)
+      const body = visitor?.body ?? 'bird'
+      expect(body !== 'beetle' && ACTS[body].some(({ name }) => name === act), `${key} ${act}`).toBe(true)
     }
   }
 })

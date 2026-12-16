@@ -90,7 +90,7 @@ export function loadVisitorFlock(group: Object3D) {
   const membranes = insectWings(group)
   let disposed = false
   for (const { key, body } of VISITORS) {
-    if (body === 'bat') continue
+    if (body === 'bat' || body === 'beetle') continue
     void visitorAsset(key).then((asset) => {
       if (asset && !disposed) assets.set(key, asset)
     })

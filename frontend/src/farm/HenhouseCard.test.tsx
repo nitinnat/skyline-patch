@@ -21,7 +21,7 @@ const COOP: Coop = {
   source: 'https://poultry.extension.org/articles/poultry-management/raising-chickens-for-egg-production/',
 }
 
-const placing = (x: number | null) => ({ ...demoFarm, decorations: [{ id: 1, item_key: 'henhouse', x, y: x, turns: 0 }] })
+const placing = (x: number | null) => ({ ...demoFarm, decorations: [{ id: 1, item_key: 'henhouse', x, y: x, turns: 0, lit: true }] })
 
 const shed = (x: number | null) =>
   render(
