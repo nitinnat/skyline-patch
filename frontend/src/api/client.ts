@@ -71,6 +71,7 @@ import type {
   PushOut,
   RecipeBook,
   Restoration,
+  SeedPacket,
   Sighting,
   SowIn,
   SowingCalendar,
@@ -181,6 +182,7 @@ export const api = {
   propagate: (plantId: number, method: PropagationMethod, on?: string) =>
     send<FedOut>('POST', `/plants/${plantId}/propagated`, { method, on }),
   getPropagations: () => json<PropagationLog[]>('/propagations'),
+  getSeedTin: () => json<SeedPacket[]>('/seed-tin'),
   addPotNote: (potId: number, note: string) => send<{ log_id: number }>('POST', `/pots/${potId}/note`, { note }),
   addPotPhoto: (potId: number, file: File) => upload(`/pots/${potId}/photo`, file),
   addPlantPhoto: (plantId: number, file: File) => upload(`/plants/${plantId}/photo`, file),

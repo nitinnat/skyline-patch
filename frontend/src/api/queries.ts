@@ -27,6 +27,7 @@ export const keys = {
   history: (potId: number) => ['history', potId],
   journal: (plantId: number) => ['journal', plantId],
   propagations: ['propagations'],
+  seedTin: ['seed-tin'],
 }
 
 export const retry = (failures: number, error: Error) =>
@@ -82,4 +83,5 @@ export const useBroods = () => useQuery({ queryKey: keys.broods, queryFn: api.ge
 export const useJournal = (plantId: number) =>
   useQuery({ queryKey: keys.journal(plantId), queryFn: () => api.getJournal(plantId) })
 export const usePropagations = () => useQuery({ queryKey: keys.propagations, queryFn: api.getPropagations })
+export const useSeedTin = () => useQuery({ queryKey: keys.seedTin, queryFn: api.getSeedTin })
 export const useWrapUp = (enabled: boolean) => useQuery({ queryKey: keys.wrapUp, queryFn: api.getWrapUp, enabled })

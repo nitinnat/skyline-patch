@@ -1,7 +1,7 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.catalogue.schemas import Light
 from app.garden.schemas import Variety
@@ -12,10 +12,19 @@ from app.models import Category
 
 
 class SowIn(BaseModel):
-    catalogue_key: str
+    """Seeds from the catalogue, or from a packet in the seed tin, named by its saved-seed log."""
+
+    catalogue_key: str | None = None
+    packet: RowId | None = None
     variety: Variety | None = None
     cells: Annotated[int, Field(ge=1, le=TRAY_CELLS)]
     sown_on: date | None = None
+
+    @model_validator(mode="after")
+    def one_seed(self) -> Self:
+        if (self.catalogue_key is None) == (self.packet is None):
+            raise ValueError("Give a catalogue key or a packet from the seed tin.")
+        return self
 
 
 class PotUpIn(BaseModel):

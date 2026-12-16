@@ -1128,8 +1128,18 @@ export interface Greenhouse extends HomeUpgrade {
   trays: Tray[]
 }
 
+// Seed he saved, labelled with the day and the plant; viability is how many years such seed typically keeps.
+export interface SeedPacket {
+  log_id: number
+  saved_on: string
+  parent: PropagationLog['plant']
+  viability: { low: number; high: number; sources: string[] } | null
+  sown: number
+}
+
 export interface SowIn {
-  catalogue_key: string
+  catalogue_key?: string
+  packet?: number
   variety?: string | null
   cells: number
   sown_on?: string
