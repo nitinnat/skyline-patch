@@ -31,6 +31,8 @@ const FURNISHED: FurnitureKey[] = [
   'pergola',
   'fountain',
   'gazebo',
+  'porch_swing',
+  'hammock_stand',
 ]
 // The authored pieces drawn in the living decorations' shared layers, beside the code-built model each replaces.
 const LIVING = [
@@ -225,6 +227,34 @@ test('the authored hammock rocks whole about the eyes its ropes hang from, and i
   expect(rocking[0][0]).toBeCloseTo(0, 2)
   expect(rocking[0][1]).toBeGreaterThan(1)
   expect(pivots(solid, MOVE.still)).not.toHaveLength(0)
+})
+
+test.each([
+  ['porch_swing', 1.85],
+  ['hammock_stand', 1.1],
+] as const)('the authored %s rocks its seat whole about one point at the top of its ropes, and its frame stands still', async (key, top) => {
+  await loadDecorModels()
+  const { solid } = furnitureModel(key)
+  const rocking = pivots(solid, MOVE.rock)
+
+  expect(rocking).toHaveLength(1)
+  expect(rocking[0][0]).toBeCloseTo(0, 2)
+  expect(rocking[0][1]).toBeGreaterThan(top)
+  expect(pivots(solid, MOVE.still)).not.toHaveLength(0)
+})
+
+test("the authored pergola's roses sway in sprays, each bending about its own foot high on the frame", async () => {
+  await loadDecorModels()
+  const { detail } = furnitureModel('pergola')
+  const feet = new Set(pivots(detail, MOVE.stalk).map(([, y]) => y))
+  const position = detail?.getAttribute('position')
+  const moves = detail?.getAttribute('aMove')
+  let reach = 0
+  for (let i = 0; i < (position?.count ?? 0); i++) reach = Math.max(reach, (position?.getY(i) ?? 0) - (moves?.getY(i) ?? 0))
+
+  expect(feet.size).toBeGreaterThan(10)
+  expect(Math.max(...feet)).toBeGreaterThan(2)
+  expect(reach, 'no spray is taller than a stretch of cane').toBeLessThan(0.8)
 })
 
 test("the authored leaf pile's loose leaves each scatter about their own foot, in the layer that casts no shadow", async () => {
