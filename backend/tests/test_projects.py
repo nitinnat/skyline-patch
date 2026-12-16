@@ -17,7 +17,7 @@ from app.projects.models import ProjectClaim
 from app.projects.progress import Facts, have, last_run, seasons_kept, status
 from app.season import Season
 from app.trials.growth import finished_on
-from app.trials.models import TrialBed, TrialPlanting
+from app.trials.models import TrialBed, TrialPlanting, TrialRecord
 from tests.conftest import DEFAULT_NOW
 from tests.test_farm_api import spots
 from tests.test_journal import at, log
@@ -260,6 +260,22 @@ async def test_progress_reads_meadows_sown_seed_saved_and_trials_at_harvest_age(
     listed = await projects(client)
 
     assert [listed[key]["steps"][0]["have"] for key in ("wild_acre", "seed_keeper", "tested_first")] == [1, 1, 1]
+
+
+async def test_an_ended_trial_counts_from_its_record_if_it_reached_harvest_age_before_it_was_ended(
+    client, session, garden
+):
+    sown = TODAY - timedelta(days=100)
+    session.add_all([
+        TrialRecord(
+            garden_id=garden.id, catalogue_key="okra", name="Okra", count=1, sown_on=sown, ended_on=ended,
+            verdict="well", reasons=[],
+        )
+        for ended in (sown + timedelta(days=62), sown + timedelta(days=61), TODAY)
+    ])
+    await session.commit()
+
+    assert (await projects(client))["tested_first"]["steps"][0]["have"] == 2
 
 
 async def test_tested_first_pays_its_purse_once_and_puts_the_trial_board_in_the_shed(client, session, garden):

@@ -80,7 +80,7 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
   private acting: { action: Action; left: number } | null = null
   // Where he steps to within his tile to tend a pot or sit on a bench, until he walks on.
   private standing: THREE.Vector3 | null = null
-  private seated = false
+  private seated: 'sit' | 'sitGround' | null = null
   private hero: Hero | null = null
   private opened: I | null = null
   private gone = false
@@ -158,13 +158,19 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
     this.facing = face
     this.standing = new THREE.Vector3(at.x, 0.02, at.z)
     this.acting = action && { action, left: ACTION_SECONDS[action] }
-    this.seated = false
+    this.seated = null
   }
 
-  // Settles him onto a seat at `at`, facing `face`, until he walks off.
-  sit({ at, face }: { at: { x: number; z: number }; face: number }) {
+  // Settles him onto a seat at `at`, or on the grass there, facing `face`, until he walks off.
+  sit({ at, face }: { at: { x: number; z: number }; face: number }, onGrass = false) {
     this.act(null, { at, face })
-    this.seated = true
+    this.seated = onGrass ? 'sitGround' : 'sit'
+  }
+
+  // Turns him where he sits or stands, to face a point.
+  faceTowards(x: number, z: number) {
+    const { position } = this.body
+    this.facing = Math.atan2(x - position.x, z - position.z)
   }
 
   // A tap's route, or `undefined` to keep walking where he was going. `opened` is a panel the tap opened at once.
@@ -188,7 +194,7 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
     this.body.rotation.y = face
     this.facing = face
     this.standing = null
-    this.seated = false
+    this.seated = null
     this.step.t = 1
     this.walking = false
     this.route = []
@@ -212,7 +218,7 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
       }
     }
     if (this.acting) this.acting = this.acting.left > dt ? { ...this.acting, left: this.acting.left - dt } : null
-    const pose = this.walking ? 'walk' : (this.acting?.action ?? (this.seated ? 'sit' : 'idle'))
+    const pose = this.walking ? 'walk' : (this.acting?.action ?? this.seated ?? 'idle')
     if (pose !== this.pose) this.hero?.play(pose)
     this.pose = pose
     this.body.rotation.y += shortestTurn(this.body.rotation.y, this.facing) * Math.min(1, dt * 14)
@@ -229,7 +235,7 @@ export class HeroWalker<I extends { kind: string } = Interaction> {
     this.walking = true
     this.acting = null
     this.standing = null
-    this.seated = false
+    this.seated = null
     this.facing = FACING[directionTo(this.tile, next)]
     this.step.from.copy(this.body.position)
     const { x, z } = this.ground.spot(next)

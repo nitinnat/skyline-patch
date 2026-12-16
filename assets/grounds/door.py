@@ -134,5 +134,74 @@ for x in (-.25, .25):
     kit.lathe([(.001, -.07, (1, 1, 1)), (.02, -.06, (1, 1, 1)), (.03, -.035, (1, 1, 1)), (.026, -.01, (1, 1, 1)), (.012, 0, (1, 1, 1))], socket,
               sides=8, part="Lamp", weather=False)
 
+# The wreath he makes at the workshop, hung in place of the season's: a twisted vine ring tucked round with what dries
+# well hung, lavender spikes, papery statice, strawflowers, flat heads of yarrow and grass seed heads, sage-grey leaves
+# between, and a jute bow below. Its middle is the season wreaths', 1.2 up and facing +z.
+VINE = (rgb(0x7a5a3a), rgb(0x5e4430))
+DRIED = {
+    "lavender": rgb(0x8e7aa8),
+    "statice": (rgb(0x9a7fb6), rgb(0xe9e2d0)),
+    "strawflower": ((rgb(0xc8763a), rgb(0xe3a050)), (rgb(0xd9b04a), rgb(0xefd27a)), (rgb(0xb5513f), rgb(0xd77a5c))),
+    "yarrow": rgb(0xd2b04e),
+    "grass": rgb(0xc9b07a),
+    "leaf": (rgb(0x7d8a74), rgb(0xa7b29a)),
+}
+JUTE = rgb(0xb89a68)
+
+
+def dried_wreath():
+    kit.layer = "WreathDried"
+    centre = Vector((0, WREATH_Y, 0))
+    across, up = Vector((1, 0, 0)), Vector((0, 1, 0))
+    for k in range(3):
+        turn = k * tau / 3
+        ring(kit, centre + Vector((cos(turn) * .008, sin(turn) * .008, .008 * k)), across, up, .17 + .012 * (k - 1), .022,
+             lit(VINE[k % 2], .9 + .06 * k), segments=20, sides=5)
+    clusters = 14
+    for i in range(clusters):
+        a = tau * i / clusters + .15
+        out = Vector((cos(a), sin(a), 0))
+        along = Vector((-sin(a), cos(a), 0))
+        base = centre + out * (.17 + (.012 if i % 2 else -.01)) + Vector((0, 0, .035))
+        for side in (-1, 0, 1):
+            forward = (along * (side or .4) + out * pick.uniform(-.4, .4) + Vector((0, 0, .5))).normalized()
+            kit.leaf(base + along * side * .025, forward, pick.uniform(.08, .1), *DRIED["leaf"], outline=species.CHERRY, spokes=3, rings=1,
+                     width=.7, droop=.12)
+        kind = i % 5
+        lean = (along + Vector((0, 0, .35))).normalized()
+        if kind == 0:
+            for s in range(4):
+                start = base + out * (s - 1.5) * .018
+                tip = start + (lean + out * (s - 1.5) * .25).normalized() * .12
+                kit.tube([start, (start + tip) / 2, tip], [.004, .0035, .003], lit(DRIED["grass"], .8), sides=4)
+                for b in range(6):
+                    at = start + (tip - start) * (.4 + b * .11)
+                    kit.blob(at, (.012, .012, .012), lit(DRIED["lavender"], .9 + .04 * b), sides=5, rings=2, lumps=.15)
+        elif kind == 1:
+            for b in range(11):
+                at = base + along * pick.uniform(-.045, .045) + out * pick.uniform(-.035, .035) + Vector((0, 0, .025 + pick.uniform(0, .02)))
+                kit.blob(at, (.021, .018, .015), DRIED["statice"][b % 3 == 0], sides=5, rings=2, lumps=.3)
+        elif kind == 2:
+            for b in range(3):
+                petal = DRIED["strawflower"][(i + b) % 3]
+                at = base + along * (b - 1) * .045 + out * (.02 if b % 2 else -.015) + Vector((0, 0, .04))
+                kit.flower(at, (out * .25 + Vector((0, 0, 1))).normalized(), .036, petal, HEART, petals=9, cup=.45, detail=1)
+        elif kind == 3:
+            for b in range(9):
+                at = base + along * pick.uniform(-.035, .035) + out * pick.uniform(-.03, .03) + Vector((0, 0, .035))
+                kit.blob(at, (.018, .009, .018), lit(DRIED["yarrow"], .9 + .03 * b), sides=5, rings=2, lumps=.2)
+        else:
+            for s in range(5):
+                tip = base + (lean + out * (s - 2) * .3).normalized() * .13
+                kit.tube([base, tip], [.0035, .003], lit(DRIED["grass"], .85), sides=4)
+                kit.blob(tip, (.013, .03, .013), lit(DRIED["grass"], 1 + .05 * s), sides=5, rings=3, lumps=.1)
+    for side in (-1, 1):
+        kit.blob(centre + Vector((side * .055, -.2, .06)), (.055, .032, .014), JUTE, sides=7, rings=2, lumps=.08)
+        kit.beam(centre + Vector((side * .03, -.21, .055)), centre + Vector((side * .065, -.31, .05)), (.032, .006), lit(JUTE, .9), wobble=.02)
+    kit.blob(centre + Vector((0, -.2, .07)), (.024, .024, .02), lit(JUTE, .85), sides=6, rings=2, lumps=.05)
+
+
+dried_wreath()
+
 kit.layer = None
 kit.export()
