@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
+from app.hens.service import EGGS
+
 
 class Kind(StrEnum):
     dry = "dry"
@@ -104,6 +106,16 @@ METHODS = (
         "strawberry-jam", "Strawberry jam", Kind.preserve, Vessel.jar, "Strawberries",
         ("strawberry", "alpine-strawberry", "everbearing-strawberry", "white-strawberry"),
         12, Source(f"{NCHFP}: Strawberry jam with pectin", "https://nchfp.uga.edu/how/make-jam-jelly/jams/strawberry-jam-pectin/"),
+    ),
+    # "Pack no more than one dozen peeled, hard-cooked eggs loosely into a warm, pre-sterilized quart jar."
+    Method(
+        "pickled-eggs", "Pickled eggs", Kind.pickle, Vessel.jar, "The farm's eggs", (EGGS,),
+        12, Source(f"{NCHFP}: Pickled eggs", "https://nchfp.uga.edu/how/pickle/pickled-eggs/pickled-eggs/"),
+    ),
+    # "Three tablespoons of the egg mixture (one cube) equal one whole egg", so a pint, 32 tablespoons, holds ten.
+    Method(
+        "frozen-eggs", "Frozen eggs", Kind.freeze, Vessel.jar, "The farm's eggs", (EGGS,),
+        10, Source(f"{NCHFP}: Freezing eggs", "https://nchfp.uga.edu/how/freeze/dairy-products/freezing-eggs/"),
     ),
 )
 

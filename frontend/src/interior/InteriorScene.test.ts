@@ -269,7 +269,7 @@ test('the garden through the windows takes the season, and turns white while sno
     const stage = fakeStage()
     const scene = new InteriorScene(stage, canvas, INTERIORS.cottage, structuredClone(demoFarm), season)
     scenes.push(scene)
-    scene.lie(snow)
+    scene.setGround(snow ? 'snowed' : 'mild')
     run(scene, 0.1)
     const garden = stage.scene.getObjectByName('window-garden')?.children[0]
     assert(garden instanceof THREE.Mesh && garden.material instanceof THREE.MeshBasicMaterial)

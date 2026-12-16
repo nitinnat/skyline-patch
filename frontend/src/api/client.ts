@@ -8,6 +8,8 @@ import type {
   Pressing,
   PressedFrame,
   Workshop,
+  Coop,
+  EggsCollected,
   HoneyCollected,
   AnswerAllOut,
   Area,
@@ -89,6 +91,7 @@ import type {
   TodayOut,
   Town,
   TrialPlantingIn,
+  TrialRecord,
   UndoOut,
   UpgradeHomeOut,
   WaterIn,
@@ -237,6 +240,8 @@ export const api = {
     json<Bunch>('/workshop/gather', jsonBody('POST', { source_kind, source_id })),
   press: (bunch_id: number) => json<Pressing>('/workshop/press', jsonBody('POST', { bunch_id })),
   frame: (pressing_ids: number[]) => json<PressedFrame>('/workshop/frames', jsonBody('POST', { pressing_ids })),
+  getCoop: () => json<Coop>('/farm/henhouse'),
+  collectEggs: () => json<EggsCollected>('/farm/henhouse/collect', { method: 'POST' }),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getLessons: () => json<SeasonLessons>('/almanac/lessons'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
@@ -272,6 +277,10 @@ export const api = {
     await request(`/trials/${id}/plantings`, jsonBody('POST', body))
   },
   clearTrial: (id: number, trialId: number) => remove(`/trials/${id}/plantings/${trialId}`),
+  endTrial: async (id: number, trialId: number) => {
+    await request(`/trials/${id}/plantings/${trialId}/end`, { method: 'POST' })
+  },
+  trialRecords: () => json<TrialRecord[]>('/trials/records'),
   buyPiece: oncePerWish((item_key, request_id) =>
     send<BuyPieceOut>('POST', '/farm/furniture/buy', { item_key, request_id }),
   ),

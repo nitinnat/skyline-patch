@@ -839,6 +839,9 @@ export const demoFarm: FarmOut = {
     { key: 'perch_post', name: 'Perch post', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'bird_table' },
     { key: 'keepers_lamp', name: "Keeper's lamp stone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'winter_keeper' },
     { key: 'milestone', name: "Settler's milestone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'settled_in' },
+    { key: 'meadow_stile', name: 'Meadow stile', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'wild_acre' },
+    { key: 'seed_chest', name: 'Seed chest', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'seed_keeper' },
+    { key: 'trial_board', name: 'Trial board', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'tested_first' },
     ...['Pavilion footings', 'Pavilion frame', 'Roofed pavilion', 'Garden pavilion'].map((name, i) => ({
       key: `pavilion_${i + 1}`,
       name,
@@ -1125,6 +1128,7 @@ export const demoWeatherNow: WeatherNow = {
   wind_direction_deg: 200,
   is_day: true,
   observed_at: '2026-06-15T18:00:00Z',
+  dry_days: 3,
 }
 
 export const demoPostcards: Postcard[] = [
@@ -1672,6 +1676,7 @@ export const handlers = [
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
   http.get('/api/restoration', () => HttpResponse.json(demoRestoration)),
   http.get('/api/firsts', () => HttpResponse.json(demoFirsts)),
+  http.get('/api/trials/records', () => HttpResponse.json([])),
   http.get('/api/year-book', () => HttpResponse.json({ years: [2026, 2025] })),
   http.get('/api/year-book/:year', ({ params }) => HttpResponse.json(demoYearBooks[Number(params.year)])),
   http.get('/api/on-this-day', () => HttpResponse.json({ memories: [] })),

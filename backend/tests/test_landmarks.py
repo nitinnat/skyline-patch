@@ -7,11 +7,14 @@ from app.models import Garden
 from app.projects.catalogue import PROJECTS
 from tests.test_farm_api import FREE, farm, give, place, spots
 
-STARTER_PROJECTS = {"first_fruits", "herb_shelf", "pollinator_patch", "bird_table", "winter_keeper", "settled_in"}
+LANDMARK_PROJECTS = {
+    "first_fruits", "herb_shelf", "pollinator_patch", "bird_table", "winter_keeper", "settled_in", "wild_acre",
+    "seed_keeper", "tested_first",
+}
 
 
-def test_every_starter_project_has_its_own_landmark_and_every_landmark_a_project():
-    assert set(LANDMARK_FOR) == STARTER_PROJECTS <= set(PROJECTS)
+def test_every_starter_land_seed_and_trial_project_has_its_own_landmark_and_every_landmark_a_project():
+    assert set(LANDMARK_FOR) == LANDMARK_PROJECTS <= set(PROJECTS)
     assert len({landmark.key for landmark in LANDMARKS}) == len(LANDMARKS)
     assert not {landmark.key for landmark in LANDMARKS} & {item.key for item in CATALOGUE}
 

@@ -3,6 +3,7 @@ import type { FarmOut } from '../api/types'
 import { CheckIcon, DecorationIcon } from '../components/icons'
 import { play } from '../components/sound'
 import type { Season } from '../world/season'
+import { HenhouseCard, henhousePlaced } from './HenhouseCard'
 import { HiveCard, hivePlaced } from './HiveCard'
 import { Landmarks } from './Landmarks'
 import { celebrate, collection, SEASON_NAMES, uncelebrated } from './seasonal'
@@ -18,6 +19,7 @@ export function Collection({ farm, now }: { farm: FarmOut; now: Season }) {
   return (
     <div className="grid gap-3">
       {hivePlaced(farm) && <HiveCard />}
+      {henhousePlaced(farm) && <HenhouseCard />}
       <Landmarks farm={farm} />
       <p className="text-sm font-semibold text-ink-soft">
         Three pieces for each season. The shop's shelf changes with the seasons, and every piece comes back each year.

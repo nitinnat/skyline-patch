@@ -1,6 +1,7 @@
 from datetime import date
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -32,3 +33,20 @@ class TrialPlanting(Base):
     count: Mapped[int]
     sown_on: Mapped[date | None]
     planted_out_on: Mapped[date | None]
+
+
+# A trial he ended, kept as the farm's: its plant, its dates and the verdict its own weather gave it.
+class TrialRecord(Base):
+    __tablename__ = "trial_records"
+    __table_args__ = (Index("ix_trial_records_garden", "garden_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    garden_id: Mapped[int] = mapped_column(ForeignKey("gardens.id"))
+    catalogue_key: Mapped[str]
+    name: Mapped[str]
+    count: Mapped[int]
+    sown_on: Mapped[date | None]
+    planted_out_on: Mapped[date | None]
+    ended_on: Mapped[date]
+    verdict: Mapped[str]
+    reasons: Mapped[list[str]] = mapped_column(JSONB)

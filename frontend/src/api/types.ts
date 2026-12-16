@@ -256,6 +256,7 @@ export interface WeatherNow {
   wind_direction_deg: number | null
   is_day: boolean | null
   observed_at: string | null
+  dry_days: number | null
 }
 
 export type Limit = 'cold' | 'heat' | 'wind'
@@ -428,11 +429,12 @@ export interface LarderLine {
   count: number
   first_picked: string
   last_picked: string
-  plant: HarvestedPlant
+  plant: HarvestedPlant | null
 }
 
+// The farm's own shelf holds what its animals give, such as the eggs collected from the henhouse.
 export interface Larder {
-  shelves: { category: Category; lines: LarderLine[] }[]
+  shelves: { category: Category | 'farm'; lines: LarderLine[] }[]
   honey: HoneyLine[]
 }
 
@@ -1177,6 +1179,20 @@ export interface TrialPlanting extends Pick<Crop, 'name' | 'category' | 'model' 
   expected: string | null
   stress: TrialStress[]
   stressed: Limit | null
+  // Set once it reaches harvest age, drawn from its own milestones and the stored days that went past its limits.
+  verdict: TrialVerdict | null
+  reasons: string[]
+}
+
+export type TrialVerdict = 'well' | 'slow' | 'cold' | 'heat' | 'wind' | 'unfinished'
+
+// A trial he ended, kept as the farm's. `look` is null for a plant since gone from the catalogue.
+export interface TrialRecord extends Pick<TrialPlanting, 'id' | 'catalogue_key' | 'name' | 'count' | 'sown_on' | 'planted_out_on' | 'reasons'> {
+  model: ModelId | null
+  form: PlantForm | null
+  look: PlantLook | null
+  ended_on: string
+  verdict: TrialVerdict
 }
 
 // A day's low, high or strongest gust, `figure`, past the trial's limit, `bound`.
@@ -1495,4 +1511,21 @@ export interface Workshop {
   frames: PressedFrame[]
   press_days: number
   source: string
+}
+
+// The placed henhouse: the eggs in its nest boxes, the eggs collected into the larder, and today's real day length with
+// the eggs a day of it gives.
+export interface Coop {
+  eggs: number
+  holds: number
+  collected: number
+  hens: number
+  daylight: number
+  daily: number
+  steady_hours: number
+  source: string
+}
+
+export interface EggsCollected extends Coop {
+  taken: number
 }

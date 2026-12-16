@@ -10,7 +10,7 @@ import { FACING, HeroWalker } from '../farm/heroWalker'
 import { fireLit } from '../farm/home'
 import { opensLabel, potLabel, Reach, type Target } from '../farm/interact'
 import { playLevelBurst, type Stage, type Theatre } from '../world'
-import { lies } from '../world/frost'
+import { frostFor, type Ground as Underfoot, lies, setFrost } from '../world/frost'
 import { reducedMotion } from '../world/motion'
 import { pantryJars } from '../kitchen/pantry'
 import { FramePictures, pressedFrames } from '../workshop/framePictures'
@@ -144,7 +144,7 @@ export class InteriorScene {
   private readonly overhead = { ...CALM }
   private readonly hedgeMaterial = new THREE.MeshBasicMaterial()
   private readonly hedgeTones: Tones
-  private snowLies = false
+  private underfoot: Underfoot = 'mild'
   private readonly rainMaterial = new THREE.MeshBasicMaterial({ map: rainOnGlass(), transparent: true, opacity: 0, depthWrite: false })
   private readonly snowMaterial = new THREE.MeshBasicMaterial({ map: snowPast(), transparent: true, opacity: 0, depthWrite: false })
   private readonly room = new THREE.Group()
@@ -524,8 +524,8 @@ export class InteriorScene {
     this.temperature = now.temperature_f
   }
 
-  lie(snow: boolean) {
-    this.snowLies = snow
+  setGround(ground: Underfoot) {
+    this.underfoot = ground
   }
 
   // The camera fits the room to the view as it was first covered after the canvas took its size, and keeps that frame
@@ -760,7 +760,10 @@ export class InteriorScene {
     this.overhead.gloom = this.look.storm * 0.6
     this.sky.tick(dt, sun, this.overhead, windEast(this.look), still, this.stage.scene.userData.moon, this.stage.scene.userData.occasion)
     const hedgeColor = mixed(this.hedgeMaterial.color, this.hedgeTones, sun)
-    hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), (this.snowLies ? 1 : this.look.snow) * 0.75)
+    const lying = lies(this.underfoot) ? 1 : this.look.snow
+    hedgeColor.lerp(dulled.copy(SNOW).multiplyScalar(0.4 + 0.5 * (sun?.day ?? 1)), lying * 0.75)
+    const [rime, glint] = frostFor(this.underfoot, glow)
+    setFrost(Math.max(rime, lying), glint)
     this.rainMaterial.opacity = Math.min(1, this.look.rain * 1.1)
     this.snowMaterial.opacity = this.look.snow
     if (still) return
@@ -809,6 +812,7 @@ export class InteriorScene {
     disposeOwned(this.room)
     for (const material of [...Object.values(this.finishes), ...Object.values(this.glows), this.hedgeMaterial]) material.dispose()
     this.sky.dispose()
+    setFrost(0, 0)
     for (const material of [this.rainMaterial, this.snowMaterial]) {
       material.map?.dispose()
       material.dispose()
@@ -883,7 +887,7 @@ export function startInterior(
       scene.setFarm(next)
     }),
     bridge.on('set-weather', (now) => scene.setWeather(now)),
-    bridge.on('set-ground', (ground) => scene.lie(lies(ground))),
+    bridge.on('set-ground', (ground) => scene.setGround(ground)),
     bridge.on('set-view-inset', (inset) => scene.setInset(inset)),
     bridge.on('quest-answered', ({ potId, kind, care }) => scene.plants.visit(potId, kind, care)),
     bridge.on('quests-answered', ({ potIds, kind, care }) => potIds.forEach((potId) => scene.plants.visit(potId, kind, care))),
