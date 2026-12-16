@@ -256,6 +256,7 @@ export interface WeatherNow {
   wind_direction_deg: number | null
   is_day: boolean | null
   observed_at: string | null
+  dry_days: number | null
 }
 
 export type Limit = 'cold' | 'heat' | 'wind'
