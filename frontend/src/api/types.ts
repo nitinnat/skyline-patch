@@ -1100,7 +1100,8 @@ export interface FarmBed {
 }
 
 // A catalogue plant tried in the farm's trial bed, grown on the garden's own weather: never one of the garden's plants.
-// `stage` is null until it is up; `grown_days` of its `days` since it went in grew in full.
+// `stage` is null until it is up; `grown_days` of its `days` since it went in grew in full. `stress` is every stored day
+// since it went in past one of its catalogue limits, oldest first, and `stressed` today's first.
 export interface TrialPlanting extends Pick<Crop, 'name' | 'category' | 'model' | 'form' | 'look'> {
   id: number
   catalogue_key: string
@@ -1116,6 +1117,16 @@ export interface TrialPlanting extends Pick<Crop, 'name' | 'category' | 'model' 
   days: number
   grown_days: number
   expected: string | null
+  stress: TrialStress[]
+  stressed: Limit | null
+}
+
+// A day's low, high or strongest gust, `figure`, past the trial's limit, `bound`.
+export interface TrialStress {
+  on: string
+  limit: Limit
+  figure: number
+  bound: number
 }
 
 export interface Trial {
