@@ -222,6 +222,6 @@ export function displayGreenhouse(keys: string[], f: Finishes): { group: THREE.G
     return { at, by, opens, stand }
   })
   if (tags.length) group.add(trayTags(tags))
-  farmOutside(group, f.matte, SEASONS.find((season) => season === keys[SLOTS.length]) ?? 'summer')
+  farmOutside(group, SEASONS.find((season) => season === keys[SLOTS.length]) ?? 'summer')
   return { group, stations }
 }

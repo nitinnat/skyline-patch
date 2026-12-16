@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { partsLoader } from '../farm/buildingModels'
+import { loadRootingModels } from '../kitchen/rootingJars'
 import { loadVesselModels } from '../kitchen/vesselModels'
 import type { Glows } from './registry'
 import type { Finishes } from './shell'
@@ -32,6 +33,15 @@ export const FURNITURE = new Set([
   'kitchen_stool',
   'wall_shelf',
   'pantry_shelf',
+  'writing_desk',
+  'velvet_curtains',
+  'wool_rug',
+  'wood_stove',
+  'botanical_prints',
+  'tall_clock',
+  'daybed',
+  'upright_piano',
+  'quilted_bed',
 ])
 
 // A room's fittings as its file names them: `Body`, `Gloss`, `Lamp` and `Ember` for what stands at every home level,
@@ -41,9 +51,19 @@ const rooms = partsLoader<RoomKey>('models/interiors', 'roomModels')
 const pieces = partsLoader<string>('models/furniture', 'furnitureModels')
 // The kitchen's own pieces authored in Blender by `assets/kitchen/rebuild.sh`, each a file under `models/kitchen`.
 const kitchen = partsLoader<'larder'>('models/kitchen', 'kitchenModels')
+// The shed's pressing bench and flower press, its drying rack with the bunches hung on it, and the pieces made at the
+// bench, authored by `assets/workshop/rebuild.sh` under `models/workshop`.
+const workshop = partsLoader<'press' | 'rack' | 'frame'>('models/workshop', 'workshopModels')
+// The pieces of furniture he makes at the workshop bench, by their files there.
+const MADE: Record<string, 'frame'> = { pressed_frame: 'frame' }
+
+// The pieces authored with the furniture but never sold: the almanac on its reading slope, the sketchbook beside it,
+// the seed tin on its shelf.
+const UNSOLD = ['almanac', 'sketchbook', 'seed_tin'] as const
 
 // Settles once every authored piece of furniture has loaded or could not be. The Shop's Cottage cards wait for it.
-export const loadFurnitureModels = () => Promise.all([...FURNITURE].map(pieces.ready)).then(() => undefined)
+export const loadFurnitureModels = () =>
+  Promise.all([...[...FURNITURE].map(pieces.ready), ...Object.values(MADE).map(workshop.ready)]).then(() => undefined)
 
 // Settles once every authored room, piece and pantry vessel has loaded or could not be. The farm waits for it, so a room or a piece
 // built in code shows only when its file could not be had.
@@ -51,9 +71,12 @@ export const loadRoomModels = () =>
   Promise.all([
     ...AUTHORED.map(rooms.ready),
     kitchen.ready('larder'),
-    pieces.ready('almanac'),
+    workshop.ready('press'),
+    workshop.ready('rack'),
+    ...UNSOLD.map(pieces.ready),
     loadFurnitureModels(),
     loadVesselModels(),
+    loadRootingModels(),
   ]).then(() => undefined)
 
 // The authored fittings of the room `key`, or undefined while it has none, which it then asks for again so the next
@@ -66,6 +89,11 @@ export function roomParts(key: RoomKey) {
 
 // The same for the piece of furniture `key`, for those authored.
 export function pieceParts(key: string) {
+  if (Object.hasOwn(MADE, key)) {
+    const parts = workshop.parts(MADE[key])
+    if (!parts) void workshop.ready(MADE[key])
+    return parts
+  }
   const parts = pieces.parts(key)
   if (!parts && FURNITURE.has(key)) void pieces.ready(key)
   return parts
@@ -78,10 +106,17 @@ export function larderParts() {
   return parts
 }
 
-// The same for the almanac on its reading slope, authored with the furniture but never sold.
-export function almanacParts() {
-  const parts = pieces.parts('almanac')
-  if (!parts) void pieces.ready('almanac')
+// The same for the shed's pressing bench and flower press, or its drying rack.
+export function workshopParts(key: 'press' | 'rack') {
+  const parts = workshop.parts(key)
+  if (!parts) void workshop.ready(key)
+  return parts
+}
+
+// The same for a piece authored with the furniture but never sold.
+export function unsoldParts(key: (typeof UNSOLD)[number]) {
+  const parts = pieces.parts(key)
+  if (!parts) void pieces.ready(key)
   return parts
 }
 

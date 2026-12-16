@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
+from app.farm.sketches import Act
 from app.farm.visitors import Body
 from app.models import Category, LogAction
 from app.season import Season
@@ -10,16 +11,25 @@ class StepKind(StrEnum):
     harvest_plants = "harvest_plants"
     first_flowers = "first_flowers"
     visitors_met = "visitors_met"
+    jars_made = "jars_made"
+    methods_made = "methods_made"
     pieces_placed = "pieces_placed"
     frost_nights_sheltered = "frost_nights_sheltered"
     plants_logged = "plants_logged"
+    meadow_sown = "meadow_sown"
+    trials_finished = "trials_finished"
+    pieces_made = "pieces_made"
+    behaviours_sketched = "behaviours_sketched"
     butterflies_raised = "butterflies_raised"
     nest_box_fledglings = "nest_box_fledglings"
     honey_jars = "honey_jars"
 
 
 # `category` narrows the plants harvested or logged, `body` the visitors met, `seasons` counts first flowers within one
-# year's run of those seasons, and `actions` are the care log entries that count a plant as logged.
+# year's run of those seasons, and `actions` are the care log entries that count a plant as logged. Jars made counts
+# every batch made in the kitchen, methods made each method once. Pieces made counts the `piece` made at the workshop
+# bench, or with `each_season` the seasons one was made in, whatever the year. `acts` narrows the sketches counted, and
+# `wet` counts only those kept on a day with measurable rain.
 @dataclass(frozen=True)
 class Step:
     kind: StepKind
@@ -29,6 +39,10 @@ class Step:
     body: Body | None = None
     seasons: tuple[Season, ...] = ()
     actions: tuple[LogAction, ...] = ()
+    piece: str | None = None
+    each_season: bool = False
+    acts: tuple[Act, ...] = ()
+    wet: bool = False
 
 
 # A project with a season counts only what happened in that season, comes back each year, and is claimed once a
@@ -43,8 +57,9 @@ class Project:
     steps: tuple[Step, ...]
 
 
-PICKED, SOWN, MOVED_ON, BLOOMED = (
-    (LogAction.picked,), (LogAction.sown,), (LogAction.potted_up, LogAction.planted_out), (LogAction.grew,)
+PICKED, SOWN, MOVED_ON, BLOOMED, SAVED = (
+    (LogAction.picked,), (LogAction.sown,), (LogAction.potted_up, LogAction.planted_out), (LogAction.grew,),
+    (LogAction.seed_saved,),
 )
 
 
@@ -80,6 +95,18 @@ PROJECTS = {
         Project(
             "settled_in", "Settled In", "Make the farm your own with six pieces set out.", None, 150,
             (Step(StepKind.pieces_placed, 6, "Pieces set out"),),
+        ),
+        Project(
+            "wild_acre", "Wild Acre", "Sow a plot of your land as a native meadow.", None, 250,
+            (Step(StepKind.meadow_sown, 1, "Meadows sown"),),
+        ),
+        Project(
+            "seed_keeper", "Seed Keeper", "Save seed into the tin from three different plants.", None, 200,
+            (logged(3, "Plants saved from", SAVED),),
+        ),
+        Project(
+            "tested_first", "Tested First", "See two trials through to harvest age in the trial bed.", None, 300,
+            (Step(StepKind.trials_finished, 2, "Trials finished"),),
         ),
         Project(
             "raised_here", "Raised Here", "See two butterflies through from eggs laid on your plants.", None, 250,
@@ -138,6 +165,33 @@ PROJECTS = {
         Project(
             "early_starts", "Early Starts", "Sow two plants indoors before spring comes.", Season.winter, 60,
             (logged(2, "Plants sown", SOWN),),
+        ),
+        Project(
+            "shelf_of_summer", "A Shelf of Summer",
+            "Make five different jars, bottles or bunches in the kitchen this summer.", Season.summer, 60,
+            (Step(StepKind.methods_made, 5, "Methods made"),),
+        ),
+        Project(
+            "well_stocked", "Well Stocked", "Fill a pantry shelf with twelve batches made from your own harvest.", None,
+            150,
+            (Step(StepKind.jars_made, 12, "Batches made"),),
+        ),
+        Project(
+            "wall_of_flowers", "A Wall of Flowers", "Make three frames of flowers pressed from your own garden.", None,
+            150,
+            (Step(StepKind.pieces_made, 3, "Frames made", piece="frame"),),
+        ),
+        Project(
+            "four_doors", "Four Doors", "Make a wreath for the cottage door in each of the four seasons.", None, 200,
+            (Step(StepKind.pieces_made, 4, "Seasons with a wreath", piece="wreath", each_season=True),),
+        ),
+        Project(
+            "morning_person", "Morning Person", "Sketch five songbirds singing at dawn.", None, 200,
+            (Step(StepKind.behaviours_sketched, 5, "Dawn songs sketched", acts=(Act.sing,)),),
+        ),
+        Project(
+            "wet_weather", "Wet Weather", "Sketch three things the visitors do on a day of rain.", None, 150,
+            (Step(StepKind.behaviours_sketched, 3, "Acts sketched on a rainy day", wet=True),),
         ),
     )
 }

@@ -10,7 +10,7 @@ import { play } from '../components/sound'
 import { Button } from '../components/ui'
 import { roomFor } from '../labels'
 import type { Rect } from '../setup/footprint'
-import { type PickerTarget, PlantPicker } from '../setup/PlantPicker'
+import { type Chosen, type PickerTarget, PlantPicker } from '../setup/PlantPicker'
 import { PotPanel } from '../setup/PotPanel'
 import { bridge } from './bridge'
 import { PieceThumb } from '../interior/PieceThumb'
@@ -75,6 +75,8 @@ export function FarmEditor({
   onCover,
   scene,
   mowing = null,
+  growing,
+  onGrown,
 }: {
   areas: Area[]
   farm: FarmOut
@@ -85,6 +87,9 @@ export function FarmEditor({
   onDone: () => void
   onCover: (cover: Cover) => void
   scene: number
+  // A trial plant being grown for real: the next spot or pot planted opens the picker on it.
+  growing?: Chosen
+  onGrown: () => void
 }) {
   const client = useQueryClient()
   const [mode, setMode] = useState<Mode>({ kind: 'idle' })
@@ -219,7 +224,7 @@ export function FarmEditor({
             look="primary"
             onClick={() => setMode({ kind: 'pick', areaId: area.id, target: { kind: 'spot', ...selection } })}
           >
-            Plant here
+            {growing ? `Plant ${growing.name} here` : 'Plant here'}
           </Button>
         </div>
       )}
@@ -245,7 +250,9 @@ export function FarmEditor({
             hint={
               moving
                 ? 'Tap a free spot in the same yard.'
-                : 'Drag across free squares to plant. Drag a pot or decoration to move it, or tap it to change it.'
+                : growing
+                  ? `Drag across free squares to plant ${growing.name}, or tap a pot to add it there.`
+                  : 'Drag across free squares to plant. Drag a pot or decoration to move it, or tap it to change it.'
             }
             note={
               <>
@@ -335,9 +342,11 @@ export function FarmEditor({
         <PlantPicker
           areaId={mode.areaId}
           target={mode.target}
+          chosen={mode.target.kind === 'several' ? undefined : growing}
           onClose={() => setMode(mode.back ? { kind: 'pot', potId: mode.back } : { kind: 'idle' })}
           onAdded={(plant) => {
             play('plant')
+            onGrown()
             clearSelection()
             if (mode.back) setMode({ kind: 'pot', potId: mode.back })
             else if (plant?.profile.estimated) setMode({ kind: 'pot', potId: plant.pot_id })

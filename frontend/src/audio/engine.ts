@@ -1,6 +1,7 @@
 import type { Phase } from '../world/sun'
-import { type Scene, startBed, startWeather, type Weather, weatherMood } from './ambience'
+import { dry, type Scene, startBed, startWeather, type Weather, weatherMood } from './ambience'
 import { duck, type Music, startMusic } from './music'
+import { chorus } from './night'
 import { moodOf, skyOf } from './score'
 import type { Settings } from './settings'
 import { type Bus, buildBus, MASTER } from './synth'
@@ -11,7 +12,7 @@ const REPEAT_MS = 35
 const HIDE_MS = 1000
 const DUCKED: SoundName[] = ['coin', 'coins', 'levelup', 'grow', 'wrapup', 'season', 'water', 'look', 'shelter', 'buy']
 // Sounds of the farm itself (the chime, the frog): they never duck the music, and they duck with it under a reward.
-const AMBIENT: SoundName[] = ['chime', 'croak']
+const AMBIENT: SoundName[] = ['chime', 'croak', 'hive', 'cluster', 'cluck']
 
 // Nothing touches Web Audio until a gesture, a play or an unmute arrives while sound is on, so browsers that block
 // autoplay never see a context created too early, and a muted player never gets one at all. Coming back to the tab
@@ -21,7 +22,7 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
   let bus: Bus | null = null
   let missing = false
   let wanted: { scene: Scene; phase: Phase } | null = null
-  let weather: Weather = { condition: 'clear', wind_mph: 0 }
+  let weather: Weather = { condition: 'clear', wind_mph: 0, temperature_f: null }
   let playing = ''
   let playingWeather = ''
   let stopBed: (() => void) | null = null
@@ -59,11 +60,13 @@ export function createEngine(settings: Settings, make: () => AudioContext | null
   // changes, so small wind updates never interrupt it.
   function applyAmbience() {
     if (!ctx || !bus) return
-    music?.set(wanted && moodOf(wanted.phase, new Date().getHours()), skyOf(weather.condition))
-    const key = wanted ? `${wanted.scene}:${wanted.phase}` : ''
+    const now = new Date()
+    music?.set(wanted && moodOf(wanted.phase, now.getHours()), skyOf(weather.condition))
+    const night = wanted && chorus(wanted.phase, now.getMonth() + 1, weather.temperature_f, dry(weather.condition))
+    const key = wanted ? `${wanted.scene}:${wanted.phase}:${JSON.stringify(night)}` : ''
     if (key !== playing) {
       stopBed?.()
-      stopBed = wanted && startBed(ctx, bus, wanted.scene, wanted.phase, () => weatherMood(weather.condition).birds)
+      stopBed = wanted && night && startBed(ctx, bus, wanted.scene, wanted.phase, () => weatherMood(weather.condition).birds, night)
       playing = key
     }
     const weatherKey = wanted ? `${weather.condition}:${Math.round(weather.wind_mph / 5)}` : ''

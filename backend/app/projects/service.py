@@ -6,16 +6,20 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.beds.rules import Start
+from app.catalogue import get
 from app.clock import garden_today
 from app.farm.broods import Brood
 from app.farm.catalogue import LANDMARK_FOR
 from app.farm.landmarks import grant_landmark, raise_pavilion
+from app.farm.sketches import Sketch
 from app.farm.visitors import VISITORS
 from app.hive.models import Hive
 from app.journal.service import stories
+from app.kitchen.models import PantryItem
 from app.models import (
-    Area, CareLog, CareProfile, Garden, Limit, LogAction, OwnedDecoration, Plant, Pot, Quest, QuestKind, QuestStatus,
-    Sighting, Stage,
+    Area, CareLog, CareProfile, Garden, LandPlot, Limit, LogAction, OwnedDecoration, Plant, Pot, Quest, QuestKind,
+    QuestStatus, Sighting, Stage,
 )
 from app.projects.catalogue import PROJECTS, Project
 from app.projects.models import ProjectClaim
@@ -23,6 +27,10 @@ from app.projects.progress import Facts, Status, seasons_kept, status
 from app.projects.schemas import ClaimOut, GardenYearOut, ProjectOut, SeasonKept, StepOut
 from app.quests.actions import close_and_pay
 from app.season import Season
+from app.trials.growth import finished_on
+from app.trials.models import TrialPlanting, TrialRecord
+from app.workshop.models import Frame
+from app.workshop.rack_models import DriedPiece
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +40,9 @@ RAISED = (
     "The garden pavilion is finished.",
 )
 FLEDGLING = "_fledgling"
-LOGGED = (LogAction.picked, LogAction.sown, LogAction.sprouted, LogAction.potted_up, LogAction.planted_out)
+LOGGED = (
+    LogAction.picked, LogAction.sown, LogAction.sprouted, LogAction.potted_up, LogAction.planted_out, LogAction.seed_saved,
+)
 
 
 async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Facts:
@@ -67,6 +77,26 @@ async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Fa
     raised = await session.scalars(
         select(Brood.emerged_on).where(Brood.garden_id == garden.id, Brood.emerged_on.is_not(None))
     )
+    meadows = await session.scalars(
+        select(LandPlot.sown_on).where(LandPlot.garden_id == garden.id, LandPlot.sown_on.is_not(None))
+    )
+    trials = await session.scalars(
+        select(TrialPlanting).join(OwnedDecoration, TrialPlanting.decoration_id == OwnedDecoration.id)
+        .where(OwnedDecoration.garden_id == garden.id)
+    )
+    records = await session.scalars(select(TrialRecord).where(TrialRecord.garden_id == garden.id))
+    sketches = await session.execute(
+        select(Sketch.act, Sketch.seen_at, Sketch.precip_in).where(Sketch.garden_id == garden.id)
+    )
+    frames = await session.scalars(select(Frame.made_on).where(Frame.garden_id == garden.id))
+    dried = await session.execute(select(DriedPiece.kind, DriedPiece.made_on).where(DriedPiece.garden_id == garden.id))
+    today = garden_today(garden.timezone, now)
+    # A trial still in the bed counts once it reaches harvest age, an ended one if it reached it before it was ended.
+    finished = (
+        (finished_on(entry, Start(trial.sown_on, trial.planted_out_on)), until)
+        for trial, until in [*((trial, today) for trial in trials), *((record, record.ended_on) for record in records)]
+        if (entry := get(trial.catalogue_key)) and entry.growth
+    )
     return Facts(
         latitude=garden.latitude,
         harvests=tuple((plant.id, plant.care_profile.category, m.day) for plant, m in milestones if m.kind in HARVESTED),
@@ -75,8 +105,15 @@ async def read_facts(session: AsyncSession, garden: Garden, now: datetime) -> Fa
         placed=await session.scalar(
             select(func.count()).where(OwnedDecoration.garden_id == garden.id, OwnedDecoration.x.is_not(None))
         ),
+        jars=tuple(await session.execute(
+            select(PantryItem.method, PantryItem.made_on).where(PantryItem.garden_id == garden.id)
+        )),
         frost_nights=frozenset(frosts),
         logs=tuple((plant, category, action, garden_today(garden.timezone, at)) for plant, category, action, at in logs),
+        meadows=tuple(meadows),
+        trials=tuple(day for day, until in finished if day and day <= until),
+        sketches=tuple((act, garden_today(garden.timezone, at), rain) for act, at, rain in sketches),
+        made=(*(("frame", day) for day in frames), *dried),
         raised=tuple(raised),
         fledged=tuple(day for kind, day in met if kind.endswith(FLEDGLING)),
         honey_jars=await session.scalar(select(Hive.jars).where(Hive.garden_id == garden.id)) or 0,

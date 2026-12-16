@@ -6,7 +6,7 @@ import { builtDecoration, type Glow, LAMP, outlineOf, TINT } from './farmModels'
 import { type Baked, lightPool, MOVE } from './livingModels'
 import { outline, shadowChild } from './slim'
 
-// The Shop's pieces authored in Blender by `assets/decor/rebuild.sh`, the hive among them, and the Garden Projects' landmarks by
+// The Shop's pieces authored in Blender by `assets/decor/rebuild.sh`, the hive and henhouse among them, and the Garden Projects' landmarks by
 // `assets/landmarks/rebuild.sh`, each a file under `models/decor`. The garden furniture and the seasonal pieces among
 // them are drawn in the living decorations' layers.
 export const DECOR = [
@@ -57,13 +57,38 @@ export const DECOR = [
   'gazebo',
   'porch_swing',
   'hammock_stand',
+  'garden_barrow',
+  'bistro_set',
+  'bird_bath',
+  'trough_planter',
+  'trellis_arch',
+  'lantern_trio',
+  'parasol',
+  'sundial',
+  'fire_pit',
 ] as const
-export const LANDMARKS = ['harvest_cairn', 'herb_drying_frame', 'skep_plinth', 'perch_post', 'keepers_lamp', 'milestone'] as const
+export const LANDMARKS = [
+  'harvest_cairn',
+  'herb_drying_frame',
+  'skep_plinth',
+  'perch_post',
+  'keepers_lamp',
+  'milestone',
+  'meadow_stile',
+  'seed_chest',
+  'trial_board',
+] as const
 export const PAVILION = ['pavilion_1', 'pavilion_2', 'pavilion_3', 'pavilion_4'] as const
 // The farm's working pieces, authored with no code-built piece of their own, as the landmarks are.
-export const WORKING = ['beehive'] as const
+export const WORKING = ['beehive', 'henhouse'] as const
 // Marks drawn on other pieces rather than bought: the stake a trial bed carries.
 export const MARKS = ['trial_stake'] as const
+// Shop pieces authored from the start, with no code-built model of their own.
+export const AUTHORED_ONLY = ['sky_watch', 'moth_sheet'] as const
+// What he makes at the workshop bench and places like any piece: the beeswax candles, lit at dusk like a lamp.
+export const MADE = ['beeswax_candles'] as const
+// The pieces made from gale wood and the sticks a gale leaves under the trees, by `assets/wood/rebuild.sh`.
+export const WOOD = ['willow_obelisk', 'bean_tepee', 'rustic_bench', 'fallen_sticks'] as const
 
 // A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the leaves and flowers
 // that bend in the wind, each part named from `Sway` about its own foot, so a spray high on a tall piece stays on it,
@@ -81,7 +106,7 @@ const living = new Map<string, Baked>()
 // Settles once every authored piece has loaded or could not be. The farm and the Shop's pictures wait for it, so a
 // piece built in code shows only when its file could not be had; one that could not be is asked for again next time.
 export const loadDecorModels = () =>
-  Promise.all([...DECOR, ...LANDMARKS, ...PAVILION, ...WORKING, ...MARKS].map(pieces.ready)).then(() => undefined)
+  Promise.all([...DECOR, ...LANDMARKS, ...PAVILION, ...WORKING, ...MARKS, ...AUTHORED_ONLY, ...MADE, ...WOOD].map(pieces.ready)).then(() => undefined)
 
 export const markBody = (key: (typeof MARKS)[number]) => pieces.parts(key)?.get('Body')
 

@@ -1,14 +1,16 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type Ref, useEffect, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { api } from '../api/client'
-import type { Crop, FarmBed, Trial, TrialPlanting } from '../api/types'
+import type { Crop, FarmBed, Limit, Trial, TrialPlanting, TrialStress } from '../api/types'
 import { useSheetRaise } from '../components/Sheet'
 import { Button, Confirm, controlClass, ErrorText, Pill, Segmented, arrowKeys, tabStop } from '../components/ui'
 import { count, STAGE_LABELS } from '../labels'
+import type { Chosen } from '../setup/PlantPicker'
 import { useGardenMutation } from '../setup/useGardenMutation'
 import { CropMark } from './CropMark'
 import { Squares } from './BedSheet'
+import { PastTrials, Reasons, TRIAL_RECORDS, VerdictPill } from './TrialVerdict'
 import { blockIn, type Block, composing, IDLE, type Plan, type PlanEvent, planStep, plantingAt, plantsIn, refusal, spacingLabel } from './squares'
 
 const START_LABELS = { sow: 'Seeds', plant_out: 'Seedlings' }
@@ -32,7 +34,58 @@ export function trialLine(planting: TrialPlanting, day: string) {
   return `${how} ${dateLabel(went)} · ${STAGE_LABELS[planting.stage]}${grew}`
 }
 
-function TrialCard({ bed, planting, day }: { bed: FarmBed; planting: TrialPlanting; day: string }) {
+export type Grow = (plant: Chosen) => void
+
+const STRESS: Record<Limit, { said: string; unit: string; tally: string; today: string }> = {
+  cold: { said: 'Down to', unit: '°F', tally: 'cold night', today: 'Feeling the cold today' },
+  heat: { said: 'Up to', unit: '°F', tally: 'hot day', today: 'Feeling the heat today' },
+  wind: { said: 'Gusts to', unit: ' mph', tally: 'gusty day', today: 'Buffeted by the wind today' },
+}
+const REASONS_SHOWN = 5
+
+// Whole, as the weather is shown everywhere else, unless rounding would land on the limit it went past.
+const figureLabel = (figure: number, bound: number) => (Math.round(figure) === bound ? figure.toFixed(1) : String(Math.round(figure)))
+
+export const stressReason = ({ on, limit, figure, bound }: TrialStress) => {
+  const { said, unit } = STRESS[limit]
+  return `${said} ${figureLabel(figure, bound)}${unit} on ${dateLabel(on)}; its limit is ${bound}${unit}`
+}
+
+export const stressTally = (stress: TrialStress[]) =>
+  Object.entries(STRESS)
+    .flatMap(([limit, { tally }]) => {
+      const days = stress.filter((one) => one.limit === limit).length
+      return days ? [count(days, tally)] : []
+    })
+    .join(', ')
+
+// The days the weather went past the trial's limits, newest first: a record of what this climate asks of it, never a fault.
+function TrialStressList({ planting }: { planting: TrialPlanting }) {
+  const { stress } = planting
+  if (!stress.length)
+    return planting.days > 0 ? <p className="text-sm text-ink-soft">No night, heat or gust past its limits since it went in.</p> : null
+  const latest = stress.slice(-REASONS_SHOWN).reverse()
+  const earlier = stress.length - latest.length
+  return (
+    <section aria-label="Weather past its limits" className="grid gap-1 rounded-[0.7rem] bg-paper px-3 py-2 ring-1 ring-line">
+      <p className="text-sm font-bold">{`Past its limits: ${stressTally(stress)}`}</p>
+      <ul className="tabular grid gap-0.5 text-sm text-ink-soft">
+        {latest.map((one) => (
+          <li key={`${one.on}-${one.limit}`}>{stressReason(one)}</li>
+        ))}
+      </ul>
+      {earlier > 0 && <p className="text-sm text-ink-soft">{`and ${earlier} more before`}</p>}
+    </section>
+  )
+}
+
+function TrialCard({ bed, planting, day, onGrow }: { bed: FarmBed; planting: TrialPlanting; day: string; onGrow: Grow }) {
+  const { catalogue_key: key, name, model, form, look } = planting
+  const client = useQueryClient()
+  const endTrial = async () => {
+    await api.endTrial(bed.decoration_id, planting.id)
+    await client.invalidateQueries({ queryKey: TRIAL_RECORDS })
+  }
   return (
     <section aria-label={planting.name} className="grid gap-2 rounded-card bg-cream p-3.5 shadow-chip ring-1 ring-line">
       <div className="flex items-center gap-3">
@@ -46,12 +99,31 @@ function TrialCard({ bed, planting, day }: { bed: FarmBed; planting: TrialPlanti
       </div>
       <p className="tabular text-sm text-ink-soft">{trialLine(planting, day)}</p>
       {planting.expected && <p className="text-sm font-semibold text-leaf-deep">{`On this weather: ${planting.expected}.`}</p>}
-      <Confirm
-        label="Clear this trial"
-        look="quiet"
-        question={`Clear the ${planting.name} trial? Nothing in your garden changes.`}
-        choices={{ Clear: () => api.clearTrial(bed.decoration_id, planting.id) }}
-      />
+      {planting.verdict && (
+        <div className="grid gap-1.5">
+          <VerdictPill verdict={planting.verdict} />
+          <Reasons reasons={planting.reasons} />
+        </div>
+      )}
+      {planting.stressed && <p className="text-sm font-semibold">{`${STRESS[planting.stressed].today}.`}</p>}
+      <TrialStressList planting={planting} />
+      <Button look="primary" className="whitespace-normal!" onClick={() => onGrow({ key, name, model, form, look })}>
+        Grow it for real
+      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Confirm
+          label="End this trial"
+          look="quiet"
+          question={`End the ${planting.name} trial? Its verdict is kept with the farm's past trials. Nothing in your garden changes.`}
+          choices={{ 'End and keep it': endTrial }}
+        />
+        <Confirm
+          label="Clear this trial"
+          look="quiet"
+          question={`Clear the ${planting.name} trial without keeping it? Nothing in your garden changes.`}
+          choices={{ Clear: () => api.clearTrial(bed.decoration_id, planting.id) }}
+        />
+      </div>
     </section>
   )
 }
@@ -148,7 +220,7 @@ function TrialForm({
 }
 
 // The farm's trial bed: any catalogue plant tried on the garden's real weather, kept apart from the garden's own plants.
-export function TrialBed({ bed, trial, day }: { bed: FarmBed; trial: Trial; day: string }) {
+export function TrialBed({ bed, trial, day, onGrow }: { bed: FarmBed; trial: Trial; day: string; onGrow: Grow }) {
   const shown = trialSquares(bed, trial)
   const [plan, send] = useReducer((state: Plan, event: PlanEvent) => planStep(shown, state, event), IDLE)
   const [plant, setPlant] = useState<Crop>()
@@ -191,7 +263,8 @@ export function TrialBed({ bed, trial, day }: { bed: FarmBed; trial: Trial; day:
         )}
       </section>
       {planning && block && <TrialForm bed={shown} block={block} plant={plant} search={search} onPlant={setPlant} onDone={clear} />}
-      {viewing && <TrialCard key={viewing.id} bed={bed} planting={viewing} day={day} />}
+      {viewing && <TrialCard key={viewing.id} bed={bed} planting={viewing} day={day} onGrow={onGrow} />}
+      {!planning && <PastTrials />}
       {!planning && !trial.plantings.length && (
         <div className="grid gap-1.5">
           <Button size="sm" className="justify-self-start" disabled={end.isPending} onClick={() => end.mutate()}>

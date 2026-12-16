@@ -40,10 +40,10 @@ const seeded = (seed = 3) => () => {
   return (seed - 1) / 2147483646
 }
 
-function layer(keys: string[]) {
+function layer(keys: string[], off: number[] = []) {
   const farm: FarmOut = {
     ...demoFarm,
-    decorations: keys.map((item_key, i) => ({ id: i + 1, item_key, x: 4 + i * 3, y: 20, turns: 0 })),
+    decorations: keys.map((item_key, i) => ({ id: i + 1, item_key, x: 4 + i * 3, y: 20, turns: 0, lit: !off.includes(i) })),
   }
   const made = new LivingDecorations(new Glow(), seeded())
   living.push(made)
@@ -250,6 +250,33 @@ test('the lamps light the grass around them only after dusk', () => {
   expect(pool?.visible).toBe(false)
   made.tick(1 / 30, world({ glow: 0.8 }))
   expect(pool?.visible).toBe(true)
+})
+
+test('a switched-off lamp keeps its glass, dark, among the stone and wood, and lights no grass, in no more draws', () => {
+  const keys = ['lamp_post', 'lantern_trio', 'string_lights']
+  const lit = layer(keys).made
+  const oneOff = layer(keys, [0]).made
+  const allOff = layer(keys, [0, 1, 2]).made
+  const count = (made: LivingDecorations, name: string) => {
+    const mesh = made.group.getObjectByName(name)
+    return mesh instanceof THREE.Mesh ? mesh.geometry.getAttribute('position').count : 0
+  }
+  const drawn = (made: LivingDecorations) => made.group.children.filter((child) => child.visible && child instanceof THREE.Mesh).length
+
+  expect(count(oneOff, 'living-glass')).toBeLessThan(count(lit, 'living-glass'))
+  expect(count(oneOff, 'living-solid') - count(lit, 'living-solid')).toBe(count(lit, 'living-glass') - count(oneOff, 'living-glass'))
+  expect(count(oneOff, 'living-pool')).toBeLessThan(count(lit, 'living-pool'))
+  expect(count(allOff, 'living-glass') + count(allOff, 'living-pool')).toBe(0)
+  for (const made of [oneOff, allOff]) expect(drawn(made)).toBeLessThanOrEqual(drawn(lit))
+})
+
+test('switching a lamp redraws the layers', () => {
+  const { made, farm } = layer(['lamp_post'])
+  const before = made.group.getObjectByName('living-pool')
+  made.set(planFarm({ ...farm, decorations: [{ ...farm.decorations[0], lit: false }] }).decorations, farm)
+
+  expect(before?.parent).toBeNull()
+  expect(made.group.getObjectByName('living-pool')).toBeUndefined()
 })
 
 test('an arch opens across a path that runs east to west through it, and north to south otherwise', () => {

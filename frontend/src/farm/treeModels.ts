@@ -11,6 +11,7 @@ export const TREE_KINDS = {
   broadleaf: { variants: 3, looks: ['summer', 'spring', 'autumn', 'bare'] },
   conifer: { variants: 3, looks: ['evergreen'] },
   fruit_tree: { variants: 2, looks: ['leaf', 'blossom', 'fruit', 'bare'] },
+  native_shrub: { variants: 6, looks: ['leaf', 'bloom', 'fruit', 'bare'] },
 } as const
 
 export type TreeKind = keyof typeof TREE_KINDS
@@ -89,7 +90,7 @@ let loading: Promise<TreeModels | null> | undefined
 let loaded: TreeModels | null | undefined
 let leaves: THREE.Texture | undefined
 
-// Settles with every tree once all three files have loaded, or with null when any of them cannot be had. The trees
+// Settles with every tree once all its files have loaded, or with null when any of them cannot be had. The trees
 // are kept for the life of the page: each land frees the buffers it drew them from, and the next draws them again.
 export function loadTreeModels() {
   loading ??= fetchTrees().then((models) => (loaded = models))

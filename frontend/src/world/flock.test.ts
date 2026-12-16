@@ -371,6 +371,21 @@ test('a butterfly drawn by a host flies to that pot, lays there a while and leav
   expect(flock.all.filter((c) => c.kind === 'bee' || c.kind === 'bird').every(({ host }) => host === null)).toBe(true)
 })
 
+test('a monarch drawn by milkweed in the sown meadow settles there to lay, as on a pot', () => {
+  const at = { x: 30, y: 0.4, z: 30 }
+  const { flock } = world(5, { ...habitat, blooms: [], flowers: [], hosts: hostsOf([], [{ latin: 'Asclepias syriaca', plant: 'Meadow (North field)', at }]) })
+  const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
+  let laid: Creature | null = null
+  for (let t = 0; t < 30 && !laid; t += 1 / 30) {
+    flock.step(1 / 30, DAY, FAR, heard)
+    laid = heard.laid
+  }
+  if (!laid) throw new Error('nobody laid')
+  expect(VISITORS[laid.visitor].key).toBe('monarch')
+  expect(laid.host).toEqual({ ...at, plant: 'Meadow (North field)', plantId: null })
+  expect(laid.mode).toBe('laying')
+})
+
 test('without a host in leaf no butterfly lays', () => {
   const home: Habitat = {
     ...habitat,
@@ -449,4 +464,21 @@ test('the toad comes out after dark and keeps out in the rain; the day animals g
   expect(out('mammal')).toHaveLength(0)
   run(12, NIGHT)
   expect(out('mammal').map((c) => VISITORS[c.visitor].key)).toEqual(['eastern_cottontail'])
+})
+
+test('birds sing only when the real hour and season hold, and then from a perch', () => {
+  const sung = (sinceRise: number) => {
+    const { flock, run } = world(3)
+    Object.assign(flock.moment, { sinceRise, sinceSet: 12 })
+    const singers = new Set<string>()
+    for (let t = 0; t < 600; t++) {
+      run(1, { ...DAY, season: 'spring', month: 4 })
+      for (const c of flock.all) if (c.habit.act === 'sing') singers.add(`${VISITORS[c.visitor].key} ${c.mode}`)
+    }
+    return [...singers]
+  }
+  const dawn = sung(0.5)
+  expect(dawn.length).toBeGreaterThan(0)
+  expect(dawn.every((one) => one.endsWith('perched'))).toBe(true)
+  expect(sung(5)).toEqual([])
 })

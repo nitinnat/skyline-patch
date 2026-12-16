@@ -3,6 +3,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from itertools import groupby
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
@@ -14,6 +15,9 @@ from sqlalchemy.orm import selectinload
 from app.catalogue.harvest import harvest_of, unit_of
 from app.catalogue.service import get
 from app.farm.service import lock_farm
+from app.hens.service import EGG_NAME, EGGS, collected_eggs
+from app.hive.schemas import HoneyLine
+from app.hive.service import read_honey
 from app.journal.record import HarvestedPlant
 from app.kitchen.models import LarderUse
 from app.models import CareLog, CareProfile, Category, Garden, LogAction, Plant
@@ -38,16 +42,18 @@ class LarderLine(BaseModel):
     count: int
     first_picked: date
     last_picked: date
-    plant: HarvestedPlant
+    plant: HarvestedPlant | None = None
 
 
+# The farm's own shelf, for what its animals give rather than the garden.
 class LarderShelf(BaseModel):
-    category: Category
+    category: Category | Literal["farm"]
     lines: list[LarderLine]
 
 
 class LarderOut(BaseModel):
     shelves: list[LarderShelf]
+    honey: list[HoneyLine]
 
 
 def key_of(plant: Plant) -> str:
@@ -100,8 +106,14 @@ async def read_larder(session: AsyncSession, garden: Garden) -> LarderOut:
     picks = [Pick(plant, amount, at.astimezone(zone).date()) for plant, amount, at in rows]
     used = await used_of(session, garden)
     shelves = stock(picks, used)
+    if coop := await collected_eggs(session, garden):
+        eggs = coop.collected - used.get(EGGS, 0)
+        shelves.append(LarderShelf(category="farm", lines=[LarderLine(
+            plant_key=EGGS, name=EGG_NAME, unit="egg" if eggs == 1 else "eggs", count=eggs,
+            first_picked=coop.first_collected, last_picked=coop.last_collected,
+        )]))
     logger.info("[read_larder] garden=%s picks=%s used=%s lines=%s", garden.id, len(picks), len(used), sum(len(s.lines) for s in shelves))
-    return LarderOut(shelves=shelves)
+    return LarderOut(shelves=shelves, honey=await read_honey(session, garden))
 
 
 # What the kitchen took stays taken: a pick corrected down or undone after a batch used it must leave at least that
@@ -120,6 +132,8 @@ async def refuse_overdrawn(session: AsyncSession, garden: Garden) -> None:
             .group_by(key)
         )).all()
     )
+    if coop := await collected_eggs(session, garden):
+        picked[EGGS] = coop.collected
     short = sorted(plant_key for plant_key, amount in (await used_of(session, garden)).items() if picked.get(plant_key, 0) < amount)
     if short:
         logger.info("[refuse_overdrawn] garden=%s short=%s", garden.id, short)

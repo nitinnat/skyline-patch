@@ -35,6 +35,17 @@ interface Choice {
   look: PlantLook | null
 }
 
+// A plant chosen before the picker opens, such as a trial grown for real, which the picker opens on.
+export type Chosen = Pick<Choice, 'key' | 'name' | 'model' | 'form' | 'look'> & Partial<Pick<Choice, 'scientific_name' | 'light'>>
+
+const chosenOf = (plant: Chosen): Pending => ({
+  source: { catalogue_key: plant.key },
+  name: plant.name,
+  scientific: plant.scientific_name,
+  plant,
+  light: plant.light ?? null,
+})
+
 const NO_ROOM = "There isn't room for all of these here. Choose fewer, or make the area bigger."
 
 function titleFor(target: PickerTarget, areaName = 'the yard') {
@@ -112,11 +123,13 @@ export function useRecent(): Choice[] {
 export function PlantPicker({
   areaId,
   target,
+  chosen,
   onClose,
   onAdded,
 }: {
   areaId: number
   target: PickerTarget
+  chosen?: Chosen
   onClose: () => void
   onAdded: (plant?: Plant) => void
 }) {
@@ -124,7 +137,7 @@ export function PlantPicker({
   const [term, setTerm] = useState('')
   const [stage, setStage] = useState<Stage>('growing')
   const [size, setSize] = useState<PotSize>(target.kind === 'spot' && target.w >= 2 && target.h >= 2 ? 'L' : 'M')
-  const [pending, setPending] = useState<Pending>()
+  const [pending, setPending] = useState(() => chosen && chosenOf(chosen))
   const [online, setOnline] = useState('')
   const [basket, setBasket] = useState<{ plant: Choice; count: number }[]>([])
   const recent = useRecent()
@@ -180,16 +193,7 @@ export function PlantPicker({
         : [...items, { plant, count: step }]
       return next.filter((item) => item.count > 0)
     })
-  const pick = (plant: Choice) =>
-    several
-      ? choose(plant)
-      : setPending({
-          source: { catalogue_key: plant.key },
-          name: plant.name,
-          scientific: plant.scientific_name,
-          plant,
-          light: plant.light,
-        })
+  const pick = (plant: Choice) => (several ? choose(plant) : setPending(chosenOf(plant)))
   const row = (plant: Choice) => (
     <Row
       key={plant.key}

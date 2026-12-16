@@ -56,6 +56,20 @@ test('the projects resting until their season come after the rest', async () => 
   expect(names).toEqual(['Bird Table', 'Herb Shelf', 'Settled In', 'Winter Keeper'])
 })
 
+test('the land, seed tin and trial bed projects show their own steps', () => {
+  const steps = [
+    ['Wild Acre', 'Meadows sown', 0, 1],
+    ['Seed Keeper', 'Plants saved from', 2, 3],
+    ['Tested First', 'Trials finished', 1, 2],
+  ] as const
+  for (const [name, label, have, need] of steps) {
+    render(<ProjectCard project={{ ...demoProjects[0], key: name, name, steps: [{ label, have, need }] }} onClaim={() => {}} />)
+
+    expect(card(name).getByText(`${have} of ${need}`)).toBeInTheDocument()
+    expect(card(name).getByRole('progressbar', { name: label })).toHaveAttribute('aria-valuenow', String(have))
+  }
+})
+
 test('only a finished, unclaimed project is ready to claim', () => {
   expect(demoProjects.map(readyToClaim)).toEqual([false, true, false, false])
 })

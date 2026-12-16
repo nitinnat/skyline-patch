@@ -18,10 +18,10 @@ const meshes = (root: THREE.Object3D) => {
 }
 const boxOf = (model: THREE.Object3D) => new THREE.Box3().setFromObject(model)
 
-test('every authored furniture file the game ships is one the game draws, the unsold almanac besides', () => {
+test('every authored furniture file the game ships is one the game draws, the unsold almanac, sketchbook and seed tin besides', () => {
   const shipped = readdirSync('public/models/furniture').map((file) => file.replace(/\.glb$/, ''))
 
-  expect(new Set(shipped)).toEqual(new Set([...FURNITURE, 'almanac']))
+  expect(new Set(shipped)).toEqual(new Set([...FURNITURE, 'almanac', 'sketchbook', 'seed_tin']))
 })
 
 test.each([...FURNITURE])('the %s is drawn from its authored file, standing on its own tiles', async (key) => {
@@ -72,11 +72,30 @@ test('the striped runner lies flat and casts no shadow', () => {
   expect(boxOf(runner).max.y).toBeLessThan(0.08)
 })
 
-test('curtains stand either side of a window of any width, their pole spanning it', () => {
-  const across = (span: number) => boxOf(pieceModel('linen_curtains', finishes, glows, span))
+test.each(['linen_curtains', 'velvet_curtains'])('the %s stand either side of a window of any width, spanning it', (key) => {
+  const across = (span: number) => boxOf(pieceModel(key, finishes, glows, span))
   const [narrow, wide] = [across(1), across(2.4)]
 
   expect(wide.max.x - narrow.max.x).toBeCloseTo(0.7)
   expect(narrow.min.x - wide.min.x).toBeCloseTo(0.7)
   expect(narrow.min.z).toBeGreaterThanOrEqual(0)
+})
+
+test("the stove's fire glows on the hearth's ember, casting no shadow, and its flue rises to the ceiling", () => {
+  const stove = pieceModel('wood_stove', finishes, glows)
+  const fire = meshes(stove).filter(({ material }) => material === glows.ember)
+
+  expect(fire).toHaveLength(1)
+  expect(fire[0].castShadow).toBe(false)
+  expect(boxOf(stove).max.y).toBeGreaterThan(2.9)
+})
+
+test('the botanical prints hang flat on the wall, their pressings casting no shadow', () => {
+  const prints = pieceModel('botanical_prints', finishes, glows)
+  const { min, max } = boxOf(prints)
+
+  expect(min.z).toBeGreaterThan(-1e-6)
+  expect(max.z).toBeLessThan(0.05)
+  expect(min.y).toBeGreaterThan(1.2)
+  expect(meshes(prints).some(({ castShadow }) => !castShadow)).toBe(true)
 })

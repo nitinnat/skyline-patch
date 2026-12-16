@@ -318,6 +318,22 @@ export const FruitIcon = (p: IconProps) => (
   </Line>
 )
 
+export const MothIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 7.5v11" />
+    <path d="M11.5 8c-1.8-2.6-6.4-3.6-7.6-1.8-1 1.6.6 5 4 5.6-2.4.8-3.2 3.6-1.6 4.8 1.6 1.1 4.2-.6 5.2-3.6" />
+    <path d="M12.5 8c1.8-2.6 6.4-3.6 7.6-1.8 1 1.6-.6 5-4 5.6 2.4.8 3.2 3.6 1.6 4.8-1.6 1.1-4.2-.6-5.2-3.6" />
+    <path d="M11.4 7.2L9.6 4.2M12.6 7.2l1.8-3" />
+  </Line>
+)
+
+export const EggIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 3.5c-3.6 0-6.5 5.4-6.5 9.6 0 4.1 2.9 7.4 6.5 7.4s6.5-3.3 6.5-7.4c0-4.2-2.9-9.6-6.5-9.6z" />
+    <path d="M9 9.5c.6-1.4 1.5-2.6 2.4-3.1" />
+  </Line>
+)
+
 function Game({ size = 24, children, ...props }: IconProps & { children: (id: string) => ReactNode }) {
   const id = useId().replace(/:/g, '')
   return (
@@ -806,6 +822,64 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M10 16v2M12 16v2M14 16v2" stroke="#7d6a4f" />
     </>
   ),
+  meadow_stile: (
+    <>
+      <path d="M3.5 21V6.5M12 21V5.5M20.5 21V6.5" stroke="#6b4f33" strokeWidth="2" />
+      <path d="M3.5 9h17M3.5 12.5h17M3.5 16h17" stroke="#8c6a46" strokeWidth="1.5" />
+      <path d="M5 15.2h5.5v1.6H5z" fill="#b59b74" stroke="#6b4f33" />
+      <path d="M2 21c1-2 1.5-4 1.2-6M6 21c.4-2.2 1.4-3.6 2.4-4.4M15.5 21c.2-2 1-3.4 2-4.2M21.5 21c-.6-2-1.4-3.2-2.4-4" stroke="#5d7a3c" />
+      <circle cx="8.6" cy="16.4" r="1.3" fill="#c77ab8" stroke="#7a3a6c" />
+      <circle cx="17.6" cy="16.6" r="1.3" fill="#f2c444" stroke="#8c5f14" />
+    </>
+  ),
+  seed_chest: (
+    <>
+      <path d="M3 20h18v1.5H3z" fill="#a49c8e" stroke="#6f695f" />
+      <path d="M4 13.5h11V20H4z" fill="#9a6e48" stroke="#5e412a" />
+      <path d="M4 13.5l1.2-7h11l-1.2 7z" fill="#b08258" stroke="#5e412a" />
+      <path d="M6 13.5v-2.6h2v2.6M9 13.5v-3.2h2v3.2M12 13.5v-2.4h2v2.4" fill="#e9dcc0" stroke="#8a7a5a" strokeWidth=".8" />
+      <path d="M8.7 16h1.6v1.4H8.7z" fill="#b8913c" />
+      <path d="M16.5 20l.4-4.5h3.2l.4 4.5z" fill="#8a6a4a" stroke="#5e412a" />
+      <path d="M17.6 15.5l-.6-6M19.4 15.5l.8-5.5" stroke="#9c9a6a" />
+      <circle cx="17" cy="8.8" r="1.1" fill="#bdb88a" stroke="#6f6a44" />
+      <circle cx="20.3" cy="9.4" r="1.1" fill="#bdb88a" stroke="#6f6a44" />
+    </>
+  ),
+  trial_board: (
+    <>
+      <path d="M4 21V4M20 21V4" stroke="#6b4f33" strokeWidth="2" />
+      <path d="M5 4.5h14v9H5z" fill="#3e464e" stroke="#6b4f33" strokeWidth="1.4" />
+      <path d="M7 7h6M7 9.5h5M7 12h4" stroke="#e8e6dc" strokeWidth=".9" />
+      <path d="M15 7.2l.8.8 1.6-1.8M15 9.7l.8.8 1.6-1.8" stroke="#e8e6dc" strokeWidth=".9" />
+      <path d="M2.5 19h19v2.5h-19z" fill="#6a4c34" stroke="#4a3424" />
+      <path d="M8 19v-2.5M12 19v-4M16 19v-5.5" stroke="#3f6b35" strokeWidth="1.2" />
+      <path d="M8 17c-1.4-.2-2-1-2-1.8 1.2 0 1.9.6 2 1.8zM12 15.5c1.4-.2 2.2-1 2.3-2-1.4 0-2.2.8-2.3 2zM16 14c-1.5-.3-2.3-1.3-2.2-2.4 1.4.1 2.2 1 2.2 2.4z" fill="#7fa65a" stroke="#3f6b35" strokeWidth=".7" />
+    </>
+  ),
+  willow_obelisk: (
+    <>
+      <path d="M6 21.5L11.2 4M18 21.5L12.8 4M9.5 21.5L11.6 4M14.5 21.5L12.4 4" stroke="#6e5743" strokeWidth="1.5" />
+      <path d="M6.8 17.5h10.4M7.9 13.6h8.2M8.9 10h6.2" stroke="#9a7a52" strokeWidth="1.6" />
+      <path d="M10.6 5.2h2.8" stroke="#c2a46a" strokeWidth="1.8" />
+      <circle cx="12" cy="3.2" r="1.3" fill="#8c6a44" stroke="#5c4736" strokeWidth=".8" />
+    </>
+  ),
+  bean_tepee: (
+    <>
+      <path d="M3.5 21.5L13.6 2.5M20.5 21.5L10.4 2.5M8.5 21.5l3.8-19M15.5 21.5l-3.8-19" stroke="#6e5743" strokeWidth="1.5" />
+      <path d="M10.6 6.4h2.8" stroke="#c2a46a" strokeWidth="2" />
+      <path d="M6.2 16.5h11.6M8.6 12h6.8" stroke="#c2a46a" strokeWidth=".9" />
+    </>
+  ),
+  rustic_bench: (
+    <>
+      <path d="M3 13.5h18" stroke="#7d6650" strokeWidth="3" strokeLinecap="round" />
+      <path d="M4.5 21l1.3-7M7.5 21l-1.2-7M16.5 21l1.2-7M19.5 21l-1.3-7" stroke="#5c4736" strokeWidth="1.6" />
+      <path d="M5 13V7M12 13V6.8M19 13V7" stroke="#6e5743" strokeWidth="1.4" />
+      <path d="M3 7.2c3-.6 6 .3 9-.3s6 .2 9-.2" stroke="#7d6650" strokeWidth="2" strokeLinecap="round" />
+      <path d="M4.2 7.2h1.6M11.2 6.9h1.6M18.2 7.1h1.6" stroke="#c2a46a" strokeWidth="1.8" />
+    </>
+  ),
   pavilion_1: pavilion(1),
   pavilion_2: pavilion(2),
   pavilion_3: pavilion(3),
@@ -905,6 +979,21 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M5 3.5h14v1.7H5z" fill="#a9b0b4" stroke="#5f6669" />
       <path d="M9 15.4h6" stroke="#1c130b" strokeWidth="1.1" />
       <path d="M10.6 9.2h2.8M10.6 13.2h2.8" stroke="#5a4632" strokeWidth="1.2" />
+    </>
+  ),
+  henhouse: (
+    <>
+      <path d="M3 21h18" stroke="#8a7152" strokeWidth="1.2" />
+      <path d="M4.5 13.5V20M8.5 13.5V20" stroke="#7a5a3c" strokeWidth="1.3" />
+      <path d="M3.5 8.5h6v5h-6z" fill="#9c4134" stroke="#6b2a22" />
+      <path d="M2.5 9L6.5 4.5l4 4.5z" fill="#6f7d6d" stroke="#4f5c52" />
+      <path d="M8.2 11.2h1.3v2.3H8.2z" fill="#1e1410" />
+      <path d="M9.5 13.5l4 6.5" stroke="#a37a4f" strokeWidth="1.4" />
+      <path d="M11 14h10v6.5H11z" fill="none" stroke="#8d9296" strokeWidth=".8" />
+      <path d="M13.5 14v6.5M16 14v6.5M18.5 14v6.5M11 17.2h10" stroke="#8d9296" strokeWidth=".6" />
+      <path d="M11 14v6.8M21 14v6.8" stroke="#7a5a3c" strokeWidth="1.2" />
+      <ellipse cx="16.2" cy="19" rx="1.6" ry="1.1" fill="#a64b20" />
+      <path d="M17.4 17.6l.5-.7.4.6" fill="#d2312a" stroke="#d2312a" strokeWidth=".6" />
     </>
   ),
   birdhouse: (
@@ -1076,6 +1165,34 @@ const DECORATIONS: Record<string, ReactNode> = {
       <path d="M5.2 12.5h13.6M11 9.5l-3.2 6M15.5 9.5L12 15.5M7 9.5l2-2" stroke="#7d9a7f" strokeWidth="1.6" />
       <path d="M12.5 6.5h6.5v4.5h-6.5z" fill="#cf9f5e" stroke="#7a5236" />
       <path d="M13.5 6.5c0-2.4 4.5-2.4 4.5 0" fill="none" stroke="#7a5236" />
+    </>
+  ),
+  moth_sheet: (
+    <>
+      <path d="M4 4.5v16M20 4.5v16" stroke="#a87e50" strokeWidth="1.5" />
+      <path d="M4 5.5c5.3 1 10.7 1 16 0" fill="none" stroke="#b8a27c" />
+      <path d="M5.5 6.3c4.3.6 8.7.6 13 0V17l-6.5 3-6.5-3z" fill="#f3ecdc" stroke="#9c9480" />
+      <path d="M10 10.5l-1.6-1 .4 2.2zM10 10.5l1.6-1-.4 2.2zM14 13.5l-1.4-.9.3 1.9zM14 13.5l1.4-.9-.3 1.9z" fill="#8a6442" />
+      <circle cx="17" cy="9.5" r="1.4" fill="#ffd98a" stroke="#c8a04a" />
+    </>
+  ),
+  beeswax_candles: (
+    <>
+      <path d="M4 17.5h16v3.5H4z" fill="#8a6440" stroke="#4e3b2b" />
+      <path d="M5.5 17.5c2-.8 11-.8 13 0" fill="none" stroke="#b48a5c" />
+      <path d="M3.5 16.5h17l-1 1.6h-15z" fill="#3c434d" stroke="#2f3236" />
+      <path d="M6.5 16.5V9.5h3.4v7zM10.6 16.5v-5h3v5zM14.4 16.5v-3.4h2.8v3.4z" fill="#d9a441" stroke="#8c6420" />
+      <path d="M7.4 9.5v2M13 11.5v1.4M16 13.1v1.2" stroke="#edc66a" strokeWidth="1.1" />
+      <path d="M8.2 9.3c-1-1.2-.4-2.6 0-3.6.5 1 1.1 2.4 0 3.6zM12.1 11.3c-.9-1-.3-2.2 0-3 .4.8 1 2 0 3zM15.8 12.9c-.8-.9-.3-1.9 0-2.6.4.7.8 1.7 0 2.6z" fill="#ffd36a" stroke="#e0441a" strokeWidth=".8" />
+    </>
+  ),
+  sky_watch: (
+    <>
+      <path d="M1.5 18.5L6 13h10l-3.5 5.5z" fill="#3a4b7c" stroke="#e8dcc0" />
+      <path d="M4.5 16h9.5M9 13l-2.6 5.5" stroke="#26304f" strokeWidth="1.2" />
+      <path d="M18 13l-3 8M18 13l3 8M18 13v8" stroke="#a87e50" strokeWidth="1.3" />
+      <path d="M14.5 12.5l7-8" stroke="#24324f" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M15.6 11.3l1 .9M19.8 6.4l1 .9" stroke="#c8a04a" strokeWidth="1.2" />
     </>
   ),
   raised_bed: (

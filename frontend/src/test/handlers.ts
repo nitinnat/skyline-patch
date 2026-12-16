@@ -9,10 +9,16 @@ import type {
   Area,
   Brood,
   CodeLeft,
+  CountsBySeason,
+  VisitorCount,
   Decoration,
   Furniture,
   Harvests,
   Larder,
+  Workshop,
+  Candle,
+  Candles,
+  Rack,
   RecipeBook,
   PhotosPage,
   Project,
@@ -25,6 +31,7 @@ import type {
   Pot,
   Propagation,
   Sighting,
+  Sketch,
   UndoOut,
   UpgradeHomeOut,
   BuyPieceOut,
@@ -49,6 +56,7 @@ import type {
   PairingCode,
   Place,
   PotPhotoOut,
+  SeasonLessons,
   Sowing,
   SowingCalendar,
   SowingRow,
@@ -60,6 +68,7 @@ import type {
   Outlook,
   WeatherNow,
   WrapUp,
+  YearBook,
   Yard,
 } from '../api/types'
 
@@ -363,6 +372,9 @@ export const basilPropagation: Propagation = {
 }
 
 export const unseen = { real_count: 0, real_last_seen_on: null, real_photo_url: null }
+
+const uncounted = (year: number) => ({ year, counts: 0, days: 0, visitors: 0, kinds: {} })
+export const noCounts: CountsBySeason = { season: 'winter', now: uncounted(2025), before: uncounted(2024) }
 
 export const demoToday: TodayOut = {
   garden: { name: demoGarden.name, coins: demoGarden.coins },
@@ -836,6 +848,9 @@ export const demoFarm: FarmOut = {
     { key: 'perch_post', name: 'Perch post', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'bird_table' },
     { key: 'keepers_lamp', name: "Keeper's lamp stone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'winter_keeper' },
     { key: 'milestone', name: "Settler's milestone", price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'settled_in' },
+    { key: 'meadow_stile', name: 'Meadow stile', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'wild_acre' },
+    { key: 'seed_chest', name: 'Seed chest', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'seed_keeper' },
+    { key: 'trial_board', name: 'Trial board', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, project: 'tested_first' },
     ...['Pavilion footings', 'Pavilion frame', 'Roofed pavilion', 'Garden pavilion'].map((name, i) => ({
       key: `pavilion_${i + 1}`,
       name,
@@ -848,9 +863,16 @@ export const demoFarm: FarmOut = {
       project: 'garden_year',
     })),
   ],
+  made: [
+    { key: 'willow_obelisk', name: 'Woven obelisk', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, bundles: 2 },
+    { key: 'bean_tepee', name: 'Bean tepee', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, bundles: 3 },
+    { key: 'rustic_bench', name: 'Rustic bench', price: 0, level: 0, walkable: false, w: 2, h: 1, season: null, bundles: 4 },
+    { key: 'beeswax_candles', name: 'Beeswax candles', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, bundles: 0 },
+  ],
+  wood: { lying: [], bundles: 0, gale_mph: 30 },
   decorations: [
-    { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0 },
-    { id: 2, item_key: 'lantern', x: null, y: null, turns: 0 },
+    { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0, lit: true },
+    { id: 2, item_key: 'lantern', x: null, y: null, turns: 0, lit: true },
   ],
   beds: [],
   home_level: 0,
@@ -878,36 +900,37 @@ export const demoFarm: FarmOut = {
     { key: 'ornamental_tree', name: 'Ornamental tree', layer: 'plant', price: 40 },
   ],
   pieces: [
-    { key: 'plant_stand', name: 'Plant stand', price: 35, level: 1, spot: 'floor', w: 1, h: 1 },
-    { key: 'side_table', name: 'Side table', price: 45, level: 1, spot: 'floor', w: 1, h: 1 },
-    { key: 'landscape', name: 'Framed landscape', price: 55, level: 2, spot: 'wall', w: 1, h: 1 },
-    { key: 'braided_rug', name: 'Braided rug', price: 70, level: 2, spot: 'rug', w: 2, h: 2 },
-    { key: 'armchair', name: 'Reading armchair', price: 90, level: 2, spot: 'floor', w: 1, h: 1 },
-    { key: 'floor_lamp', name: 'Floor lamp', price: 110, level: 3, spot: 'floor', w: 1, h: 1 },
-    { key: 'dining_chair', name: 'Dining chair', price: 80, level: 4, spot: 'floor', w: 1, h: 1 },
-    { key: 'linen_curtains', name: 'Linen curtains', price: 100, level: 4, spot: 'window', w: 1, h: 1 },
-    { key: 'bookshelf', name: 'Bookshelf', price: 160, level: 5, spot: 'floor', w: 2, h: 1 },
-    { key: 'coffee_table', name: 'Coffee table', price: 120, level: 6, spot: 'floor', w: 2, h: 1 },
-    { key: 'dining_table', name: 'Dining table', price: 180, level: 7, spot: 'floor', w: 2, h: 1 },
-    { key: 'round_mirror', name: 'Round mirror', price: 120, level: 8, spot: 'wall', w: 1, h: 1 },
-    { key: 'sofa', name: 'Sofa', price: 240, level: 9, spot: 'floor', w: 2, h: 1 },
-    { key: 'kitchen_dresser', name: 'Kitchen dresser', price: 220, level: 11, spot: 'floor', w: 2, h: 1 },
-    { key: 'striped_runner', name: 'Striped runner', price: 120, level: 12, spot: 'rug', w: 2, h: 1 },
-    { key: 'wall_clock', name: 'Wall clock', price: 120, level: 13, spot: 'wall', w: 1, h: 1 },
-    { key: 'blanket_chest', name: 'Blanket chest', price: 140, level: 14, spot: 'floor', w: 1, h: 1 },
-    { key: 'butcher_block', name: 'Butcher block', price: 160, level: 15, spot: 'floor', w: 1, h: 1 },
-    { key: 'kitchen_stool', name: 'Kitchen stool', price: 75, level: 15, spot: 'floor', w: 1, h: 1 },
-    { key: 'pantry_shelf', name: 'Pantry shelves', price: 150, level: 15, spot: 'floor', w: 2, h: 1 },
-    { key: 'wall_shelf', name: 'Wall shelf', price: 120, level: 17, spot: 'wall', w: 1, h: 1 },
-    { key: 'writing_desk', name: 'Writing desk', price: 200, level: 18, spot: 'floor', w: 2, h: 1 },
-    { key: 'velvet_curtains', name: 'Velvet curtains', price: 180, level: 20, spot: 'window', w: 1, h: 1 },
-    { key: 'wool_rug', name: 'Wool rug', price: 220, level: 22, spot: 'rug', w: 3, h: 2 },
-    { key: 'wood_stove', name: 'Enamel stove', price: 340, level: 24, spot: 'floor', w: 1, h: 1 },
-    { key: 'botanical_prints', name: 'Botanical prints', price: 140, level: 26, spot: 'wall', w: 1, h: 1 },
-    { key: 'tall_clock', name: 'Tall clock', price: 280, level: 28, spot: 'floor', w: 1, h: 1 },
-    { key: 'daybed', name: 'Daybed', price: 300, level: 30, spot: 'floor', w: 2, h: 1 },
-    { key: 'upright_piano', name: 'Upright piano', price: 380, level: 34, spot: 'floor', w: 2, h: 1 },
-    { key: 'quilted_bed', name: 'Quilted bed', price: 420, level: 38, spot: 'floor', w: 2, h: 2 },
+    { key: 'plant_stand', name: 'Plant stand', price: 35, level: 1, spot: 'floor', w: 1, h: 1, made: false },
+    { key: 'side_table', name: 'Side table', price: 45, level: 1, spot: 'floor', w: 1, h: 1, made: false },
+    { key: 'landscape', name: 'Framed landscape', price: 55, level: 2, spot: 'wall', w: 1, h: 1, made: false },
+    { key: 'braided_rug', name: 'Braided rug', price: 70, level: 2, spot: 'rug', w: 2, h: 2, made: false },
+    { key: 'armchair', name: 'Reading armchair', price: 90, level: 2, spot: 'floor', w: 1, h: 1, made: false },
+    { key: 'floor_lamp', name: 'Floor lamp', price: 110, level: 3, spot: 'floor', w: 1, h: 1, made: false },
+    { key: 'dining_chair', name: 'Dining chair', price: 80, level: 4, spot: 'floor', w: 1, h: 1, made: false },
+    { key: 'linen_curtains', name: 'Linen curtains', price: 100, level: 4, spot: 'window', w: 1, h: 1, made: false },
+    { key: 'bookshelf', name: 'Bookshelf', price: 160, level: 5, spot: 'floor', w: 2, h: 1, made: false },
+    { key: 'coffee_table', name: 'Coffee table', price: 120, level: 6, spot: 'floor', w: 2, h: 1, made: false },
+    { key: 'dining_table', name: 'Dining table', price: 180, level: 7, spot: 'floor', w: 2, h: 1, made: false },
+    { key: 'round_mirror', name: 'Round mirror', price: 120, level: 8, spot: 'wall', w: 1, h: 1, made: false },
+    { key: 'sofa', name: 'Sofa', price: 240, level: 9, spot: 'floor', w: 2, h: 1, made: false },
+    { key: 'kitchen_dresser', name: 'Kitchen dresser', price: 220, level: 11, spot: 'floor', w: 2, h: 1, made: false },
+    { key: 'striped_runner', name: 'Striped runner', price: 120, level: 12, spot: 'rug', w: 2, h: 1, made: false },
+    { key: 'wall_clock', name: 'Wall clock', price: 120, level: 13, spot: 'wall', w: 1, h: 1, made: false },
+    { key: 'blanket_chest', name: 'Blanket chest', price: 140, level: 14, spot: 'floor', w: 1, h: 1, made: false },
+    { key: 'butcher_block', name: 'Butcher block', price: 160, level: 15, spot: 'floor', w: 1, h: 1, made: false },
+    { key: 'kitchen_stool', name: 'Kitchen stool', price: 75, level: 15, spot: 'floor', w: 1, h: 1, made: false },
+    { key: 'pantry_shelf', name: 'Pantry shelves', price: 150, level: 15, spot: 'floor', w: 2, h: 1, made: false },
+    { key: 'wall_shelf', name: 'Wall shelf', price: 120, level: 17, spot: 'wall', w: 1, h: 1, made: false },
+    { key: 'writing_desk', name: 'Writing desk', price: 200, level: 18, spot: 'floor', w: 2, h: 1, made: false },
+    { key: 'velvet_curtains', name: 'Velvet curtains', price: 180, level: 20, spot: 'window', w: 1, h: 1, made: false },
+    { key: 'wool_rug', name: 'Wool rug', price: 220, level: 22, spot: 'rug', w: 3, h: 2, made: false },
+    { key: 'wood_stove', name: 'Enamel stove', price: 340, level: 24, spot: 'floor', w: 1, h: 1, made: false },
+    { key: 'botanical_prints', name: 'Botanical prints', price: 140, level: 26, spot: 'wall', w: 1, h: 1, made: false },
+    { key: 'tall_clock', name: 'Tall clock', price: 280, level: 28, spot: 'floor', w: 1, h: 1, made: false },
+    { key: 'daybed', name: 'Daybed', price: 300, level: 30, spot: 'floor', w: 2, h: 1, made: false },
+    { key: 'upright_piano', name: 'Upright piano', price: 380, level: 34, spot: 'floor', w: 2, h: 1, made: false },
+    { key: 'quilted_bed', name: 'Quilted bed', price: 420, level: 38, spot: 'floor', w: 2, h: 2, made: false },
+    { key: 'pressed_frame', name: 'Pressed-flower frame', price: 0, level: 0, spot: 'wall', w: 1, h: 1, made: true },
   ],
   furniture: [
     { id: 1, item_key: 'armchair', interior: 'cottage', x: 2, y: 3, turns: 1 },
@@ -916,6 +939,9 @@ export const demoFarm: FarmOut = {
     { id: 4, item_key: 'sofa', interior: null, x: null, y: null, turns: 0 },
   ],
   greenhouse: demoGreenhouse,
+  rooting: [],
+  door_wreath: false,
+  hung_bunches: 0,
 }
 
 // A farm with the greenhouse built beside the shed, as build_layout draws it, holding `trays`.
@@ -1077,7 +1103,7 @@ export const demoOnline: OnlinePlant[] = [
   { common_name: null, scientific_name: 'Clausena excavata', rank: 'species', inat_id: 345598 },
 ]
 
-export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null, turns: 0 } }
+export const demoBuy: BuyOut = { coins: 90, decoration: { id: 3, item_key: 'fence', x: null, y: null, turns: 0, lit: true } }
 
 export const demoOutlook: Outlook = {
   week: [{ kind: 'cold', text: 'Lows of about 55 to 64°F every day ahead: Marble queen pothos may want shelter.' }],
@@ -1120,6 +1146,7 @@ export const demoWeatherNow: WeatherNow = {
   wind_direction_deg: 200,
   is_day: true,
   observed_at: '2026-06-15T18:00:00Z',
+  dry_days: 3,
 }
 
 export const demoPostcards: Postcard[] = [
@@ -1170,7 +1197,91 @@ export const demoFirsts: Firsts = {
   due: [],
 }
 
+// Last year's whole book and this year's so far, which has kept only a sowing and a visitor.
+export const demoYearBooks: Record<number, YearBook> = {
+  2025: {
+    year: 2025,
+    so_far: false,
+    firsts: {
+      sown: { name: 'tomato', on: '2025-03-28' },
+      flower: { name: 'basil', on: '2025-05-20' },
+      harvest: { name: 'tomato', on: '2025-07-04' },
+      last_spring_frost: '2025-04-12',
+      first_autumn_frost: '2025-10-27',
+      first_snow: '2025-12-03',
+    },
+    harvest: {
+      plants: 4,
+      harvests: 23,
+      picked: 41,
+      crops: [
+        { name: 'tomato', harvests: 12, picked: 41 },
+        { name: 'basil', harvests: 8, picked: null },
+        { name: 'radish', harvests: 3, picked: null },
+      ],
+    },
+    weather: {
+      days: 365,
+      rain_in: 38.42,
+      frost_nights: 61,
+      hottest: { on: '2025-07-21', value: 97.2 },
+      coldest: { on: '2025-01-22', value: 4.6 },
+      wettest: { on: '2025-09-10', value: 2.31 },
+    },
+    projects: [{ key: 'first_fruits', name: 'First Fruits', on: '2025-08-02' }],
+    visitors: [
+      { kind: 'american_robin', on: '2025-04-03' },
+      { kind: 'monarch', on: '2025-07-19' },
+    ],
+  },
+  2026: {
+    year: 2026,
+    so_far: true,
+    firsts: {
+      sown: { name: 'pepper', on: '2026-02-20' },
+      flower: null,
+      harvest: null,
+      last_spring_frost: null,
+      first_autumn_frost: null,
+      first_snow: null,
+    },
+    harvest: null,
+    weather: null,
+    projects: [],
+    visitors: [{ kind: 'blue_jay', on: '2026-01-03' }],
+  },
+}
+
 const noTiming = { on: null, days: null, books: null, months: null, against: null }
+
+// The demo garden's last season, with a finding of each kind that needs no year before it.
+export const demoLessons: SeasonLessons = {
+  season: 'autumn',
+  start: '2025-09-01',
+  lessons: [
+    {
+      kind: 'places',
+      finding: 'Pots in the Sunny balcony needed water twice as often as those in the Shady ledge in autumn.',
+      numbers: [
+        'Sunny balcony: usually every 2 days, from 14 gaps between waterings',
+        'Shady ledge: usually every 4 days, from 9 gaps between waterings',
+      ],
+      source: null,
+    },
+    {
+      kind: 'timing',
+      finding: 'Your Tomato flowered 48 days from sowing in autumn, earlier than the 56 days the books give.',
+      numbers: ['Sown Jul 20', 'Flowered Sep 6'],
+      source: 'https://extension.example.edu/tomato',
+    },
+    {
+      kind: 'looked',
+      finding: 'Of the 4 problems you looked closer at in autumn, 3 looked better by the check-back.',
+      numbers: ['3 looked better', '1 looked same', '0 looked worse', 'Most often seen: yellow leaves'],
+      source: null,
+    },
+  ],
+}
 
 // A tomato sown in the greenhouse and set against the catalogue, a bought basil with only its own record, and a
 // radish since harvested whole.
@@ -1319,6 +1430,34 @@ export const demoRestoration: Restoration = {
       form: 'arrowhead',
     },
   ],
+  shrubs: [
+    {
+      symbol: 'COFL2',
+      name: 'Flowering dogwood',
+      latin: 'Cornus florida',
+      bloom: [2, 3, 4, 5, 6],
+      colours: ['white', 'pink'],
+      fruit: [8, 9, 10],
+      fruit_colour: 'red',
+      autumn: 'red',
+      evergreen: false,
+      sources: ['https://www.wildflower.org/plants/result.php?id_plant=COFL2', 'https://plants.ces.ncsu.edu/plants/cornus-florida/'],
+      form: 'dogwood',
+    },
+    {
+      symbol: 'SANIC4',
+      name: 'American black elderberry',
+      latin: 'Sambucus nigra ssp. canadensis',
+      bloom: [5, 6],
+      colours: ['white'],
+      fruit: [8, 9],
+      fruit_colour: 'purple',
+      autumn: 'yellow',
+      evergreen: false,
+      sources: ['https://www.wildflower.org/plants/result.php?id_plant=SANIC4', 'https://plants.ces.ncsu.edu/plants/sambucus-canadensis/'],
+      form: 'elder',
+    },
+  ],
   sow_now: false,
   plots: [],
 }
@@ -1435,7 +1574,56 @@ export const demoLarder: Larder = {
         { plant_key: 'radish', name: 'Radish', unit: 'roots', count: 2, first_picked: '2026-04-30', last_picked: '2026-05-12', plant: harvested(basil, 90, 'Radish', 'growing') },
       ],
     },
+  ],  honey: [],
+}
+
+// The workshop with the tomato pot in flower, a bunch of it in the basket, one pressing under way and one pressed.
+const flowering = { ...tomato, deciduous: false }
+export const demoCandles: Candles = {
+  jars: 12,
+  wax_oz: 2.88,
+  candle_oz: 2,
+  wax_per_pound: 0.015,
+  candles: [],
+  source: 'https://extension.usu.edu/beekeeping/research/processing-and-using-beeswax',
+}
+
+export const demoWorkshop: Workshop = {
+  sources: [{ kind: 'pot', id: 2, name: 'Tomato', plot_key: null, plant: flowering, gathered: false }],
+  basket: [{ id: 3, name: 'Tomato', gathered_on: '2026-06-14', plant: flowering }],
+  pressings: [
+    { id: 1, bunch: { id: 1, name: 'Wildflowers', gathered_on: '2026-05-20', plant: null }, started_on: '2026-05-20', ready_on: '2026-06-03', days_left: 0, ready: true },
+    { id: 2, bunch: { id: 2, name: 'Tomato', gathered_on: '2026-06-06', plant: flowering }, started_on: '2026-06-06', ready_on: '2026-06-20', days_left: 9, ready: false },
   ],
+  frames: [
+    {
+      id: 1,
+      furniture_id: 5,
+      made_on: '2026-06-10',
+      flowers: [
+        { id: 4, name: 'Tomato', gathered_on: '2026-05-12', plant: flowering },
+        { id: 5, name: 'Wildflowers', gathered_on: '2026-05-13', plant: null },
+      ],
+    },
+  ],
+  press_days: 14,
+  source: 'https://www.rhs.org.uk/education-learning/school-gardening/resources/gardening-club/pressing-flowers-and-leaves',
+}
+
+// The drying rack with one bunch drying, two dry, and last autumn's wreath.
+const dryBunch = (id: number, name: string) => ({ id, name, gathered_on: '2026-05-01', plant: null })
+export const demoRack: Rack = {
+  dries: [],
+  dryings: [
+    { id: 1, bunch: dryBunch(4, 'Lavender'), hung_on: '2026-06-10', ready_on: '2026-07-01', days_left: 16, ready: false },
+    { id: 2, bunch: dryBunch(5, 'Statice'), hung_on: '2026-05-01', ready_on: '2026-05-22', days_left: 0, ready: true },
+    { id: 3, bunch: dryBunch(6, 'Yarrow'), hung_on: '2026-05-01', ready_on: '2026-05-22', days_left: 0, ready: true },
+  ],
+  pieces: [{ id: 1, kind: 'wreath', season: '2025-autumn', made_on: '2025-10-12', flowers: ['Strawflower', 'Statice', 'Wildflowers'] }],
+  wreath: null,
+  season: '2026-summer',
+  dry_days: 21,
+  source: 'https://extension.missouri.edu/publications/g6540',
 }
 
 export const demoWrapUp: WrapUp = {
@@ -1514,6 +1702,20 @@ export const handlers = [
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
   http.get('/api/kitchen/larder', () => HttpResponse.json(demoLarder)),
+  http.get('/api/workshop', () => HttpResponse.json(demoWorkshop)),
+  http.post('/api/workshop/gather', () => HttpResponse.json(demoWorkshop.basket[0], { status: 201 })),
+  http.get('/api/workshop/candles', () => HttpResponse.json(demoCandles)),
+  http.post('/api/workshop/candles', () =>
+    HttpResponse.json({ id: 1, poured_on: '2026-06-10', ready_on: '2026-06-11', ready: false, decoration_id: null } satisfies Candle, { status: 201 }),
+  ),
+  http.post('/api/workshop/candles/:id/set-out', ({ params }) =>
+    HttpResponse.json({ id: idOf(params), poured_on: '2026-06-10', ready_on: '2026-06-11', ready: true, decoration_id: 9 } satisfies Candle),
+  ),
+  http.post('/api/workshop/press', () => HttpResponse.json(demoWorkshop.pressings[1], { status: 201 })),
+  http.get('/api/workshop/rack', () => HttpResponse.json(demoRack)),
+  http.post('/api/workshop/rack/hang', () => HttpResponse.json(demoRack.dryings[0], { status: 201 })),
+  http.post('/api/workshop/rack/make', () => HttpResponse.json(demoRack.pieces[0], { status: 201 })),
+  http.post('/api/workshop/frames', () => HttpResponse.json(demoWorkshop.frames[0], { status: 201 })),
   http.get('/api/kitchen/book', () => HttpResponse.json(demoRecipeBook)),
   http.post('/api/kitchen/batches/:id/real', ({ params }) =>
     HttpResponse.json({ id: Number(params.id), produce: 'Basil', made_on: '2026-06-10', made_real_on: '2026-06-12', photo_url: null }, { status: 201 }),
@@ -1527,9 +1729,16 @@ export const handlers = [
   http.get('/api/almanac', () => HttpResponse.json(demoAlmanac)),
   http.get('/api/restoration', () => HttpResponse.json(demoRestoration)),
   http.get('/api/firsts', () => HttpResponse.json(demoFirsts)),
+  http.get('/api/trials/records', () => HttpResponse.json([])),
+  http.get('/api/year-book', () => HttpResponse.json({ years: [2026, 2025] })),
+  http.get('/api/year-book/:year', ({ params }) => HttpResponse.json(demoYearBooks[Number(params.year)])),
   http.get('/api/on-this-day', () => HttpResponse.json({ memories: [] })),
+  http.get('/api/year-on-year/:year', ({ params }) =>
+    HttpResponse.json({ year: Number(params.year), to_date: null, lines: [] }),
+  ),
   http.get('/api/kitchen/pantry', () => HttpResponse.json([])),
   http.get('/api/almanac/plants', () => HttpResponse.json(demoPlantCards)),
+  http.get('/api/almanac/lessons', () => HttpResponse.json(demoLessons)),
   http.get('/api/photos', () => HttpResponse.json(demoPhotos)),
   http.post('/api/postcards', () => HttpResponse.json(demoPostcards[0], { status: 201 })),
   http.post('/api/farm/buy', () => HttpResponse.json(demoBuy)),
@@ -1539,6 +1748,10 @@ export const handlers = [
   http.post<{ id: string }, Pick<Decoration, 'x' | 'y' | 'turns'>>('/api/farm/decorations/:id/place', async ({ params, request }) => {
     const { x, y, turns } = await request.json()
     return HttpResponse.json({ ...placed, id: idOf(params), x, y, turns } satisfies Decoration)
+  }),
+  http.patch<{ id: string }, Pick<Decoration, 'lit'>>('/api/farm/decorations/:id', async ({ params, request }) => {
+    const { lit } = await request.json()
+    return HttpResponse.json({ ...placed, id: idOf(params), lit } satisfies Decoration)
   }),
   http.post('/api/farm/decorations/:id/store', ({ params }) =>
     HttpResponse.json({ ...stored, id: idOf(params), x: null, y: null } satisfies Decoration),
@@ -1553,6 +1766,15 @@ export const handlers = [
   ),
   http.get('/api/farm/sightings', () => HttpResponse.json([] satisfies Sighting[])),
   http.get('/api/farm/broods', () => HttpResponse.json([] satisfies Brood[])),
+  http.get('/api/farm/counts', () => HttpResponse.json(noCounts)),
+  http.post('/api/farm/counts', () => HttpResponse.json({ id: 1, counted_on: '2026-01-15', seconds: 0, tally: {} } satisfies VisitorCount)),
+  http.put<{ id: string }, Pick<VisitorCount, 'tally'>>('/api/farm/counts/:id', async ({ params, request }) =>
+    HttpResponse.json({ id: idOf(params), counted_on: '2026-01-15', seconds: 60, ...(await request.json()) } satisfies VisitorCount),
+  ),
+  http.get('/api/farm/sketches', () => HttpResponse.json([] satisfies Sketch[])),
+  http.post<never, Pick<Sketch, 'visitor_key' | 'act'>>('/api/farm/sketches', async ({ request }) =>
+    HttpResponse.json({ ...(await request.json()), seen_at: '2026-01-15T18:00:00Z', temp_f: 41.5, precip_in: 0.3 } satisfies Sketch, { status: 201 }),
+  ),
   http.post('/api/farm/sightings/:kind', ({ params }) =>
     HttpResponse.json({ ...unseen, kind: String(params.kind), first_seen_at: '2026-01-15T18:00:00Z' } satisfies Sighting),
   ),

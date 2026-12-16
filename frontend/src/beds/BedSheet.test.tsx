@@ -37,6 +37,7 @@ function open(
         onToast={onToast}
         onPaid={vi.fn()}
         onClose={vi.fn()}
+        onGrow={vi.fn()}
       />
     </QueryClientProvider>,
   )
@@ -72,6 +73,19 @@ test('an empty bed shows a square for every square foot and asks for a tap or a 
   expect(within(screen.getByRole('grid', { name: 'Bed squares' })).getAllByRole('button')).toHaveLength(16)
   expect(screen.getByText('Tap a square, or drag across several, to plant it.')).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Bed size' })).toBeInTheDocument()
+})
+
+test('Plan a season opens the bed’s plan for a coming season', async () => {
+  server.use(
+    http.get('/api/plans', () => HttpResponse.json({ seasons: [{ key: '2026-spring', starts: '2026-03-01' }], items: [] })),
+  )
+  const { farm, bed } = emptyBed()
+  open(farm, bed)
+
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Plan a season' }))
+
+  expect(await screen.findByRole('dialog', { name: `Plan for ${bed.name}` })).toBeInTheDocument()
+  expect(await screen.findByText('Spring 2026')).toBeInTheDocument()
 })
 
 test('planted squares show their crop, one to a square with how many grow in it, and one over a sprawling crop’s block', () => {
@@ -602,7 +616,7 @@ function liveBed(kept = 16) {
       .find((one) => one.id === bed?.pot_id)
     if (!bed || !pot) return null
     return (
-      <BedSheet bed={bed} pot={pot} quests={[]} day={DAY} timezone="America/Chicago" greenhouse={false} onToast={onToast} onPaid={vi.fn()} onClose={vi.fn()} />
+      <BedSheet bed={bed} pot={pot} quests={[]} day={DAY} timezone="America/Chicago" greenhouse={false} onToast={onToast} onPaid={vi.fn()} onClose={vi.fn()} onGrow={vi.fn()} />
     )
   }
   render(

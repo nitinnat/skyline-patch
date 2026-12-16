@@ -53,6 +53,16 @@ export function sunPosition(lat: number, lon: number, date: Date) {
   return horizontal(lat, lon, n, ascension, declination)
 }
 
+// Hours from sunrise to sunset at `lat` on the day of `date`, from the sun's declination at noon UTC: sunrise and
+// sunset are when the sun's upper edge meets the horizon under standard refraction, 0.833 degrees below it.
+export function dayLength(lat: number, date: Date) {
+  const noon = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 12)
+  const { declination } = sunCoords(sinceJ2000(new Date(noon)))
+  const phi = lat * RAD
+  const cosHour = (Math.sin(-0.833 * RAD) - Math.sin(phi) * Math.sin(declination)) / (Math.cos(phi) * Math.cos(declination))
+  return (24 * Math.acos(Math.min(1, Math.max(-1, cosHour)))) / Math.PI
+}
+
 export function sunPhase(lat: number, lon: number, date: Date): SunPhase {
   const { elevation, azimuth } = sunPosition(lat, lon, date)
   const night = 1 - smooth(-10, -2, elevation)
@@ -65,4 +75,16 @@ export function sunPhase(lat: number, lon: number, date: Date): SunPhase {
     night,
     dusk: 1 - day - night,
   }
+}
+
+// The sun's centre sits this far below the horizon as its upper edge sets, with the air's refraction.
+const SET = -0.833
+const MINUTE = 60000
+
+// The last sunset at or before `now`, looked for back over `within` minutes, or null if the sun has not set in them.
+export function sunsetBefore(lat: number, lon: number, now: Date, within = 240) {
+  const at = (minutes: number) => sunPosition(lat, lon, new Date(now.getTime() - minutes * MINUTE)).elevation
+  if (at(0) >= SET) return null
+  for (let back = 1; back <= within; back++) if (at(back) >= SET) return new Date(now.getTime() - (back - 0.5) * MINUTE)
+  return null
 }

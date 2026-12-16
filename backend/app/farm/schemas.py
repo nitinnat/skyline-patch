@@ -2,16 +2,19 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, computed_field, field_validator
 
 from app.beds.schemas import BedOut
 from app.farm.broods import Phase
+from app.farm.sketches import Act, VisitorKey
+from app.farm.visitors import VISITORS
 from app.catalogue import get as catalogue_entry
 from app.garden.schemas import Out, PlantCreate, PlantLook, Progress
 from app.greenhouse.schemas import GreenhouseOut
 from app.ids import RowId
 from app.interior.catalogue import Spot as PieceSpot
 from app.interior.grids import InteriorKey
+from app.journal.lineage import PropagationOut
 from app.models import AreaKind, LogAction, Outfit, PotSize, QuestKind, Room, Stage
 from app.quests.photos import photo_url
 from app.season import Season
@@ -100,6 +103,18 @@ class LandmarkOut(ItemOut):
     project: str
 
 
+class MadeItemOut(ItemOut):
+    bundles: int
+
+
+# The gales whose sticks still lie under the trees, the bundles gathered into the shed and not yet made into a piece,
+# and the gust that brings sticks down.
+class WoodOut(BaseModel):
+    lying: list[date]
+    bundles: int
+    gale_mph: int
+
+
 class UpgradeOut(Out):
     key: str
     name: str
@@ -113,6 +128,7 @@ class DecorationOut(Out):
     x: int | None
     y: int | None
     turns: int
+    lit: bool
 
 
 Layer = Literal["ground", "plant", "edge_n", "edge_w"]
@@ -161,6 +177,7 @@ class PieceOut(Out):
     spot: PieceSpot
     w: int
     h: int
+    made: bool
 
 
 class FurnitureOut(Out):
@@ -203,6 +220,8 @@ class FarmOut(Progress):
     indoor_pots: list[IndoorPot]
     catalogue: list[ItemOut]
     landmarks: list[LandmarkOut]
+    made: list[MadeItemOut]
+    wood: WoodOut
     decorations: list[DecorationOut]
     beds: list[BedOut]
     home_level: int
@@ -213,6 +232,9 @@ class FarmOut(Progress):
     pieces: list[PieceOut]
     furniture: list[FurnitureOut]
     greenhouse: GreenhouseOut
+    rooting: list[PropagationOut]
+    door_wreath: bool
+    hung_bunches: int
 
 
 class BuyIn(BaseModel):
@@ -261,6 +283,12 @@ class PlaceIn(BaseModel):
     turns: int = Field(default=0, ge=0, le=3)
 
 
+class LampIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    lit: StrictBool
+
+
 class LandBought(BaseModel):
     coins: int
     key: str
@@ -292,3 +320,48 @@ class BroodOut(Out):
 class LayIn(BaseModel):
     kind: str = Field(max_length=40)
     plant_id: RowId
+
+
+class CountIn(BaseModel):
+    tally: dict[str, int] = Field(max_length=len(VISITORS))
+
+    @field_validator("tally")
+    @classmethod
+    def visitors_only(cls, tally: dict[str, int]) -> dict[str, int]:
+        if any(kind not in VISITORS or not 1 <= met <= 999 for kind, met in tally.items()):
+            raise ValueError("Each tally is a known visitor met 1 to 999 times.")
+        return tally
+
+
+class CountOut(Out):
+    id: int
+    counted_on: date
+    seconds: int
+    tally: dict[str, int]
+
+
+class SeasonCount(BaseModel):
+    year: int
+    counts: int
+    days: int
+    visitors: int
+    kinds: dict[str, int]
+
+
+class CountsOut(BaseModel):
+    season: str
+    now: SeasonCount
+    before: SeasonCount
+
+
+class SketchIn(BaseModel):
+    visitor_key: VisitorKey
+    act: Act
+
+
+class SketchOut(Out):
+    visitor_key: str
+    act: str
+    seen_at: datetime
+    temp_f: float | None
+    precip_in: float | None
