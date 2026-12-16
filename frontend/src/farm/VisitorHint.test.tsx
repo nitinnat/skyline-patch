@@ -7,6 +7,7 @@ const hint = () => screen.queryByText(/^Something's/)
 
 afterEach(() => {
   act(() => bridge.emit('visitors-about', []))
+  window.localStorage.clear()
   vi.useRealTimers()
 })
 
@@ -37,4 +38,21 @@ test('a second visitor arriving gets its own hint, and one that leaves and comes
   act(() => bridge.emit('visitors-about', []))
   act(() => bridge.emit('visitors-about', ['northern_cardinal']))
   expect(hint()).toHaveTextContent("Something's at a bird bath")
+})
+
+test('the first time a visitor comes to lay on one of his plants, a line names the plant, once on this device', () => {
+  vi.useFakeTimers()
+  render(<VisitorHint />)
+  act(() => bridge.emit('visitors-about', ['cabbage_white']))
+
+  act(() => bridge.emit('visitor-laid', { key: 'cabbage_white', plant: 'Kale' }))
+  expect(screen.getByRole('status')).toHaveTextContent('A cabbage white has found your kale')
+  act(() => vi.advanceTimersByTime(HINT_MS))
+  expect(screen.getByRole('status')).toHaveTextContent("Something's over meadow flowers")
+  act(() => vi.advanceTimersByTime(HINT_MS))
+
+  act(() => bridge.emit('visitor-laid', { key: 'cabbage_white', plant: 'kale' }))
+  expect(screen.queryByRole('status')).toBeNull()
+  act(() => bridge.emit('visitor-laid', { key: 'eastern_tiger_swallowtail', plant: 'Sweet cherry' }))
+  expect(screen.getByRole('status')).toHaveTextContent('An eastern tiger swallowtail has found your sweet cherry')
 })

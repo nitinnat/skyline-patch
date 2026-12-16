@@ -1,6 +1,7 @@
 import type {
   AccessOut,
   ActionOut,
+  Almanac,
   AnswerAllOut,
   Area,
   AreaCreate,
@@ -172,6 +173,7 @@ export const api = {
   markWrapUpSeen: () => request('/wrap-up/seen', { method: 'POST' }),
   markSeasonSeen: (season: string) => request('/season/seen', jsonBody('POST', { season })),
   getHarvests: () => json<Harvests>('/harvests'),
+  getAlmanac: () => json<Almanac>('/almanac'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
   getPostcards: () => json<Postcard[]>('/postcards'),

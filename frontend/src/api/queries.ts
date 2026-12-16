@@ -11,6 +11,7 @@ export const keys = {
   wrapUp: ['wrap-up'],
   postcards: ['postcards'],
   harvests: ['harvests'],
+  almanac: ['almanac'],
   photos: (filter: PhotoFilter) => ['photos', filter],
   history: (potId: number) => ['history', potId],
   journal: (plantId: number) => ['journal', plantId],
@@ -46,6 +47,7 @@ export const useToday = () => useQuery({ queryKey: keys.today, queryFn: api.getT
 export const useFarm = () => useQuery({ queryKey: keys.farm, queryFn: api.getFarm })
 export const usePostcards = () => useQuery({ queryKey: keys.postcards, queryFn: api.getPostcards })
 export const useHarvests = () => useQuery({ queryKey: keys.harvests, queryFn: api.getHarvests })
+export const useAlmanac = () => useQuery({ queryKey: keys.almanac, queryFn: api.getAlmanac })
 export const usePhotos = (filter: PhotoFilter) =>
   useInfiniteQuery({
     queryKey: keys.photos(filter),

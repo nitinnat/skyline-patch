@@ -49,7 +49,7 @@ const crop = (key: string) => CROPS.find((one) => one.key === key) ?? CROPS[0]
 
 export function plantOf(id: number, key: string, stage: Stage = 'growing'): FarmPlant {
   const { name, category, model, form, look } = crop(key)
-  return { id, name, stage, category, catalogue_key: key, model, form, look, light: 'full_sun', notes: null, estimated: false, deciduous: false }
+  return { id, name, stage, category, catalogue_key: key, model, form, look, light: 'full_sun', notes: null, estimated: false, deciduous: false, scientific_name: null }
 }
 
 export const planting = (plant_id: number, key: string, x: number, y: number, w = 1, h = 1): BedPlanting => {

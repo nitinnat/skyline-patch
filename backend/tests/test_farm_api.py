@@ -10,6 +10,7 @@ from app.farm.service import reconcile_every_garden
 from app.models import (
     Area,
     AreaKind,
+    CareProfile,
     Garden,
     LandPlot,
     LogAction,
@@ -252,7 +253,7 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     payload = await farm(client)
     yard = payload["layout"]["yards"][0]
 
-    assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "indoor_pots", "catalogue", "decorations", "beds",
+    assert set(payload) == {"coins", "xp", "level", "level_xp", "next_level_xp", "outfit", "beard", "layout", "pots", "indoor_pots", "catalogue", "landmarks", "decorations", "beds",
                             "home_level", "home", "land", "landscape", "landscaping",
                             "pieces", "furniture", "greenhouse"}
     assert yard == {"area_id": 1, "name": "Balcony", "kind": "balcony", "x": 5, "y": 9, "w": 10, "h": 3}
@@ -261,10 +262,20 @@ async def test_farm_payload_mirrors_pots(client, pot, plant):
     assert payload["pots"] == [
         {"id": 1, "tile_x": 5, "tile_y": 9, "w": 1, "h": 1, "tiles": [[5, 9]], "size": "M", "sheltered": False,
          "plants": [{"id": 1, "name": "basil", "stage": "growing", "category": "leafy_herb", **HERB_LOOK,
-                     "deciduous": False}],
+                     "deciduous": False, "scientific_name": None}],
          "last_care": None, "open_quests": [], "open_quest_kinds": [], "new_milestone": False}
     ]
     assert payload["coins"] == 0 and payload["decorations"] == []
+
+
+async def test_a_catalogue_plant_carries_its_scientific_name(client, session, plant):
+    profile = await session.get(CareProfile, plant.care_profile_id)
+    profile.catalogue_key = "kale"
+    await session.commit()
+
+    [farm_plant] = (await farm(client))["pots"][0]["plants"]
+
+    assert farm_plant["scientific_name"] == "Brassica oleracea var. sabellica"
 
 
 async def test_farm_shows_the_level_and_buying_leaves_experience_alone(client, session, garden):
@@ -350,7 +361,8 @@ async def test_pot_without_a_live_plant_is_still_listed(client, session, pot, ot
     assert [p["id"] for p in pots] == [1, 2, 3]
     assert pots[0]["plants"] == [] and pots[2]["plants"] == []
     assert pots[1]["plants"] == [
-        {"id": 2, "name": "mint", "stage": "seedling", "category": "leafy_herb", **HERB_LOOK, "deciduous": False}
+        {"id": 2, "name": "mint", "stage": "seedling", "category": "leafy_herb", **HERB_LOOK, "deciduous": False,
+         "scientific_name": None}
     ]
 
 
