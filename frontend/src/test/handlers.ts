@@ -1126,6 +1126,7 @@ export const demoWeatherNow: WeatherNow = {
   wind_direction_deg: 200,
   is_day: true,
   observed_at: '2026-06-15T18:00:00Z',
+  dry_days: 3,
 }
 
 export const demoPostcards: Postcard[] = [

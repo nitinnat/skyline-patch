@@ -205,7 +205,7 @@ export function AlbumSheet({
             <PhotosPage />
           </Tabs.Panel>
           <Tabs.Panel value="book" className="grid gap-4">
-            <YearBookPage />
+            <YearBookPage timezone={timezone} />
           </Tabs.Panel>
         </Suspense>
       </Sheet>

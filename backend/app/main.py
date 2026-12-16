@@ -22,6 +22,7 @@ from app.farm.service import reconcile_every_garden
 from app.garden.router import router as garden_router
 from app.gate import Admission, LimitBody
 from app.greenhouse.router import router as greenhouse_router
+from app.hens.router import router as hens_router
 from app.hive.router import router as hive_router
 from app.journal.propagation import router as propagation_router
 from app.journal.router import router as journal_router
@@ -107,7 +108,7 @@ app.add_middleware(Admission)
 
 for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router,
                pairing_router, journal_router, postcards_router, greenhouse_router, beds_router, push_router,
-               projects_router, kitchen_router, propagation_router, hive_router, restoration_router, trials_router,
+               projects_router, kitchen_router, propagation_router, hive_router, hens_router, restoration_router, trials_router,
                year_book_router):
     app.include_router(router, prefix="/api")
 app.include_router(photos_router)
