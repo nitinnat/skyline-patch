@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { partsLoader } from '../farm/buildingModels'
+import { loadRootingModels } from '../kitchen/rootingJars'
 import { loadVesselModels } from '../kitchen/vesselModels'
 import type { Glows } from './registry'
 import type { Finishes } from './shell'
@@ -42,6 +43,9 @@ const pieces = partsLoader<string>('models/furniture', 'furnitureModels')
 // The kitchen's own pieces authored in Blender by `assets/kitchen/rebuild.sh`, each a file under `models/kitchen`.
 const kitchen = partsLoader<'larder'>('models/kitchen', 'kitchenModels')
 
+// The pieces authored with the furniture but never sold: the almanac on its reading slope, the seed tin on its shelf.
+const UNSOLD = ['almanac', 'seed_tin'] as const
+
 // Settles once every authored piece of furniture has loaded or could not be. The Shop's Cottage cards wait for it.
 export const loadFurnitureModels = () => Promise.all([...FURNITURE].map(pieces.ready)).then(() => undefined)
 
@@ -51,9 +55,10 @@ export const loadRoomModels = () =>
   Promise.all([
     ...AUTHORED.map(rooms.ready),
     kitchen.ready('larder'),
-    pieces.ready('almanac'),
+    ...UNSOLD.map(pieces.ready),
     loadFurnitureModels(),
     loadVesselModels(),
+    loadRootingModels(),
   ]).then(() => undefined)
 
 // The authored fittings of the room `key`, or undefined while it has none, which it then asks for again so the next
@@ -78,10 +83,10 @@ export function larderParts() {
   return parts
 }
 
-// The same for the almanac on its reading slope, authored with the furniture but never sold.
-export function almanacParts() {
-  const parts = pieces.parts('almanac')
-  if (!parts) void pieces.ready('almanac')
+// The same for a piece authored with the furniture but never sold.
+export function unsoldParts(key: (typeof UNSOLD)[number]) {
+  const parts = pieces.parts(key)
+  if (!parts) void pieces.ready(key)
   return parts
 }
 

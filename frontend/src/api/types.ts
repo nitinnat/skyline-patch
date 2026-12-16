@@ -1155,6 +1155,8 @@ export interface FarmOut extends Progress {
   pieces: Piece[]
   furniture: Furniture[]
   greenhouse: Greenhouse
+  // The cuttings rooting in jars on the kitchen sill, newest first.
+  rooting: PropagationLog[]
 }
 
 export type SowingPhase = 'sown' | 'sprouted' | 'ready'

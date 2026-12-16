@@ -20,10 +20,8 @@ function Label({ packet }: { packet: SeedPacket }) {
 }
 
 // Seed he saved, one packet per saving, with how long such seed typically keeps and where that comes from.
-export function SeedTin({ packets }: { packets: SeedPacket[] }) {
+export function Packets({ packets }: { packets: SeedPacket[] }) {
   return (
-    <section aria-label="Seed tin" className="grid gap-2 rounded-panel bg-cream/60 p-3 ring-1 ring-line">
-      <h3 className="font-display text-lg leading-tight font-semibold">Seed tin</h3>
       <ul className="grid gap-1.5">
         {packets.map((packet) => (
           <li key={packet.log_id} className="flex items-center gap-3 rounded-card bg-cream px-3 py-2 shadow-chip ring-1 ring-line">
@@ -45,6 +43,14 @@ export function SeedTin({ packets }: { packets: SeedPacket[] }) {
           </li>
         ))}
       </ul>
+  )
+}
+
+export function SeedTin({ packets }: { packets: SeedPacket[] }) {
+  return (
+    <section aria-label="Seed tin" className="grid gap-2 rounded-panel bg-cream/60 p-3 ring-1 ring-line">
+      <h3 className="font-display text-lg leading-tight font-semibold">Seed tin</h3>
+      <Packets packets={packets} />
     </section>
   )
 }

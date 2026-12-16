@@ -916,6 +916,7 @@ export const demoFarm: FarmOut = {
     { id: 4, item_key: 'sofa', interior: null, x: null, y: null, turns: 0 },
   ],
   greenhouse: demoGreenhouse,
+  rooting: [],
 }
 
 // A farm with the greenhouse built beside the shed, as build_layout draws it, holding `trays`.

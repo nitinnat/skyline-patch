@@ -35,6 +35,7 @@ from app.garden.footprints import Footprint
 from app.greenhouse.view import greenhouse_view
 from app.interior.catalogue import FURNITURE
 from app.interior.models import OwnedFurniture
+from app.journal.lineage import rooting
 from app.journal.service import fresh_milestones
 from app.models import (
     Area,
@@ -226,6 +227,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         "pieces": FURNITURE,
         "furniture": furniture.all(),
         "greenhouse": await greenhouse_view(session, garden, garden_today(garden.timezone, now)),
+        "rooting": await rooting(session, garden),
     }
     logger.info(
         "[farm_view] garden=%s day=%s pots=%s plants=%s fresh=%s ms=%.0f",
