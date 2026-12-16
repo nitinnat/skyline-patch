@@ -48,6 +48,7 @@ export function opensLabel({ greenhouse }: FarmOut, opens: Opens) {
   if (opens.kind === 'shop') return 'Shop'
   if (opens.kind === 'shed') return 'Shed'
   if (opens.kind === 'larder') return 'Larder'
+  if (opens.kind === 'almanac') return 'Almanac'
   const tray = greenhouse.trays.find(({ id }) => id === opens.tray)
   return tray ? (listed(tray.sowings.map(({ name }) => name)) ?? 'Seed tray') : 'Greenhouse'
 }

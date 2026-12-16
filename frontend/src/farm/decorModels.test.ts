@@ -208,6 +208,33 @@ test('the authored chime swings whole from the tip of its hook, and each feeder 
   expect(hooks(furnitureModel('bird_feeder')).map(([x]) => Math.sign(x)).sort()).toEqual([-1, 1])
 })
 
+// Each distinct pivot the vertices of `layer` moving by `code` turn about.
+function pivots(layer: THREE.BufferGeometry | null, code: number) {
+  const moves = layer?.getAttribute('aMove')
+  const found = new Set<string>()
+  if (moves) for (let i = 0; i < moves.count; i++) if (moves.getW(i) === code) found.add([moves.getX(i), moves.getY(i), moves.getZ(i)].map((n) => n.toFixed(3)).join(' '))
+  return [...found].map((pivot) => pivot.split(' ').map(Number))
+}
+
+test('the authored hammock rocks whole about the eyes its ropes hang from, and its posts stand still', async () => {
+  await loadDecorModels()
+  const { solid } = seasonalModel('hammock')
+  const rocking = pivots(solid, MOVE.rock)
+
+  expect(rocking).toHaveLength(1)
+  expect(rocking[0][0]).toBeCloseTo(0, 2)
+  expect(rocking[0][1]).toBeGreaterThan(1)
+  expect(pivots(solid, MOVE.still)).not.toHaveLength(0)
+})
+
+test("the authored leaf pile's loose leaves each scatter about their own foot, in the layer that casts no shadow", async () => {
+  await loadDecorModels()
+  const { solid, detail } = seasonalModel('leaf_pile')
+
+  expect(pivots(detail, MOVE.scatter).length).toBeGreaterThan(20)
+  expect(pivots(solid, MOVE.scatter)).toEqual([])
+})
+
 test('the lamp post and the string lights light glass that pools light at dusk, and each bulb swings with its socket', async () => {
   await loadDecorModels()
   const lamp = animatedModel('lamp_post')
@@ -301,6 +328,9 @@ test('a piece whose file cannot be had stays built in code, and frees what it bu
 
   expect(meshes(barrel).some((mesh) => mesh.material === models.TINT)).toBe(false)
   expect(furniture.furnitureModel('mailbox').detail).not.toBeNull()
+  const seasonal = await import('./seasonalModels')
+  for (const key of ['deck_chair', 'hammock', 'citrus_crate', 'pumpkin_stack', 'leaf_pile', 'wheelbarrow'] as const)
+    expect(seasonal.seasonalModel(key)).toBe(seasonal.builtSeasonal(key))
   const living = await import('./living')
   const built = await import('./livingModels')
   for (const key of ['potting_bench', 'bird_table', 'string_lights', 'sundial_planter'] as const)

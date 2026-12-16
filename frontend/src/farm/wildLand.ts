@@ -159,7 +159,7 @@ function authoredFruitTrees(group: THREE.Group, spots: Point[], mix: SeasonMix, 
   for (let variant = 0; variant < variants; variant++) {
     const mine = spots.filter(({ x, y }) => variantOf({ x, z: y }, variants) === variant)
     const key = treeKey('fruit_tree', variant, look)
-    const [geometry, coarse, far] = [models.get(key), models.get(`${key}-light`), models.get(`${key}-far`)]
+    const [geometry, coarse] = [models.get(key), models.get(`${key}-light`)]
     if (!geometry || !coarse || !mine.length) continue
     const mesh = instances(geometry, material, mine.length)
     mesh.name = `fruit-tree-${variant + 1}-${look}`
@@ -168,7 +168,7 @@ function authoredFruitTrees(group: THREE.Group, spots: Point[], mix: SeasonMix, 
       mesh.setMatrixAt(i, matrix.compose(new THREE.Vector3(x + 0.5, 0, y + 0.5), turn, new THREE.Vector3().setScalar(0.94 + 0.04 * ((x + y) % 4))))
       mesh.setColorAt(i, tint.copy(leaf).multiplyScalar(0.94 + ((x + y) % 3) * 0.06))
     })
-    group.add(mesh, shadowTwin(mesh, coarse), ...(far ? [farTwin(mesh, far)] : []))
+    group.add(mesh, shadowTwin(mesh, coarse), farTwin(mesh, coarse))
   }
 }
 
