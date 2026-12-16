@@ -7,6 +7,7 @@ import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
 import type { Meadows } from './meadowPlot'
 import type { Stroke, Tool } from './landscape'
+import type { GatherSpot } from '../workshop/gather'
 
 // An answer's care at its pots, which an undo takes back.
 export type Answered = { potIds: number[]; care: LogAction }
@@ -59,6 +60,8 @@ type Events = {
   'open-pot': number
   'select-cells': { areaId: number } & CellRect
   'quick-add': { tile: Point; x: number; y: number; fits: boolean }
+  'gather-offer': GatherSpot & { x: number; y: number }
+  'gather-at': number
   'move-pot': { potId: number; x: number; y: number }
   'move-pot-result': { potId: number; ok: boolean }
   'move-pot-refused': { potId: number; reason: 'occupied' | 'outside' | 'changed' }
@@ -163,6 +166,8 @@ const listeners: Listeners = {
   'open-pot': new Set(),
   'select-cells': new Set(),
   'quick-add': new Set(),
+  'gather-offer': new Set(),
+  'gather-at': new Set(),
   'move-pot': new Set(),
   'move-pot-result': new Set(),
   'move-pot-refused': new Set(),

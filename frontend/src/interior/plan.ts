@@ -51,8 +51,8 @@ export interface InteriorPlan {
 }
 
 // A panel the gardener opens by walking up to something inside: the shed's workbench, the shop's counter or one of
-// its displays, a greenhouse bench and the tray on it, or the cottage's larder or almanac.
-export type Opens = Extract<Interaction, { kind: 'shed' | 'shop' | 'greenhouse' | 'larder' | 'almanac' }>
+// its displays, a greenhouse bench and the tray on it, the cottage's larder or almanac, or the shed's flower press.
+export type Opens = Extract<Interaction, { kind: 'shed' | 'shop' | 'greenhouse' | 'larder' | 'almanac' | 'press' }>
 export type InteriorInteraction = { kind: 'leave' } | Opens
 
 // Where to stand to use something, the floor tiles that thing stands on (a tap on them walks to the station), and the

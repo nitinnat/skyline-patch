@@ -24,7 +24,7 @@ import { setPantry } from '../kitchen/pantry'
 
 const SUMMER = { season: 'summer' as const, progress: 0.5, mix: only('summer') }
 
-beforeEach(() => serveModels('models/hero/', 'models/interiors/', 'models/furniture/', 'models/buildings/', 'models/kitchen/'))
+beforeEach(() => serveModels('models/hero/', 'models/interiors/', 'models/furniture/', 'models/buildings/', 'models/kitchen/', 'models/workshop/'))
 
 const NIGHT: SunPhase = { elevation: -30, azimuth: 0, phase: 'night', day: 0, dusk: 0, night: 1 }
 const NOON: SunPhase = { elevation: 35, azimuth: 180, phase: 'day', day: 1, dusk: 0, night: 0 }
@@ -68,7 +68,7 @@ async function measure(width: number, height: number, level: number, sun: SunPha
   server.use(
     heroFiles(),
     http.get('*/models/:folder/:file', ({ params }) =>
-      ['interiors', 'buildings', 'kitchen'].includes(String(params.folder))
+      ['interiors', 'buildings', 'kitchen', 'workshop'].includes(String(params.folder))
         ? HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/${params.folder}/${params.file}`)).buffer)
         : undefined,
     ),

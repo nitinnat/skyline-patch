@@ -50,6 +50,8 @@ const rooms = partsLoader<RoomKey>('models/interiors', 'roomModels')
 const pieces = partsLoader<string>('models/furniture', 'furnitureModels')
 // The kitchen's own pieces authored in Blender by `assets/kitchen/rebuild.sh`, each a file under `models/kitchen`.
 const kitchen = partsLoader<'larder'>('models/kitchen', 'kitchenModels')
+// The shed's pressing bench and flower press, authored by `assets/workshop/rebuild.sh` under `models/workshop`.
+const workshop = partsLoader<'press'>('models/workshop', 'workshopModels')
 
 // Settles once every authored piece of furniture has loaded or could not be. The Shop's Cottage cards wait for it.
 export const loadFurnitureModels = () => Promise.all([...FURNITURE].map(pieces.ready)).then(() => undefined)
@@ -60,6 +62,7 @@ export const loadRoomModels = () =>
   Promise.all([
     ...AUTHORED.map(rooms.ready),
     kitchen.ready('larder'),
+    workshop.ready('press'),
     pieces.ready('almanac'),
     loadFurnitureModels(),
     loadVesselModels(),
@@ -84,6 +87,13 @@ export function pieceParts(key: string) {
 export function larderParts() {
   const parts = kitchen.parts('larder')
   if (!parts) void kitchen.ready('larder')
+  return parts
+}
+
+// The same for the shed's pressing bench and flower press.
+export function pressParts() {
+  const parts = workshop.parts('press')
+  if (!parts) void workshop.ready('press')
   return parts
 }
 

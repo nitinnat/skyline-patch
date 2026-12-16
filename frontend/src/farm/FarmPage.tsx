@@ -50,6 +50,8 @@ import { SeasonTurnMoment, useSeasonTurn } from './SeasonTurn'
 import { ShedPanel } from './ShedPanel'
 import { GreenhouseSheet } from '../greenhouse/GreenhouseSheet'
 import { LarderSheet } from '../kitchen/LarderSheet'
+import { GatherCard, type GatherOffer } from '../workshop/GatherCard'
+import { WorkshopSheet } from '../workshop/WorkshopSheet'
 import { ShopPanel } from './ShopPanel'
 import { TodayPanel } from './TodayPanel'
 import { QuickAdd, type QuickSpot } from './QuickAdd'
@@ -146,6 +148,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const [visiting, setVisiting] = useState(false)
   const [mowing, setMowing] = useState<string | null>(null)
   const [spot, setSpot] = useState<QuickSpot | null>(null)
+  const [offer, setOffer] = useState<GatherOffer | null>(null)
   const locationAsk = useLocationAsk()
   const header = useRef<HTMLElement>(null)
   const aside = useRef<HTMLElement>(null)
@@ -167,6 +170,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   )
   const undo = useUndo(show, fail)
   const closeSpot = useCallback(() => setSpot(null), [])
+  const closeOffer = useCallback(() => setOffer(null), [])
   const { latitude, longitude, timezone } = garden
   const season = useMemo(() => seasonNow(latitude, timezone), [latitude, timezone])
   const restoration = useRestoration().data
@@ -279,6 +283,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
         play('pick')
         buzz(10)
         setSpot(at)
+      }),
+      bridge.on('gather-offer', (at) => {
+        play('pick')
+        buzz(10)
+        setOffer(at)
       }),
       bridge.on('hero-failed', () => setHeroFailed(true)),
       bridge.on('visit-landed', ({ potId, at }) => landed(potId, at)),
@@ -804,6 +813,11 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           <LarderSheet onClose={() => dispatch({ type: 'close', kind: 'larder' })} onCover={setCover} />
         </ErrorBoundary>
       )}
+      {overlay.kind === 'press' && (
+        <ErrorBoundary label="The flower press" className={sheetFallback}>
+          <WorkshopSheet onClose={() => dispatch({ type: 'close', kind: 'press' })} onCover={setCover} />
+        </ErrorBoundary>
+      )}
       {overlay.kind === 'hive' && (
         <ErrorBoundary label="The beehive" className={sheetFallback}>
           <HiveSheet onClose={() => dispatch({ type: 'close', kind: 'hive' })} onCover={setCover} />
@@ -860,6 +874,15 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
           onClose={closeSpot}
           onPlanted={(message, takeBack) => show(message, 0, takeBack)}
           onFail={fail}
+        />
+      )}
+      {offer && (
+        <GatherCard
+          key={offer.kind === 'pot' ? `pot:${offer.potId}` : `plot:${offer.key}`}
+          at={offer}
+          onClose={closeOffer}
+          onGathered={show}
+          onArrange={() => dispatch({ type: 'edit' })}
         />
       )}
       {current?.kind === 'toast' && (

@@ -3,6 +3,10 @@ import type {
   ActionOut,
   Almanac,
   Hive,
+  Bunch,
+  GatherKind,
+  Pressing,
+  Workshop,
   HoneyCollected,
   AnswerAllOut,
   Area,
@@ -224,6 +228,10 @@ export const api = {
   getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
   getHive: () => json<Hive>('/farm/hive'),
   collectHoney: () => json<HoneyCollected>('/farm/hive/collect', { method: 'POST' }),
+  getWorkshop: () => json<Workshop>('/workshop'),
+  gather: (source_kind: GatherKind, source_id: number) =>
+    json<Bunch>('/workshop/gather', jsonBody('POST', { source_kind, source_id })),
+  press: (bunch_id: number) => json<Pressing>('/workshop/press', jsonBody('POST', { bunch_id })),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getLessons: () => json<SeasonLessons>('/almanac/lessons'),
   getPhotos: (filter: PhotoFilter, offset: number) =>

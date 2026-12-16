@@ -11,6 +11,7 @@ export type Interaction =
   | { kind: 'land'; key: string }
   | { kind: 'greenhouse'; tray?: number }
   | { kind: 'larder' }
+  | { kind: 'press' }
   | { kind: 'bench'; key: string }
   | { kind: 'hive' }
   | { kind: 'almanac' }

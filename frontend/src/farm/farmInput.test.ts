@@ -4,6 +4,7 @@ import { keyBindings } from '../controls'
 import { rebind } from '../controls/bindings'
 import { createInput, type Drop, forInteract, LONG_PRESS_MS, type Surface, type Thing } from './farmInput'
 import { farthestFor, nearestFor } from './follow'
+import type { GatherSpot } from '../workshop/gather'
 
 const POT: Thing = { kind: 'pot', id: 7 }
 const BENCH: Thing = { kind: 'decoration', id: 4 }
@@ -18,6 +19,7 @@ function fakeSurface(drop: Drop = { kind: 'moved', thing: POT, x: 2, y: 1 }, bru
     thingUnder: vi.fn((x: number) => (x < 200 ? POT : x < 250 ? BENCH : null)),
     tileUnder: vi.fn(() => ({ x: 3, y: 4 })),
     plantable: vi.fn(() => true),
+    gatherUnder: vi.fn((): GatherSpot | null => null),
     buildingUnder: vi.fn(() => false),
     hover: vi.fn(),
     aim: vi.fn(),
@@ -61,7 +63,8 @@ const heard = (
     | 'open-decoration'
     | 'pot-long-press'
     | 'landscape-stroke'
-    | 'quick-add',
+    | 'quick-add'
+    | 'gather-offer',
 ) => {
   const listener = vi.fn()
   offs.push(bridge.on(event, listener))
@@ -445,6 +448,44 @@ test('a right-click offers a plant for the tile under it, in Arrange too, and a 
     expect(offered).toHaveBeenCalledExactlyOnceWith({ tile: { x: 3, y: 4 }, ...AT_GROUND, fits: true })
     expect(surface.panMove).toHaveBeenCalledExactlyOnceWith(360, 300)
     expect(surface.panEnd.mock.calls).toEqual([[false], [true]])
+  }
+})
+
+test('a right-click or a held finger on a pot in flower offers to gather there instead of planting or arranging', () => {
+  for (const [init, held] of [[{ button: 2, pointerType: 'mouse' }, 0], [{}, LONG_PRESS_MS]] as const) {
+    const surface = fakeSurface()
+    surface.gatherUnder.mockReturnValue({ kind: 'pot', potId: POT.id })
+    const input = createInput(surface)
+    const gather = heard('gather-offer')
+    const planting = heard('quick-add')
+    const arranging = heard('pot-long-press')
+
+    input.down(pointer('pointerdown', AT_POT, init))
+    vi.advanceTimersByTime(held)
+    input.up(pointer('pointerup', AT_POT, init))
+
+    expect(gather).toHaveBeenCalledExactlyOnceWith({ kind: 'pot', potId: POT.id, ...AT_POT })
+    expect(planting).not.toHaveBeenCalled()
+    expect(arranging).not.toHaveBeenCalled()
+    expect(surface.enterEdit).not.toHaveBeenCalled()
+    expect(input.editing).toBe(false)
+    offs.splice(0).forEach((off) => off())
+  }
+})
+
+test('a finger held on a sown meadow in bloom offers its wildflowers, never in Arrange', () => {
+  for (const editing of [false, true]) {
+    const surface = fakeSurface()
+    surface.gatherUnder.mockReturnValue({ kind: 'plot', key: 'east_meadow' })
+    const input = createInput(surface, editing)
+    const gather = heard('gather-offer')
+    const mouse = { button: 2, pointerType: 'mouse' }
+
+    input.down(pointer('pointerdown', AT_GROUND, mouse))
+    input.up(pointer('pointerup', AT_GROUND, mouse))
+
+    expect(gather.mock.calls).toEqual(editing ? [] : [[{ kind: 'plot', key: 'east_meadow', ...AT_GROUND }]])
+    offs.splice(0).forEach((off) => off())
   }
 })
 

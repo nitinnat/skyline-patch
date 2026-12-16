@@ -5,7 +5,7 @@ import type { Point } from '../farm/grid'
 import { miniature } from './miniature'
 import type { InteriorPlan, Opens, Station } from './plan'
 import type { Fixtures, Glows } from './registry'
-import { authoredFittings, roomParts } from './roomModels'
+import { authoredFittings, pressParts, roomParts } from './roomModels'
 import { block, faceOf, type Finishes, onFace, sizeOn } from './shell'
 
 // The shed inside: one board-lined potting workshop on a brick floor. The workbench stands under the north window
@@ -206,6 +206,19 @@ function built(group: THREE.Group, f: Finishes, glows: Glows) {
   for (const x of [2.65, 5.35]) lamp(group, f, glows, x, 2.05)
 }
 
+// The pressing bench under the east window, its back to the wall and its length along the two tiles before it, and
+// the floor beside it where he stands to use the flower press on it.
+export const PRESS: Station = { at: { x: 6, y: 2 }, by: [{ x: 7, y: 1 }, { x: 7, y: 2 }], opens: { kind: 'press' }, stand: { x: 6.9, z: 2.2 } }
+
+function pressBench(f: Finishes, glows: Glows) {
+  const group = new THREE.Group()
+  const parts = pressParts()
+  if (parts) group.add(...authoredFittings(parts, [''], f, glows))
+  group.position.set(SHED.rooms[0].w - 0.3, 0, 2)
+  group.rotation.y = -Math.PI / 2
+  return group
+}
+
 // The workbench, shelves, tool wall, sacks, crates and lamps. They are authored, and built here in code only while the
 // authored file cannot be had.
 export function furnishShed(_level: number, f: Finishes, glows: Glows): Fixtures {
@@ -213,17 +226,19 @@ export function furnishShed(_level: number, f: Finishes, glows: Glows): Fixtures
   const parts = roomParts('shed')
   if (parts) group.add(...authoredFittings(parts, [''], f, glows))
   else built(group, f, glows)
+  group.add(pressBench(f, glows))
   const opens: Opens = { kind: 'shed' }
   return {
     group,
     flames: null,
     lamps: [new THREE.Vector3(2.65, 2.05, 0.7), new THREE.Vector3(5.35, 2.05, 0.7)],
     fire: null,
-    blocked: [...tiles([0, 1, 2, 3, 4, 5, 6, 7], 0), { x: 7, y: 3 }, { x: 7, y: 4 }, { x: 0, y: 4 }],
+    blocked: [...tiles([0, 1, 2, 3, 4, 5, 6, 7], 0), ...PRESS.by, { x: 7, y: 3 }, { x: 7, y: 4 }, { x: 0, y: 4 }],
     stations: [
       { at: { x: 4, y: 1 }, by: tiles([2, 3, 4, 5], 0), opens },
       { at: { x: 1, y: 1 }, by: tiles([0, 1], 0), opens },
       { at: { x: 6, y: 1 }, by: tiles([6, 7], 0), opens },
+      PRESS,
     ],
   }
 }

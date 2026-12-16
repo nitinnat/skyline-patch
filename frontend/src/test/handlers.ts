@@ -13,6 +13,7 @@ import type {
   Furniture,
   Harvests,
   Larder,
+  Workshop,
   RecipeBook,
   PhotosPage,
   Project,
@@ -1496,6 +1497,19 @@ export const demoLarder: Larder = {
   ],  honey: [],
 }
 
+// The workshop with the tomato pot in flower, a bunch of it in the basket, one pressing under way and one pressed.
+const flowering = { ...tomato, deciduous: false }
+export const demoWorkshop: Workshop = {
+  sources: [{ kind: 'pot', id: 2, name: 'Tomato', plot_key: null, plant: flowering, gathered: false }],
+  basket: [{ id: 3, name: 'Tomato', gathered_on: '2026-06-14', plant: flowering }],
+  pressings: [
+    { id: 1, bunch: { id: 1, name: 'Wildflowers', gathered_on: '2026-05-20', plant: null }, started_on: '2026-05-20', ready_on: '2026-06-03', days_left: 0, ready: true },
+    { id: 2, bunch: { id: 2, name: 'Tomato', gathered_on: '2026-06-06', plant: flowering }, started_on: '2026-06-06', ready_on: '2026-06-20', days_left: 9, ready: false },
+  ],
+  press_days: 14,
+  source: 'https://www.rhs.org.uk/education-learning/school-gardening/resources/gardening-club/pressing-flowers-and-leaves',
+}
+
 export const demoWrapUp: WrapUp = {
   day: '2026-06-15',
   show: false,
@@ -1572,6 +1586,9 @@ export const handlers = [
   http.get('/api/postcards', () => HttpResponse.json(demoPostcards)),
   http.get('/api/harvests', () => HttpResponse.json(demoHarvests)),
   http.get('/api/kitchen/larder', () => HttpResponse.json(demoLarder)),
+  http.get('/api/workshop', () => HttpResponse.json(demoWorkshop)),
+  http.post('/api/workshop/gather', () => HttpResponse.json(demoWorkshop.basket[0], { status: 201 })),
+  http.post('/api/workshop/press', () => HttpResponse.json(demoWorkshop.pressings[1], { status: 201 })),
   http.get('/api/kitchen/book', () => HttpResponse.json(demoRecipeBook)),
   http.post('/api/kitchen/batches/:id/real', ({ params }) =>
     HttpResponse.json({ id: Number(params.id), produce: 'Basil', made_on: '2026-06-10', made_real_on: '2026-06-12', photo_url: null }, { status: 201 }),
