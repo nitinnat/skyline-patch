@@ -2,6 +2,8 @@ import type {
   AccessOut,
   ActionOut,
   Almanac,
+  Hive,
+  HoneyCollected,
   AnswerAllOut,
   Area,
   AreaCreate,
@@ -204,6 +206,8 @@ export const api = {
   getFirsts: () => json<Firsts>('/firsts'),
   getOnThisDay: () => json<{ memories: Memory[] }>('/on-this-day'),
   getPantry: () => json<PantryJar[]>('/kitchen/pantry'),
+  getHive: () => json<Hive>('/farm/hive'),
+  collectHoney: () => json<HoneyCollected>('/farm/hive/collect', { method: 'POST' }),
   getPlantCards: () => json<PlantCards>('/almanac/plants'),
   getPhotos: (filter: PhotoFilter, offset: number) =>
     json<PhotosPage>(`/photos?${new URLSearchParams(Object.entries({ ...filter, offset }).map(([key, value]) => [key, String(value)]))}`),
