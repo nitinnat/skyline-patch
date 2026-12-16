@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { goldenEvening, lightFor, moonward, skyTint, sunward } from './light'
+import { goldenEvening, lengthened, lightFor, moonward, skyTint, sunward } from './light'
 import { type Moon, opposite, risen } from './moon'
 import { NO_OCCASION, type Occasion } from './occasion'
 import { type LightTone, SUMMER_LIGHT } from './palette'
@@ -74,19 +74,21 @@ export function skyFor(
   const light = lightFor(sun, { cloud, flash, gloom }, tone, moon, golden)
   const clear = (1 - cloud) * (1 - fog)
   const stars = sun.night ** 2 * clear ** 2
+  const evening = goldenEvening(sun, golden)
+  const hour = lengthened(sun, evening)
   return {
     horizon: light.fog,
-    zenith: skyTint(sun, ZENITH, { cloud, flash, gloom }),
-    cloudTint: skyTint(sun, CLOUDS, { cloud: cloud * 0.8, flash, gloom }),
+    zenith: skyTint(hour, ZENITH, { cloud, flash, gloom }),
+    cloudTint: skyTint(hour, CLOUDS, { cloud: cloud * 0.8, flash, gloom }),
     glowTint: light.sun,
     cloud,
     stars,
     mist: fog,
-    warmth: Math.max(sun.dusk, 0.8 * goldenEvening(sun, golden)) * (1 - cloud),
+    warmth: Math.max(sun.dusk, 0.8 * evening) * (1 - cloud),
     sun: disc(sunward(sun, tone), height(sun.elevation), (1 - sun.night) * (1 - 0.85 * cloud) * (1 - fog)),
     moon: disc(moonward(moon), height(moon.elevation), sun.night * risen(moon) * (1 - 0.8 * cloud) * (1 - fog)),
     phase: moon.phase,
-    meteors: stars > STARRY ? Math.sqrt(meteors) : 0,
+    meteors: stars > STARRY ? 2 * Math.sqrt(meteors) : 0,
   }
 }
 
@@ -241,7 +243,7 @@ void main() {
   vec2 run = head - tail;
   float along = clamp(dot(vSky - tail, run) / max(dot(run, run), 1e-6), 0.0, 1.0);
   float off = distance(vSky, tail + run * along);
-  color += vec3(1.0, 0.96, 0.86) * uStreakAt.y * along * along * smoothstep(0.003 + soft, 0.0, off) * smoothstep(0.08, 0.3, y);
+  color += vec3(1.0, 0.96, 0.86) * uStreakAt.y * along * along * (smoothstep(0.005 + soft, 0.0, off) + 0.4 * exp(-off * off * 6000.0)) * smoothstep(0.08, 0.3, y);
 
   // The moon lit from the sun's side: from new, its light sweeps across from the west, the band's left, to full and on.
   float moonFar = distance(vSky, uMoon.xy);
@@ -352,12 +354,12 @@ export function createSky(tone: LightTone) {
     if (!rate || streak.wait > 0) return
     streak.wait = (-60 * Math.log(1 - Math.random())) / rate
     streak.span = streak.left = 0.5 + 0.4 * Math.random()
-    const fall = THREE.MathUtils.degToRad(20 + 30 * Math.random())
+    const fall = THREE.MathUtils.degToRad(8 + 22 * Math.random())
     const length = (0.3 + 0.25 * Math.random()) * (Math.random() < 0.5 ? -1 : 1)
     const low = Math.max(0.25, open.bottom)
     uniforms.uStreak.value.set(
       THREE.MathUtils.lerp(open.west, open.east, 0.15 + 0.7 * Math.random()),
-      THREE.MathUtils.lerp(low, open.top, 0.55 + 0.35 * Math.random()),
+      THREE.MathUtils.lerp(low, open.top, 0.7 + 0.25 * Math.random()),
       Math.cos(fall) * length,
       -Math.sin(fall) * Math.abs(length),
     )
