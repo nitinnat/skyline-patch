@@ -1680,7 +1680,8 @@ export interface MouseNight {
 
 export interface Animals {
   animals: Animal[]
-  mice: { cats: number; catch: number; nights: MouseNight[]; caught: number }
+  // The past week's nights, last night first, and whether a mouse comes by the shed this evening.
+  mice: { cats: number; catch: number; nights: MouseNight[]; caught: number; tonight: boolean }
 }
 
 // The placed henhouse: the eggs in its nest boxes, the eggs collected into the larder, and today's real day length with

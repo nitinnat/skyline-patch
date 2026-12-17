@@ -724,6 +724,7 @@ export const demoAnimals: Animals = {
       mouse: index < 3,
       caught: index < 2,
     })),
+    tonight: false,
   },
 }
 

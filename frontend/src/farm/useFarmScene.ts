@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Brood, FarmOut, WeatherNow } from '../api/types'
+import type { Animals, Brood, FarmOut, WeatherNow } from '../api/types'
 import type { InteriorKey } from '../interior/plan'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
@@ -39,6 +39,7 @@ interface SceneState {
   sightings: string[] | undefined
   meadows: Meadows | undefined
   broods: Brood[] | undefined
+  mice: Animals['mice'] | undefined
 }
 
 // Owns the 3D scene's life: loads and starts it, restarts it on Try again or a new place, and keeps it in step with
@@ -56,7 +57,7 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   const [attempt, setAttempt] = useState(0)
   const [place, setPlace] = useState<Place>({ kind: 'farm' })
   const { latitude, longitude, timezone } = where
-  const { farm, editing, placing, weather, ground, sheetPot, sightings, meadows, broods } = state
+  const { farm, editing, placing, weather, ground, sheetPot, sightings, meadows, broods, mice } = state
 
   useEffect(() => {
     latest.current = state
@@ -134,6 +135,9 @@ export function useFarmScene(where: { latitude: number; longitude: number; timez
   useEffect(() => {
     if (generation && broods) bridge.emit('set-broods', broods)
   }, [generation, broods])
+  useEffect(() => {
+    if (generation && mice) bridge.emit('set-mice', mice)
+  }, [generation, mice])
 
   return {
     holder,

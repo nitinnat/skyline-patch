@@ -26,6 +26,8 @@ class MouseWatchOut(BaseModel):
     catch: float
     nights: list[MouseNight]
     caught: int
+    # Whether a mouse comes by the shed this evening; whether it is caught is only known in the morning.
+    tonight: bool
 
 
 class AnimalsOut(BaseModel):

@@ -36,6 +36,7 @@ function Farm() {
       sightings: undefined,
       meadows: undefined,
       broods: undefined,
+      mice: undefined,
     },
   )
   return <div ref={holder} />

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ambience } from '../audio'
 import { api } from '../api/client'
-import { keys, useFarm, useGarden, useMothSheet, useProjects, useRestoration, useSightings, useToday } from '../api/queries'
+import { keys, useAnimals, useFarm, useGarden, useMothSheet, useProjects, useRestoration, useSightings, useToday } from '../api/queries'
 import type { FarmOut, Garden, Sighting, WrapUp } from '../api/types'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { CheckIcon, HomeIcon, QuestsIcon, StageIcon, WingIcon } from '../components/icons'
@@ -138,6 +138,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
   const ready = useProjects().data?.some(readyToClaim) ?? false
   const met = useMemo(() => sightings?.filter(({ first_seen_at }) => first_seen_at).map(({ kind }) => kind), [sightings])
   const broods = useBroodKeeper()
+  const mice = useAnimals().data?.mice
   useMothSheet(mothSheetPlaced(farm))
   const client = useQueryClient()
   const { mutate: record } = useMutation({
@@ -221,6 +222,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     sightings: met,
     meadows,
     broods,
+    mice,
   })
   const inside = scene.place.kind === 'inside'
   const home = scene.place.kind === 'inside' && scene.place.key === 'cottage'
