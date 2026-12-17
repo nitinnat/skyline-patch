@@ -16,6 +16,8 @@ export interface Detail {
   z: number
   turn: number
   scale: number
+  // A sown native's scientific name while it is in leaf or flower, for the caterpillars that eat it.
+  latin?: string
 }
 
 const FLOWERS: DetailKind[] = ['daisy', 'buttercup', 'bluebell']

@@ -105,23 +105,29 @@ export const DIETS: Partial<Record<string, Diet>> = {
   },
 }
 
-// A pot where caterpillars of some visitor could feed, and the plant there.
+// A pot, or a plant of a meadow or woodland edge, where caterpillars of some visitor could feed, and the plant there;
+// only a pot's has an id.
 export interface HostSpot extends Spot {
   plant: string
-  plantId: number
+  plantId: number | null
 }
 
 // The genus of a scientific name as written, with its authors, varieties or cultivars after it: "Brassica oleracea
 // var. sabellica 'Lacinato'" is Brassica. A name not written as one, such as a common name, has none.
 export const genusOf = (scientific: string) => /^(?:×\s?)?([A-Z][a-z]+)(?:\s|$)/.exec(scientific.trim())?.[1] ?? null
 
-// The pots holding plants in leaf, by genus. A dormant plant hosts nothing, and one without a scientific name has no
-// genus to match.
-export function hostsOf(plants: { id: number; name: string; scientific_name: string | null; stage: Stage; at: Spot }[]) {
+// The pots holding plants in leaf, and the natives in leaf on his meadows and woodland edges, by genus. A dormant
+// plant hosts nothing, and one without a scientific name has no genus to match.
+export function hostsOf(
+  plants: { id: number; name: string; scientific_name: string | null; stage: Stage; at: Spot }[],
+  natives: { latin: string; plant: string; at: Spot }[] = [],
+) {
   const hosts = new Map<string, HostSpot[]>()
-  for (const { id, name, scientific_name, stage, at } of plants) {
-    const genus = scientific_name && stage !== 'dormant' ? genusOf(scientific_name) : null
-    if (genus) hosts.set(genus, [...(hosts.get(genus) ?? []), { ...at, plant: name, plantId: id }])
+  const add = (scientific: string | null, spot: HostSpot) => {
+    const genus = scientific && genusOf(scientific)
+    if (genus) hosts.set(genus, [...(hosts.get(genus) ?? []), spot])
   }
+  for (const { id, name, scientific_name, stage, at } of plants) if (stage !== 'dormant') add(scientific_name, { ...at, plant: name, plantId: id })
+  for (const { latin, plant, at } of natives) add(latin, { ...at, plant, plantId: null })
   return hosts
 }
