@@ -14,7 +14,7 @@ import { BedCareSheet, BedQuests, bedSize, PlantingCard, plantingsLabel } from '
 import { CropMark } from './CropMark'
 import { CropPicker } from './CropPicker'
 import { PlanSheet } from './PlanSheet'
-import { StartTrials, TrialBed, TrialPill } from './TrialBed'
+import { type Grow, StartTrials, TrialBed, TrialPill } from './TrialBed'
 import {
   blockIn,
   type Block,
@@ -306,6 +306,7 @@ export function BedSheet({
   onCover,
   onLift,
   onClose,
+  onGrow,
   ...care
 }: CareEvents & {
   bed: FarmBed
@@ -318,6 +319,7 @@ export function BedSheet({
   onCover?: (cover: Cover) => void
   onLift?: () => void
   onClose: () => void
+  onGrow: Grow
 }) {
   const { pot, day, onToast } = care
   const outlook = useQuery({ queryKey: keys.outlook, queryFn: api.outlook })
@@ -356,7 +358,7 @@ export function BedSheet({
   if (bed.trial)
     return (
       <Sheet title={bed.name} subtitle={subtitle} snap hold={hold} onCover={onCover} onLift={onLift} onClose={onClose}>
-        <TrialBed bed={bed} trial={bed.trial} day={day} />
+        <TrialBed bed={bed} trial={bed.trial} day={day} onGrow={onGrow} />
       </Sheet>
     )
   return (
