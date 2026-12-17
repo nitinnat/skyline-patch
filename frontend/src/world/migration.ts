@@ -7,6 +7,8 @@ export const MIGRANTS = [
 ] as const
 
 export type Migrant = (typeof MIGRANTS)[number]
+
+export const migrates = (key: string): key is Migrant => MIGRANTS.some((one) => one === key)
 export type Band = 'south' | 'middle' | 'north'
 export type Passage = 'spring' | 'autumn'
 
@@ -264,3 +266,7 @@ export function nextWave(migrant: Migrant, latitude: number, day: string) {
       .sort((a, b) => a.ahead - b.ahead)[0] ?? null
   )
 }
+
+// How strongly each migrant is passing over a garden at `latitude` on `day`, after a day's wind from `windFromDeg`.
+export const wavesOn = (latitude: number, day: string, windFromDeg: number | null): Partial<Record<string, number>> =>
+  Object.fromEntries(MIGRANTS.map((migrant) => [migrant, inWave(migrant, latitude, day, windFromDeg)]))

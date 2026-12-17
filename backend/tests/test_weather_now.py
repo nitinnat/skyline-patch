@@ -12,9 +12,11 @@ OBSERVED = DEFAULT_NOW - timedelta(minutes=15)
 CURRENT = {"time": int(OBSERVED.timestamp()), "interval": 900, "weather_code": 61, "temperature_2m": 48.2,
            "cloud_cover": 96, "precipitation": 0.04, "wind_speed_10m": 12.3, "wind_direction_10m": 225, "is_day": 1}
 RAINY = {"condition": "rain", "temperature_f": 48.2, "cloud_cover": 96, "precipitation_in": 0.04, "wind_mph": 12.3,
-         "wind_direction_deg": 225, "is_day": True, "observed_at": "2026-01-15T17:45:00Z", "dry_days": None}
+         "wind_direction_deg": 225, "is_day": True, "observed_at": "2026-01-15T17:45:00Z", "dry_days": None,
+         "yesterday_wind_deg": None}
 UNKNOWN = {"condition": "unknown", "temperature_f": None, "cloud_cover": None, "precipitation_in": None,
-           "wind_mph": None, "wind_direction_deg": None, "is_day": None, "observed_at": None, "dry_days": None}
+           "wind_mph": None, "wind_direction_deg": None, "is_day": None, "observed_at": None, "dry_days": None,
+           "yesterday_wind_deg": None}
 
 
 @pytest.mark.parametrize(
@@ -140,6 +142,15 @@ async def test_dry_days_count_back_from_yesterday(client, session, garden, open_
     await session.commit()
 
     assert (await now(client))["dry_days"] == dry
+
+
+async def test_yesterday_wind_is_the_stored_dominant_direction(client, session, garden, open_meteo_now):
+    for day, wind in ((date(2026, 1, 13), 90.0), (date(2026, 1, 14), 185.0), (date(2026, 1, 15), 10.0)):
+        session.add(WeatherDay(garden_id=garden.id, day=day, temp_min_f=30.0, temp_max_f=45.0, precip_in=0.0,
+                               wind_gust_mph=5.0, wind_dir_deg=wind, fetched_at=DEFAULT_NOW))
+    await session.commit()
+
+    assert (await now(client))["yesterday_wind_deg"] == 185.0
 
 
 async def test_current_conditions_need_a_garden(client):

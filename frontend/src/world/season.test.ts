@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { gardenDay, monthOf, only, seasonLabel, seasonNow, seasonOn } from './season'
+import { farmDay, gardenDay, monthOf, only, seasonLabel, seasonNow, seasonOn } from './season'
 import CASES from './seasonCases.json'
 
 const total = (mix: Record<string, number>) => Object.values(mix).reduce((sum, w) => sum + w, 0)
@@ -80,4 +80,11 @@ test('a moment in a season falls in its month as the northern year counts it', (
   expect(monthOf({ season: 'winter', progress: 0.99, mix: only('winter') })).toBe(2)
   expect(monthOf(seasonOn('2026-10-20', 40))).toBe(10)
   expect(monthOf(seasonOn('2026-04-20', -35))).toBe(10)
+})
+
+test('the farm lives the garden’s own day, or the middle of a previewed season', () => {
+  const noon = new Date('2026-12-16T18:00:00Z')
+  expect(farmDay('America/Chicago', noon, '')).toBe('2026-12-16')
+  expect(farmDay('America/Chicago', noon, '?season=autumn')).toBe('2026-10-15')
+  expect(farmDay('America/Chicago', noon, '?season=spring')).toBe('2026-04-15')
 })

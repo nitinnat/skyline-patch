@@ -1,13 +1,15 @@
 import * as THREE from 'three'
 import { createMeetings } from './behaviour'
 import { chilly, type Creature, createFlock, type Habitat, type Heard, type Kind, type Sky, type Spot } from './flock'
+import { addGeese } from './geese'
 import type { HostSpot } from './hosts'
 import { play, reducedMotion, type Sight, spring } from './motion'
 import { passing } from './passing'
 import { hash, rng, windStrength } from './plants/kit'
 import type { Season } from './season'
 import { loadVisitorFlock } from './visitorFlock'
-import { type Visitor, VISITORS } from './visitors'
+import { wavesOn } from './migration'
+import { NIGHT, type Visitor, VISITORS } from './visitors'
 
 const rand = (seed: number) => {
   const n = Math.sin(seed * 91.7) * 43758.5453
@@ -334,6 +336,7 @@ export function popMarker(marker: THREE.Object3D) {
 const SCALE: Record<Kind, number> = { butterfly: 0.21, moth: 0.17, bee: 0.09, bird: 0.25, mammal: 0.3, amphibian: 0.28 }
 const RISE: Record<Kind, number> = { butterfly: 0.05, moth: 0, bee: 0, bird: 0.43, mammal: 0, amphibian: 0 }
 const turn = new THREE.Euler(0, 0, 0, 'YXZ')
+const GOOSE = VISITORS.findIndex(({ key }) => key === 'canada_goose')
 const ABOUT_EVERY = 0.5
 
 export interface LifeOptions {
@@ -342,6 +345,9 @@ export interface LifeOptions {
   season?: Season
   // The month of the year, from 1 for January, as the northern year counts it.
   month?: number
+  // The garden's latitude and today's date there, YYYY-MM-DD, which say which migrants are passing over.
+  latitude?: number
+  day?: string
   habitat?: Habitat
   hero?: Spot
   sound?: (name: 'flutter' | 'hum') => void
@@ -361,12 +367,15 @@ export interface LifeOptions {
 export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, options: LifeOptions = {}) {
   const object = new THREE.Group()
   const meetings = createMeetings()
-  if (reducedMotion()) return { object, creatures: [], meetings, inhabit() {}, feel() {}, know() {}, emerge() {}, meet: () => false, recount() {}, dispose() {} }
+  if (reducedMotion())
+    return { object, creatures: [], meetings, inhabit() {}, feel() {}, know() {}, emerge() {}, meet: () => false, recount() {}, where: () => null, dispose() {} }
   const {
     scale = 1,
     winter = false,
     season = 'summer',
     month = 7,
+    latitude,
+    day,
     hero = { x: Infinity, y: 0, z: Infinity },
     sound = () => {},
     meet = () => {},
@@ -398,7 +407,12 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
   const sees = (c: Creature) => sight?.sees(c.x, c.y, c.z) ?? true
   const models = loadVisitorFlock(object)
 
-  const sky: Sky = { dark: 0, wet: 0, gust: 1, cold: winter, season, month }
+  const waves = (windFromDeg: number | null) => (latitude === undefined || day === undefined ? undefined : wavesOn(latitude, day, windFromDeg))
+  const sky: Sky = { dark: 0, wet: 0, gust: 1, cold: winter, season, month, waves: waves(null) }
+  const geese = addGeese(object, bounds)
+  const skies = rng(hash(`${bounds.max.x},${bounds.max.z}`))
+  // Geese pass on their way north before midsummer and south after it.
+  const passage = month < 7 ? 'spring' : 'autumn'
   const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
   const pass = passing()
   let last = 0
@@ -411,9 +425,14 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     sky.gust = windStrength()
     Object.assign(flock.moment, scene.userData.sunClock)
     sight?.look()
-    flock.step(Math.min(0.05, t - last), sky, hero, heard, sees)
+    const dt = Math.min(0.05, t - last)
+    flock.step(dt, sky, hero, heard, sees)
     last = t
+    const goose = sky.waves?.[VISITORS[GOOSE].key] ?? 0
+    geese.step(dt, goose > 0 && sky.dark < NIGHT ? { strength: goose, passage } : null, skies)
+    const leader = geese.leader()
     if (heard.met) meet(VISITORS[heard.met.visitor], flock.all.indexOf(heard.met))
+    else if (leader && (sight?.sees(leader.x, leader.y, leader.z) ?? true) && flock.greet(VISITORS[GOOSE].key)) meet(VISITORS[GOOSE], flock.all.length)
     pass.step(flock.all, hero, (c) => near(VISITORS[c.visitor]))
     if (heard.laid?.host) laid(VISITORS[heard.laid.visitor], heard.laid.host)
     if (heard.flutter) sound('flutter')
@@ -443,8 +462,9 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     creatures: flock.all,
     meetings,
     inhabit: flock.inhabit,
-    feel(temperatureF: number | null, dryDays: number | null = null) {
+    feel(temperatureF: number | null, dryDays: number | null = null, windFromDeg: number | null = null) {
       sky.cold = winter || chilly(temperatureF)
+      sky.waves = waves(windFromDeg)
       flock.outside.temperatureF = temperatureF
       flock.outside.dryDays = dryDays
     },
@@ -457,8 +477,15 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
       meet(VISITORS[c.visitor], flock.all.indexOf(c))
       return true
     },
+    // Where the creature in `slot` is while it shows, or for the slot past the last creature the leading goose of a
+    // skein going over.
+    where(slot: number): Spot | null {
+      const c = flock.all.at(slot)
+      return c ? (c.shown > 0 ? c : null) : geese.leader()
+    },
     dispose() {
       stop()
+      geese.dispose()
       scene.remove(object)
       models.dispose()
     },

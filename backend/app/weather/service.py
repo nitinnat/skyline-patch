@@ -202,3 +202,10 @@ async def dry_days(session: AsyncSession, garden: Garden, now: datetime) -> int 
     while (day := days.get(yesterday - timedelta(days=dry))) is not None and day.precip_in < MEASURABLE_IN:
         dry += 1
     return dry
+
+
+async def yesterday_wind(session: AsyncSession, garden: Garden, now: datetime) -> float | None:
+    """Yesterday's dominant wind direction, in degrees it blew from, from the stored days: the wind migrants flew on."""
+    yesterday = garden_today(garden.timezone, now) - timedelta(days=1)
+    day = (await stored_days(session, garden, yesterday, yesterday, measured_here(garden))).get(yesterday)
+    return day.wind_dir_deg if day else None

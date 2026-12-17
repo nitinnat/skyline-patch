@@ -33,7 +33,7 @@ import { onPlantModel } from '../world/plantModels'
 import { type Flourish, playSeasonFlourish } from '../world/seasonFlourish'
 import { grows } from '../world/plants/stage'
 import { LITTER, lightTone, PETALS, type WorldLook, worldLook } from '../world/palette'
-import { monthOf, type SeasonNow } from '../world/season'
+import { farmDay, monthOf, type SeasonNow } from '../world/season'
 import { letGo } from '../world/shared'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { CLEAR, windEast } from '../world/weatherModel'
@@ -308,6 +308,8 @@ export class FarmScene3D implements Surface {
   private life: ReturnType<typeof addAmbientLife> | null = null
   private readonly bats: ReturnType<typeof createBatField>
   private readonly fireflies: ReturnType<typeof createFireflyField>
+  // The garden's latitude and today's date there, for the migrants passing over; none in the tests' scenes.
+  private readonly passage?: { latitude: number; day: string }
   private bees: ReturnType<typeof addHiveBees> | null = null
   private hens: ReturnType<typeof addHens> | null = null
   private cats: ReturnType<typeof addCat>[] = []
@@ -389,6 +391,7 @@ export class FarmScene3D implements Surface {
   ) {
     this.bats = createBatField(stage.scene, where, 1.6)
     this.fireflies = createFireflyField(stage.scene, where, 1.6)
+    if (where) this.passage = { latitude: where.latitude, day: farmDay(where.timezone) }
     this.look = worldLook(season.mix)
     this.sky = createSky(lightTone(season.mix))
     this.meadow = buildMeadow([], this.look)
@@ -682,7 +685,7 @@ export class FarmScene3D implements Surface {
   setWeather(now: WeatherNow) {
     this.weatherNow = now
     this.weather?.set(now)
-    this.life?.feel(now.temperature_f, now.dry_days)
+    this.life?.feel(now.temperature_f, now.dry_days, now.yesterday_wind_deg)
     this.bats.feel(now.temperature_f)
   }
 
@@ -1326,14 +1329,13 @@ export class FarmScene3D implements Surface {
   private placeVisitor() {
     const meeting = this.meeting
     if (!meeting) return
-    const creature = this.life?.creatures[meeting.slot]
-    const bat = BAT_KEYS.find((key) => BAT_SLOTS[key] === meeting.slot)
-    const at = bat ? this.bats.at(bat) : meeting.slot === FIREFLIES ? this.fireflies.brightest() : creature
-    if (!at || this.time > meeting.until) {
+    if (this.time > meeting.until) {
       this.meeting = null
       return
     }
-    if (!creature || creature.shown > 0) bridge.emit('visitor-at', this.toClient(creatureAt.set(at.x, at.y + 0.3, at.z)))
+    const bat = BAT_KEYS.find((key) => BAT_SLOTS[key] === meeting.slot)
+    const at = bat ? this.bats.at(bat) : meeting.slot === FIREFLIES ? this.fireflies.brightest() : this.life?.where(meeting.slot)
+    if (at) bridge.emit('visitor-at', this.toClient(creatureAt.set(at.x, at.y + 0.3, at.z)))
   }
 
   // Where each plot's tag sits on screen, above the stake of one for sale or over the middle of one he owns, told to
@@ -2341,6 +2343,7 @@ export class FarmScene3D implements Surface {
       winter: this.season.mix.winter > 0.5,
       season: this.season.season,
       month: monthOf(this.season),
+      ...this.passage,
       hero: this.walker.body.position,
       sound: (name) => sfx.play(name),
       meet: ({ key, name }, slot) => bridge.emit('visitor-met', { key, name, slot }),
@@ -2351,7 +2354,7 @@ export class FarmScene3D implements Surface {
       },
       sight: sightOf(this.stage.camera),
     })
-    this.life.feel(this.weatherNow?.temperature_f ?? null, this.weatherNow?.dry_days ?? null)
+    this.life.feel(this.weatherNow?.temperature_f ?? null, this.weatherNow?.dry_days ?? null, this.weatherNow?.yesterday_wind_deg ?? null)
     this.bees?.dispose()
     this.bees = addHiveBees(
       scene,
