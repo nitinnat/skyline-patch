@@ -119,11 +119,11 @@ test('hens in reach of thrown grain hurry over and peck at it, then go back to t
   run(flock, 4)
   for (const hen of flock.hens) {
     expect(hen.mode).toBe('peck')
-    expect(Math.hypot(hen.x - grain.x, hen.z - grain.z)).toBeLessThan(0.2)
+    expect(Math.hypot(hen.x - grain.x, hen.z - grain.z)).toBeLessThan(0.3)
   }
 
   run(flock, 30)
-  expect(flock.hens.some(({ x, z }) => Math.hypot(x - grain.x, z - grain.z) > 0.3)).toBe(true)
+  expect(flock.hens.some(({ x, z }) => Math.hypot(x - grain.x, z - grain.z) > 0.5)).toBe(true)
   expect(flock.hens.every(({ meal }) => meal === 0)).toBe(true)
 })
 

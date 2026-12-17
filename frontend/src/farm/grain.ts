@@ -2,11 +2,11 @@ import * as THREE from 'three'
 import { play } from '../world/motion'
 import { hash, rng } from '../world/plants/kit'
 
-const GRAINS = 28
+const GRAINS = 40
 const FLIGHT = 0.45
 const LIES = 6
 const FADE = 1.5
-const SPREAD = 0.22
+const SPREAD = 0.25
 const COLORS = [0xd9b36a, 0xc99a4e, 0xe6c88a]
 
 const kernel = new THREE.SphereGeometry(1, 6, 4)
@@ -14,7 +14,7 @@ const matrix = new THREE.Matrix4()
 const at = new THREE.Vector3()
 const turn = new THREE.Quaternion()
 const tumble = new THREE.Euler()
-const size = new THREE.Vector3(0.018, 0.01, 0.012)
+const size = new THREE.Vector3(0.03, 0.016, 0.02)
 
 // Where his throwing hand lets go, ahead of him at hip height.
 const HAND = { ahead: 0.3, up: 0.85 }

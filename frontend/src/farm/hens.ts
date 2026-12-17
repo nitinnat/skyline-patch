@@ -143,7 +143,7 @@ export function createFlock(rand: Rand) {
     scatter(at: Spot) {
       const coming = hens.filter((hen) => hen.goal === 'free' && hen.mode !== 'in' && hen.y === 0 && ahead(hen, at) <= GRAIN_REACH)
       for (const hen of coming) {
-        const spot = { x: at.x + (rand() - 0.5) * 0.24, y: 0, z: at.z + (rand() - 0.5) * 0.24 }
+        const spot = { x: at.x + (rand() - 0.5) * 0.4, y: 0, z: at.z + (rand() - 0.5) * 0.4 }
         hen.route = [...hen.route.slice(0, -1), spot]
         hen.meal = MEAL.least + rand() * (MEAL.most - MEAL.least)
         hen.wait = Math.max(hen.wait, rand() * 0.4)
