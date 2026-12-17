@@ -225,6 +225,7 @@ class FarmOut(Progress):
     decorations: list[DecorationOut]
     beds: list[BedOut]
     home_level: int
+    animals: dict[str, int]
     home: list[UpgradeOut]
     land: list[LandOut]
     landscape: list[LandscapeTileOut]

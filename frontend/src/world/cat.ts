@@ -52,6 +52,11 @@ export interface Cat {
   rub: number
 }
 
+export interface Post {
+  at: Spot
+  face: number
+}
+
 export const PACE = { walk: 0.42, trot: 0.8 }
 export const SIT = { min: 7, max: 16 }
 export const NAP = { min: 25, max: 60 }
@@ -83,6 +88,7 @@ export const CAT_ACTS: readonly Act<CatAct>[] = [
 ]
 const NOTICE = 2.6
 const GREET = 1.4
+const BESIDE = 0.7
 const TURN = 3.2
 const REACH = 9
 const NOOK = 0.3
@@ -96,6 +102,8 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 // and greets him once as he arrives. Out of view it only sits, naps and wanders. Nothing is allocated per step.
 export function createCat(home: CatHome, rand: Rand, wild: Wild | null = null) {
   const habit = createHabit(CAT_ACTS, rand)
+  // Where it sits out the morning, proud, after a night it caught the shed's mouse.
+  let post: Post | null = null
   const start = home.sunny[Math.floor(rand() * home.sunny.length)] ?? home.porch
   const cat: Cat = {
     mode: 'sit',
@@ -165,13 +173,13 @@ export function createCat(home: CatHome, rand: Rand, wild: Wild | null = null) {
     stalk(prey)
   }
 
-  const goTo = (to: Spot, then: CatMode) => {
+  const goTo = (to: Spot, then: CatMode, face = (rand() - 0.5) * 1.6) => {
     const path = home.route(cat, to)
     if (!path) return settle(then)
     cat.path = path
     cat.step = 0
     cat.then = then
-    cat.face = (rand() - 0.5) * 1.6
+    cat.face = face
     cat.mode = 'walk'
     cat.time = 0
   }
@@ -192,7 +200,15 @@ export function createCat(home: CatHome, rand: Rand, wild: Wild | null = null) {
     else settle('sit')
   }
 
+  // Back to its post, or on about its day.
+  const rove = () => {
+    if (!post) return wander()
+    if (Math.hypot(post.at.x - cat.x, post.at.z - cat.z) > 0.1) return goTo(post.at, 'sit', post.face)
+    settle('sit')
+  }
+
   const next = (hero: Spot, seen: boolean) => {
+    if (post) return rove()
     const act = habit.pick((name) =>
       name === 'chase' || name === 'swat' ? seen && quarry(name, hero) !== null : seen || name === 'wander' || name === 'nap',
     )
@@ -204,7 +220,7 @@ export function createCat(home: CatHome, rand: Rand, wild: Wild | null = null) {
   const replan = (plan: Plan) => {
     letGo()
     cat.plan = plan
-    if (plan === 'day') return cat.mode === 'walk' ? wander() : settle('stretch')
+    if (plan === 'day') return cat.mode === 'walk' ? rove() : settle('stretch')
     goTo(home.porch, plan === 'night' ? 'nap' : 'loaf')
   }
 
@@ -306,7 +322,7 @@ export function createCat(home: CatHome, rand: Rand, wild: Wild | null = null) {
         if (walk(dt, plan === 'shelter' ? PACE.trot : PACE.walk) && face(dt, cat.face)) settle(cat.then)
       } else if (cat.mode === 'stalk' || cat.mode === 'crouch' || cat.mode === 'pounce' || cat.mode === 'swat') hunting(dt)
       else if (cat.mode === 'stretch') {
-        if (cat.wait <= 0) plan === 'day' ? wander() : goTo(home.porch, plan === 'night' ? 'nap' : 'loaf')
+        if (cat.wait <= 0) plan === 'day' ? rove() : goTo(home.porch, plan === 'night' ? 'nap' : 'loaf')
       } else if (cat.wait <= 0 && plan === 'day') {
         if (cat.mode === 'nap') settle('stretch')
         else next(hero, seen)
@@ -326,6 +342,38 @@ export function createCat(home: CatHome, rand: Rand, wild: Wild | null = null) {
       } else if (!awake) cat.look = 0
       cat.slowBlink = Math.max(0, cat.slowBlink - dt)
       if (cat.blink < -BLINK) cat.blink = 2.5 + rand() * 4
+    },
+    // He calls it: awake by day and within `reach`, it leaves whatever it was at and walks over to sit beside him,
+    // facing him, and greets him with a mew and a slow blink as it arrives. Asleep, on its back or sheltering, it
+    // stays put.
+    call(hero: Spot, reach: number) {
+      const far = Math.hypot(hero.x - cat.x, hero.z - cat.z)
+      if (cat.plan !== 'day' || cat.mode === 'nap' || cat.mode === 'roll' || far > reach) return false
+      letGo()
+      cat.greeted = false
+      if (far < GREET) {
+        settle('sit')
+        return true
+      }
+      const by = { x: hero.x + ((cat.x - hero.x) / far) * BESIDE, y: 0, z: hero.z + ((cat.z - hero.z) / far) * BESIDE }
+      goTo(by, 'sit', Math.atan2(hero.x - by.x, hero.z - by.z))
+      return true
+    },
+    // It keeps to `at` by day, sitting up facing `face`, until it is given null; called away, it comes back when it
+    // has sat with him a while. `already` finds it there, as when the farm opens on the hour it keeps to it.
+    keep(at: Post | null, already = false) {
+      const moved = at !== null && (post === null || Math.hypot(at.at.x - post.at.x, at.at.z - post.at.z) > 0.1)
+      post = at
+      if (at && already) {
+        letGo()
+        cat.x = at.at.x
+        cat.z = at.at.z
+        cat.heading = at.face
+        settle('sit')
+      } else if (moved && cat.plan === 'day' && cat.mode !== 'roll' && cat.mode !== 'nap') {
+        letGo()
+        rove()
+      }
     },
     // The gardener rubs its belly if it is rolled over on its back and he is beside it.
     rub(hero: Spot) {

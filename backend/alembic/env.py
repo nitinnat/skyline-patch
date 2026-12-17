@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app import models  # noqa: F401
+from app.animals import models as animal_models  # noqa: F401
 from app.beds import models as bed_models  # noqa: F401
 from app.farm import broods, counts, sketches  # noqa: F401
 from app.interior import models as interior_models  # noqa: F401

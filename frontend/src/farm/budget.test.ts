@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { afterEach, assert, beforeEach, expect, test, vi } from 'vitest'
 import type { CatalogueItem, FarmOut, LandscapeTile, ShrubForm, WeatherNow } from '../api/types'
 import { countDraws, type DrawCount } from '../test/drawCount'
-import { demoFarm, demoLandFarm, demoWeatherNow, fullTrays, server, withGreenhouse } from '../test/handlers'
+import { demoAnimals, demoFarm, demoLandFarm, demoWeatherNow, fullTrays, server, withGreenhouse } from '../test/handlers'
 import { serveModels } from '../test/models'
 import type { Stage } from '../world'
 import { loadHeroModel } from '../world/heroBody'
@@ -107,6 +107,7 @@ function stageAt(width: number, height: number, sun: SunPhase) {
   const scene = new THREE.Scene()
   scene.fog = new THREE.Fog(0xd7efff, 60, 160)
   scene.userData.sun = sun
+  scene.userData.sunClock = sun.phase === 'night' ? { sinceRise: 15, sinceSet: 2 } : { sinceRise: 5, sinceSet: 12 }
   const rig = createLightRig(scene)
   const tickers = new Set<(dt: number) => void>()
   const stage: Stage = {
@@ -198,7 +199,7 @@ async function measure(
     loadMeadowModels(),
     loadCatModel(),
     loadHenModel(),
-    ...VISITORS.map(({ key }) => visitorAsset(key)),
+    ...[...VISITORS.map(({ key }) => key), 'deer_mouse'].map(visitorAsset),
     ...['shed', 'shop', 'cottage', 'greenhouse'].map(buildingModelReady),
     ...plants.map((plant) => plantModelReady(plant, plant.stage, foliageFor(plant, { season, progress: 0.5, mix: only(season) }))),
   ])
@@ -256,7 +257,7 @@ async function measure(
   const authored: string[] = []
   const unnamed = new Set<string>()
   stage.scene.traverseVisible((part) => {
-    if (VISITORS.some(({ key }) => key === part.name)) authored.push(part.name)
+    if (part.name === 'deer_mouse' || VISITORS.some(({ key }) => key === part.name)) authored.push(part.name)
     let named: THREE.Object3D | null = part
     while (named && named !== stage.scene && !named.name) named = named.parent
     if (part instanceof THREE.Mesh && named === stage.scene) unnamed.add(`${part.geometry.type} ${part.geometry.index?.count ?? 0}`)
@@ -677,6 +678,26 @@ test('three hunting bats over the established farm on a warm June night stay ins
     expect(after.calls - before.calls).toBeLessThanOrEqual(9)
     expect(after.calls).toBeLessThanOrEqual(FARM_BUDGET.calls)
     expect(after.triangles).toBeLessThanOrEqual(FARM_BUDGET.triangles)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('the one field mouse along the shed wall on an evening one comes stays inside the draw budget', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 5, 16, 21, 30))
+  try {
+    const farm = fullFarm(undefined, demoLandFarm)
+    const quiet = await measure(1440, 900, 'summer', farm, 'above', (scene) => scene.setMice(demoAnimals.mice), 'clearNight')
+    const out = await measure(1440, 900, 'summer', farm, 'above', (scene) => scene.setMice({ ...demoAnimals.mice, tonight: true }), 'clearNight')
+    console.info(`[budget] field mouse: ${quiet.calls} calls before, ${out.calls} with it out`)
+
+    expect(quiet.authored).not.toContain('deer_mouse')
+    expect(out.authored.filter((key) => key === 'deer_mouse')).toHaveLength(1)
+    drawsMore(out, quiet, /deer_mouse/, 'the field mouse')
+    expect(out.calls - quiet.calls).toBeLessThanOrEqual(2)
+    expect(out.calls).toBeLessThanOrEqual(FARM_BUDGET.calls)
+    expect(out.triangles).toBeLessThanOrEqual(FARM_BUDGET.triangles)
   } finally {
     vi.useRealTimers()
   }

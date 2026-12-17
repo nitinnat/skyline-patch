@@ -78,6 +78,9 @@ const placed = (farm: FarmOut, moving: number | null = null) =>
     id === moving || x === null || y === null ? [] : [{ id, item, tiles: footprint(item, { x, y }, turns) }],
   )
 
+// The tiles of each placed piece of a kind.
+export const piecesOf = (farm: FarmOut, key: string) => placed(farm).flatMap(({ item, tiles }) => (item.key === key ? [tiles] : []))
+
 export const decorationAt = (farm: FarmOut, at: Point) =>
   placed(farm).find(({ tiles }) => tiles.some((tile) => same(tile, at)))?.id ?? null
 

@@ -127,6 +127,25 @@ test('rolled over beside the gardener it takes a belly rub, and nowhere else', (
   expect(farm.cat.mode).toBe('roll')
 })
 
+test('called by day it walks over, sits beside him facing him and greets him; asleep or far off it stays put', () => {
+  const farm = createCat({ ...home(), sunny: [spot(2, 2)] }, rng(4))
+  const hero = spot(6, 2)
+  expect(farm.call(hero, 3)).toBe(false)
+  expect(farm.call(hero, 10)).toBe(true)
+  let heard = false
+  run(farm, 15, DAY, hero, () => {
+    heard ||= farm.cat.heard
+  })
+  expect(farm.cat.mode).toBe('sit')
+  expect(Math.hypot(farm.cat.x - hero.x, farm.cat.z - hero.z)).toBeCloseTo(0.7, 1)
+  expect(Math.abs(Math.atan2(hero.x - farm.cat.x, hero.z - farm.cat.z) - farm.cat.heading)).toBeLessThan(0.1)
+  expect(heard).toBe(true)
+
+  run(farm, 120, { dark: 1, wet: 0 })
+  expect(farm.cat.mode).toBe('nap')
+  expect(farm.call(spot(5, 0), 10)).toBe(false)
+})
+
 const grid = (y: number, step: number) =>
   Array.from({ length: 11 / step }, (_, i) => i * step).flatMap((x) => Array.from({ length: 11 / step }, (_, k) => ({ x, y, z: k * step })))
 const WILD: Habitat = {
@@ -191,4 +210,40 @@ test('it swats at a butterfly settled near it, and the butterfly flies off as th
     expect(swat.then).toBe('flying')
   }
   expect(meetings.open.every(({ kind }) => kind === 'bath')).toBe(true)
+})
+
+test('kept at a post it walks there and sits facing out, comes back after being called away, and goes on with its day once let go', () => {
+  const farm = createCat(home(), rng(6))
+  const post = { at: spot(6, 5), face: 0 }
+  run(farm, 2, DAY)
+  farm.keep(post)
+  run(farm, 40, DAY)
+  expect(farm.cat.mode).toBe('sit')
+  expect(Math.hypot(farm.cat.x - 6, farm.cat.z - 5)).toBeLessThan(0.1)
+  expect(farm.cat.heading).toBeCloseTo(0, 1)
+
+  let away = 0
+  run(farm, 120, DAY, FAR, () => {
+    away = Math.max(away, Math.hypot(farm.cat.x - 6, farm.cat.z - 5))
+  })
+  expect(away).toBeLessThan(0.1)
+
+  const hero = spot(9, 8)
+  expect(farm.call(hero, 10)).toBe(true)
+  run(farm, 20, DAY, hero)
+  expect(Math.hypot(farm.cat.x - 6, farm.cat.z - 5)).toBeGreaterThan(2)
+  run(farm, 60, DAY, FAR)
+  expect(Math.hypot(farm.cat.x - 6, farm.cat.z - 5)).toBeLessThan(0.1)
+
+  farm.keep(null)
+  const visited = new Set<string>()
+  run(farm, 300, DAY, FAR, () => visited.add(`${Math.round(farm.cat.x)},${Math.round(farm.cat.z)}`))
+  expect(visited.size).toBeGreaterThan(2)
+})
+
+test('a cat met for the first time on the morning it keeps to its post is found sitting there already', () => {
+  const farm = createCat(home(), rng(8))
+  farm.keep({ at: spot(6, 5), face: 1 }, true)
+  run(farm, 1, DAY)
+  expect(farm.cat).toMatchObject({ mode: 'sit', x: 6, z: 5, heading: 1 })
 })

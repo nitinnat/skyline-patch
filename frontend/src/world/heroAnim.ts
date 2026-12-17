@@ -1,8 +1,10 @@
 export type Move = 'idle' | 'walk' | 'sit' | 'sitGround'
-export type Action = 'water' | 'wave' | 'pet'
+export type Action = 'water' | 'wave' | 'pet' | 'scatter' | 'listen'
 export type Pose = Move | Action
 
-export const ACTION_SECONDS: Record<Action, number> = { water: 2.6, wave: 1.8, pet: 2.6 }
+export const ACTION_SECONDS: Record<Action, number> = { water: 2.6, wave: 1.8, pet: 2.6, scatter: 2.4, listen: 3.2 }
+// When in a scatter each handful of grain leaves his hand.
+export const TOSSES = [0.55, 1.35]
 export const FADE_SECONDS = 0.25
 
 export interface AnimState {
@@ -324,10 +326,31 @@ export function poseAt(pose: Pose, t: number, { cycle, speed, since }: Clip = ST
       elbowR: 0.3 + 0.08 * rub,
     }
   }
+  if (pose === 'scatter') {
+    // His free hand dips to his hip for a handful, then swings forward and out low to throw it, twice, his eyes on the
+    // ground where it falls.
+    const held = smooth(0, 0.3, since) * (1 - smooth(1.9, ACTION_SECONDS.scatter, since))
+    const cast = Math.max(...TOSSES.map((at) => smooth(at - 0.15, at + 0.05, since) * (1 - smooth(at + 0.2, at + 0.55, since))))
+    return {
+      ...rest,
+      neckX: 0.3 * held,
+      neckY: 0,
+      neckZ: 0,
+      bodyX: 0.06 * held + 0.1 * cast,
+      armRX: 0.2 * held * (1 - cast) - 0.95 * cast,
+      armRZ: 0.4 * cast,
+      elbowR: 0.14 + 0.75 * held * (1 - cast),
+    }
+  }
+  if (pose === 'listen') {
+    // He bends at the waist toward the hive and turns his head to bring an ear to it, and holds still.
+    const lean = smooth(0, 0.5, since) * (1 - smooth(2.6, ACTION_SECONDS.listen, since))
+    return { ...rest, bodyX: 0.38 * lean, neckX: 0.1 * lean, neckZ: 0.3 * lean, neckY: 0.2 * lean, kneeL: 0.12 * lean, kneeR: 0.12 * lean }
+  }
   return { ...rest, ...look }
 }
 
-const POSES: Pose[] = ['idle', 'walk', 'sit', 'sitGround', 'water', 'wave', 'pet']
+const POSES: Pose[] = ['idle', 'walk', 'sit', 'sitGround', 'water', 'wave', 'pet', 'scatter', 'listen']
 const JOINTS = [
   'bodyY',
   'bodyX',
