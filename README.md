@@ -17,11 +17,7 @@
   <img src="https://img.shields.io/badge/self--hosted-single%20player-5B8C51" alt="Self-hosted, single player"/>
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/hero.gif" width="720" alt="The demo garden at midday: the gardener walks the farm and opens the day's jobs"/>
-</p>
-
-<!-- LAUNCH VIDEO: the launch video goes here, centred, in place of this comment. -->
+https://github.com/user-attachments/assets/25ddbdd6-598c-4630-8a0a-0cb71a62df83
 
 <p align="center">
   <a href="#what-it-is">What it is</a> ·
