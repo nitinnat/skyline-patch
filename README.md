@@ -17,10 +17,7 @@
   <img src="https://img.shields.io/badge/self--hosted-single%20player-5B8C51" alt="Self-hosted, single player"/>
 </p>
 
-<p align="center">
-  <a href="docs/launch.mp4"><img src="docs/screenshots/launch.gif" width="720" alt="Skyline Patch launch video: a real frost forecast becomes the morning's quest, the farm turns through the seasons, right-click to plant, an almanac from your own weather"/></a>
-  <br/><sub><a href="docs/launch.mp4">▶ Watch the launch video with sound</a></sub>
-</p>
+https://github.com/user-attachments/assets/25ddbdd6-598c-4630-8a0a-0cb71a62df83
 
 <p align="center">
   <a href="#what-it-is">What it is</a> ·
