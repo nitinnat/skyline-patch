@@ -6,7 +6,8 @@ import { serveTrees } from '../test/trees'
 import { only } from '../world/season'
 import { openGround } from './meadow'
 import { loadTreeModels } from './treeModels'
-import { AUTUMN, buildWoodland, leafTint, shrubLook, woodlandPlan } from './woodland'
+import { hostsOf } from '../world/hosts'
+import { AUTUMN, buildWoodland, leafTint, shrubLook, woodlandHosts, woodlandPlan } from './woodland'
 
 beforeEach(serveTrees)
 
@@ -66,4 +67,14 @@ test('a woodland edge is drawn from the authored shrubs in their look of the mon
   expect(buildWoodland(owned, [{ ...plots[0], future: 'meadow' }], [dogwood], '2026-09-10', only('autumn')).group.children).toHaveLength(0)
   const unowned = { ...demoLandFarm, land: demoLandFarm.land.map((land) => ({ ...land, owned: false })) }
   expect(buildWoodland(unowned, plots, [dogwood], '2026-09-10', only('autumn')).group.children).toHaveLength(0)
+})
+
+test('a woodland edge hosts by genus where its natives stand, in leaf; bare in winter it hosts no one', () => {
+  const plots = [{ plot_key: east.key, future: 'woodland' as const, sown_on: null }]
+  const hosts = hostsOf([], woodlandHosts(demoLandFarm, plots, [dogwood], '2026-07-10', only('summer')))
+  const spots = hosts.get('Cornus') ?? []
+  expect(spots.length).toBeGreaterThan(0)
+  expect(spots.every(({ plant, plantId }) => plant === `Woodland edge (${east.name})` && plantId === null)).toBe(true)
+  expect(woodlandHosts(demoLandFarm, plots, [dogwood], '2026-01-10', only('winter'))).toEqual([])
+  expect(woodlandHosts(demoLandFarm, [{ ...plots[0], future: 'meadow' }], [dogwood], '2026-07-10', only('summer'))).toEqual([])
 })

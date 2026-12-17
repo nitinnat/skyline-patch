@@ -76,3 +76,15 @@ export function sunPhase(lat: number, lon: number, date: Date): SunPhase {
     dusk: 1 - day - night,
   }
 }
+
+// The sun's centre sits this far below the horizon as its upper edge sets, with the air's refraction.
+const SET = -0.833
+const MINUTE = 60000
+
+// The last sunset at or before `now`, looked for back over `within` minutes, or null if the sun has not set in them.
+export function sunsetBefore(lat: number, lon: number, now: Date, within = 240) {
+  const at = (minutes: number) => sunPosition(lat, lon, new Date(now.getTime() - minutes * MINUTE)).elevation
+  if (at(0) >= SET) return null
+  for (let back = 1; back <= within; back++) if (at(back) >= SET) return new Date(now.getTime() - (back - 0.5) * MINUTE)
+  return null
+}

@@ -18,10 +18,10 @@ const meshes = (root: THREE.Object3D) => {
 }
 const boxOf = (model: THREE.Object3D) => new THREE.Box3().setFromObject(model)
 
-test('every authored furniture file the game ships is one the game draws, the unsold almanac and seed tin besides', () => {
+test('every authored furniture file the game ships is one the game draws, the unsold almanac, sketchbook and seed tin besides', () => {
   const shipped = readdirSync('public/models/furniture').map((file) => file.replace(/\.glb$/, ''))
 
-  expect(new Set(shipped)).toEqual(new Set([...FURNITURE, 'almanac', 'seed_tin']))
+  expect(new Set(shipped)).toEqual(new Set([...FURNITURE, 'almanac', 'sketchbook', 'seed_tin']))
 })
 
 test.each([...FURNITURE])('the %s is drawn from its authored file, standing on its own tiles', async (key) => {

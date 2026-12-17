@@ -4,7 +4,7 @@ import { demoFarm } from '../test/handlers'
 import { act, actionFor, effectAt, heldShelter, nearestFirst, stance, touching, type VisitState, withdrawn } from './visits'
 
 const acting = (kind: VisitState['visit']['kind']): VisitState & { phase: 'acting' } => ({
-  visit: kind === 'stop' ? { potId: 1, kind } : { potId: 1, kind, care: kind === 'water' ? 'watered' : 'sheltered' },
+  visit: kind === 'stop' || kind === 'gather' ? { potId: 1, kind } : { potId: 1, kind, care: kind === 'water' ? 'watered' : 'sheltered' },
   phase: 'acting',
   elapsed: 0,
 })
@@ -51,6 +51,13 @@ test("a round's stop arrives once, as he settles beside the pot, with no action 
   expect(landed).toHaveLength(1)
   expect(landed[0]).toBeCloseTo(ended)
   expect(ended).toBeLessThan(0.5)
+})
+
+test('gathering crouches beside the pot for the length of the pose and moves no cloche', () => {
+  const { ended } = run(acting('gather'))
+  expect(actionFor('gather')).toBe('pet')
+  expect(heldShelter('gather')).toBeNull()
+  expect(ended).toBeCloseTo(ACTION_SECONDS.pet, 1)
 })
 
 test('a pot keeps the cloche it had before the answer until the action lands', () => {
@@ -141,15 +148,16 @@ test('in front of a pot he stands clear of its side and level with its front, ne
   }
 })
 
-test("an undo takes back its own visits to its pots, and other answers' visits and a round's stops stay", () => {
+test("an undo takes back its own visits to its pots, and other answers' visits, a round's stops and gathers stay", () => {
   const visits = [
     { potId: 1, kind: 'water' as const, care: 'watered' as const },
     { potId: 2, kind: 'stop' as const },
     { potId: 2, kind: 'protect' as const, care: 'sheltered' as const },
     { potId: 3, kind: 'water' as const, care: 'watered' as const },
     { potId: 1, kind: 'protect' as const, care: 'sheltered' as const },
+    { potId: 1, kind: 'gather' as const },
   ]
 
-  expect(withdrawn(visits, { potIds: [1, 2], care: 'watered' })).toEqual(visits.slice(1))
-  expect(withdrawn(visits, { potIds: [1, 2], care: 'sheltered' })).toEqual(visits.slice(0, 2).concat(visits[3]))
+  expect(withdrawn(visits, { potIds: [1, 2], care: 'watered' })).toEqual([...visits.slice(1)])
+  expect(withdrawn(visits, { potIds: [1, 2], care: 'sheltered' })).toEqual([...visits.slice(0, 2), visits[3], visits[5]])
 })

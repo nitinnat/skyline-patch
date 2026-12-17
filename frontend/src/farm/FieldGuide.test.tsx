@@ -5,12 +5,15 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, expect, test, vi } from 'vitest'
 import { keepReadPass } from '../api/laptop'
 import { keys } from '../api/queries'
-import type { Brood, FarmOut, Sighting } from '../api/types'
-import { demoFarm, server, unseen } from '../test/handlers'
+import type { Brood, FarmOut, Sighting, Sketch } from '../api/types'
+import { demoFarm, demoLandFarm, demoRestoration, server, unseen } from '../test/handlers'
 import { bridge } from './bridge'
 import { FieldGuidePage } from './FieldGuide'
 
-vi.mock('../world/portraits', () => ({ portraits: () => new Map([['monarch', 'data:image/png;base64,AA']]) }))
+vi.mock('../world/portraits', () => ({
+  portraits: () => new Map([['monarch', 'data:image/png;base64,AA']]),
+  sketchPlate: async () => 'data:image/png;base64,BB',
+}))
 
 const SIGHTINGS: Sighting[] = [
   { ...unseen, kind: 'monarch', first_seen_at: '2026-07-04T15:00:00Z' },
@@ -19,11 +22,20 @@ const SIGHTINGS: Sighting[] = [
 
 afterEach(() => keepReadPass(undefined))
 
-const NO_FARM = { pots: [], layout: demoFarm.layout }
+const NO_FARM = { ...demoFarm, pots: [] }
 
-const guide = (farm: Pick<FarmOut, 'pots' | 'layout'> = NO_FARM, sightings = SIGHTINGS, broods: Brood[] = []) => {
+const guide = (
+  farm: FarmOut = NO_FARM,
+  sightings = SIGHTINGS,
+  broods: Brood[] = [],
+  sketches: Sketch[] = [],
+  restoration = demoRestoration,
+) => {
   const client = new QueryClient()
   client.setQueryData(keys.broods, broods)
+  client.setQueryData(keys.sketches, sketches)
+  client.setQueryData(keys.restoration, restoration)
+  server.use(http.get('/api/farm/sketches', () => HttpResponse.json(sketches)))
   const { container } = render(
     <QueryClientProvider client={client}>
       <FieldGuidePage sightings={sightings} timezone="America/Chicago" farm={farm} />
@@ -47,13 +59,15 @@ test('a butterfly raised on his plants is marked raised here, on the day the fir
 test('the guide counts the visitors met out of every kind, shelf by shelf', () => {
   const page = guide()
 
-  expect(page.getByText('2 of 41')).toBeInTheDocument()
+  expect(page.getByText('2 of 48')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Birds' })).getByText('1 of 19')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('1 of 8')).toBeInTheDocument()
-  expect(within(page.getByRole('region', { name: 'Moths' })).getByText('0 of 4')).toBeInTheDocument()
+  expect(within(page.getByRole('region', { name: 'Moths' })).getByText('0 of 8')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Bees and dragonflies' })).getByText('0 of 5')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Mammals' })).getByText('0 of 3')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Frogs and toads' })).getByText('0 of 2')).toBeInTheDocument()
+  expect(within(page.getByRole('region', { name: 'Bats' })).getByText('0 of 2')).toBeInTheDocument()
+  expect(within(page.getByRole('region', { name: 'Fireflies' })).getByText('0 of 1')).toBeInTheDocument()
   expect(page.getByText('2 more frogs and toads to find')).toBeInTheDocument()
   expect(page.getByText("Spring to autumn days, at the water's edge, rain or shine")).toBeInTheDocument()
 })
@@ -75,7 +89,7 @@ test('the visitors not met yet are one card a shelf, with how many are left and 
   expect(birds.getByText('18 more birds to find')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('7 more butterflies to find')).toBeInTheDocument()
   const moths = within(page.getByRole('region', { name: 'Moths' }))
-  expect(moths.getByText('4 more moths to find')).toBeInTheDocument()
+  expect(moths.getByText('8 more moths to find')).toBeInTheDocument()
   expect(moths.getAllByText('Summer nights, near a light')).toHaveLength(1)
   expect(page.queryByText('Luna moth')).not.toBeInTheDocument()
   expect(document.body.textContent).not.toMatch(/miss|streak|lost|late|again tomorrow/i)
@@ -107,7 +121,7 @@ test('a butterfly met says what its caterpillars feed on, with its source, and w
   const [plant] = pot.plants
   const milkweed = { ...plant, name: 'swamp milkweed', scientific_name: 'Asclepias incarnata', stage: 'dormant' as const }
   const basil = { ...plant, name: 'basil', scientific_name: 'Ocimum basilicum' }
-  const page = guide({ layout: demoFarm.layout, pots: [{ ...pot, plants: [milkweed, basil] }] })
+  const page = guide({ ...demoFarm, pots: [{ ...pot, plants: [milkweed, basil] }] })
 
   const monarch = page.getByText('Monarch').closest('li')
   if (!monarch) throw new Error('no monarch card')
@@ -115,6 +129,16 @@ test('a butterfly met says what its caterpillars feed on, with its source, and w
   expect(within(monarch).getByRole('link', { name: 'Source' })).toHaveAttribute('href', 'https://www.canr.msu.edu/uploads/resources/pdfs/Milkweeds_Monarchs.pdf')
   expect(monarch).toHaveTextContent(`In your garden: Swamp milkweed (${yard?.name})`)
   expect(page.getByText('Northern cardinal').closest('li')).not.toHaveTextContent('Caterpillars')
+})
+
+test('a sown meadow with milkweed in leaf is named in the garden by its plot', () => {
+  vi.setSystemTime(new Date('2027-07-15T17:00:00Z'))
+  const [plot] = demoLandFarm.land
+  const milkweed = { ...demoRestoration.natives[0], name: 'Common milkweed', latin: 'Asclepias syriaca' }
+  const restoration = { ...demoRestoration, natives: [milkweed], plots: [{ plot_key: plot.key, future: 'meadow' as const, sown_on: '2026-04-20' }] }
+  const monarch = guide({ ...demoLandFarm, pots: [] }, SIGHTINGS, [], [], restoration).getByText('Monarch').closest('li')
+  expect(monarch).toHaveTextContent(`In your garden: Meadow (${plot.name})`)
+  vi.useRealTimers()
 })
 
 test('without a host in his garden the page names none', () => {
@@ -140,7 +164,7 @@ test('a kind seen only in his real garden has its plate with the seen-for-real m
   expect(card).toHaveTextContent('3 times, last Jun 12')
   expect(card).not.toHaveTextContent('Met')
   expect(within(card).getByRole('img', { name: 'Your photo' })).toHaveAttribute('src', `${SEEN.real_photo_url}?thumb=1`)
-  expect(page.getByText('3 of 41')).toBeInTheDocument()
+  expect(page.getByText('3 of 48')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('6 more butterflies to find')).toBeInTheDocument()
 })
 
@@ -211,6 +235,29 @@ test('a sighting the server refuses keeps the form open with its reason, and can
   expect(posts).toBe(1)
 })
 
+test('a visitor page opens its sketches: each one kept with its source, day, time and weather, the rest not yet seen', async () => {
+  const user = userEvent.setup()
+  const page = guide(NO_FARM, SIGHTINGS, [], [
+    { visitor_key: 'northern_cardinal', act: 'preen', seen_at: '2026-01-16T13:12:00Z', temp_f: 40.6, precip_in: 0.2 },
+  ])
+  const cardinal = within(page.getByText('Northern cardinal').closest('li') ?? document.body)
+
+  await user.click(cardinal.getByRole('button', { name: /Sketches/ }))
+
+  const strip = within(cardinal.getByRole('list', { name: 'Sketches' }))
+  const preen = strip.getByText('Preening').closest('li')
+  expect(preen).toHaveTextContent('Cardinals often preen from a high branch of a shrub.')
+  expect(preen).toHaveTextContent('Jan 16, 7:12 AM, 41 °F, a rainy day')
+  expect(within(preen ?? document.body).getByRole('link', { name: 'Source' })).toHaveAttribute(
+    'href',
+    'https://www.allaboutbirds.org/guide/Northern_Cardinal/lifehistory',
+  )
+  expect(strip.getByText('Perched').closest('li')).toHaveTextContent('Not yet seen')
+  expect(strip.getAllByText('Not yet seen')).toHaveLength(4)
+  expect(strip.getByText('Singing at dawn').closest('li')).toHaveTextContent('Not yet seen. Early mornings in spring.')
+  await vi.waitFor(() => expect(preen?.querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,BB'))
+})
+
 test('a visitor met says when to look for each act that keeps a real hour or weather, with its source', () => {
   const page = guide()
 
@@ -219,4 +266,14 @@ test('a visitor met says when to look for each act that keeps a real hour or wea
   expect(cardinal).toHaveTextContent('Dawn song: early mornings in spring.')
   expect(within(cardinal).getByRole('link', { name: 'Dawn song' })).toHaveAttribute('href', 'https://www.nationalgeographic.com/animals/article/birds-dawn-chorus')
   expect(page.getByText('Monarch').closest('li')).toHaveTextContent('Basking: chilly, dry, sunny mornings.')
+})
+
+test('the quiet count sits in the guide, and counting in the real garden opens Seen for real', async () => {
+  const user = userEvent.setup()
+  const page = guide()
+
+  const count = within(page.getByRole('region', { name: 'A quiet count' }))
+  await user.click(count.getByRole('button', { name: 'Count in the real garden too' }))
+
+  expect(page.getByRole('form', { name: 'Seen for real' })).toBeInTheDocument()
 })

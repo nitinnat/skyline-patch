@@ -6,6 +6,7 @@ from app.farm.visitors import Body
 from app.models import Category, LogAction
 from app.projects.catalogue import PROJECTS, Project, Step, StepKind
 from app.season import Season, season_on, season_start, season_year
+from app.weather.service import MEASURABLE_IN
 
 # The days from the first to the one after the last.
 Window = tuple[date, date]
@@ -24,9 +25,18 @@ class Facts:
     frost_nights: frozenset[date] = frozenset()
     # Every care log a project counts, each season afresh; `grew` only into bloom.
     logs: tuple[tuple[int, Category, LogAction, date], ...] = ()
-    # The days each plot of land was sown as meadow, and each trial reached the age its plant is harvested at.
+    # The days each plot of land was sown as meadow, and each trial, in the bed or ended, reached the age its plant is
+    # harvested at.
     meadows: tuple[date, ...] = ()
     trials: tuple[date, ...] = ()
+    # Each piece made at the workshop bench: its kind and the day it was made.
+    made: tuple[tuple[str, date], ...] = ()
+    # Each act sketched: the act, the day it was kept and that day's rain in inches, None where not measured.
+    sketches: tuple[tuple[str, date, float | None], ...] = ()
+    # The days butterflies emerged from broods on his plants, and young birds of each kind first fledged from a nest box.
+    raised: tuple[date, ...] = ()
+    fledged: tuple[date, ...] = ()
+    honey_jars: int = 0
 
 
 @dataclass(frozen=True)
@@ -83,6 +93,20 @@ def have(step: Step, facts: Facts, window: Window | None) -> int:
             return sum(map(within, facts.meadows))
         case StepKind.trials_finished:
             return sum(map(within, facts.trials))
+        case StepKind.pieces_made:
+            days = [day for piece, day in facts.made if within(day) and piece == step.piece]
+            return len({season_on(day, facts.latitude) for day in days}) if step.each_season else len(days)
+        case StepKind.behaviours_sketched:
+            return sum(
+                within(day) and (not step.acts or act in step.acts) and (not step.wet or (rain or 0) >= MEASURABLE_IN)
+                for act, day, rain in facts.sketches
+            )
+        case StepKind.butterflies_raised:
+            return sum(map(within, facts.raised))
+        case StepKind.nest_box_fledglings:
+            return sum(map(within, facts.fledged))
+        case StepKind.honey_jars:
+            return facts.honey_jars
 
 
 def status(project: Project, facts: Facts, today: date) -> Status:

@@ -34,6 +34,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     weather?: WeatherNow
     ground?: Ground
     sightings?: string[]
+    sketched?: string[]
     meadows?: Meadows
     sheetPot?: number | null
     sheetToday?: boolean
@@ -84,6 +85,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     if (kept.weather) bridge.emit('set-weather', kept.weather)
     if (kept.ground) bridge.emit('set-ground', kept.ground)
     if (kept.sightings) bridge.emit('set-sightings', kept.sightings)
+    if (kept.sketched) bridge.emit('set-sketched', kept.sketched)
     if (kept.meadows) bridge.emit('set-meadows', kept.meadows)
     if (kept.sheetPot !== undefined) bridge.emit('sheet-pot', kept.sheetPot)
     if (kept.sheetToday !== undefined) bridge.emit('sheet-today', kept.sheetToday)
@@ -160,6 +162,7 @@ export function startWorld(parent: HTMLElement, farm: FarmOut, where: Where, sta
     bridge.on('set-weather', (now) => (kept.weather = now)),
     bridge.on('set-ground', (ground) => (kept.ground = ground)),
     bridge.on('set-sightings', (keys) => (kept.sightings = keys)),
+    bridge.on('set-sketched', (keys) => (kept.sketched = keys)),
     bridge.on('set-meadows', (meadows) => (kept.meadows = meadows)),
     bridge.on('sheet-pot', (potId) => (kept.sheetPot = potId)),
     bridge.on('sheet-today', (open) => (kept.sheetToday = open)),

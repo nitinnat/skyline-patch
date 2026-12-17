@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import garden_today
 from app.models import Garden, WeatherDay, WeatherHour
+from app.moths.models import NightHour
+from app.moths.service import keep_night_hours
 from app.outside import OPEN_METEO
 from app.weather.client import (
     FORECAST_DAYS, PAST_DAYS, Current, DayWeather, HourWeather, fetch_current, fetch_forecast,
@@ -113,6 +115,7 @@ async def refresh(session: AsyncSession, garden: Garden, now: datetime, http: ht
     await session.execute(delete(WeatherHour).where(WeatherHour.garden_id == garden.id))
     if kept:
         await session.execute(insert(WeatherHour).values([{"garden_id": garden.id, **hour} for hour in kept]))
+    await keep_night_hours(session, garden, [hour for hour in hours if hour.at < start + HOURLY_FOR], start)
 
 
 async def get_weather(
@@ -161,6 +164,7 @@ async def forget_forecast(session: AsyncSession, garden: Garden, now: datetime, 
     garden.moved_on, garden.moved_at = since, now
     await session.execute(delete(WeatherDay).where(WeatherDay.garden_id == garden.id, WeatherDay.day >= since))
     await session.execute(delete(WeatherHour).where(WeatherHour.garden_id == garden.id))
+    await session.execute(delete(NightHour).where(NightHour.garden_id == garden.id))
     retry_at.pop(garden.id, None)
     current_cache.pop(garden.id, None)
     logger.info("[forget_forecast] garden=%s from=%s", garden.id, since)
