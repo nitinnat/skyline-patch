@@ -45,3 +45,21 @@ test.each(['hive', 'cluster', 'cluck'] as const)('the %s sound plays through the
   voice(name, { ctx, at: 0, dry: ctx.destination, wet: ctx.destination }, { gain: 0.5, foot: 1 })
   expect(started.length).toBeGreaterThan(0)
 })
+
+test('a stirred hive is heard louder and more often, and back as it was once the stir is over', () => {
+  const count = (swell: number) => {
+    const hear = hiveSounds('foraging', () => 0.5)
+    const heard = []
+    for (let t = 0; t < 12; t += 0.05) {
+      const sound = hear(0.05, { x: 6, z: 0 }, [{ x: 0, z: 0 }], swell)
+      if (sound) heard.push(sound)
+    }
+    return heard
+  }
+  const calm = count(0)
+  const stirred = count(1)
+
+  expect(stirred.length).toBeGreaterThan(calm.length * 2)
+  expect(stirred.every(([, { gain }]) => gain === 1)).toBe(true)
+  expect(calm.every(([, { gain }]) => (gain ?? 0) < 0.2)).toBe(true)
+})

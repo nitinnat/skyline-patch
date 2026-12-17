@@ -23,7 +23,7 @@ async function authored() {
 }
 
 const hen = (mode: HenMode): Hen => ({
-  x: 0, y: 0, z: 0, heading: 0, mode, goal: 'free', route: [], wait: 0, time: 1, stride: 0, speed: 0.32, seed: 0.3,
+  x: 0, y: 0, z: 0, heading: 0, mode, goal: 'free', route: [], wait: 0, time: 1, stride: 0, speed: 0.32, seed: 0.3, meal: 0,
 })
 
 // The box round the hen's drawn skin and where her head and feet are, after she has held `mode` for two seconds.
@@ -94,4 +94,21 @@ test('each placed henhouse gets its four hens once the authored hen has loaded, 
 
   hens.dispose()
   expect(scene.getObjectByName('hens')).toBeUndefined()
+})
+
+test('grain thrown from beside a henhouse lands in its run and is told on the farm; from far off it lands nowhere', async () => {
+  serve()
+  await loadHenModel()
+  const scene = new THREE.Scene()
+  const hens = addHens(scene)
+  hens.inhabit([{ x: 4, z: 4, yaw: 0 }, { x: 20, z: 4, yaw: 0 }])
+
+  expect(hens.about).toHaveLength(8)
+  const landed = hens.scatter({ x: 5, z: 6 }, 4)
+  expect(landed?.x).toBeCloseTo(5)
+  expect(landed?.z).toBeCloseTo(4.28)
+  expect(hens.hens.slice(0, 4).every(({ meal }) => meal > 0)).toBe(true)
+  expect(hens.hens.slice(4).every(({ meal }) => meal === 0)).toBe(true)
+  expect(hens.scatter({ x: 12, z: 12 }, 4)).toBeNull()
+  hens.dispose()
 })

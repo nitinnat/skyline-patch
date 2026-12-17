@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { rng } from '../world/plants/kit'
-import { coops, createFlock, type Flock, henSky, MOST_COOPS, onFarm, PER_COOP, ROOST_SUN } from './hens'
+import { coops, createFlock, type Flock, GRAIN_REACH, grainIn, henSky, MOST_COOPS, onFarm, PER_COOP, ROOST_SUN } from './hens'
 
 const DAY = { night: false, wet: false }
 const NIGHT = { night: true, wet: false }
@@ -108,4 +108,42 @@ test('hens stand where the henhouse is placed and turn with it, in no more than 
   const turned = onFarm(placed[1], { x: 1, y: 0, z: 0 })
   expect(turned.x).toBeCloseTo(20)
   expect(turned.z).toBeCloseTo(6)
+})
+
+test('hens in reach of thrown grain hurry over and peck at it, then go back to their day', () => {
+  const flock = createFlock(rng(5))
+  run(flock, 5)
+  const grain = { x: 1.1, y: 0, z: 0.2 }
+
+  expect(flock.scatter(grain)).toBe(PER_COOP)
+  run(flock, 4)
+  for (const hen of flock.hens) {
+    expect(hen.mode).toBe('peck')
+    expect(Math.hypot(hen.x - grain.x, hen.z - grain.z)).toBeLessThan(0.2)
+  }
+
+  run(flock, 30)
+  expect(flock.hens.some(({ x, z }) => Math.hypot(x - grain.x, z - grain.z) > 0.3)).toBe(true)
+  expect(flock.hens.every(({ meal }) => meal === 0)).toBe(true)
+})
+
+test('grain out of reach, or thrown while the hens are in for the night, is ignored', () => {
+  const flock = createFlock(rng(6))
+  run(flock, 5)
+  const before = flock.hens.map(({ route }) => [...route])
+  expect(flock.scatter({ x: 1.28 + GRAIN_REACH + 0.5, y: 0, z: 0 })).toBe(0)
+  expect(flock.hens.map(({ route }) => route)).toEqual(before)
+
+  run(flock, 40, NIGHT)
+  expect(flock.scatter({ x: 0.8, y: 0, z: 0 })).toBe(0)
+  run(flock, 10, NIGHT)
+  expect(modes(flock)).toEqual(Array(PER_COOP).fill('in'))
+})
+
+test('grain thrown from beside a henhouse lands in its run, turned as the henhouse is', () => {
+  const coop = { x: 10, z: 5, yaw: Math.PI / 2 }
+  const spot = grainIn(coop, onFarm(coop, { x: 0.8, y: 0, z: 3 }))
+  expect(spot.x).toBeCloseTo(0.8)
+  expect(spot.z).toBeCloseTo(0.28)
+  expect(grainIn(coop, onFarm(coop, { x: 0.9, y: 0, z: -0.2 }))).toMatchObject({ x: expect.closeTo(0.9), z: expect.closeTo(-0.2) })
 })
