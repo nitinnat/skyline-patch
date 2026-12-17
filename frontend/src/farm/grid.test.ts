@@ -583,6 +583,29 @@ test('a tap on any tile of the placed henhouse opens its card', () => {
   expect(panelAt(housed, at(3, 6))).toEqual({ kind: 'henhouse' })
 })
 
+test('the interact key reaches the placed hive and henhouse from beside them', () => {
+  const hive = { key: 'beehive', name: 'Beehive', price: 650, level: 10, walkable: false, w: 1, h: 1, season: null }
+  const henhouse = { key: 'henhouse', name: 'Henhouse', price: 900, level: 12, walkable: false, w: 2, h: 1, season: null }
+  const kept: FarmOut = {
+    ...farm,
+    pots: [],
+    catalogue: [...farm.catalogue, hive, henhouse],
+    decorations: [
+      ...farm.decorations,
+      { id: 9, item_key: 'beehive', x: 2, y: 6, turns: 0, lit: true },
+      { id: 10, item_key: 'henhouse', x: 4, y: 6, turns: 0, lit: true },
+    ],
+  }
+  const targets = farmTargets(kept)
+
+  const toHive = pickTarget(at(2, 5), 'down', targets)
+  expect(toHive?.label).toBe('Beehive')
+  expect(toHive && panelAt(kept, toHive.act)).toEqual({ kind: 'hive' })
+  const toHens = pickTarget(at(5, 5), 'down', targets)
+  expect(toHens?.label).toBe('Hens')
+  expect(toHens && panelAt(kept, toHens.act)).toEqual({ kind: 'henhouse' })
+})
+
 test('a tap on the placed moth sheet opens its catch', () => {
   const sheet = { key: 'moth_sheet', name: 'Moth sheet', price: 280, level: 1, walkable: false, w: 1, h: 1, season: null }
   const hung: FarmOut = {

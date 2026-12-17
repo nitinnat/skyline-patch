@@ -16,6 +16,11 @@ export const PER_COOP = 4
 export const MOST_COOPS = 2
 const WALK = 0.32
 const CLIMB = 0.2
+// Hens hurry to grain thrown for them and peck at it a while; a hen this far from where it lands, in the henhouse's
+// own measures, pays it no mind.
+const HURRY = 0.6
+const MEAL = { least: 4, most: 7 }
+export const GRAIN_REACH = 2
 
 // The henhouse's measures in its own frame, from `assets/decor/henhouse.py`: the open run the hens wander, the lane
 // along the front of the ramp, the ramp's foot and top, the floor inside the pop-hole and the dry spots under the house.
@@ -43,6 +48,7 @@ export interface Hen {
   stride: number
   speed: number
   seed: number
+  meal: number
 }
 
 export interface HenSky {
@@ -64,7 +70,7 @@ export function createFlock(rand: Rand) {
   const inRun = (): Spot => ({ x: RUN.x0 + rand() * (RUN.x1 - RUN.x0), y: 0, z: RUN.z0 + rand() * (RUN.z1 - RUN.z0) })
   const hens: Hen[] = Array.from({ length: PER_COOP }, () => {
     const at = inRun()
-    return { ...at, heading: rand() * Math.PI * 2, mode: 'stand', goal: 'free', route: [], wait: 0, time: rand() * 2, stride: 0, speed: 0, seed: rand() }
+    return { ...at, heading: rand() * Math.PI * 2, mode: 'stand', goal: 'free', route: [], wait: 0, time: rand() * 2, stride: 0, speed: 0, seed: rand(), meal: 0 }
   })
 
   const routeTo = (hen: Hen, goal: Goal, order: number) => {
@@ -73,6 +79,7 @@ export function createFlock(rand: Rand) {
     const sheltered = !inside && !onRamp && hen.x < LANE[1].x
     const out = inside ? [RAMP[2], RAMP[1], RAMP[0]] : onRamp ? [RAMP[1], RAMP[0]] : sheltered ? [LANE[1], LANE[0]] : []
     hen.goal = goal
+    hen.meal = 0
     hen.wait = order * (goal === 'roost' ? 1.6 : 2.4) + rand() * 0.6
     if (goal === 'roost') hen.route = onRamp ? [RAMP[2], INSIDE] : [...(sheltered ? [LANE[1], LANE[0]] : []), ...RAMP, INSIDE]
     else if (goal === 'shelter') hen.route = [...out, ...(sheltered ? [] : LANE), DRY[hens.indexOf(hen)]]
@@ -97,6 +104,10 @@ export function createFlock(rand: Rand) {
     else if (hen.goal === 'shelter') {
       hen.mode = 'settle'
       hen.heading = OUT
+    } else if (hen.meal) {
+      hen.mode = 'peck'
+      hen.time = hen.meal
+      hen.meal = 0
     } else {
       hen.mode = 'stand'
       hen.time = 0.5 + rand()
@@ -106,7 +117,7 @@ export function createFlock(rand: Rand) {
   const walk = (hen: Hen, dt: number) => {
     const to = hen.route[0]
     const climbing = Math.abs(to.y - hen.y) > 0.01
-    const speed = climbing ? CLIMB : WALK
+    const speed = climbing ? CLIMB : hen.meal ? HURRY : WALK
     const left = ahead(hen, to)
     const step = Math.min(left, speed * dt)
     hen.mode = 'walk'
@@ -127,6 +138,19 @@ export function createFlock(rand: Rand) {
 
   return {
     hens,
+    // Grain thrown at a point of the run: every hen out on the ground and in reach of it hurries over, those still on
+    // their way out finishing the way out first, and pecks there before going back to her day. Returns how many come.
+    scatter(at: Spot) {
+      const coming = hens.filter((hen) => hen.goal === 'free' && hen.mode !== 'in' && hen.y === 0 && ahead(hen, at) <= GRAIN_REACH)
+      for (const hen of coming) {
+        const spot = { x: at.x + (rand() - 0.5) * 0.4, y: 0, z: at.z + (rand() - 0.5) * 0.4 }
+        hen.route = [...hen.route.slice(0, -1), spot]
+        hen.meal = MEAL.least + rand() * (MEAL.most - MEAL.least)
+        hen.wait = Math.max(hen.wait, rand() * 0.4)
+        if (hen.mode === 'peck') hen.mode = 'stand'
+      }
+      return coming.length
+    },
     step(dt: number, sky: HenSky) {
       const want: Goal = sky.night ? 'roost' : sky.wet ? 'shelter' : 'free'
       let order = 0
@@ -160,6 +184,17 @@ export const coops = (decorations: Pick<PlannedDecoration, 'key' | 'x' | 'z' | '
     .filter(({ key }) => key === 'henhouse')
     .slice(0, MOST_COOPS)
     .map(({ x, z, turns }) => ({ x, z, yaw: yawOf(turns) }))
+
+// Where grain thrown from a point of the farm lands in a henhouse's run: the nearest point of the run to it.
+export function grainIn({ x, z, yaw }: Coop, from: { x: number; z: number }): Spot {
+  const [dx, dz] = [from.x - x, from.z - z]
+  const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v))
+  return {
+    x: clamp(dx * Math.cos(yaw) - dz * Math.sin(yaw), RUN.x0 + 0.1, RUN.x1 - 0.1),
+    y: 0,
+    z: clamp(dx * Math.sin(yaw) + dz * Math.cos(yaw), RUN.z0 + 0.1, RUN.z1 - 0.1),
+  }
+}
 
 // A point in a henhouse's frame where it stands on the farm, turned as the henhouse is.
 export const onFarm = ({ x, z, yaw }: Coop, p: Spot): Spot => ({

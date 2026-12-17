@@ -8,7 +8,7 @@ import type { Season } from '../world/season'
 import { loadVisitorFlock } from '../world/visitorFlock'
 import type { Spot } from '../world/visitors'
 import { VISITORS } from '../world/visitors'
-import { hiveSeason, hiveSounds } from './animalSeasons'
+import { HIVE_SOUND, hiveSeason, hiveSounds } from './animalSeasons'
 import type { PlannedDecoration } from './farmPlan'
 import { yawOf } from './turns'
 
@@ -22,6 +22,9 @@ export const MOST_HIVES = 2
 // How far a forager goes for a bloom, in tiles; with none in reach the bees fly short loops before the hive.
 export const REACH = 16
 const SPEED = 1.8
+// He leans in to listen for this long; the stir he sets off at the entrance swells, holds and eases back over STIR.
+export const STIR = 4.5
+const FAN = { rise: 0.6, hold: 2.6, spread: 0.05, out: 0.05 }
 const HONEYBEE = VISITORS.findIndex(({ key }) => key === 'honeybee')
 const SIZE = 0.09 * 1.6 * VISITORS[HONEYBEE].size
 
@@ -33,6 +36,7 @@ type Leg = 'in' | 'out' | 'working' | 'home'
 export interface Forager {
   leg: Leg
   hive: number
+  slot: number
   wait: number
   t: number
   span: number
@@ -41,21 +45,35 @@ export interface Forager {
   bee: Creature
 }
 
+export type Entrance = Spot & { face: number }
+
 // Where each placed hive's bees come and go: the slot over its landing board, on the face it turns to.
 const SLOT = { y: 0.33, out: 0.42 }
-export const hiveEntrances = (decorations: Pick<PlannedDecoration, 'key' | 'x' | 'z' | 'turns'>[]): Spot[] =>
+export const hiveEntrances = (decorations: Pick<PlannedDecoration, 'key' | 'x' | 'z' | 'turns'>[]): Entrance[] =>
   decorations
     .filter(({ key }) => key === 'beehive')
-    .map(({ x, z, turns }) => ({ x: x + Math.sin(yawOf(turns)) * SLOT.out, y: SLOT.y, z: z + Math.cos(yawOf(turns)) * SLOT.out }))
+    .map(({ x, z, turns }) => {
+      const face = yawOf(turns)
+      return { x: x + Math.sin(face) * SLOT.out, y: SLOT.y, z: z + Math.cos(face) * SLOT.out, face }
+    })
 
-const ahead = (from: Spot, to: Spot) => Math.hypot(to.x - from.x, to.z - from.z)
+const smooth = (low: number, high: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - low) / (high - low)))
+  return t * t * (3 - 2 * t)
+}
+
+// How stirred a hive is `since` seconds after he leaned in: rising, holding, then easing back to nothing by STIR.
+export const stirLevel = (since: number) => (since < 0 || since >= STIR ? 0 : smooth(0, FAN.rise, since) * (1 - smooth(FAN.hold, STIR, since)))
+
+const ahead = (from: Pick<Spot, 'x' | 'z'>, to: Pick<Spot, 'x' | 'z'>) => Math.hypot(to.x - from.x, to.z - from.z)
 
 // The hive's bees, pure and stepped by the caller. Each is in the hive, on its way out to a bloom, working it, or on
 // its way home; one in the hive goes out again only in flying weather, and one out always comes home.
 export function createForagers(rand: Rand) {
-  let hives: Spot[] = []
+  let hives: Entrance[] = []
   let blooms: Spot[][] = []
   let all: Forager[] = []
+  let stirred: number[] = []
 
   const send = (f: Forager, from: Spot, to: Spot, leg: Leg) => {
     f.from = from
@@ -80,31 +98,54 @@ export function createForagers(rand: Rand) {
     f.bee.z = f.from.z + (f.to.z - f.from.z) * s
   }
 
+  // A bee at home comes out onto the landing board to fan while the hive is stirred, one fewer as it settles again.
+  const fan = (f: Forager, level: number) => {
+    const { bee } = f
+    const { x, y, z, face } = hives[f.hive]
+    const along = (f.slot - (PER_HIVE - 1) / 2) * FAN.spread + 0.01 * Math.sin(bee.clock * 2 + bee.seed * 7)
+    bee.shown = level > (f.slot + 0.5) / PER_HIVE ? 1 : 0
+    bee.x = x + Math.cos(face) * along + Math.sin(face) * FAN.out
+    bee.y = y - 0.03
+    bee.z = z - Math.sin(face) * along + Math.cos(face) * FAN.out
+    bee.heading = face + Math.PI
+  }
+
   return {
     get all() {
       return all
     },
-    inhabit(placed: Spot[], flowers: Spot[]) {
+    inhabit(placed: Entrance[], flowers: Spot[]) {
       const entrances = placed.slice(0, MOST_HIVES)
       hives = entrances
+      stirred = entrances.map(() => -1)
       blooms = entrances.map((hive) => flowers.filter((bloom) => ahead(hive, bloom) <= REACH))
       all = entrances.flatMap((hive, h) =>
         Array.from({ length: PER_HIVE }, (_, i) => {
           const bee = creature('bee', i, rand())
           bee.visitor = HONEYBEE
-          return { leg: 'in' as Leg, hive: h, wait: rand() * 4, t: 0, span: 1, from: hive, to: hive, bee }
+          return { leg: 'in' as Leg, hive: h, slot: i, wait: rand() * 4, t: 0, span: 1, from: hive, to: hive, bee }
         }),
       )
     },
+    // He leans in at a hive: it stirs from now, or carries on stirring if it already was.
+    stir(hive: number) {
+      if (stirLevel(stirred[hive]) === 0) stirred[hive] = 0
+    },
+    stirOf(hive: number) {
+      return stirLevel(stirred[hive])
+    },
     step(dt: number, flying: boolean) {
+      stirred = stirred.map((since) => (since < 0 || since >= STIR ? -1 : since + dt))
       for (const f of all) {
         const { bee } = f
         bee.clock += dt
         bee.flap = 0.35 + 0.45 * Math.sin(bee.clock * 70)
         if (f.leg === 'in') {
-          bee.shown = 0
+          const level = stirLevel(stirred[f.hive])
+          if (level > 0) fan(f, level)
+          else bee.shown = 0
           f.wait -= dt
-          if (flying && f.wait <= 0) goOut(f)
+          if (flying && f.wait <= 0 && level === 0) goOut(f)
           continue
         }
         bee.shown = 1
@@ -149,14 +190,14 @@ export function addHiveBees(scene: THREE.Object3D, flying: () => boolean, { seas
   const hear = hiveSounds(state, random)
   const models = loadVisitorFlock(object)
   const turn = new THREE.Euler(0, 0, 0, 'YXZ')
-  let hives: Spot[] = []
+  let hives: Entrance[] = []
   let last = 0
   const stop = reducedMotion()
     ? () => {}
     : play((t) => {
         const dt = Math.min(0.05, t - last)
         last = t
-        const heard = hear(dt, hero, hives)
+        const heard = hear(dt, hero, hives, Math.max(0, ...hives.map((_, h) => foragers.stirOf(h))))
         if (heard) sound(...heard)
         foragers.step(dt, state === 'foraging' && flying())
         models.hide()
@@ -165,9 +206,17 @@ export function addHiveBees(scene: THREE.Object3D, flying: () => boolean, { seas
       })
   scene.add(object)
   return {
-    inhabit(placed: Spot[], flowers: Spot[]) {
+    inhabit(placed: Entrance[], flowers: Spot[]) {
       hives = placed
       foragers.inhabit(placed, flowers)
+    },
+    // He leans in to listen at the hive nearest `at`: in a foraging season its bees come out to fan at the entrance,
+    // and the hive is heard at once, swelling while it is stirred.
+    listen(at: { x: number; z: number }) {
+      const away = hives.slice(0, MOST_HIVES).map((hive) => ahead(hive, at))
+      if (!away.length) return
+      if (state === 'foraging') foragers.stir(away.indexOf(Math.min(...away)))
+      sound(HIVE_SOUND[state], { gain: 1 })
     },
     dispose() {
       stop()

@@ -70,9 +70,11 @@ import { decoration } from './decorModels'
 import { addHiveBees, beeWeather, hiveEntrances } from './hiveBees'
 import { addHens } from './henBody'
 import { coops } from './hens'
+import { animalErrands, BESIDE, COOP_REACH } from './animalErrands'
+import { playGrain } from './grain'
 import { contactShadows, disposeOwned, Glow } from './farmModels'
 import { FarmOverlay } from './farmOverlay'
-import { type FarmPlan, planFarm } from './farmPlan'
+import { centre, type FarmPlan, planFarm } from './farmPlan'
 import { eyeFor, fogFor, FOV, frameGround, HERO_TALL, HORIZON, nearestFor } from './follow'
 import {
   BUILDINGS,
@@ -92,6 +94,7 @@ import {
   pointOf,
   spotKey,
   tapAction,
+  tapRoute,
   trapped,
   nearestRoute,
   visitRoute,
@@ -310,6 +313,7 @@ export class FarmScene3D implements Surface {
   private cats: ReturnType<typeof addCat>[] = []
   private shedWatch: ReturnType<typeof addShedWatch> | null = null
   private mice: Mice | null = null
+  private readonly errands: ReturnType<typeof animalErrands>
   // The cats keep this object and reads its porch afresh each time, so building the porch moves it there.
   private readonly catPlace: CatHome = { sunny: [], porch: { x: 0, y: 0, z: 0 }, route: () => null }
   private home: HomeState
@@ -406,9 +410,27 @@ export class FarmScene3D implements Surface {
         this.overlay.walkTo(undefined)
         this.reach()
         if (this.watch.state.kind === 'going') this.sitToWatch()
+        this.errands.rested()
       },
       (interaction) => this.interact(interaction),
     )
+    this.errands = animalErrands({
+      hero: this.walker.body,
+      act: (action, face) => this.walker.act(action, { at: this.walker.body.position, face }),
+      walkTo: (at) => {
+        const route = tapRoute(this.farm, this.blocked, this.walker.tile, { x: Math.floor(at.x), y: Math.floor(at.z) }, this.footing)
+        if (!route) return false
+        this.camera.follow()
+        this.walker.walkTo(route, null, STEP_S.hurry)
+        this.overlay.walkTo(this.walker.destination)
+        return true
+      },
+      scatter: (from) => this.hens?.scatter(from, COOP_REACH) ?? null,
+      listen: (at) => this.bees?.listen(at),
+      grain: (to, tosses) => playGrain(this.stage.scene, this.walker.body, to, tosses),
+      sound: (name) => sfx.play(name),
+      openHive: () => bridge.emit('interact', { kind: 'hive' }),
+    })
     this.walker.load({ outfit: farm.outfit, beard: farm.beard })
     const { scene } = stage
     this.sky.horizon(HORIZON.edge, HORIZON.haze)
@@ -1099,6 +1121,7 @@ export class FarmScene3D implements Surface {
     this.camera.follow()
     this.cancelVisits()
     this.endWatch()
+    this.errands.drop()
     this.walker.press(key)
   }
 
@@ -1115,7 +1138,7 @@ export class FarmScene3D implements Surface {
       this.grip = null
       return this.steer(clientX, clientY)
     }
-    if (this.meetAt(clientX, clientY) || this.rubAt(clientX, clientY)) return
+    if (this.meetAt(clientX, clientY) || this.rubAt(clientX, clientY) || this.henAt(clientX, clientY)) return
     const picked = this.stage.pick(clientX, clientY, this.targets)
     const tile: Point | null = picked ? picked.userData.tile : this.tileUnder(clientX, clientY)
     if (tile) this.tapTile(tile)
@@ -1124,6 +1147,7 @@ export class FarmScene3D implements Surface {
   // The interact key acts on what he faces as a tap on it would.
   act() {
     if (this.cats.some((cat) => this.rubCat(cat))) return
+    if (this.placing === null && !this.editing && this.feedHens()) return
     const target = this.inReach.current
     if (target && !this.editing && this.placing === null) this.tapTile(target.act)
     else if (this.placing === null) this.cats.some((cat) => cat.call(CALL.near))
@@ -1141,6 +1165,9 @@ export class FarmScene3D implements Surface {
   private tapTile(tile: Point) {
     this.cancelVisits()
     this.endWatch()
+    this.errands.drop()
+    if (panelAt(this.farm, tile)?.kind === 'hive' && this.placing === null && !this.editing)
+      return this.errands.send({ kind: 'hive', at: centre(tile) })
     const action = tapAction(this.farm, this.blocked, this.walker.tile, tile, this.footing)
     const opened = panelAt(this.farm, tile)
     const inside = interiorFor(opened)
@@ -1233,6 +1260,25 @@ export class FarmScene3D implements Surface {
       return Math.hypot(x - clientX, y - clientY) < TAP_REACH
     })
     return cat !== undefined && this.placing === null && (this.rubCat(cat) || cat.call(CALL.far))
+  }
+
+  // A tap on a hen out of doors sends him to throw grain for the flock.
+  private henAt(clientX: number, clientY: number) {
+    if (this.placing !== null || this.editing) return false
+    const hen = this.hens?.about.find(({ x, y, z }) => {
+      const at = this.toClient(creatureAt.set(x, y + 0.15, z))
+      return Math.hypot(at.x - clientX, at.y - clientY) < TAP_REACH
+    })
+    if (hen) this.errands.send({ kind: 'hens', at: hen })
+    return hen !== undefined
+  }
+
+  // The interact key beside a hen out of doors throws grain for the flock.
+  private feedHens() {
+    const { x, z } = this.walker.body.position
+    const hen = this.hens?.about.find((at) => Math.hypot(at.x - x, at.z - z) <= BESIDE)
+    if (hen) this.errands.send({ kind: 'hens', at: hen })
+    return hen !== undefined
   }
 
   // A count beginning counts every visitor beside him now.

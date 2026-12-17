@@ -20,15 +20,16 @@ const HEARING = 9
 
 type At = { x: number; z: number }
 
-// The nearest hive is heard every few seconds, fading out over HEARING tiles and panned to its side of the hero.
+// The nearest hive is heard every few seconds, fading out over HEARING tiles and panned to its side of the hero. While
+// a hive is stirred (`swell` up to 1) it is heard more often and at least that loud.
 export function hiveSounds(state: HiveSeason, random: () => number) {
   let wait = random() * 2
-  return (dt: number, hero: At, hives: At[]): [SoundName, SoundOptions] | null => {
-    wait -= dt
+  return (dt: number, hero: At, hives: At[], swell = 0): [SoundName, SoundOptions] | null => {
+    wait -= dt * (1 + 3 * swell)
     if (wait > 0 || !hives.length) return null
     wait = (state === 'clustered' ? 6 : 3) + random() * 3
     const near = hives.reduce((best, at) => (Math.hypot(at.x - hero.x, at.z - hero.z) < Math.hypot(best.x - hero.x, best.z - hero.z) ? at : best))
-    const gain = Math.max(0, 1 - Math.hypot(near.x - hero.x, near.z - hero.z) / HEARING) ** 2
+    const gain = Math.max(swell, Math.max(0, 1 - Math.hypot(near.x - hero.x, near.z - hero.z) / HEARING) ** 2)
     return gain > 0.01 ? [HIVE_SOUND[state], { gain, pan: Math.min(0.8, Math.max(-0.8, (near.x - hero.x) / 6)) }] : null
   }
 }
