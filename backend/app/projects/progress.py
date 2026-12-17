@@ -33,6 +33,10 @@ class Facts:
     made: tuple[tuple[str, date], ...] = ()
     # Each act sketched: the act, the day it was kept and that day's rain in inches, None where not measured.
     sketches: tuple[tuple[str, date, float | None], ...] = ()
+    # The days butterflies emerged from broods on his plants, and young birds of each kind first fledged from a nest box.
+    raised: tuple[date, ...] = ()
+    fledged: tuple[date, ...] = ()
+    honey_jars: int = 0
 
 
 @dataclass(frozen=True)
@@ -97,6 +101,12 @@ def have(step: Step, facts: Facts, window: Window | None) -> int:
                 within(day) and (not step.acts or act in step.acts) and (not step.wet or (rain or 0) >= MEASURABLE_IN)
                 for act, day, rain in facts.sketches
             )
+        case StepKind.butterflies_raised:
+            return sum(map(within, facts.raised))
+        case StepKind.nest_box_fledglings:
+            return sum(map(within, facts.fledged))
+        case StepKind.honey_jars:
+            return facts.honey_jars
 
 
 def status(project: Project, facts: Facts, today: date) -> Status:
