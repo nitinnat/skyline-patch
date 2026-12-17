@@ -1,8 +1,23 @@
 import { expect, test } from 'vitest'
 import { census, type Kind, spotsFor } from './flock'
-import { hostsOf } from './hosts'
+import { FOODS, hostsOf } from './hosts'
+import { MIGRANTS, wavesOn } from './migration'
 import { SEASONS, type Season } from './season'
-import { type Body, drewIt, type Habitat, hint, nocturnal, type Sky, type Spot, type Visitor, VISITORS, visitorsOf, weight, welcome } from './visitors'
+import {
+  type Body,
+  drewIt,
+  type Habitat,
+  hint,
+  nocturnal,
+  passing,
+  type Sky,
+  type Spot,
+  type Visitor,
+  VISITORS,
+  visitorsOf,
+  weight,
+  welcome,
+} from './visitors'
 
 const spots = (n: number, y = 0): Spot[] => Array.from({ length: n }, (_, i) => ({ x: i, y, z: 0 }))
 
@@ -40,9 +55,9 @@ const allowed = (body: Body, habitat: Habitat, sky: Sky) =>
     .filter((visitor) => welcome(visitor, habitat, sky))
     .map(({ key }) => key)
 
-test('the guide holds forty-three visitors, each with its own key', () => {
-  expect(VISITORS).toHaveLength(43)
-  expect(new Set(VISITORS.map(({ key }) => key)).size).toBe(43)
+test('the guide holds forty-eight visitors, each with its own key', () => {
+  expect(VISITORS).toHaveLength(48)
+  expect(new Set(VISITORS.map(({ key }) => key)).size).toBe(48)
   expect(VISITORS.every(({ key }) => /^[a-z_]+$/.test(key))).toBe(true)
 })
 
@@ -160,10 +175,11 @@ test('owls come only after dark, and the day birds only by day', () => {
 
 test('every visitor can be met in a year, by its seasons, months and weather alone, with no special dates', () => {
   const rules = ['key', 'name', 'body', 'seasons', 'months', 'haunts', 'lure', 'rarity', 'size', 'rain', 'night', 'dusk', 'hardy', 'speed', 'source']
+  const habits = ['hovers', 'aloft', 'overhead']
   for (const visitor of flown) {
-    expect(Object.keys(visitor).every((field) => rules.includes(field))).toBe(true)
+    expect(Object.keys(visitor).every((field) => rules.includes(field) || habits.includes(field))).toBe(true)
     const met = SEASONS.some((season) => {
-      const sky = nocturnal(visitor) ? night(season) : day(season)
+      const sky = { ...(nocturnal(visitor) ? night(season) : day(season)), waves: { [visitor.key]: 1 } }
       return welcome(visitor, wild, sky) && census(wild, sky)[visitor.body] > 0
     })
     expect(met, visitor.key).toBe(true)
@@ -324,4 +340,39 @@ test('the ground and pond animals have hints and pages of their own, each from a
   for (const visitor of [...visitorsOf('mammal'), ...visitorsOf('amphibian')])
     expect(visitor.source, visitor.key).toMatch(/^https:\/\/animaldiversity\.org\/accounts\/[A-Z][a-z]+_[a-z]+\/$/)
   expect([...visitorsOf('mammal'), ...visitorsOf('amphibian')]).toHaveLength(5)
+})
+
+// A sky on a real day at a latitude, after a day's wind from `wind`.
+const on = (latitude: number, date: string, wind: number | null = null): Sky => ({
+  ...day('spring', 0, Number(date.slice(5, 7))),
+  waves: wavesOn(latitude, date, wind),
+})
+const passingOn = (latitude: number, date: string) => MIGRANTS.filter((key) => welcome(by(key), wild, on(latitude, date)))
+
+test('a migrant comes only while its wave passes over the latitude, whatever the season', () => {
+  expect(passingOn(38.5, '2026-03-01')).toEqual(['yellow_rumped_warbler', 'canada_goose'])
+  expect(passingOn(38.5, '2026-04-20')).toEqual(['ruby_throated_hummingbird', 'yellow_rumped_warbler', 'white_throated_sparrow'])
+  expect(passingOn(44, '2026-10-20')).toEqual(['yellow_rumped_warbler', 'white_throated_sparrow', 'cedar_waxwing', 'canada_goose'])
+  expect(passingOn(44, '2026-07-01')).toEqual([])
+  expect(passingOn(30, '2026-10-20')).toEqual([])
+  expect(MIGRANTS.filter((key) => welcome(by(key), wild, day('autumn')))).toEqual([])
+})
+
+test('more of a migrant comes after a following wind and fewer after a headwind; the rest are not moved by it', () => {
+  const warbler = by('yellow_rumped_warbler')
+  const after = (wind: number | null) => passing(warbler, on(38.5, '2026-04-20', wind))
+  expect(after(180)).toBeGreaterThan(after(null))
+  expect(after(null)).toBeGreaterThan(after(0))
+  expect(passing(by('american_robin'), on(38.5, '2026-04-20', 0))).toBe(1)
+})
+
+test('migrants keep to their own places and have hints and pages of their own, each from a cited source', () => {
+  expect(hint(by('ruby_throated_hummingbird'))).toBe('Passing through in spring and autumn, among flowers in bloom')
+  expect(hint(by('cedar_waxwing'))).toBe('Passing through in spring and autumn, up on posts and fruiting shrubs')
+  expect(hint(by('canada_goose'))).toBe('Passing through in spring and autumn, flying high overhead')
+  expect(drewIt(by('cedar_waxwing'))).toBe('Perched up off your ground. Feeds on juniper, dogwood and cherry fruit.')
+  expect(drewIt(by('white_throated_sparrow'))).toBe('Came for the cover of your trees.')
+  expect(drewIt(by('canada_goose'))).toBe('Flew over in a high V.')
+  for (const key of MIGRANTS) expect(by(key).source, key).toMatch(/^https:\/\//)
+  for (const diet of Object.values(FOODS)) for (const { source } of diet?.hosts ?? []) expect(source).toMatch(/^https:\/\//)
 })

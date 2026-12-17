@@ -4,12 +4,14 @@ import { type Rand, rng } from './plants/kit'
 import type { HostSpot } from './hosts'
 import {
   type Body,
+  foodSpots,
   type Habitat,
   haunting,
   hosted,
   hostSpots,
   type Lure,
   NIGHT,
+  passing,
   type Sky,
   type Spot,
   SPOTS,
@@ -152,6 +154,8 @@ const HUM = 1.6
 const HOP = 0.22
 const FADE = 0.8
 const FOLDED = 0.32
+// How long a hummingbird sips at one flower, how far back from it it hovers at most, and how far above its top.
+const SIP = { min: 2, max: 5, reach: 0.1, above: 0.12 }
 
 // How an animal on the ground gets about: its pace in tiles a second, its bounds to the tile, and how high it bounds.
 const GAIT = { mammal: { pace: 2.4, bounds: 2.2, height: 0.1 }, amphibian: { pace: 1.1, bounds: 1.6, height: 0.08 } }
@@ -165,18 +169,26 @@ export const chilly = (temperatureF: number | null) => temperatureF !== null && 
 const PERCHED = new Set<Lure>(['bath', 'nest_box', 'log_pile', 'feeder'])
 
 // Where a visitor goes: the piece it seeks out this month, or else what drew it if anything did, otherwise its kind's
-// usual places. Mammals forage the open grass whatever drew them, and keep the trees to run to.
+// usual places. Mammals forage the open grass whatever drew them, and keep the trees to run to. A migrant that eats
+// fruit goes to the pots that grow it, and failing them keeps to the posts; one that keeps to cover forages under the
+// trees.
 export function spotsFor(visitor: Visitor, home: Habitat, month: number) {
   const lure = haunting(visitor, home, month)?.lure ?? visitor.lure
   if (visitor.body === 'moth') return home.lamps
-  if (visitor.body === 'bird') return lure && PERCHED.has(lure) ? spotsAt(home, lure) : home.ground
+  if (visitor.body === 'bird' && visitor.aloft) {
+    const food = foodSpots(visitor, home)
+    return food.length ? food : home.perches
+  }
+  if (visitor.body === 'bird' && !visitor.hovers) return lure && (PERCHED.has(lure) || lure === 'cover') ? spotsAt(home, lure) : home.ground
   if (visitor.body === 'mammal') return home.ground
   if (visitor.body === 'amphibian') return lure === 'water' ? home.banks : home.ground
   return lure ? spotsAt(home, lure) : home.flowers
 }
 
-// Somewhere for a visitor to go: what drew it, its kind's usual places, or a plant its caterpillars eat.
-const somewhere = (visitor: Visitor, home: Habitat, month: number) => spotsFor(visitor, home, month).length > 0 || hosted(visitor, home) > 0
+// Somewhere for a visitor to go: what drew it, its kind's usual places, or a plant its caterpillars eat. Birds that
+// only fly over have nowhere here.
+const somewhere = (visitor: Visitor, home: Habitat, month: number) =>
+  !visitor.overhead && (spotsFor(visitor, home, month).length > 0 || hosted(visitor, home) > 0)
 
 const open = (body: Kind, home: Habitat, sky: Sky) => {
   for (const visitor of VISITORS) if (visitor.body === body && welcome(visitor, home, sky) && somewhere(visitor, home, sky.month)) return true
@@ -282,11 +294,12 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
   const perches = (c: Creature) => (posted(c) ? flowers(c) : home.perches)
   const pace = (c: Creature) => visitor(c).speed ?? 1
   // A visitor not yet in the guide, now met: true once for each kind.
-  const meet = (c: Creature) => {
-    if (!seen || seen.has(visitor(c).key)) return false
-    seen.add(visitor(c).key)
+  const greet = (key: string) => {
+    if (!seen || seen.has(key)) return false
+    seen.add(key)
     return true
   }
+  const meet = (c: Creature) => greet(visitor(c).key)
 
   const out = (index: number) => {
     for (const c of all) if (c.visitor === index && c.mode !== 'away') return true
@@ -295,7 +308,7 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
   const odds = (index: number, c: Creature, sky: Sky) => {
     const one = VISITORS[index]
     if (one.body !== c.kind || !welcome(one, home, sky) || !somewhere(one, home, sky.month)) return 0
-    return weight(one, home, sky.month) * (out(index) ? ALREADY_OUT : 1)
+    return weight(one, home, sky.month) * passing(one, sky) * (out(index) ? ALREADY_OUT : 1)
   }
   const choose = (c: Creature, sky: Sky) => {
     let total = 0
@@ -674,13 +687,14 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
     if (c.mode === 'perched') {
       c.tilt = 0
       const bath = flowers(c) === home.baths ? bathOf(c) : null
+      const { aloft } = visitor(c)
       const act = birdHabit(c, dt, (name) => name === 'preen' || name === 'stretch' || name === 'sing' || name === 'cache' || (name === 'bathe' && !!bath && !meetings?.of(bath)))
       if (act === 'bathe' && bath && !meeting) meetings?.start('bath', c, bath)
       if (act !== 'bathe' && meeting?.kind === 'bath') meetings?.end(meeting)
       if (c.wait > 0 || act === 'bathe') return
-      const ground = groundFor(sky)
+      const ground = aloft ? flowers(c) : groundFor(sky)
       const back = pick(ground, hero, FLEE.bird * 1.4, c, 6) ?? pick(ground, hero, FLEE.bird * 1.4)
-      if (back && apart(back, hero) >= FLEE.bird * 1.4) fly(c, scatter(back), 3.5, 0.4)
+      if (back && apart(back, hero) >= FLEE.bird * 1.4) fly(c, aloft ? back : scatter(back), 3.5, 0.4)
       else c.wait = 2
       return
     }
@@ -723,6 +737,31 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
     c.wait = 0.8 + rand() * 1.8
   }
 
+  // A hummingbird hovers at a flower with its bill in it, backs off a little and goes in again, then darts to the next
+  // bloom; its wings hum.
+  const hover = (c: Creature, sky: Sky, hero: Spot, heard: Heard) => {
+    c.spread = 1
+    c.flap = 0.35 + 0.45 * Math.sin(c.clock * 70)
+    if (c.mode === 'flying' || c.mode === 'leaving') {
+      c.tilt = 0
+      if (!flight(c, sky)) return
+      if (c.mode === 'leaving') return void (c.mode = 'away')
+      c.mode = 'hover'
+      c.wait = SIP.min + rand() * (SIP.max - SIP.min)
+    }
+    const s = c.seed * 6
+    const back = SIP.reach * (0.5 + 0.5 * Math.sin(c.clock * 1.7 + s))
+    c.x = c.to.x - Math.sin(c.heading) * back
+    c.z = c.to.z - Math.cos(c.heading) * back
+    c.y = c.to.y + SIP.above + 0.025 * Math.sin(c.clock * 4.3 + s)
+    c.tilt = -0.5
+    if (apart(c, hero) < HUM) heard.hum = true
+    if (c.wait > 0) return
+    const next = pick(flowers(c), hero, 0, c, 4)
+    if (next) fly(c, next, 3 * pace(c), 0.3)
+    else c.wait = SIP.min
+  }
+
   // A bird on the rim of the bath ducks in and shakes its wings now and then.
   const bathe = (c: Creature) => {
     const splash = Math.sin(c.clock * 1.4 + c.seed * 9) > 0.55
@@ -762,6 +801,7 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
       if (index >= 0) hatching.push({ index, at })
     },
     meet,
+    greet,
     // The keys of the visitors out now that are not yet in the guide, each once.
     strangers() {
       const keys = new Set<string>()
@@ -803,6 +843,7 @@ export function createFlock(habitat: Habitat, rand: Rand, meetings: Meetings | n
         if (c.host) laying(c, sky, hero, heard)
         else if (c.kind === 'butterfly') butterfly(c, dt, sky, hero)
         else if (c.kind === 'bee') bee(c, dt, sky, hero, heard)
+        else if (c.kind === 'bird' && visitor(c).hovers) hover(c, sky, hero, heard)
         else if (c.kind === 'bird') bird(c, dt, sky, hero, heard)
         else if (c.kind === 'mammal' || c.kind === 'amphibian') critter(c, dt, GAIT[c.kind], hero)
         else moth(c, dt, i)
