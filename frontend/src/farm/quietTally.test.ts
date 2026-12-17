@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { VisitorCount } from '../api/types'
 import { server } from '../test/handlers'
 import { bridge } from './bridge'
-import { beginCount, COUNT_MS, endCount, settleCount, tallied, useQuietCount } from './quietCount'
+import { beginCount, COUNT_MS, endCount, settleCount, tallied, useQuietCount } from './quietTally'
 
 const STARTED: VisitorCount = { id: 4, counted_on: '2026-01-15', seconds: 0, tally: {} }
 const current = () => renderHook(useQuietCount).result.current
