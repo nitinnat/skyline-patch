@@ -303,6 +303,8 @@ class WeatherDay(Base):
     precip_in: Mapped[float]
     wind_gust_mph: Mapped[float]
     weather_code: Mapped[int | None]
+    # Degrees the day's dominant wind blows from, as Open-Meteo gives it.
+    wind_dir_deg: Mapped[float | None]
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
@@ -327,6 +329,7 @@ class OwnedDecoration(Base):
     x: Mapped[int | None]
     y: Mapped[int | None]
     turns: Mapped[int] = mapped_column(default=0, server_default="0")
+    lit: Mapped[bool] = mapped_column(default=True, server_default=true())
 
 
 class LandPlot(Base):

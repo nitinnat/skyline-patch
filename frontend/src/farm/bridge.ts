@@ -1,12 +1,14 @@
-import type { Brood, CareAction, Celebrated, DueFirst, FarmOut, LogAction, PantryJar, PropagationLog, QuestKind, Stage, WeatherNow } from '../api/types'
+import type { Brood, CareAction, Celebrated, DueFirst, FarmOut, LogAction, PantryJar, PressedFrame, PropagationLog, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import type { Spot as FurnishSpot } from '../interior/furniture'
 import type { InteriorKey } from '../interior/plan'
 import type { Spot } from './beat'
 import type { Interaction, Point } from './grid'
+import type { SketchAct } from '../world/sketches'
 import type { Meadows } from './meadowPlot'
 import type { Stroke, Tool } from './landscape'
+import type { GatherSpot } from '../workshop/gather'
 
 // An answer's care at its pots, which an undo takes back.
 export type Answered = { potIds: number[]; care: LogAction }
@@ -59,6 +61,9 @@ type Events = {
   'open-pot': number
   'select-cells': { areaId: number } & CellRect
   'quick-add': { tile: Point; x: number; y: number; fits: boolean }
+  'switch-lamp': { id: number; lit: boolean }
+  'gather-offer': GatherSpot & { x: number; y: number }
+  'gather-at': number
   'move-pot': { potId: number; x: number; y: number }
   'move-pot-result': { potId: number; ok: boolean }
   'move-pot-refused': { potId: number; reason: 'occupied' | 'outside' | 'changed' }
@@ -106,6 +111,8 @@ type Events = {
   'set-meadows': Meadows
   'visitor-met': { key: string; name: string; slot: number }
   'visitors-about': string[]
+  'visitor-near': string
+  'count-began': null
   'visitor-laid': { key: string; plant: string; plantId: number }
   'set-broods': Brood[]
   'brood-emerged': { key: string; plant: string }
@@ -113,6 +120,12 @@ type Events = {
   'hold-home': null
   'show-upgrade': number
   'visitor-at': { x: number; y: number }
+  'visitor-menu': { slot: number; key: string; x: number; y: number }
+  'watch-visitor': number
+  'watch-at': { x: number; y: number; ring: number }
+  'watch-ended': 'left' | 'walked' | 'unreachable'
+  sketched: { key: string; act: SketchAct }
+  'set-sketched': string[]
   'land-at': { key: string; at: { x: number; y: number } | null }
   'set-view-inset': ViewInset
   'set-sky-gap': SkyGap
@@ -148,6 +161,7 @@ type Events = {
   'piece-picked': number | null
   'piece-shown': number | null
   'set-pantry': PantryJar[]
+  'set-frames': PressedFrame[]
   'jar-picked': PantryJar
   'cutting-picked': PropagationLog
   'jar-at': { x: number; y: number }
@@ -164,6 +178,9 @@ const listeners: Listeners = {
   'open-pot': new Set(),
   'select-cells': new Set(),
   'quick-add': new Set(),
+  'switch-lamp': new Set(),
+  'gather-offer': new Set(),
+  'gather-at': new Set(),
   'move-pot': new Set(),
   'move-pot-result': new Set(),
   'move-pot-refused': new Set(),
@@ -208,6 +225,8 @@ const listeners: Listeners = {
   'set-meadows': new Set(),
   'visitor-met': new Set(),
   'visitors-about': new Set(),
+  'visitor-near': new Set(),
+  'count-began': new Set(),
   'visitor-laid': new Set(),
   'set-broods': new Set(),
   'brood-emerged': new Set(),
@@ -215,6 +234,12 @@ const listeners: Listeners = {
   'hold-home': new Set(),
   'show-upgrade': new Set(),
   'visitor-at': new Set(),
+  'visitor-menu': new Set(),
+  'watch-visitor': new Set(),
+  'watch-at': new Set(),
+  'watch-ended': new Set(),
+  sketched: new Set(),
+  'set-sketched': new Set(),
   'land-at': new Set(),
   'set-view-inset': new Set(),
   'set-sky-gap': new Set(),
@@ -250,6 +275,7 @@ const listeners: Listeners = {
   'piece-picked': new Set(),
   'piece-shown': new Set(),
   'set-pantry': new Set(),
+  'set-frames': new Set(),
   'jar-picked': new Set(),
   'cutting-picked': new Set(),
   'jar-at': new Set(),

@@ -30,7 +30,8 @@ export interface Heard {
   laid: Creature | null
 }
 
-export type Kind = Body
+// The kinds the census sends out one by one; bats hunt on their own rules, and fireflies come as their own swarm.
+export type Kind = Exclude<Body, 'bat' | 'beetle'>
 export type Mode = 'away' | 'flying' | 'settled' | 'laying' | 'hover' | 'ground' | 'perched' | 'running' | 'leaving'
 
 export interface Creature {
@@ -177,11 +178,11 @@ export function spotsFor(visitor: Visitor, home: Habitat, month: number) {
 // Somewhere for a visitor to go: what drew it, its kind's usual places, or a plant its caterpillars eat.
 const somewhere = (visitor: Visitor, home: Habitat, month: number) => spotsFor(visitor, home, month).length > 0 || hosted(visitor, home) > 0
 
-const open = (body: Body, home: Habitat, sky: Sky) => {
+const open = (body: Kind, home: Habitat, sky: Sky) => {
   for (const visitor of VISITORS) if (visitor.body === body && welcome(visitor, home, sky) && somewhere(visitor, home, sky.month)) return true
   return false
 }
-const some = (body: Body, home: Habitat, sky: Sky, many: number) => (open(body, home, sky) ? Math.min(MOST[body], Math.floor(many)) : 0)
+const some = (body: Kind, home: Habitat, sky: Sky, many: number) => (open(body, home, sky) ? Math.min(MOST[body], Math.floor(many)) : 0)
 
 // Who is out for the light, the weather and the season, and how many: a garden with more in bloom, a bird bath, a
 // feeder, a pond, an arch or a bee hotel draws more of the creatures they bring, never more than MOST of each. At

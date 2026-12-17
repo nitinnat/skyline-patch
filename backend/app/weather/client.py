@@ -49,6 +49,7 @@ class DayWeather:
     precip_in: float
     wind_gust_mph: float
     weather_code: int | None = None
+    wind_dir_deg: float | None = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,7 @@ class Daily(BaseModel):
     precipitation_sum: list[FiniteFloat | None]
     wind_gusts_10m_max: list[FiniteFloat | None]
     weather_code: list[int | None]
+    wind_direction_10m_dominant: list[Annotated[FiniteFloat, Field(ge=0, le=360)] | None]
 
     @field_validator("time")
     @classmethod
@@ -120,14 +122,15 @@ async def fetch_forecast(
     lat: float, lon: float, tz: str, http: httpx.AsyncClient
 ) -> tuple[list[DayWeather], list[HourWeather]]:
     """Raises as `fetch` does, and ValueError when the answer is not a daily forecast.
-    Open-Meteo sends null for a value it does not have, and a day with one is left out, unless only its sky is
-    unknown; so is an hour with one. Hours are on the garden's wall clock, so an hour the clocks go back over is
-    kept once."""
+    Open-Meteo sends null for a value it does not have, and a day with one is left out, unless only its sky or its
+    wind direction is unknown; so is an hour with one. Hours are on the garden's wall clock, so an hour the clocks go
+    back over is kept once."""
     params = {
         "latitude": lat,
         "longitude": lon,
         "timezone": tz,
-        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max,weather_code",
+        "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max,weather_code,"
+                 "wind_direction_10m_dominant",
         "hourly": "temperature_2m,wind_gusts_10m",
         "past_days": PAST_DAYS,
         "forecast_days": FORECAST_DAYS,
@@ -138,13 +141,13 @@ async def fetch_forecast(
     forecast = Forecast.model_validate_json(await get_forecast(params, http))
     daily, hourly = forecast.daily, forecast.hourly
     rows = zip(daily.time, daily.temperature_2m_min, daily.temperature_2m_max, daily.precipitation_sum,
-               daily.wind_gusts_10m_max, daily.weather_code, strict=True)
+               daily.wind_gusts_10m_max, daily.weather_code, daily.wind_direction_10m_dominant, strict=True)
     hours = {} if hourly is None else {
         row[0]: HourWeather(*row)
         for row in zip(hourly.time, hourly.temperature_2m, hourly.wind_gusts_10m, strict=True)
         if None not in row
     }
-    return [DayWeather(*row) for row in rows if None not in row[:-1]], list(hours.values())
+    return [DayWeather(*row) for row in rows if None not in row[:5]], list(hours.values())
 
 
 async def fetch_current(lat: float, lon: float, tz: str, http: httpx.AsyncClient) -> Current:

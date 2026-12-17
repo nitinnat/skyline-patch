@@ -68,6 +68,7 @@ CATALOGUE = (
     Item("fountain", "Fountain", 1400, 45, False, 2, 2),
     Item("gazebo", "Gazebo", 1900, 50, False, 3, 3),
     Item("sky_watch", "Sky-watch blanket", 340, 1, False, 2, 1),
+    Item("moth_sheet", "Moth sheet", 280, 1, False),
     Item("blossom_planter", "Blossom planter", 200, 1, False, season=Season.spring),
     Item("birdhouse", "Birdhouse", 240, 1, False, season=Season.spring),
     Item("bulb_basket", "Basket of bulbs", 160, 1, False, season=Season.spring),
@@ -116,8 +117,27 @@ PAVILION = tuple(
     for stage, name in enumerate(("Pavilion footings", "Pavilion frame", "Roofed pavilion", "Garden pavilion"), 1)
 )
 LANDMARKS += PAVILION
+
+
+@dataclass(frozen=True)
+class Made(Item):
+    bundles: int = 0
+
+
+# What he makes rather than buys, placed like any piece and never sold: the beeswax candles poured at the workshop
+# bench, and the pieces made in the shed from the bundles of sticks gathered after a gale (app.wood).
+CANDLES = Made("beeswax_candles", "Beeswax candles", 0, 0, False)
+WOODEN = (
+    Made("willow_obelisk", "Woven obelisk", 0, 0, False, bundles=2),
+    Made("bean_tepee", "Bean tepee", 0, 0, False, bundles=3),
+    Made("rustic_bench", "Rustic bench", 0, 0, False, 2, 1, bundles=4),
+)
+MADE = (*WOODEN, CANDLES)
+MADE_BY_KEY = {piece.key: piece for piece in MADE}
 SHOP = {item.key: item for item in CATALOGUE}
-ITEMS = SHOP | {landmark.key: landmark for landmark in LANDMARKS}
+ITEMS = SHOP | {landmark.key: landmark for landmark in LANDMARKS} | MADE_BY_KEY
+# The pieces that light at dusk and that he can switch off and on.
+LAMPS = frozenset({"lantern", "lamp_post", "lantern_trio", "string_lights", CANDLES.key})
 
 
 @dataclass(frozen=True)

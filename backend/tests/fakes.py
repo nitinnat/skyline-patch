@@ -38,7 +38,7 @@ PLACE = {"id": 1, "name": "Plainview", "admin1": "Nebraska", "country": "United 
 
 FORECAST_FIELDS = {"temp_min_f": ("temperature_2m_min", 50.0), "temp_max_f": ("temperature_2m_max", 75.0),
                    "precip_in": ("precipitation_sum", 0.0), "wind_gust_mph": ("wind_gusts_10m_max", 5.0),
-                   "weather_code": ("weather_code", 1)}
+                   "weather_code": ("weather_code", 1), "wind_dir_deg": ("wind_direction_10m_dominant", None)}
 
 
 def forecast_body(

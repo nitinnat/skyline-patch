@@ -37,10 +37,14 @@ export default function SoundPage() {
   const [phase, setPhase] = useState<Phase>('day')
   const [condition, setCondition] = useState<Condition>('clear')
   const [wind, setWind] = useState(5)
+  const [temperature, setTemperature] = useState(70)
   const [results, setResults] = useState<Record<string, Result> | null>(null)
 
   useEffect(() => ambience.set(scene, phase), [scene, phase])
-  useEffect(() => ambience.setWeather({ condition, wind_mph: wind }), [condition, wind])
+  useEffect(
+    () => ambience.setWeather({ condition, wind_mph: wind, temperature_f: temperature }),
+    [condition, wind, temperature],
+  )
   useEffect(() => () => ambience.set(null, 'day'), [])
 
   const check = async () => {
@@ -113,6 +117,17 @@ export default function SoundPage() {
           value={wind}
           className="h-11 accent-leaf"
           onChange={(event) => setWind(event.target.valueAsNumber)}
+        />
+      </label>
+      <label className="mt-3 grid max-w-sm gap-1 text-sm font-semibold">
+        Temperature {temperature} °F
+        <input
+          type="range"
+          min={20}
+          max={95}
+          value={temperature}
+          className="h-11 accent-leaf"
+          onChange={(event) => setTemperature(event.target.valueAsNumber)}
         />
       </label>
       <h2 className="mt-6 font-semibold">Offline check</h2>

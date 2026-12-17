@@ -74,6 +74,21 @@ export function woodlandPlan(farm: FarmOut, rect: Tiles, shrubs: Shrub[]): Plant
   return plan
 }
 
+const woodlands = (farm: FarmOut, plots: PlotFuture[], shrubs: Shrub[]) =>
+  plots.flatMap(({ plot_key, future }) => {
+    const plot = farm.land.find(({ key, owned }) => key === plot_key && owned)
+    return plot && future === 'woodland' ? woodlandPlan(farm, plot.rect, shrubs).map((planting) => ({ ...planting, plot: plot.name })) : []
+  })
+
+// Each native on his woodland edges where it stands, named for its plot: "Woodland edge (North field)"; given the
+// season, only those not standing bare.
+export const woodlandHosts = (farm: FarmOut, plots: PlotFuture[], shrubs: Shrub[], today: string, mix?: SeasonMix) =>
+  woodlands(farm, plots, shrubs).flatMap(({ shrub, x, y, scale, plot }) =>
+    mix && shrubLook(shrub, Number(today.slice(5, 7)), mix) === 'bare'
+      ? []
+      : [{ latin: shrub.latin, plant: `Woodland edge (${plot})`, at: { x, y: 0.9 * scale, z: y } }],
+  )
+
 // The woodland edges of every plot he chose one for, each native in its look of the month and its leaves in the
 // season's colour, drawn from the authored shrubs with their shadows and far versions. Nothing is drawn while the
 // shrubs' file cannot be had.
@@ -81,10 +96,7 @@ export function buildWoodland(farm: FarmOut, plots: PlotFuture[], shrubs: Shrub[
   const group = Object.assign(new THREE.Group(), { name: 'woodland' })
   const models = treeModels()
   const month = Number(today.slice(5, 7))
-  const plan = plots.flatMap(({ plot_key, future }) => {
-    const rect = farm.land.find(({ key, owned }) => key === plot_key && owned)?.rect
-    return rect && future === 'woodland' ? woodlandPlan(farm, rect, shrubs) : []
-  })
+  const plan = woodlands(farm, plots, shrubs)
   if (!models || !plan.length) return { group, plan, dispose: () => undefined }
   const material = treeMaterial()
   const stands = new Map<string, Planting[]>()
