@@ -4,7 +4,7 @@ import { bedOfPot } from '../beds/layout'
 import { type Opens, tilesOf } from '../interior/plan'
 import { stickPiles } from '../wood/sticks'
 import { bridge } from './bridge'
-import { type Direction, houses, type Point, pointOf } from './grid'
+import { type Direction, houses, piecesOf, type Point, pointOf } from './grid'
 
 // Something the gardener can act on with the interact key: the tiles it stands on, the hint's words, and what acting
 // on it does, which each scene reads its own way. A door's `doorstep` reaches him while he stands on it, whichever way
@@ -57,11 +57,14 @@ export function opensLabel({ greenhouse }: FarmOut, opens: Opens) {
   return tray ? (listed(tray.sowings.map(({ name }) => name)) ?? 'Seed tray') : 'Greenhouse'
 }
 
-// On the farm acting is a tap on the target's tile: a pot opens its sheet, or its bed's, and a building is gone into.
+// On the farm acting is a tap on the target's tile: a pot opens its sheet, or its bed's, a building is gone into, and
+// at the hive he leans in to listen. Beside the hens out in their run the key throws them grain before any target.
 // Each tile of a pot is its own target, so the tap lands on the tile he faces and never walks him along a wide one.
 export const farmTargets = (farm: FarmOut): Target<Point>[] => [
   ...farm.pots.flatMap((pot) => pot.tiles.map(pointOf).map((tile) => ({ tiles: [tile], label: potLabel(farm, pot), act: tile }))),
   ...stickPiles(farm).map(({ tile }) => ({ tiles: [tile], label: 'Fallen sticks', act: tile })),
+  ...piecesOf(farm, 'beehive').map((tiles) => ({ tiles, label: 'Beehive', act: tiles[0] })),
+  ...piecesOf(farm, 'henhouse').map((tiles) => ({ tiles, label: 'Hens', act: tiles[0] })),
   ...houses(farm).map(({ door, ...body }) => ({
     tiles: [pointOf(door), ...tilesOf(body)],
     label: 'Go inside',
