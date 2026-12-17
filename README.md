@@ -18,10 +18,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero.gif" width="720" alt="The demo garden at midday: the gardener walks the farm and opens the day's jobs"/>
+  <a href="docs/launch.mp4"><img src="docs/screenshots/launch.gif" width="720" alt="Skyline Patch launch video: a real frost forecast becomes the morning's quest, the farm turns through the seasons, right-click to plant, an almanac from your own weather"/></a>
+  <br/><sub><a href="docs/launch.mp4">▶ Watch the launch video with sound</a></sub>
 </p>
-
-<!-- LAUNCH VIDEO: the launch video goes here, centred, in place of this comment. -->
 
 <p align="center">
   <a href="#what-it-is">What it is</a> ·
