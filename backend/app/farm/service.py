@@ -11,6 +11,7 @@ from sqlalchemy import func, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.animals.owned import owned_animals
 from app.beds.store import add_bed, bed_areas, bed_items, beds_view, load_beds, require_empty_bed
 from app.clock import garden_today
 from app.farm.catalogue import (
@@ -221,6 +222,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         "decorations": decorations.all(),
         "beds": await beds_view(session, beds, await trials_view(session, garden, beds, garden_today(garden.timezone, now))),
         "home_level": hero.home_level,
+        "animals": await owned_animals(session, garden),
         "home": HOME,
         "land": [
             {**asdict(plot), **asdict(layout.land[plot.key]), "owned": plot.key in layout.owned} for plot in LAND

@@ -127,6 +127,25 @@ test('rolled over beside the gardener it takes a belly rub, and nowhere else', (
   expect(farm.cat.mode).toBe('roll')
 })
 
+test('called by day it walks over, sits beside him facing him and greets him; asleep or far off it stays put', () => {
+  const farm = createCat({ ...home(), sunny: [spot(2, 2)] }, rng(4))
+  const hero = spot(6, 2)
+  expect(farm.call(hero, 3)).toBe(false)
+  expect(farm.call(hero, 10)).toBe(true)
+  let heard = false
+  run(farm, 15, DAY, hero, () => {
+    heard ||= farm.cat.heard
+  })
+  expect(farm.cat.mode).toBe('sit')
+  expect(Math.hypot(farm.cat.x - hero.x, farm.cat.z - hero.z)).toBeCloseTo(0.7, 1)
+  expect(Math.abs(Math.atan2(hero.x - farm.cat.x, hero.z - farm.cat.z) - farm.cat.heading)).toBeLessThan(0.1)
+  expect(heard).toBe(true)
+
+  run(farm, 120, { dark: 1, wet: 0 })
+  expect(farm.cat.mode).toBe('nap')
+  expect(farm.call(spot(5, 0), 10)).toBe(false)
+})
+
 const grid = (y: number, step: number) =>
   Array.from({ length: 11 / step }, (_, i) => i * step).flatMap((x) => Array.from({ length: 11 / step }, (_, k) => ({ x, y, z: k * step })))
 const WILD: Habitat = {

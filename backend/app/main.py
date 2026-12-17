@@ -12,6 +12,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+from app.animals.router import router as animals_router
 from app.beds.router import router as beds_router
 from app.catalogue.router import router as catalogue_router
 from app.config import settings
@@ -114,7 +115,7 @@ app.add_middleware(Admission)
 for router in (garden_router, profiles_router, quests_router, farm_router, catalogue_router, weather_router,
                pairing_router, journal_router, postcards_router, greenhouse_router, beds_router, push_router,
                projects_router, kitchen_router, propagation_router, hive_router, hens_router, moths_router, restoration_router,
-               trials_router, year_book_router, workshop_router, rack_router, plans_router, wood_router):
+               trials_router, year_book_router, workshop_router, rack_router, plans_router, wood_router, animals_router):
     app.include_router(router, prefix="/api")
 app.include_router(photos_router)
 

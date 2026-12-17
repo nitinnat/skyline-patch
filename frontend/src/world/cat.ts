@@ -83,6 +83,7 @@ export const CAT_ACTS: readonly Act<CatAct>[] = [
 ]
 const NOTICE = 2.6
 const GREET = 1.4
+const BESIDE = 0.7
 const TURN = 3.2
 const REACH = 9
 const NOOK = 0.3
@@ -326,6 +327,23 @@ export function createCat(home: CatHome, rand: Rand, wild: Wild | null = null) {
       } else if (!awake) cat.look = 0
       cat.slowBlink = Math.max(0, cat.slowBlink - dt)
       if (cat.blink < -BLINK) cat.blink = 2.5 + rand() * 4
+    },
+    // He calls it: awake by day and within `reach`, it leaves whatever it was at and walks over to sit beside him,
+    // facing him, and greets him with a mew and a slow blink as it arrives. Asleep, on its back or sheltering, it
+    // stays put.
+    call(hero: Spot, reach: number) {
+      const far = Math.hypot(hero.x - cat.x, hero.z - cat.z)
+      if (cat.plan !== 'day' || cat.mode === 'nap' || cat.mode === 'roll' || far > reach) return false
+      letGo()
+      cat.greeted = false
+      if (far < GREET) {
+        settle('sit')
+        return true
+      }
+      const by = { x: hero.x + ((cat.x - hero.x) / far) * BESIDE, y: 0, z: hero.z + ((cat.z - hero.z) / far) * BESIDE }
+      goTo(by, 'sit')
+      cat.face = Math.atan2(hero.x - by.x, hero.z - by.z)
+      return true
     },
     // The gardener rubs its belly if it is rolled over on its back and he is beside it.
     rub(hero: Spot) {

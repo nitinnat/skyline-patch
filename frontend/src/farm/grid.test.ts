@@ -88,6 +88,7 @@ const farm: FarmOut = {
   decorations: [BENCH, STONE, STORED],
   beds: [],
   home_level: 0,
+  animals: { cat: 1 },
   home: demoFarm.home,
   land: [],
   landscape: [],
