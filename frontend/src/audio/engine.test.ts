@@ -170,6 +170,7 @@ describe('audio engine', () => {
 
   it('a warm August night starts the crickets and katydids, a cold one does not', () => {
     vi.stubGlobal('AudioBufferSourceNode', class {})
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
     const night = (temperature_f: number) => {
       const { engine, started } = playing()
       vi.setSystemTime(new Date(2026, 7, 10, 22))
