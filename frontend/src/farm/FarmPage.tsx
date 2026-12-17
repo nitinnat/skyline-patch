@@ -190,6 +190,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     () =>
       restoration && {
         plots: restoration.plots,
+        region: restoration.region?.key ?? null,
         natives: restoration.natives,
         pondEdge: restoration.pond_edge,
         shrubs: restoration.shrubs,

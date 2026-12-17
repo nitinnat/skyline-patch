@@ -21,7 +21,7 @@ import { visitorAsset } from '../world/visitorModels'
 import { FARM_BUDGET } from './budget'
 import { buildingModelReady, PAINTED } from './buildingModels'
 import { DECOR, loadDecorModels } from './decorModels'
-import { FarmScene3D } from './FarmScene3D'
+import { FarmScene3D, type Where } from './FarmScene3D'
 import { TINT } from './farmModels'
 import { builtFurniture, furnitureModel, isFurniture } from './furnitureModels'
 import { animatedModel } from './living'
@@ -49,7 +49,7 @@ import { loadYardModels, PAVED } from './yardModels'
 import { loadPotModels } from './potModels'
 import { tierFor } from './slim'
 import { authoredDetail, DETAIL_KINDS, loadMeadowModels, NATIVE_KINDS } from './meadowModels'
-import type { Meadows } from './meadowPlot'
+import { type Meadows, NO_MEADOWS } from './meadowPlot'
 
 beforeEach(() => serveModels())
 
@@ -170,6 +170,7 @@ async function measure(
   view: 'home' | 'above' | 'nearest' | 'farthest' | 'whole' = 'home',
   react?: (scene: FarmScene3D) => void,
   sky: keyof typeof SKIES = 'storm',
+  where: Where | null = null,
 ) {
   server.use(http.get('*/models/visitors/:file', ({ params }) =>
     HttpResponse.arrayBuffer(new Uint8Array(readFileSync(`public/models/visitors/${params.file}`)).buffer),
@@ -204,7 +205,7 @@ async function measure(
   const canvas = document.createElement('canvas')
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height)
   const { stage, run } = stageAt(width, height, SKIES[sky].sun)
-  const scene = new FarmScene3D(stage, canvas, farm, { season, progress: 0.5, mix: only(season) })
+  const scene = new FarmScene3D(stage, canvas, farm, { season, progress: 0.5, mix: only(season) }, where)
   scenes.push(scene)
   stage.onTick((dt) => scene.tick(dt))
   scene.setWeather(SKIES[sky].weather)
@@ -330,6 +331,7 @@ const inBloom = (farm: FarmOut): Meadows => ({
   natives: everyForm,
   pondEdge: everyForm,
   shrubs: [],
+  region: null,
   today: '2026-07-15',
 })
 
@@ -352,6 +354,7 @@ const inFruit = (farm: FarmOut): Meadows => ({
     sources: ['https://www.wildflower.org/'],
     form,
   })),
+  region: null,
   today: '2026-07-15',
 })
 
@@ -655,5 +658,23 @@ test.each([
     expect(drawn.triangles).toBeLessThan(30_000)
     expect(cast.triangles).toBeLessThan(drawn.triangles / 3)
     expect(cast.calls).toBe(1)
+  }
+})
+
+test('a full swarm of fireflies over the established farm on a June evening adds one draw call', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-06-16T02:15:00Z'))
+  try {
+    const where = { latitude: 40, longitude: -90, timezone: 'UTC' }
+    const farm = fullFarm(undefined, demoLandFarm)
+    const before = await measure(1440, 900, 'summer', farm, 'above', (scene) => scene.setMeadows(NO_MEADOWS), 'clearNight', where)
+    const after = await measure(1440, 900, 'summer', farm, 'above', (scene) => scene.setMeadows({ ...NO_MEADOWS, region: 'midwest' }), 'clearNight', where)
+    console.info(`[budget] fireflies: ${before.calls} calls before, ${after.calls} with the swarm`)
+
+    expect([...after.tally.keys()].filter((key) => key.startsWith('view ') && key.includes('fireflies'))).toHaveLength(1)
+    expect(after.calls - before.calls).toBe(1)
+    expect(after.calls).toBeLessThanOrEqual(FARM_BUDGET.calls)
+  } finally {
+    vi.useRealTimers()
   }
 })

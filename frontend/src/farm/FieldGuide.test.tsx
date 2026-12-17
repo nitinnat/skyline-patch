@@ -52,13 +52,14 @@ test('a butterfly raised on his plants is marked raised here, on the day the fir
 test('the guide counts the visitors met out of every kind, shelf by shelf', () => {
   const page = guide()
 
-  expect(page.getByText('2 of 40')).toBeInTheDocument()
+  expect(page.getByText('2 of 41')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Birds' })).getByText('1 of 14')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('1 of 8')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Moths' })).getByText('0 of 8')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Bees and dragonflies' })).getByText('0 of 5')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Mammals' })).getByText('0 of 3')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Frogs and toads' })).getByText('0 of 2')).toBeInTheDocument()
+  expect(within(page.getByRole('region', { name: 'Fireflies' })).getByText('0 of 1')).toBeInTheDocument()
   expect(page.getByText('2 more frogs and toads to find')).toBeInTheDocument()
   expect(page.getByText("Spring to autumn days, at the water's edge, rain or shine")).toBeInTheDocument()
 })
@@ -145,7 +146,7 @@ test('a kind seen only in his real garden has its plate with the seen-for-real m
   expect(card).toHaveTextContent('3 times, last Jun 12')
   expect(card).not.toHaveTextContent('Met')
   expect(within(card).getByRole('img', { name: 'Your photo' })).toHaveAttribute('src', `${SEEN.real_photo_url}?thumb=1`)
-  expect(page.getByText('3 of 40')).toBeInTheDocument()
+  expect(page.getByText('3 of 41')).toBeInTheDocument()
   expect(within(page.getByRole('region', { name: 'Butterflies' })).getByText('6 more butterflies to find')).toBeInTheDocument()
 })
 

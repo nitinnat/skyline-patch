@@ -23,6 +23,7 @@ const TRAIL: [number, number][] = [
 ]
 const farm: FarmOut = { ...demoLandFarm, land: [{ ...east, trail: TRAIL }, ...rest] }
 const meadows = (today: string) => ({
+  region: null,
   plots: [{ plot_key: east.key, future: 'meadow' as const, sown_on: '2026-04-20' }],
   natives: demoRestoration.natives.slice(0, 2),
   pondEdge: [],

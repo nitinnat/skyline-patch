@@ -1331,7 +1331,7 @@ test('meeting a visitor saves it once, floats its name over it, and the guide sh
   await user.click(panel('Album').getByRole('tab', { name: 'Field guide' }))
   const guide = panel('Album')
   expect(await guide.findByText('American goldfinch')).toBeInTheDocument()
-  expect(guide.getByText('1 of 40')).toBeInTheDocument()
+  expect(guide.getByText('1 of 41')).toBeInTheDocument()
   expect(guide.getByText('Met Jan 15')).toBeInTheDocument()
 })
 

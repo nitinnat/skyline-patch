@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { createMeetings } from './behaviour'
 import { chilly, type Creature, createFlock, type Habitat, type Heard, type Kind, type Sky, type Spot } from './flock'
 import type { HostSpot } from './hosts'
-import { now, play, reducedMotion, type Sight, spring } from './motion'
+import { play, reducedMotion, type Sight, spring } from './motion'
 import { passing } from './passing'
 import { hash, rng, windStrength } from './plants/kit'
 import type { Season } from './season'
@@ -334,7 +334,6 @@ export function popMarker(marker: THREE.Object3D) {
 const SCALE: Record<Kind, number> = { butterfly: 0.21, moth: 0.17, bee: 0.09, bird: 0.25, mammal: 0.3, amphibian: 0.28 }
 const RISE: Record<Kind, number> = { butterfly: 0.05, moth: 0, bee: 0, bird: 0.43, mammal: 0, amphibian: 0 }
 const turn = new THREE.Euler(0, 0, 0, 'YXZ')
-const FIREFLIES = 36
 const ABOUT_EVERY = 0.5
 
 export interface LifeOptions {
@@ -357,8 +356,7 @@ export interface LifeOptions {
   sight?: Sight
 }
 
-// The flock draws each visitor as its model once that has loaded, and nothing for it until then or if it fails to load;
-// the fireflies are one instanced mesh.
+// The flock draws each visitor as its model once that has loaded, and nothing for it until then or if it fails to load.
 // Winter and cold keep only the birds and winter moths. Reduced motion hides all ambient wildlife.
 export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, options: LifeOptions = {}) {
   const object = new THREE.Group()
@@ -400,29 +398,6 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
   const sees = (c: Creature) => sight?.sees(c.x, c.y, c.z) ?? true
   const models = loadVisitorFlock(object)
 
-  const glowMaterial = new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
-  const flies = new THREE.InstancedMesh(dropGeo, glowMaterial, FIREFLIES)
-  flies.frustumCulled = false
-  flies.count = 0
-  flies.visible = false
-  object.add(flies)
-  const seeds = Array.from({ length: FIREFLIES }, (_, i) => [rand(i + 3), rand(i + 5), rand(i + 11), rand(i + 17) * 6])
-  const height = (k: number) => bounds.min.y + Math.max(span.y, 1.5 * scale) * k
-
-  const glimmer = (time: number) => {
-    for (let i = 0; i < flies.count; i++) {
-      const [sx, sy, sz, p] = seeds[i]
-      at.set(
-        bounds.min.x + span.x * sx + Math.sin(time * 0.5 + p) * 0.8 * scale,
-        height(0.15 + sy * 0.5) + Math.sin(time * 0.9 + p * 2) * 0.25 * scale,
-        bounds.min.z + span.z * sz + Math.cos(time * 0.4 + p) * 0.8 * scale,
-      )
-      const r = 0.04 * scale * (0.6 + 0.4 * Math.sin(time * 3 + p * 5))
-      flies.setMatrixAt(i, matrix.compose(at, spin.identity(), size.set(r, r, r)))
-    }
-    flies.instanceMatrix.needsUpdate = true
-  }
-
   const sky: Sky = { dark: 0, wet: 0, gust: 1, cold: winter, season, month }
   const heard: Heard = { flutter: false, hum: false, met: null, laid: null }
   const pass = passing()
@@ -460,10 +435,6 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
       const s = SCALE[c.kind] * VISITORS[c.visitor].size * scale * c.shown
       models.draw(c, turn.set(c.tilt, c.heading + c.twist, 0), s, (RISE[c.kind] + c.perk) * s)
     }
-    flies.count = sky.dark > 0.05 && !winter ? Math.round(FIREFLIES * (1 - Math.min(1, sky.wet * 2.5))) : 0
-    flies.visible = flies.count > 0
-    glowMaterial.opacity = Math.min(1, sky.dark)
-    glimmer(now())
     return true
   })
   scene.add(object)
@@ -489,8 +460,6 @@ export function addAmbientLife(scene: THREE.Object3D, bounds: THREE.Box3, option
     dispose() {
       stop()
       scene.remove(object)
-      flies.dispose()
-      glowMaterial.dispose()
       models.dispose()
     },
   }

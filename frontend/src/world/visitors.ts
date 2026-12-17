@@ -1,7 +1,8 @@
+import { FIREFLY } from './fireflies'
 import { DIETS, type HostSpot } from './hosts'
 import type { Season } from './season'
 
-export type Body = 'butterfly' | 'bee' | 'bird' | 'moth' | 'mammal' | 'amphibian'
+export type Body = 'butterfly' | 'bee' | 'bird' | 'moth' | 'mammal' | 'amphibian' | 'beetle'
 export type Lure =
   | 'blooms'
   | 'bath'
@@ -64,6 +65,20 @@ const FEEDS: Haunt = { lure: 'feeder', months: months(11, 4) }
 // Juncos and sparrows take cover in brush and log piles the year round (University of Wisconsin Urban Wildlife,
 // https://urbanwildlifeproject.wisc.edu/wp-content/uploads/sites/108/2017/11/UrbanWildlife-BrushPiles-8-1-2016.pdf).
 const SHELTERS: Haunt = { lure: 'log_pile', months: months(1, 12) }
+
+// Out only as the evening swarm over the grass that `fireflies` gives, never one by one.
+export const FIREFLY_VISITOR: Visitor = {
+  key: 'common_eastern_firefly',
+  name: 'Common eastern firefly',
+  body: 'beetle',
+  seasons: ['summer'],
+  months: FIREFLY.months.value,
+  lure: null,
+  rarity: 1,
+  size: 1,
+  dusk: true,
+  source: FIREFLY.months.source,
+}
 
 export const VISITORS: Visitor[] = [
   {
@@ -482,6 +497,7 @@ export const VISITORS: Visitor[] = [
     rain: true,
     source: 'https://animaldiversity.org/accounts/Lithobates_clamitans/',
   },
+  FIREFLY_VISITOR,
 ]
 
 // Where creatures go and what is on the farm to draw them. `blooms` are his own flowering pots and flower beds; the
@@ -614,6 +630,7 @@ const ANYWHERE: Record<Body, string> = {
   moth: 'near a light',
   mammal: 'on open grass',
   amphibian: 'in the garden',
+  beetle: 'over long grass',
 }
 
 // "Near a light": where a visitor is to be found.
@@ -647,6 +664,7 @@ const WANDERED: Record<Body, string> = {
   moth: 'Drawn in by your lamp light.',
   mammal: 'Grazes on your open grass.',
   amphibian: 'Hunts insects in your garden after dark.',
+  beetle: 'Flashes over your long grass and meadow after sunset.',
 }
 
 const HAUNTED: Record<Lure, string> = {

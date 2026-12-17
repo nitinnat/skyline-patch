@@ -8,7 +8,7 @@ const SIZE = 192
 
 // How each body sits for its plate in the guide: a bird side on and perched, wings folded; a butterfly or moth from
 // above with its wings open, as in a field guide; a bee or dragonfly from above and a little to the side; a mammal side
-// on, and a frog or toad from the front and above.
+// on, a frog or toad from the front and above, and a firefly from the side and behind, its lantern showing.
 const POSES: Record<Body, { flap: number; spread: number; eye: [number, number, number]; distance: number }> = {
   bird: { flap: -0.25, spread: 0.32, eye: [2.3, 0.55, 1.45], distance: 1.85 },
   butterfly: { flap: 0.06, spread: 1, eye: [0, 2.6, -0.35], distance: 1.65 },
@@ -16,6 +16,7 @@ const POSES: Record<Body, { flap: number; spread: number; eye: [number, number, 
   bee: { flap: 0.25, spread: 1, eye: [1.1, 2.1, 0.7], distance: 1.65 },
   mammal: { flap: 0, spread: 1, eye: [2.3, 0.75, 1.35], distance: 1.6 },
   amphibian: { flap: 0, spread: 1, eye: [1.5, 1.6, 2], distance: 1.6 },
+  beetle: { flap: 0, spread: 1, eye: [1.7, 1.1, -1], distance: 1.85 },
 }
 
 interface Plate {
