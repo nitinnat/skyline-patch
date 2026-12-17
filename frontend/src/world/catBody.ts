@@ -662,10 +662,10 @@ const S = 0.5
 // The farm cat drawn: one skinned, vertex-coloured mesh on one material, the authored one once its file has loaded.
 // Poses are channel sets; a change of mode eases from wherever the body is to the new pose, and the legs reach their
 // paw targets by two-bone IK each frame.
-export function buildCat() {
+export function buildCat(coat: THREE.ColorRepresentation = 0xffffff) {
   if (!authored) void loadCatModel()
   const geometry = authored ?? builtGeometry()
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, color: coat })
   const mesh = new THREE.SkinnedMesh(geometry, material)
   const bones = skeleton()
   mesh.add(bones[0])
@@ -784,13 +784,17 @@ export interface CatOptions {
   sound: () => void
   wild?: Wild | null
   sight?: Sight
+  // Which of the farm's cats this is: the first has the authored ginger coat, a second a darker one.
+  index?: number
 }
+
+export const COATS = [0xffffff, 0x8c8478]
 
 // The cat in the scene, stepped on the shared motion runner from the scene's glow and rain. Under reduced motion it
 // lies asleep in its first sunny spot and never moves.
-export function addCat(scene: THREE.Object3D, home: CatHome, { hero, sound, wild = null, sight }: CatOptions) {
-  const farm = createCat(home, rng(hash(`cat:${home.porch.x},${home.porch.z}`)), wild)
-  const body = buildCat()
+export function addCat(scene: THREE.Object3D, home: CatHome, { hero, sound, wild = null, sight, index = 0 }: CatOptions) {
+  const farm = createCat(home, rng(hash(`cat:${home.porch.x},${home.porch.z}${index ? `:${index}` : ''}`)), wild)
+  const body = buildCat(COATS[index % COATS.length])
   scene.add(body.object)
   const sky: CatSky = { dark: 0, wet: 0 }
   let last = 0
@@ -820,6 +824,8 @@ export function addCat(scene: THREE.Object3D, home: CatHome, { hero, sound, wild
       sound()
       return true
     },
+    // Calls it over, if it is awake by day within `reach` of him; it greets him as it arrives.
+    call: (reach: number) => farm.call(hero, reach),
     dispose() {
       stop()
       scene.remove(body.object)

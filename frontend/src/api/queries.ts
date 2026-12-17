@@ -24,6 +24,7 @@ export const keys = {
   candles: ['workshop', 'candles'],
   rack: ['workshop', 'rack'],
   coop: ['coop'],
+  animals: ['animals'],
   mothSheet: ['moth-sheet'],
   restoration: ['restoration'],
   firsts: ['firsts'],
@@ -83,6 +84,7 @@ export const useHive = () => useQuery({ queryKey: keys.hive, queryFn: api.getHiv
 export const useWorkshop = () => useQuery({ queryKey: keys.workshop, queryFn: api.getWorkshop })
 export const useCandles = () => useQuery({ queryKey: keys.candles, queryFn: api.getCandles })
 export const useRack = () => useQuery({ queryKey: keys.rack, queryFn: api.getRack })
+export const useAnimals = () => useQuery({ queryKey: keys.animals, queryFn: api.getAnimals })
 export const useCoop = () => useQuery({ queryKey: keys.coop, queryFn: api.getCoop })
 export const useMothSheet = (out: boolean) => useQuery({ queryKey: keys.mothSheet, queryFn: api.getMothSheet, enabled: out })
 export const useYearBooks = () => useQuery({ queryKey: keys.yearBooks, queryFn: api.getYearBooks })

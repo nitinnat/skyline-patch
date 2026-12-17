@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { invalidateCoinsAndQuests } from '../api/queries'
 import type { CatalogueItem, FarmOut, HomeUpgrade } from '../api/types'
-import { ArmchairIcon, CheckIcon, ChevronIcon, CoinIcon, HomeIcon, ShedIcon, ShopIcon } from '../components/icons'
+import { ArmchairIcon, CheckIcon, ChevronIcon, CoinIcon, HomeIcon, PawIcon, ShedIcon, ShopIcon } from '../components/icons'
 import { type Cover, Sheet, SheetIcon } from '../components/Sheet'
 import { play } from '../components/sound'
 import { Button, canHover, Segmented, useWide } from '../components/ui'
@@ -12,6 +12,7 @@ import { boughtBed } from '../beds/layout'
 import { GreenhouseBuild } from '../greenhouse/GreenhouseBuild'
 import { InteriorShop } from '../interior/InteriorShop'
 import { PieceThumb } from '../interior/PieceThumb'
+import { AnimalsTab } from './AnimalsTab'
 import { bridge } from './bridge'
 import type { Owned } from './grid'
 import { SEASON_NAMES, SEASON_TINTS } from './seasonal'
@@ -19,7 +20,7 @@ import { SEASON_NAMES, SEASON_TINTS } from './seasonal'
 // A first tap on Buy asks for a second within this long, so a stray tap on a phone never spends coins.
 export const CONFIRM_MS = 5000
 
-export type ShopTab = 'shop' | 'home' | 'cottage'
+export type ShopTab = 'shop' | 'home' | 'cottage' | 'animals'
 
 // What each home upgrade adds, under its name in the Home tab.
 const UPGRADE_LINES: Record<string, string> = {
@@ -261,10 +262,16 @@ export function ShopPanel({
         <Segmented
           label="Shop view"
           value={view}
-          options={{ shop: 'Shop', home: 'Home', cottage: 'Cottage' }}
+          options={{ shop: 'Shop', home: 'Home', cottage: 'Cottage', animals: 'Animals' }}
           icon={
             wide
-              ? (option) => ({ shop: <ShopIcon size={18} />, home: <HomeIcon size={18} />, cottage: <ArmchairIcon size={18} /> })[option]
+              ? (option) =>
+                  ({
+                    shop: <ShopIcon size={18} />,
+                    home: <HomeIcon size={18} />,
+                    cottage: <ArmchairIcon size={18} />,
+                    animals: <PawIcon size={18} />,
+                  })[option]
               : undefined
           }
           onChange={(next) => {
@@ -279,7 +286,9 @@ export function ShopPanel({
       onCover={onCover}
     >
       <div ref={shelves} className="grid gap-4">
-        {view === 'cottage' ? (
+        {view === 'animals' ? (
+          <AnimalsTab farm={farm} />
+        ) : view === 'cottage' ? (
           <InteriorShop farm={farm} onPlace={onClose} />
         ) : view === 'home' ? (
           <HomeTab farm={farm} openQuests={openQuests} onBuilt={onBuilt} onToday={onToday} />

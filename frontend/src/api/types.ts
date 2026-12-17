@@ -1348,6 +1348,8 @@ export interface FarmOut extends Progress {
   decorations: Decoration[]
   beds: FarmBed[]
   home_level: number
+  // How many of each kind of animal the farm has, the cat it started with included.
+  animals: Record<string, number>
   home: HomeUpgrade[]
   land: Land[]
   landscape: LandscapeTile[]
@@ -1655,6 +1657,30 @@ export interface Rack {
   season: string
   dry_days: number
   source: string
+}
+
+// A kind of farm animal, how many the farm has and the most it takes, with what the shop says once it has them all.
+export interface Animal {
+  key: string
+  name: string
+  price: number
+  level: number
+  cap: number
+  home: number
+  plenty: string
+  owned: number
+}
+
+// A night at the shed this past week: whether a field mouse came and whether a cat caught it.
+export interface MouseNight {
+  night: string
+  mouse: boolean
+  caught: boolean
+}
+
+export interface Animals {
+  animals: Animal[]
+  mice: { cats: number; catch: number; nights: MouseNight[]; caught: number }
 }
 
 // The placed henhouse: the eggs in its nest boxes, the eggs collected into the larder, and today's real day length with

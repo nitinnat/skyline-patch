@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import type {
+  Animals,
   AccessOut,
   ClaimOut,
   Almanac,
@@ -710,6 +711,22 @@ function sowing(
   }
 }
 
+export const demoAnimals: Animals = {
+  animals: [
+    { key: 'cat', name: 'Cat', price: 700, level: 8, cap: 2, home: 1, plenty: 'Two cats have the farm covered.', owned: 1 },
+  ],
+  mice: {
+    cats: 1,
+    catch: 0.6,
+    caught: 2,
+    nights: ['2026-05-02', '2026-05-01', '2026-04-30', '2026-04-29', '2026-04-28', '2026-04-27', '2026-04-26'].map((night, index) => ({
+      night,
+      mouse: index < 3,
+      caught: index < 2,
+    })),
+  },
+}
+
 export const demoFarm: FarmOut = {
   coins: demoGarden.coins,
   xp: demoGarden.xp,
@@ -876,6 +893,7 @@ export const demoFarm: FarmOut = {
   ],
   beds: [],
   home_level: 0,
+  animals: { cat: 1 },
   home: [
     { key: 'window_boxes', name: 'Window boxes and shutters', level: 4, price: 250 },
     { key: 'porch', name: 'Covered porch', level: 8, price: 600 },
@@ -1694,6 +1712,7 @@ export const handlers = [
   http.get('/api/pots/:id/history', () => HttpResponse.json(demoHistory)),
   http.patch('/api/picked/:id', noContent),
   http.get('/api/farm', () => HttpResponse.json(demoFarm)),
+  http.get('/api/farm/animals', () => HttpResponse.json(demoAnimals)),
   http.get('/api/almanac/sowing', () => HttpResponse.json(demoSowingCalendar)),
   http.get('/api/wrap-up', () => HttpResponse.json(demoWrapUp)),
   http.post('/api/wrap-up/seen', noContent),

@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Literal
 
+from app.animals.catalogue import ANIMALS, Animal
 from app.farm.catalogue import BEDS, CATALOGUE, GREENHOUSE, HOME, LAND, Item, Plot, Upgrade
 from app.interior.catalogue import FURNITURE, Piece
 from app.models import Limit, PotSize, QuestKind, Stage, Sun
@@ -26,11 +27,11 @@ FORECAST_DAYS = 3
 SAVE_SHARE = 0.8
 # Pieces dearer than this are saved for like land, one at a time, once the home and the land are bought.
 SAVED_FOR = 800
-Ware = Item | Piece
-# The farm shop's pieces and the cottage's, bought from the same coins.
-WARES: tuple[Ware, ...] = (*CATALOGUE, *FURNITURE)
-# One of every piece, and more of some.
-WANTED = Counter({ware.key: 1 for ware in WARES}) | Counter(
+Ware = Item | Piece | Animal
+# The farm shop's pieces, the cottage's and the animals he adopts, bought from the same coins.
+WARES: tuple[Ware, ...] = (*CATALOGUE, *FURNITURE, *ANIMALS)
+# One of every piece and as many animals as the farm takes, and more of some pieces.
+WANTED = Counter({ware.key: 1 for ware in WARES}) | Counter({animal.key: animal.cap - animal.home for animal in ANIMALS}) | Counter(
     fence=12, stepping_stone=14, flower_bed=6, signpost=2, barrel=2, lantern=3, bench=2, trellis_arch=2,
     garden_chair=2, dining_chair=4, kitchen_stool=2,
 )
