@@ -6,6 +6,7 @@ import type { Crop, FarmBed, Limit, Trial, TrialPlanting, TrialStress } from '..
 import { useSheetRaise } from '../components/Sheet'
 import { Button, Confirm, controlClass, ErrorText, Pill, Segmented, arrowKeys, tabStop } from '../components/ui'
 import { count, STAGE_LABELS } from '../labels'
+import type { Chosen } from '../setup/PlantPicker'
 import { useGardenMutation } from '../setup/useGardenMutation'
 import { CropMark } from './CropMark'
 import { Squares } from './BedSheet'
@@ -32,6 +33,8 @@ export function trialLine(planting: TrialPlanting, day: string) {
   const grew = planting.days ? ` · ${planting.grown_days} of ${count(planting.days, 'day')} warm enough to grow in full` : ''
   return `${how} ${dateLabel(went)} · ${STAGE_LABELS[planting.stage]}${grew}`
 }
+
+export type Grow = (plant: Chosen) => void
 
 const STRESS: Record<Limit, { said: string; unit: string; tally: string; today: string }> = {
   cold: { said: 'Down to', unit: '°F', tally: 'cold night', today: 'Feeling the cold today' },
@@ -76,7 +79,8 @@ function TrialStressList({ planting }: { planting: TrialPlanting }) {
   )
 }
 
-function TrialCard({ bed, planting, day }: { bed: FarmBed; planting: TrialPlanting; day: string }) {
+function TrialCard({ bed, planting, day, onGrow }: { bed: FarmBed; planting: TrialPlanting; day: string; onGrow: Grow }) {
+  const { catalogue_key: key, name, model, form, look } = planting
   const client = useQueryClient()
   const endTrial = async () => {
     await api.endTrial(bed.decoration_id, planting.id)
@@ -103,6 +107,9 @@ function TrialCard({ bed, planting, day }: { bed: FarmBed; planting: TrialPlanti
       )}
       {planting.stressed && <p className="text-sm font-semibold">{`${STRESS[planting.stressed].today}.`}</p>}
       <TrialStressList planting={planting} />
+      <Button look="primary" className="whitespace-normal!" onClick={() => onGrow({ key, name, model, form, look })}>
+        Grow it for real
+      </Button>
       <div className="flex flex-wrap gap-2">
         <Confirm
           label="End this trial"
@@ -213,7 +220,7 @@ function TrialForm({
 }
 
 // The farm's trial bed: any catalogue plant tried on the garden's real weather, kept apart from the garden's own plants.
-export function TrialBed({ bed, trial, day }: { bed: FarmBed; trial: Trial; day: string }) {
+export function TrialBed({ bed, trial, day, onGrow }: { bed: FarmBed; trial: Trial; day: string; onGrow: Grow }) {
   const shown = trialSquares(bed, trial)
   const [plan, send] = useReducer((state: Plan, event: PlanEvent) => planStep(shown, state, event), IDLE)
   const [plant, setPlant] = useState<Crop>()
@@ -256,7 +263,7 @@ export function TrialBed({ bed, trial, day }: { bed: FarmBed; trial: Trial; day:
         )}
       </section>
       {planning && block && <TrialForm bed={shown} block={block} plant={plant} search={search} onPlant={setPlant} onDone={clear} />}
-      {viewing && <TrialCard key={viewing.id} bed={bed} planting={viewing} day={day} />}
+      {viewing && <TrialCard key={viewing.id} bed={bed} planting={viewing} day={day} onGrow={onGrow} />}
       {!planning && <PastTrials />}
       {!planning && !trial.plantings.length && (
         <div className="grid gap-1.5">
