@@ -99,7 +99,9 @@ async def recorded_years(session: AsyncSession, garden: Garden, today: date) -> 
 
     years = {
         *await session.scalars(select(year_of(CareLog.created_at)).where(CareLog.garden_id == garden.id, KEPT)),
-        *await session.scalars(select(year_of(Sighting.first_seen_at)).where(Sighting.garden_id == garden.id)),
+        *await session.scalars(select(year_of(Sighting.first_seen_at)).where(
+                Sighting.garden_id == garden.id, Sighting.first_seen_at.is_not(None)
+            )),
         *await session.scalars(
             select(func.distinct(extract("year", ProjectClaim.claimed_on))).where(ProjectClaim.garden_id == garden.id)
         ),
