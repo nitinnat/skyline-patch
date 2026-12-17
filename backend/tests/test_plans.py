@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from app.beds.models import BedPlanting
 from app.models import CareLog, OwnedDecoration, Plant
 from app.plans.service import open_seasons
-from tests.test_beds import SPOT, buy_bed
+from tests.test_beds import SPOT, buy_bed, plant
 from tests.test_farm_api import LEVEL_FOUR_XP, give, place
 
 SPRING = "2026-spring"
@@ -95,3 +95,32 @@ async def test_an_item_is_taken_out_of_the_plan_once(client, bed):
     assert (await client.delete(f"/api/plans/items/{item['id']}")).status_code == 204
     assert (await client.get("/api/plans")).json()["items"] == []
     assert (await client.delete(f"/api/plans/items/{item['id']}")).status_code == 404
+
+
+async def test_last_years_bed_plantings_come_with_their_family_and_season_within_the_sourced_interval(client, bed):
+    await plant(client, bed, "tomato", on=date(2025, 6, 10))
+    await plant(client, bed, "garden-pea", x=1, start="plant_out", on=date(2024, 4, 2))
+    await plant(client, bed, "lettuce", x=2, on=date(2022, 11, 30))
+    await plant(client, bed, "carrot", x=3, on=date(2022, 12, 1))
+    rotation = (await client.get("/api/plans")).json()["rotation"]
+    assert rotation["years"] == 3
+    assert rotation["source"].startswith("https://yardandgarden.extension.iastate.edu/")
+    assert [(row["catalogue_key"], row["family"], row["season"], row["x"], row["started"]) for row in rotation["grown"]] == [
+        ("tomato", "Solanaceae", "2025-summer", 0, "2025-06-10"),
+        ("garden-pea", "Fabaceae", "2024-spring", 1, "2024-04-02"),
+        ("carrot", "Apiaceae", "2022-winter", 3, "2022-12-01"),
+    ]
+    assert {row["decoration_id"] for row in rotation["grown"]} == {bed.id}
+
+
+async def test_a_planting_since_taken_out_still_counts(client, bed):
+    planted = (await plant(client, bed, "capsicum", on=date(2025, 5, 1))).json()
+    assert (await client.delete(f"/api/plants/{planted['plantings'][0]['plant_id']}?reason=removed")).status_code == 204
+    assert [row["catalogue_key"] for row in (await client.get("/api/plans")).json()["rotation"]["grown"]] == ["capsicum"]
+
+
+async def test_bed_crops_carry_their_family_from_the_checklist(client):
+    families = {row["key"]: row["family"] for row in (await client.get("/api/beds/crops")).json()}
+    assert families["tomato"] == families["capsicum"] == "Solanaceae"
+    assert families["garden-pea"] == "Fabaceae"
+    assert families["onion"] == "Amaryllidaceae"

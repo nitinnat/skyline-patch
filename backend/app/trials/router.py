@@ -1,4 +1,3 @@
-from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -6,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.beds.schemas import CropOut
-from app.beds.spacing import spacing
+from app.beds.spacing import crop_out
 from app.deps import current_garden, get_now, get_session
 from app.ids import RowId
 from app.models import Garden
@@ -26,7 +25,7 @@ router = APIRouter(prefix="/trials")
 
 @router.get("/plants", response_model=list[CropOut])
 def list_trial_plants(q: Annotated[str, Query(max_length=60)] = "") -> list[dict[str, Any]]:
-    return [{**entry.model_dump(), **asdict(spacing(entry))} for entry in trial_plants(q)]
+    return [crop_out(entry) for entry in trial_plants(q)]
 
 
 @router.get("/records", response_model=list[TrialRecordOut])

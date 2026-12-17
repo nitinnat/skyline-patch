@@ -3,7 +3,7 @@ import { type Ref, useEffect, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { api } from '../api/client'
 import { keys } from '../api/queries'
-import type { Crop, FarmBed, PlanItem } from '../api/types'
+import type { Crop, FarmBed, Grown, PlanItem } from '../api/types'
 import { Sheet, useSheetRaise } from '../components/Sheet'
 import { Button, ErrorText, Pill, Segmented } from '../components/ui'
 import type { CareEvents } from '../garden/care'
@@ -12,7 +12,7 @@ import { bedSize } from './BedCare'
 import { Squares } from './BedSheet'
 import { CropMark } from './CropMark'
 import { CropPicker, useCrops } from './CropPicker'
-import { type PlanSeason, plannedBed, seasonName, seasonTitle } from './plan'
+import { type PlanSeason, plannedBed, rotationLine, sameFamily, seasonName, seasonTitle } from './plan'
 import { blockIn, type Block, composing, IDLE, type PlanEvent, planStep, plantingAt, plantsIn, refusal, spacingLabel } from './squares'
 
 type Events = Pick<CareEvents, 'onToast'>
@@ -22,6 +22,7 @@ function PlanForm({
   season,
   block,
   crop,
+  repeat,
   search,
   onCrop,
   onDone,
@@ -31,6 +32,7 @@ function PlanForm({
   season: PlanSeason
   block: Block
   crop: Crop | undefined
+  repeat: { grown: Grown; source: string } | undefined
   search: Ref<HTMLInputElement>
   onCrop: (crop: Crop) => void
   onDone: () => void
@@ -61,6 +63,14 @@ function PlanForm({
       <p className="min-h-5 text-sm font-semibold text-ink-soft">
         {crop ? (problem ?? `${count(plantsIn(crop, block), 'plant')}, ${spacingLabel(crop)}.`) : 'Pick what will grow in these squares.'}
       </p>
+      {repeat && (
+        <p className="-mt-1 text-sm text-ink-soft">
+          {rotationLine(repeat.grown, season)}{' '}
+          <a href={repeat.source} target="_blank" rel="noopener noreferrer" className="font-bold text-leaf-deep underline underline-offset-2">
+            Why rotate
+          </a>
+        </p>
+      )}
       <Button look="primary" size="lg" className="whitespace-normal!" disabled={!crop || problem !== null || add.isPending} onClick={() => crop && add.mutate(crop)}>
         {crop ? `Add ${crop.name} to the plan` : 'Choose a vegetable'}
       </Button>
@@ -122,6 +132,8 @@ export function PlanSheet({ bed, onClose, onToast }: Events & { bed: FarmBed; on
   const search = useRef<HTMLInputElement>(null)
   const choosing = composing(plan)
   const block = blockIn(planned, plan, crop?.span ?? 1)
+  const rotation = plans.data?.rotation
+  const grown = season && block && crop && rotation ? sameFamily(rotation, season, bed.decoration_id, block, crop.family) : undefined
   const viewing = plan.kind === 'viewing' ? items.find(({ id }) => id === plan.plantId) : undefined
   const clear = () => {
     send({ type: 'clear' })
@@ -177,7 +189,7 @@ export function PlanSheet({ bed, onClose, onToast }: Events & { bed: FarmBed; on
             </section>
           </>
         )}
-        {season && choosing && block && <PlanForm bed={planned} season={season} block={block} crop={crop} search={search} onCrop={setCrop} onDone={clear} onToast={onToast} />}
+        {season && choosing && block && <PlanForm bed={planned} season={season} block={block} crop={crop} repeat={grown && rotation && { grown, source: rotation.source }} search={search} onCrop={setCrop} onDone={clear} onToast={onToast} />}
         {viewing && <PlannedCard item={viewing} crop={cropOf(viewing.catalogue_key)} onGone={clear} />}
         <ErrorText error={plans.error} />
       </div>

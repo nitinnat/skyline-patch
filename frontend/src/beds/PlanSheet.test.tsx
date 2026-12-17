@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, onTestFinished, test, vi } from 'vitest'
-import type { FarmBed, PlanItem, PlanItemIn, Plans } from '../api/types'
+import type { FarmBed, Grown, PlanItem, PlanItemIn, Plans } from '../api/types'
 import { CROPS, plantedBeds } from '../test/beds'
 import { demoFarm, server } from '../test/handlers'
 import { PlanSheet } from './PlanSheet'
@@ -15,8 +15,10 @@ const SEASONS = [
   { key: '2026-autumn', starts: '2026-09-01' },
 ]
 
-function planned(bed: FarmBed, items: PlanItem[]) {
-  const plans: Plans = { seasons: SEASONS, items }
+const SOURCE = 'https://yardandgarden.extension.iastate.edu/how-to/crop-rotation-vegetable-garden'
+
+function planned(bed: FarmBed, items: PlanItem[], grown: Grown[] = []) {
+  const plans: Plans = { seasons: SEASONS, items, rotation: { years: 3, source: SOURCE, grown } }
   const sent: (PlanItemIn & { season: string })[] = []
   server.use(
     http.get('/api/beds/crops', () => HttpResponse.json(CROPS)),
@@ -122,4 +124,43 @@ test('squares already in the season’s plan are refused before anything is sent
   expect(screen.getByText('Some of those squares are already in the plan.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Add Carrot to the plan' })).toBeDisabled()
   expect(sent).toEqual([])
+})
+
+const grew = (bed: FarmBed, over: Partial<Grown>): Grown => ({
+  decoration_id: bed.decoration_id, catalogue_key: 'tomato', name: 'Tomato', family: 'Solanaceae', x: 0, y: 0, w: 2, h: 1,
+  started: '2025-06-10', season: '2025-summer', ...over,
+})
+
+test('a crop whose family grew on the chosen squares carries a quiet rotation line and its source, and is not blocked', async () => {
+  const bed = emptyBed()
+  planned(bed, [], [grew(bed, {})])
+  const user = userEvent.setup()
+
+  await user.click(await screen.findByRole('radio', { name: 'Summer' }))
+  await user.click(square(2, 1))
+  await user.click(await screen.findByRole('radio', { name: /^Tomato/ }))
+
+  expect(screen.getByText(/Tomato grew here last summer; the same family, Solanaceae\./)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Why rotate' })).toHaveAttribute('href', SOURCE)
+  expect(screen.getByRole('button', { name: 'Add Tomato to the plan' })).toBeEnabled()
+
+  await user.click(screen.getByRole('radio', { name: /^Lettuce/ }))
+  expect(screen.queryByText(/grew here/)).not.toBeInTheDocument()
+})
+
+test('no rotation line for another square, another bed or a crop grown longer ago than the sourced years', async () => {
+  const bed = emptyBed()
+  planned(bed, [], [
+    grew(bed, { x: 2 }),
+    grew(bed, { decoration_id: bed.decoration_id + 1 }),
+    grew(bed, { started: '2023-05-31', season: '2023-spring' }),
+  ])
+  const user = userEvent.setup()
+
+  await user.click(await screen.findByRole('radio', { name: 'Summer' }))
+  await user.click(square(1, 1))
+  await user.click(await screen.findByRole('radio', { name: /^Tomato/ }))
+
+  expect(screen.getByRole('button', { name: 'Add Tomato to the plan' })).toBeEnabled()
+  expect(screen.queryByText(/grew here/)).not.toBeInTheDocument()
 })

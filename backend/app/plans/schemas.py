@@ -27,6 +27,28 @@ class PlanItemOut(Out):
     count: int
 
 
+class GrownOut(BaseModel):
+    decoration_id: int
+    x: int
+    y: int
+    w: int
+    h: int
+    catalogue_key: str
+    name: str
+    family: str
+    started: date
+    season: str
+
+
+class RotationOut(BaseModel):
+    """A crop family should not come back to the same squares for `years` years, by `source`. `grown` is what his beds
+    grew in that many years before the first open season."""
+
+    years: int
+    source: str
+    grown: list[GrownOut]
+
+
 class SeasonOut(BaseModel):
     key: str
     starts: date
@@ -37,3 +59,4 @@ class PlansOut(BaseModel):
 
     seasons: list[SeasonOut]
     items: list[PlanItemOut]
+    rotation: RotationOut

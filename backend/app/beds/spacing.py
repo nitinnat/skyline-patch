@@ -1,8 +1,10 @@
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from functools import cache
+from typing import Any
 
 from app.catalogue import Entry, get
+from app.catalogue.lookup.estimate import family
 from app.catalogue.schemas import Form
 from app.catalogue.service import PLANTS_DIR
 
@@ -80,3 +82,7 @@ def crops() -> tuple[Entry, ...]:
 
 def crop(key: str) -> Entry | None:
     return next((entry for entry in crops() if entry.key == key), None)
+
+
+def crop_out(entry: Entry) -> dict[str, Any]:
+    return {**entry.model_dump(), **asdict(spacing(entry)), "family": family(entry.scientific_name)}
