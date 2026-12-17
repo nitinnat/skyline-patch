@@ -37,7 +37,8 @@ import { letGo } from '../world/shared'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { CLEAR, windEast } from '../world/weatherModel'
 import { stickPiles } from '../wood/sticks'
-import { FIREFLY_VISITOR } from '../world/visitors'
+import { BAT_KEYS, type BatKey } from '../world/bats'
+import { BAT_VISITORS, FIREFLY_VISITOR } from '../world/visitors'
 import { type Answered, bridge, type CellRect, type PlaceMode, type SkyGap, type ViewInset } from './bridge'
 import { FARM_BUDGET } from './budget'
 import {
@@ -105,6 +106,7 @@ import { BUILD_S, chimneySmoke, fireLit, type HomeEvent, type HomeState, homeSte
 import { buildHomestead, doorOf } from './homestead'
 import { isLamp, switchOff } from './lamps'
 import { isAnimated, LivingDecorations, RIM, yawFor } from './living'
+import { createBatField } from './batField'
 import { buildMeadow, type Detail, overgrowthPlan, wetMeadow } from './meadow'
 import { createFireflyField, fireflyHabitat } from './fireflyField'
 import { buildFarmMeadow, type Meadows, NO_MEADOWS } from './meadowPlot'
@@ -210,6 +212,8 @@ const doorAt = new THREE.Vector3()
 const creatureAt = new THREE.Vector3()
 // How near a tap must land to a creature on screen to meet it, in CSS pixels.
 const TAP_REACH = 32
+// The meeting slots of the bats, which are no creatures of the flock.
+const BAT_SLOTS: Record<BatKey, number> = { big_brown_bat: -2, eastern_red_bat: -3 }
 // The meeting slot of the firefly swarm, which is no one creature of the flock.
 const FIREFLIES = -1
 const RIM_TURNS = [0.4, 2.5, 4.6]
@@ -294,6 +298,7 @@ export class FarmScene3D implements Surface {
   private readonly inReach = new Reach(() => this.reachable(), (target) => this.hintAt(target))
   private boards: THREE.MeshStandardMaterial[] = []
   private life: ReturnType<typeof addAmbientLife> | null = null
+  private readonly bats: ReturnType<typeof createBatField>
   private readonly fireflies: ReturnType<typeof createFireflyField>
   private bees: ReturnType<typeof addHiveBees> | null = null
   private hens: ReturnType<typeof addHens> | null = null
@@ -371,6 +376,7 @@ export class FarmScene3D implements Surface {
     private readonly season: SeasonNow,
     where: Where | null = null,
   ) {
+    this.bats = createBatField(stage.scene, where, 1.6)
     this.fireflies = createFireflyField(stage.scene, where, 1.6)
     this.look = worldLook(season.mix)
     this.sky = createSky(lightTone(season.mix))
@@ -647,6 +653,7 @@ export class FarmScene3D implements Surface {
     this.weatherNow = now
     this.weather?.set(now)
     this.life?.feel(now.temperature_f, now.dry_days)
+    this.bats.feel(now.temperature_f)
   }
 
   setGround(ground: Ground) {
@@ -1187,7 +1194,13 @@ export class FarmScene3D implements Surface {
   setMeadows(meadows: Meadows) {
     this.meadows = meadows
     this.regrow()
+    this.settleBats()
     this.settleFireflies()
+  }
+
+  private settleBats({ ponds } = this.habitat()) {
+    const { x, z, d, door } = this.plan.buildings[COTTAGE]
+    this.bats.inhabit(ponds, { x: x + door, y: 0, z: z + d / 2 + 3 }, this.meadows.region)
   }
 
   private settleFireflies({ lamps } = this.habitat()) {
@@ -1219,6 +1232,7 @@ export class FarmScene3D implements Surface {
   setSightings(keys: string[]) {
     this.known = keys
     this.life?.know(keys)
+    this.bats.know(keys)
     this.fireflies.know(keys)
   }
 
@@ -1252,7 +1266,8 @@ export class FarmScene3D implements Surface {
     const meeting = this.meeting
     if (!meeting) return
     const creature = this.life?.creatures[meeting.slot]
-    const at = meeting.slot === FIREFLIES ? this.fireflies.brightest() : creature
+    const bat = BAT_KEYS.find((key) => BAT_SLOTS[key] === meeting.slot)
+    const at = bat ? this.bats.at(bat) : meeting.slot === FIREFLIES ? this.fireflies.brightest() : creature
     if (!at || this.time > meeting.until) {
       this.meeting = null
       return
@@ -1852,6 +1867,8 @@ export class FarmScene3D implements Surface {
     this.drift?.tick(this.time)
     this.walker.tick(dt)
     this.asking.tick(dt, reducedMotion())
+    const bat = this.bats.tick(this.time, dt, { wet: Number(this.stage.scene.userData.precip ?? 0), hero: this.walker.body.position })
+    if (bat) bridge.emit('visitor-met', { key: bat, name: BAT_VISITORS[bat].name, slot: BAT_SLOTS[bat] })
     this.living.tick(dt, {
       hero: this.walker.body.position,
       look: this.weather?.look ?? CLEAR,
@@ -2036,6 +2053,7 @@ export class FarmScene3D implements Surface {
     this.retint()
     const habitat = this.habitat()
     this.life?.inhabit(habitat)
+    this.settleBats(habitat)
     this.settleFireflies(habitat)
     this.bees?.inhabit(hiveEntrances(this.plan.decorations), habitat.blooms)
     this.hens?.inhabit(coops(this.plan.decorations))
@@ -2397,6 +2415,7 @@ export class FarmScene3D implements Surface {
     this.sightline.dispose()
     this.greenhouse.dispose()
     this.life?.dispose()
+    this.bats.dispose()
     this.fireflies.dispose()
     this.bees?.dispose()
     this.hens?.dispose()

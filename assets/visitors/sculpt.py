@@ -408,3 +408,106 @@ def scale_wing(name, side, hinge, root, outline, level, roof, paint, marks):
                y, hz - (x - hx) * fold_sin + (z - hz) * fold_cos) for x, y, z in points]
     swatches = iter(colors)
     return mesh(name, folded, faces if side == 1 else [face[::-1] for face in faces], lambda _: next(swatches))
+
+
+# A sheet of quads between rows of points, each row the same length.
+def sheet(name, rows, paint):
+    width = len(rows[0])
+    points = [point for row in rows for point in row]
+    faces = []
+    for r in range(len(rows) - 1):
+        for c in range(width - 1):
+            i = r * width + c
+            faces.append((i, i + 1, i + width + 1, i + width))
+    return mesh(name, [tuple(point) for point in points], faces, paint)
+
+
+# `count` points along a polyline, evenly by length.
+def along(line, count):
+    line = [Vector(point) for point in line]
+    lengths = [(b - a).length for a, b in zip(line, line[1:])]
+    total = sum(lengths)
+    points = []
+    for i in range(count):
+        left = total * i / (count - 1)
+        for a, b, length in zip(line, line[1:], lengths):
+            if left <= length or b is line[-1]:
+                points.append(a.lerp(b, min(1, left / length)))
+                break
+            left -= length
+    return points
+
+
+# The membrane's edge from `start` to `end`, sagging in towards `toward` between them as a bat's wing does between its
+# fingers.
+def scallop(start, end, toward, sag, count=6):
+    start, end, toward = Vector(start), Vector(end), Vector(toward)
+    return [start.lerp(end, i / count) + (toward - start.lerp(end, i / count)).normalized() * sag * sin(pi * i / count)
+            for i in range(count + 1)]
+
+
+# A bat in flight, head to -y and wings spread along x: a furred body and head with rounded ears, a tail membrane
+# between the legs, and two wings of membrane stretched over the long finger bones, the wings hinged at the shoulders
+# so they beat as one piece each. `wing_fur` paints the membrane near the body, where some bats are furred.
+def chiropteran(name, fur, face, skin, membrane, *, ears=(.03, .075), tail_fur=None, wing_fur=None, scale=1):
+    ink, catchlight = rgb("120e0c"), rgb("f4ead8")
+    s = scale
+    body = tube("Body", [
+        (0, .25 * s, .005, 0, 0), (0, .2 * s, .008, .045 * s, .04 * s), (0, .1 * s, .012, .082 * s, .068 * s),
+        (0, -.02 * s, .018, .094 * s, .08 * s), (0, -.11 * s, .022, .082 * s, .072 * s), (0, -.17 * s, .026, 0, 0),
+    ], 12, fur, 1)
+    head = tube("Head", [
+        (0, -.13 * s, .035, 0, 0), (0, -.16 * s, .04, .058 * s, .055 * s), (0, -.22 * s, .046, .068 * s, .062 * s),
+        (0, -.28 * s, .04, .05 * s, .045 * s), (0, -.32 * s, .03, .03 * s, .028 * s), (0, -.345 * s, .024, 0, 0),
+    ], 12, face, 1)
+    parts = [body, head, orb("Nose", (0, -.343 * s, .03), (.014 * s, .009 * s, .009 * s), lambda _: skin, 8, 3)]
+    for side in (-1, 1):
+        _, center, normal, _ = head.ray_cast(Vector((side, -.27 * s, .062)), Vector((-side, 0, 0)))
+        center = center - normal * .004
+        parts.extend([
+            orb("Eye", center, (.011 * s, .012 * s, .012 * s), lambda _: ink, 8, 4),
+            orb("Catchlight", center + Vector((side * .008, -.005, .005)) * s, (.003 * s,) * 3, lambda _: catchlight, 5, 2),
+            quill("Ear", (side * .03 * s, -.19 * s, .085), (side * (.03 + ears[0]) * s, -.17 * s, .085 + ears[1] * s),
+                  .03 * s, .009 * s, lambda p: shade(blend(skin, membrane, .3), p, .02), 8, 3, .55),
+            quill("Leg", (side * .05 * s, .16 * s, 0), (side * .12 * s, .26 * s, -.012), .012 * s, .011 * s,
+                  lambda _: skin, 5, 2),
+            quill("Foot", (side * .12 * s, .26 * s, -.012), (side * .13 * s, .3 * s, -.02), .014 * s, .007 * s,
+                  lambda _: ink, 5, 2),
+        ])
+    tail_paint = tail_fur or (lambda p: shade(membrane, p, .03))
+    tip = Vector((0, .38 * s, -.016))
+    edge = scallop((-.12 * s, .26 * s, -.012), tip, (0, .2 * s, 0), .025 * s, 5)[:-1]
+    edge += scallop(tip, (.12 * s, .26 * s, -.012), (0, .2 * s, 0), .025 * s, 5)
+    hub = Vector((0, .17 * s, .004))
+    parts.append(sheet("Tail membrane", [[hub.lerp(point, r) for point in edge] for r in (.15, .45, .75, 1)],
+                       tail_paint))
+    parts.append(quill("Tail", (0, .22 * s, .002), tip, .009 * s, .008 * s, lambda _: skin, 5, 3))
+    assemble(name, parts)
+
+    def wing_paint(p):
+        color = shade(blend(membrane, ink, .25 * max(0, sin(p.y * 90 + abs(p.x) * 40)) ** 8), p, .03)
+        return wing_fur(p, color) if wing_fur else color
+
+    for side, wing_name in ((1, "RightWing"), (-1, "LeftWing")):
+        def at(x, y, z=.0):
+            return Vector((side * x * s, y * s, .03 + z * s))
+        shoulder, elbow, wrist = at(.065, -.07), at(.2, .0, .01), at(.47, -.1, .02)
+        tips = [at(.98, .0, -.01), at(.8, .22, -.005), at(.5, .3, -.01)]
+        joints = [at(.73, -.07, .01), at(.65, .08, .01), at(.47, .12)]
+        ankle = at(.12, .26, -.045)
+        lead = along([shoulder, elbow, wrist], 12)
+        trail = along(scallop(ankle, tips[2], elbow, .05 * s, 11), 12)
+        arm = [[a.lerp(b, r) + Vector((0, 0, .02 * s * sin(pi * r))) for a, b in zip(lead, trail)]
+               for r in (0, .2, .4, .6, .8, 1)]
+        hand_edge = (scallop(tips[2], tips[1], wrist, .06 * s, 8)[:-1] + scallop(tips[1], tips[0], wrist, .07 * s, 9) +
+                     along([tips[0], joints[0], wrist.lerp(joints[0], .15)], 6)[1:])
+        hand = [[wrist.lerp(point, r) + Vector((0, 0, .02 * s * sin(pi * r))) for point in hand_edge]
+                for r in (.03, .25, .5, .75, 1)]
+        wing = [sheet("Arm membrane", arm, wing_paint), sheet("Hand membrane", hand, wing_paint)]
+        for a, b in ((shoulder, elbow), (elbow, wrist), *zip([wrist] * 3, joints), *zip(joints, tips)):
+            wing.append(quill("Bone", a, b + (b - a) * .02, .011 * s, .009 * s, lambda p: shade(skin, p, .02), 5, 2))
+        wing.extend([
+            orb("Wrist", wrist, (.016 * s,) * 3, lambda _: skin, 6, 3),
+            quill("Thumb", wrist, at(.49, -.15, .02), .009 * s, .008 * s, lambda _: ink, 5, 2),
+        ])
+        assemble(wing_name, wing, tuple(shoulder))

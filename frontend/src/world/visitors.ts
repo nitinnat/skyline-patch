@@ -1,8 +1,9 @@
+import { BAT, type BatKey } from './bats'
 import { FIREFLY } from './fireflies'
 import { DIETS, type HostSpot } from './hosts'
 import type { Season } from './season'
 
-export type Body = 'butterfly' | 'bee' | 'bird' | 'moth' | 'mammal' | 'amphibian' | 'beetle'
+export type Body = 'butterfly' | 'bee' | 'bird' | 'moth' | 'mammal' | 'amphibian' | 'bat' | 'beetle'
 export type Lure =
   | 'blooms'
   | 'bath'
@@ -65,6 +66,33 @@ const FEEDS: Haunt = { lure: 'feeder', months: months(11, 4) }
 // Juncos and sparrows take cover in brush and log piles the year round (University of Wisconsin Urban Wildlife,
 // https://urbanwildlifeproject.wisc.edu/wp-content/uploads/sites/108/2017/11/UrbanWildlife-BrushPiles-8-1-2016.pdf).
 const SHELTERS: Haunt = { lure: 'log_pile', months: months(1, 12) }
+
+// The bats hunt only as `batsOut` says, never one by one with the flock; their seasons and months here give the guide its hint.
+export const BAT_VISITORS: Record<BatKey, Visitor> = {
+  big_brown_bat: {
+    key: 'big_brown_bat',
+    name: 'Big brown bat',
+    body: 'bat',
+    seasons: WARM,
+    lure: null,
+    rarity: 1,
+    size: 1,
+    dusk: true,
+    source: BAT.big_brown_bat.from.source,
+  },
+  eastern_red_bat: {
+    key: 'eastern_red_bat',
+    name: 'Eastern red bat',
+    body: 'bat',
+    seasons: WARM,
+    months: months(4, 10),
+    lure: null,
+    rarity: 1,
+    size: 1,
+    dusk: true,
+    source: BAT.eastern_red_bat.season.source,
+  },
+}
 
 // Out only as the evening swarm over the grass that `fireflies` gives, never one by one.
 export const FIREFLY_VISITOR: Visitor = {
@@ -160,7 +188,7 @@ export const VISITORS: Visitor[] = [
     seasons: WARM,
     lure: 'bath',
     rarity: 0.4,
-    size: 0.92,
+    size: 1,
     haunts: [{ lure: 'nest_box', months: NESTS.bluebird }],
   },
   {
@@ -497,6 +525,7 @@ export const VISITORS: Visitor[] = [
     rain: true,
     source: 'https://animaldiversity.org/accounts/Lithobates_clamitans/',
   },
+  ...Object.values(BAT_VISITORS),
   FIREFLY_VISITOR,
 ]
 
@@ -630,6 +659,7 @@ const ANYWHERE: Record<Body, string> = {
   moth: 'near a light',
   mammal: 'on open grass',
   amphibian: 'in the garden',
+  bat: 'over water and open grass',
   beetle: 'over long grass',
 }
 
@@ -664,6 +694,7 @@ const WANDERED: Record<Body, string> = {
   moth: 'Drawn in by your lamp light.',
   mammal: 'Grazes on your open grass.',
   amphibian: 'Hunts insects in your garden after dark.',
+  bat: 'Hunts insects over your water and grass after sunset.',
   beetle: 'Flashes over your long grass and meadow after sunset.',
 }
 

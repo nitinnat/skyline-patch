@@ -22,6 +22,7 @@ const SHELVES: { label: string; bodies: Body[]; noun: [string, string] }[] = [
   { label: 'Fireflies', bodies: ['beetle'], noun: ['firefly', 'fireflies'] },
   { label: 'Mammals', bodies: ['mammal'], noun: ['mammal', 'mammals'] },
   { label: 'Frogs and toads', bodies: ['amphibian'], noun: ['frog or toad', 'frogs and toads'] },
+  { label: 'Bats', bodies: ['bat'], noun: ['bat', 'bats'] },
 ]
 
 const capital = (word: string) => word[0].toUpperCase() + word.slice(1)

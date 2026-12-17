@@ -27,8 +27,9 @@ const blooming: Habitat = { ...bare, blooms: spots(3, 0.6) }
 const full: Habitat = { ...blooming, lamps: spots(1, 2.3), baths: spots(3, 0.78), ponds: spots(4, 0.35), arches: spots(3, 1.2), banks: spots(4, 0.03) }
 const pieces = { nests: spots(2, 1.2), hotels: spots(2, 0.9), logs: spots(3, 0.36), feeders: spots(3, 1.22) }
 const wild: Habitat = { ...full, ...pieces }
-// The visitors the census sends out one by one; the firefly comes only as the evening swarm.
-const flown = VISITORS.filter((visitor): visitor is Visitor & { body: Kind } => visitor.body !== 'beetle')
+// The visitors the census sends out one by one; the bats hunt on their own rules, and the firefly comes only as the
+// evening swarm.
+const flown = VISITORS.filter((visitor): visitor is Visitor & { body: Kind } => visitor.body !== 'bat' && visitor.body !== 'beetle')
 const by = (key: string) => VISITORS.find((visitor) => visitor.key === key) ?? VISITORS[0]
 
 const MIDDLE: Record<Season, number> = { spring: 4, summer: 7, autumn: 10, winter: 1 }
@@ -39,9 +40,9 @@ const allowed = (body: Body, habitat: Habitat, sky: Sky) =>
     .filter((visitor) => welcome(visitor, habitat, sky))
     .map(({ key }) => key)
 
-test('the guide holds forty-one visitors, each with its own key', () => {
-  expect(VISITORS).toHaveLength(41)
-  expect(new Set(VISITORS.map(({ key }) => key)).size).toBe(41)
+test('the guide holds forty-three visitors, each with its own key', () => {
+  expect(VISITORS).toHaveLength(43)
+  expect(new Set(VISITORS.map(({ key }) => key)).size).toBe(43)
   expect(VISITORS.every(({ key }) => /^[a-z_]+$/.test(key))).toBe(true)
 })
 
@@ -175,6 +176,8 @@ test('an unseen visitor has a hint of when and where to look; a seen one, a line
   expect(hint(by('black_capped_chickadee'))).toBe('Any day of the year, on open grass')
   expect(hint(by('green_darner'))).toBe('Spring to autumn days, over a pond')
   expect(hint(by('mourning_cloak'))).toBe('Spring and autumn days, over meadow flowers')
+  expect(hint(by('big_brown_bat'))).toBe('Spring to autumn evenings, over water and open grass')
+  expect(drewIt(by('eastern_red_bat'))).toBe('Hunts insects over your water and grass after sunset.')
   expect(hint(by('common_eastern_firefly'))).toBe('Summer evenings, over long grass')
   expect(drewIt(by('common_eastern_firefly'))).toBe('Flashes over your long grass and meadow after sunset.')
   expect(drewIt(by('northern_cardinal'))).toBe('Came to bathe in your bird bath. Feeds at your feeder, November to April.')

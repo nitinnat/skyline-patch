@@ -7,8 +7,8 @@ from app.models import Garden, Sighting
 from tests.conftest import DEFAULT_NOW
 
 
-def test_the_guide_has_forty_one_distinct_visitors():
-    assert len(VISITORS) == len(set(VISITORS)) == 41
+def test_the_guide_has_forty_three_distinct_visitors():
+    assert len(VISITORS) == len(set(VISITORS)) == 43
 
 
 async def test_meeting_the_firefly_swarm_saves_the_firefly(client, garden):
@@ -16,6 +16,13 @@ async def test_meeting_the_firefly_swarm_saves_the_firefly(client, garden):
 
     assert response.status_code == 200
     assert response.json()["kind"] == "common_eastern_firefly"
+
+
+async def test_meeting_a_hunting_bat_saves_it(client, garden):
+    response = await client.post("/api/farm/sightings/eastern_red_bat")
+
+    assert response.status_code == 200
+    assert response.json()["kind"] == "eastern_red_bat"
 
 
 async def test_the_guide_starts_empty(client, garden):

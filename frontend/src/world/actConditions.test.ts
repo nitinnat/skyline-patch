@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 import { canAct, type Moment, type Outside, sunClock, TIMED_ACTS, timedFor } from './actConditions'
-import { ACTS } from './flock'
+import { ACTS, type Kind } from './flock'
 import { sunPosition } from './sun'
-import { VISITORS } from './visitors'
+import { type Visitor, VISITORS } from './visitors'
 
 const DAWN: Moment = { month: 4, sinceRise: 0.5, sinceSet: 11 }
 const NOON: Moment = { ...DAWN, sinceRise: 6 }
@@ -14,10 +14,11 @@ test('every timed act names real visitors that do it, its condition, when to loo
     expect(source).toMatch(/^https:\/\//)
     expect([condition, hint, label, caption].every(Boolean)).toBe(true)
     for (const key of visitors) {
-      const visitor = VISITORS.find((one) => one.key === key)
+      const visitor = VISITORS.find(
+        (one): one is Visitor & { body: Kind } => one.key === key && one.body !== 'bat' && one.body !== 'beetle',
+      )
       expect(visitor, key).toBeDefined()
-      const body = visitor?.body ?? 'bird'
-      expect(body !== 'beetle' && ACTS[body].some(({ name }) => name === act), `${key} ${act}`).toBe(true)
+      expect(ACTS[visitor?.body ?? 'bird'].some(({ name }) => name === act), `${key} ${act}`).toBe(true)
     }
   }
 })

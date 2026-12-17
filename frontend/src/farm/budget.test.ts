@@ -661,6 +661,27 @@ test.each([
   }
 })
 
+test('three hunting bats over the established farm on a warm June night stay inside the draw budget', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-06-16T03:15:00Z'))
+  try {
+    const where = { latitude: 40, longitude: -90, timezone: 'UTC' }
+    const farm = fullFarm(undefined, demoLandFarm)
+    const before = await measure(1440, 900, 'summer', farm, 'above', (scene) => scene.setMeadows(NO_MEADOWS), 'clearNight')
+    const after = await measure(1440, 900, 'summer', farm, 'above', (scene) => scene.setMeadows({ ...NO_MEADOWS, region: 'midwest' }), 'clearNight', where)
+    console.info(`[budget] bats: ${before.calls} calls before, ${after.calls} with them out`)
+
+    expect(after.authored.filter((key) => key.endsWith('_bat'))).toEqual(['big_brown_bat', 'big_brown_bat', 'eastern_red_bat'])
+    expect(before.authored.filter((key) => key.endsWith('_bat'))).toEqual([])
+    drawsMore(after, before, /bats\//, 'the bats')
+    expect(after.calls - before.calls).toBeLessThanOrEqual(9)
+    expect(after.calls).toBeLessThanOrEqual(FARM_BUDGET.calls)
+    expect(after.triangles).toBeLessThanOrEqual(FARM_BUDGET.triangles)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('a full swarm of fireflies over the established farm on a June evening adds one draw call', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-06-16T02:15:00Z'))
