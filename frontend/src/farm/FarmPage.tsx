@@ -29,6 +29,7 @@ import { useLampSwitch } from './useLampSwitch'
 import { type Answered, bridge, type PlaceMode } from './bridge'
 import { FarmDock, FarmHeader, headerEnd, headerGap, MapControls } from './FarmControls'
 import { FarmEditor } from './FarmEditor'
+import { FallenWoodSheet } from '../wood/FallenWood'
 import { HenhouseSheet } from './HenhouseCard'
 import { HiveSheet } from './HiveCard'
 import { MothSheetSheet, mothSheetPlaced } from './MothSheetCard'
@@ -849,6 +850,19 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
       {overlay.kind === 'henhouse' && (
         <ErrorBoundary label="The henhouse" className={sheetFallback}>
           <HenhouseSheet onClose={() => dispatch({ type: 'close', kind: 'henhouse' })} onCover={setCover} />
+        </ErrorBoundary>
+      )}
+      {overlay.kind === 'wood' && (
+        <ErrorBoundary label="The fallen sticks" className={sheetFallback}>
+          <FallenWoodSheet
+            wood={farm.wood}
+            onGathered={(bundles) => {
+              show(`${count(bundles, 'bundle')} of sticks to the shed`)
+              dispatch({ type: 'close', kind: 'wood' })
+            }}
+            onClose={() => dispatch({ type: 'close', kind: 'wood' })}
+            onCover={setCover}
+          />
         </ErrorBoundary>
       )}
       {overlay.kind === 'mothSheet' && (

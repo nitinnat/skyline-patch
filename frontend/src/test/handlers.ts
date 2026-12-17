@@ -863,7 +863,13 @@ export const demoFarm: FarmOut = {
       project: 'garden_year',
     })),
   ],
-  made: [{ key: 'beeswax_candles', name: 'Beeswax candles', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null }],
+  made: [
+    { key: 'willow_obelisk', name: 'Woven obelisk', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, bundles: 2 },
+    { key: 'bean_tepee', name: 'Bean tepee', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, bundles: 3 },
+    { key: 'rustic_bench', name: 'Rustic bench', price: 0, level: 0, walkable: false, w: 2, h: 1, season: null, bundles: 4 },
+    { key: 'beeswax_candles', name: 'Beeswax candles', price: 0, level: 0, walkable: false, w: 1, h: 1, season: null, bundles: 0 },
+  ],
+  wood: { lying: [], bundles: 0, gale_mph: 30 },
   decorations: [
     { id: 1, item_key: 'bench', x: 8, y: 16, turns: 0, lit: true },
     { id: 2, item_key: 'lantern', x: null, y: null, turns: 0, lit: true },

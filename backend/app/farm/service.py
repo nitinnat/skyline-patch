@@ -58,6 +58,7 @@ from app.models import (
 from app.quests.titles import quest_title
 from app.season import season_on
 from app.trials.view import trials_view
+from app.wood.view import wood_view
 from app.workshop.rack import rack_on_farm
 
 logger = logging.getLogger(__name__)
@@ -216,6 +217,7 @@ async def farm_view(session: AsyncSession, garden: Garden, now: datetime) -> dic
         "catalogue": CATALOGUE,
         "landmarks": LANDMARKS,
         "made": MADE,
+        "wood": await wood_view(session, garden, garden_today(garden.timezone, now)),
         "decorations": decorations.all(),
         "beds": await beds_view(session, beds, await trials_view(session, garden, beds, garden_today(garden.timezone, now))),
         "home_level": hero.home_level,

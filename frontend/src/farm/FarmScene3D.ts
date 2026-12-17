@@ -36,6 +36,7 @@ import { monthOf, type SeasonNow } from '../world/season'
 import { letGo } from '../world/shared'
 import { CALM, createSky, type SkyBackdrop } from '../world/sky'
 import { CLEAR, windEast } from '../world/weatherModel'
+import { stickPiles } from '../wood/sticks'
 import { type Answered, bridge, type CellRect, type PlaceMode, type SkyGap, type ViewInset } from './bridge'
 import { FARM_BUDGET } from './budget'
 import {
@@ -2044,12 +2045,19 @@ export class FarmScene3D implements Surface {
       model.userData.decorationId = planned.id
       return model
     })
+    const sticks = stickPiles(this.farm).map(({ tile, x, z, turn }) => {
+      const model = decoration('fallen_sticks', this.glow)
+      model.position.set(x, 0, z)
+      model.rotation.y = turn
+      model.userData.tile = tile
+      return model
+    })
     this.decorations.children.forEach(disposeOwned)
     this.decorations.clear()
-    if (models.length) this.decorations.add(...models)
+    if (models.length || sticks.length) this.decorations.add(...models, ...sticks)
     this.pickable = [...models, ...proxies]
     const stakes = [...this.wild.values()].map(({ stake }) => stake)
-    this.targets = [...this.models.values(), ...this.pickable, ...this.buildings, ...this.greenhouse.targets, ...stakes]
+    this.targets = [...this.models.values(), ...this.pickable, ...this.buildings, ...this.greenhouse.targets, ...stakes, ...sticks]
   }
 
   // Each pot with a model, and the middle of its top: the plant's highest leaf, or the rim of an empty pot.

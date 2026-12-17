@@ -87,6 +87,8 @@ export const MARKS = ['trial_stake'] as const
 export const AUTHORED_ONLY = ['sky_watch', 'moth_sheet'] as const
 // What he makes at the workshop bench and places like any piece: the beeswax candles, lit at dusk like a lamp.
 export const MADE = ['beeswax_candles'] as const
+// The pieces made from gale wood and the sticks a gale leaves under the trees, by `assets/wood/rebuild.sh`.
+export const WOOD = ['willow_obelisk', 'bean_tepee', 'rustic_bench', 'fallen_sticks'] as const
 
 // A piece as its file names it: the painted `Body`, the `Lamp` glass the game lights at dusk, the leaves and flowers
 // that bend in the wind, each part named from `Sway` about its own foot, so a spray high on a tall piece stays on it,
@@ -104,7 +106,7 @@ const living = new Map<string, Baked>()
 // Settles once every authored piece has loaded or could not be. The farm and the Shop's pictures wait for it, so a
 // piece built in code shows only when its file could not be had; one that could not be is asked for again next time.
 export const loadDecorModels = () =>
-  Promise.all([...DECOR, ...LANDMARKS, ...PAVILION, ...WORKING, ...MARKS, ...AUTHORED_ONLY, ...MADE].map(pieces.ready)).then(() => undefined)
+  Promise.all([...DECOR, ...LANDMARKS, ...PAVILION, ...WORKING, ...MARKS, ...AUTHORED_ONLY, ...MADE, ...WOOD].map(pieces.ready)).then(() => undefined)
 
 export const markBody = (key: (typeof MARKS)[number]) => pieces.parts(key)?.get('Body')
 

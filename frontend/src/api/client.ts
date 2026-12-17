@@ -54,6 +54,7 @@ import type {
   LandscapeTile,
   Larder,
   MadeBatch,
+  MadeOut,
   Memory,
   YearOnYear,
   OnlinePlant,
@@ -113,6 +114,7 @@ import type {
   Outlook,
   WeatherNow,
   WrapUp,
+  WoodGathered,
 } from './types'
 import type { InteriorKey } from '../interior/plan'
 import type { SketchAct } from '../world/sketches'
@@ -290,6 +292,8 @@ export const api = {
     send<Landscaped>('POST', '/farm/landscape', { kind, spots }),
   switchLamp: (id: number, lit: boolean) => send<Decoration>('PATCH', `/farm/decorations/${id}`, { lit }),
   storeDecoration: (id: number) => json<Decoration>(`/farm/decorations/${id}/store`, { method: 'POST' }),
+  gatherWood: () => json<WoodGathered>('/farm/wood/gather', { method: 'POST' }),
+  makeFromWood: oncePerWish((key, request_id) => send<MadeOut>('POST', '/farm/wood/make', { key, request_id })),
   bedCrops: () => json<Crop[]>('/beds/crops'),
   plantBed: (id: number, body: PlantingIn) => send<FarmBed>('POST', `/beds/${id}/plantings`, body),
   plans: () => json<Plans>('/plans'),
