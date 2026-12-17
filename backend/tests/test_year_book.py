@@ -89,8 +89,10 @@ async def test_the_year_book_collects_his_firsts_harvests_weather_projects_and_v
 
 async def test_this_year_s_book_is_so_far_and_keeps_out_what_it_did_not_record(client, session, garden, pot, plant):
     session.add(Sighting(garden_id=garden.id, kind="blue_jay", first_seen_at=at(date(2026, 1, 3))))
+    session.add(Sighting(garden_id=garden.id, kind="monarch", real_count=1, real_last_seen_on=date(2026, 1, 2)))
     await session.commit()
 
+    assert (await client.get("/api/year-book")).json() == {"years": [2026]}
     body = (await client.get("/api/year-book/2026")).json()
 
     assert body["so_far"] is True
