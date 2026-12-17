@@ -204,6 +204,16 @@ export const ShedIcon = (p: IconProps) => (
   </Line>
 )
 
+export const PawIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M12 12.5c-2.8 0-5 2.6-5 4.8 0 1.6 1.3 2.2 2.7 2.2 1 0 1.5-.5 2.3-.5s1.3.5 2.3.5c1.4 0 2.7-.6 2.7-2.2 0-2.2-2.2-4.8-5-4.8z" />
+    <ellipse cx="6" cy="10.5" rx="1.6" ry="2" />
+    <ellipse cx="9.6" cy="6.5" rx="1.6" ry="2.1" />
+    <ellipse cx="14.4" cy="6.5" rx="1.6" ry="2.1" />
+    <ellipse cx="18" cy="10.5" rx="1.6" ry="2" />
+  </Line>
+)
+
 export const GreenhouseIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M3.5 11L12 5l8.5 6M5 10v10h14V10" />

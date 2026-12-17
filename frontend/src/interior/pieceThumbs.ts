@@ -13,10 +13,12 @@ import { pieceModel } from './furnitureModels'
 import type { ThumbKind } from './PieceThumb'
 import { loadFurnitureModels, pieceParts } from './roomModels'
 import { createFinishes } from './shell'
+import { createCat } from '../world/cat'
+import { buildCat, COATS, loadCatModel } from '../world/catBody'
 
 // The Shop's cards picture its authored pieces, indoors and out, and the beds' frames and the crops they are sown with,
 // so they are drawn once those have loaded or could not be.
-await Promise.all([loadDecorModels(), loadFurnitureModels(), loadGroundsModels(), showcaseReady()])
+await Promise.all([loadDecorModels(), loadFurnitureModels(), loadGroundsModels(), showcaseReady(), loadCatModel()])
 
 const finishes = createFinishes()
 const glows = {
@@ -76,5 +78,19 @@ const PLOT: Building = { x: 0, y: 0, w: 4, h: 3, door: [2, 3] }
 const lamps = greenhouseLamps(glow)
 const greenhouseThumb = () => modelThumb('greenhouse', () => greenhouseModel(PLOT, { trays: [], cells: 0, columns: 0 }, lamps), { free: freeMerged })
 
+// An animal sitting up and looking out of the card, in the coat the next one of its kind will have.
+const SPOT = { x: 0, y: 0, z: 0 }
+function animalThumb(key: string) {
+  const [, index] = key.split(':')
+  return modelThumb(`animal-${key}`, () => {
+    const body = buildCat(COATS[Number(index ?? 0)])
+    body.pose(createCat({ sunny: [SPOT], porch: SPOT, route: () => null }, () => 0.5).cat, 1, 0)
+    body.object.updateMatrixWorld(true)
+    return body.object
+  }, { snug: true, fill: 1.15, free: (model) => model.traverse((part) => part instanceof THREE.SkinnedMesh && part.material.dispose()) })
+}
+
 export const thumbOf = (kind: ThumbKind, key: string) =>
-  ({ furniture: pieceThumb, decoration: decorationThumb, home: homeThumb, greenhouse: greenhouseThumb })[kind](key)
+  ({ furniture: pieceThumb, decoration: decorationThumb, home: homeThumb, greenhouse: greenhouseThumb, animal: animalThumb })[kind](
+    key,
+  )

@@ -5,7 +5,7 @@ import { modelFiles } from '../world/modelFiles'
 import { play, reducedMotion } from '../world/motion'
 import { hash, rng } from '../world/plants/kit'
 import { keep } from '../world/shared'
-import { type Coop, createFlock, type Flock, type Hen, henSky, onFarm } from './hens'
+import { type Coop, createFlock, type Flock, grainIn, type Hen, henSky, onFarm } from './hens'
 
 // The hen's skeleton as `assets/hen/hen.py` rigs it, in its order: every bone unturned at rest.
 const BONES = [
@@ -288,6 +288,20 @@ export function addHens(scene: THREE.Object3D) {
   return {
     get hens() {
       return flocks.flatMap(({ flock }) => flock.hens)
+    },
+    // Where the hens out of doors stand on the farm.
+    get about() {
+      return flocks.flatMap(({ coop, flock }) => flock.hens.filter(({ mode }) => mode !== 'in').map((hen) => onFarm(coop, hen)))
+    },
+    // Grain thrown from where he stands to the nearest henhouse within `reach` tiles: where it lands on the farm, or
+    // null with none so near. Under reduced motion the hens stay where they are.
+    scatter(from: { x: number; z: number }, reach: number) {
+      const away = ({ coop }: (typeof flocks)[number]) => Math.hypot(coop.x - from.x, coop.z - from.z)
+      const near = flocks.filter((flock) => away(flock) <= reach).sort((a, b) => away(a) - away(b))[0]
+      if (!near) return null
+      const grain = grainIn(near.coop, from)
+      if (!reducedMotion()) near.flock.scatter(grain)
+      return onFarm(near.coop, grain)
     },
     inhabit(coops: Coop[]) {
       if (coops.length === placed.length && coops.every((coop, i) => coop.x === placed[i].x && coop.z === placed[i].z && coop.yaw === placed[i].yaw)) return
