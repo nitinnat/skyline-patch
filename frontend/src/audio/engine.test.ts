@@ -167,4 +167,27 @@ describe('audio engine', () => {
     tab(false)
     expect(fake.state).toBe('suspended')
   })
+
+  it('a warm August night starts the crickets and katydids, a cold one does not', () => {
+    vi.stubGlobal('AudioBufferSourceNode', class {})
+    const night = (temperature_f: number) => {
+      const { engine, started } = playing()
+      vi.setSystemTime(new Date(2026, 7, 10, 22))
+      engine.setWeather({ condition: 'rain', wind_mph: 0, temperature_f })
+      gesture()
+      const before = started.length
+      engine.setAmbience('farm', 'night')
+      return started.length - before
+    }
+    expect(night(75)).toBeGreaterThan(night(35))
+  })
+
+  it('a muted player gets no night chorus', () => {
+    const make = vi.fn(() => null)
+    const engine = createEngine(settingsWith({ muted: true }), make)
+    engine.setWeather({ condition: 'clear', wind_mph: 0, temperature_f: 75 })
+    engine.setAmbience('farm', 'night')
+    gesture()
+    expect(make).not.toHaveBeenCalled()
+  })
 })

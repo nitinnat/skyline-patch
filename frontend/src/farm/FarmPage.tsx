@@ -403,7 +403,7 @@ function Farm({ farm, garden }: { farm: FarmOut; garden: Garden }) {
     }
   }, [latitude, longitude])
   useEffect(() => {
-    if (weather) ambience.setWeather({ condition: weather.condition, wind_mph: weather.wind_mph ?? 0 })
+    if (weather) ambience.setWeather({ condition: weather.condition, wind_mph: weather.wind_mph ?? 0, temperature_f: weather.temperature_f })
   }, [weather])
 
   const sheeted = overlay.kind !== 'none' && !placing
