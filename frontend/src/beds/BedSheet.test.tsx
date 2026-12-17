@@ -37,6 +37,7 @@ function open(
         onToast={onToast}
         onPaid={vi.fn()}
         onClose={vi.fn()}
+        onGrow={vi.fn()}
       />
     </QueryClientProvider>,
   )
@@ -615,7 +616,7 @@ function liveBed(kept = 16) {
       .find((one) => one.id === bed?.pot_id)
     if (!bed || !pot) return null
     return (
-      <BedSheet bed={bed} pot={pot} quests={[]} day={DAY} timezone="America/Chicago" greenhouse={false} onToast={onToast} onPaid={vi.fn()} onClose={vi.fn()} />
+      <BedSheet bed={bed} pot={pot} quests={[]} day={DAY} timezone="America/Chicago" greenhouse={false} onToast={onToast} onPaid={vi.fn()} onClose={vi.fn()} onGrow={vi.fn()} />
     )
   }
   render(
