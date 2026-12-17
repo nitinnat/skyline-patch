@@ -9,6 +9,7 @@ from app.beds.rules import Start
 from app.catalogue import get
 from app.farm.sketches import Act
 from app.farm.visitors import Body
+from app.interior.models import OwnedFurniture
 from app.models import (
     Category, Garden, LandPlot, Limit, LogAction, OwnedDecoration, Plant, Quest, QuestKind, QuestStatus, Sighting,
     Stage,
@@ -20,6 +21,8 @@ from app.projects.progress import Facts, have, last_run, seasons_kept, status
 from app.season import Season
 from app.trials.growth import finished_on
 from app.trials.models import TrialBed, TrialPlanting, TrialRecord
+from app.workshop.models import Frame
+from app.workshop.rack_models import DriedPiece
 from tests.conftest import DEFAULT_NOW
 from tests.test_farm_api import spots
 from tests.test_journal import at, log
@@ -132,6 +135,28 @@ def test_jars_made_counts_every_batch_and_methods_made_each_method_once_within_t
     assert have(Step(StepKind.methods_made, 5, ""), facts(jars=jars), summer) == 2
 
 
+def test_pieces_made_counts_each_piece_of_its_kind_or_the_seasons_it_was_made_in():
+    made = (("frame", date(2026, 5, 1)), ("frame", date(2026, 5, 2)), ("wreath", date(2026, 4, 1)),
+            ("wreath", date(2026, 10, 1)), ("wreath", date(2027, 4, 1)), ("bunch", date(2026, 7, 1)))
+    spring = (date(2026, 3, 1), date(2026, 6, 1))
+
+    assert have(Step(StepKind.pieces_made, 3, "", piece="frame"), facts(made=made), None) == 2
+    assert have(Step(StepKind.pieces_made, 3, "", piece="wreath"), facts(made=made), spring) == 1
+    assert have(Step(StepKind.pieces_made, 4, "", piece="wreath", each_season=True), facts(made=made), None) == 2
+
+
+def test_four_doors_takes_a_wreath_in_each_season_over_any_years_and_a_wall_of_flowers_three_frames():
+    wreaths = tuple(("wreath", day) for day in (date(2026, 4, 1), date(2026, 7, 1), date(2026, 10, 1)))
+    winter = (*wreaths, ("wreath", date(2028, 1, 10)))
+    frames = (("frame", TODAY),) * 3
+
+    assert status(PROJECTS["four_doors"], facts(made=wreaths), TODAY).steps == ((3, 4),)
+    assert status(PROJECTS["four_doors"], facts(made=winter), date(2028, 2, 1)).complete is True
+    assert status(PROJECTS["four_doors"], Facts(SOUTH, made=winter), date(2028, 2, 1)).complete is True
+    assert status(PROJECTS["wall_of_flowers"], facts(made=frames[:2] + wreaths), TODAY).steps == ((2, 3),)
+    assert status(PROJECTS["wall_of_flowers"], facts(made=frames), TODAY).complete is True
+
+
 def test_a_shelf_of_summer_takes_five_methods_in_one_summer_and_comes_back_the_next():
     methods = ("pesto", "dried-herbs", "herb-vinegar", "pickled-peppers", "tomato-sauce")
     jars = tuple((method, date(2026, 7, day)) for day, method in enumerate(methods, 1))
@@ -194,7 +219,7 @@ def test_projects_without_a_season_run_once_and_cap_their_count_at_the_target():
 def test_the_starter_seasonal_and_kitchen_projects_each_have_a_purse_of_60_to_400():
     seasons = Counter(project.season for project in PROJECTS.values())
 
-    assert seasons == {None: 11, Season.spring: 3, Season.summer: 4, Season.autumn: 3, Season.winter: 3}
+    assert seasons == {None: 13, Season.spring: 3, Season.summer: 4, Season.autumn: 3, Season.winter: 3}
     assert all(60 <= project.purse <= 400 and len(key) <= 40 for key, project in PROJECTS.items())
 
 
@@ -249,7 +274,8 @@ async def test_progress_reads_picks_sightings_pieces_and_frost_nights(client, se
         "settled_in": [1], "seed_tray": [0, 0], "moving_on": [0], "spring_blossom": [0], "summer_basket": [0],
         "fruit_bowl": [0], "cut_and_come_again": [0], "seed_heads": [0], "first_frost": [0], "last_of_the_harvest": [0],
         "windowsill_herbs": [2], "early_starts": [0], "shelf_of_summer": [0], "well_stocked": [0], "wild_acre": [0],
-        "seed_keeper": [0], "tested_first": [0], "morning_person": [0], "wet_weather": [0],
+        "seed_keeper": [0], "tested_first": [0], "wall_of_flowers": [0], "four_doors": [0], "morning_person": [0],
+        "wet_weather": [0],
     }
 
 
@@ -306,6 +332,39 @@ async def test_tested_first_pays_its_purse_once_and_puts_the_trial_board_in_the_
     assert second.status_code == 409
     assert await session.scalar(select(Garden.coins)) == 300
     assert "trial_board" in (await session.scalars(select(OwnedDecoration.item_key))).all()
+
+
+async def test_frames_and_wreaths_made_at_the_bench_count_and_a_wall_of_flowers_pays_once(client, session, garden):
+    for day in (TODAY, TODAY - timedelta(days=40)):
+        furniture = OwnedFurniture(garden_id=garden.id, item_key="pressed_frame")
+        session.add(furniture)
+        await session.flush()
+        session.add(Frame(garden_id=garden.id, furniture_id=furniture.id, made_on=day))
+    session.add_all([
+        DriedPiece(garden_id=garden.id, kind="wreath", season="2025-autumn", made_on=date(2025, 10, 3)),
+        DriedPiece(garden_id=garden.id, kind="wreath", season="2025-winter", made_on=date(2026, 1, 2)),
+        DriedPiece(garden_id=garden.id, kind="bunch", season="2025-summer", made_on=date(2025, 7, 2)),
+    ])
+    await session.commit()
+
+    listed = await projects(client)
+
+    assert listed["wall_of_flowers"]["steps"] == [{"label": "Frames made", "have": 2, "need": 3}]
+    assert listed["four_doors"]["steps"] == [{"label": "Seasons with a wreath", "have": 2, "need": 4}]
+    assert (await client.post("/api/projects/wall_of_flowers/claim")).status_code == 409
+
+    furniture = OwnedFurniture(garden_id=garden.id, item_key="pressed_frame")
+    session.add(furniture)
+    await session.flush()
+    session.add(Frame(garden_id=garden.id, furniture_id=furniture.id, made_on=TODAY))
+    await session.commit()
+    first = await client.post("/api/projects/wall_of_flowers/claim")
+    second = await client.post("/api/projects/wall_of_flowers/claim")
+
+    assert first.status_code == 200, first.text
+    assert first.json()["message"] == "A Wall of Flowers done. +150 coins."
+    assert second.status_code == 409
+    assert await session.scalar(select(Garden.coins)) == 150
 
 
 @pytest.mark.usefixtures(weather.__name__)
