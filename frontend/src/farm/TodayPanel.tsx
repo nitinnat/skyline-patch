@@ -16,6 +16,7 @@ import { LookInPhoto } from '../garden/LookInPhoto'
 import { count, plantNames } from '../labels'
 import { comingUp } from './comingUp'
 import { byCause, isDone, isOpen, todayJobs } from './jobs'
+import { MouseNote } from './MouseNote'
 import { OnThisDay } from './OnThisDay'
 
 const enter = (index: number) => ({
@@ -356,6 +357,7 @@ export function TodayPanel({
         )}
       </div>
       <OnThisDay day={today.day} />
+      <MouseNote />
       {onRound && open.length > 1 && (
         <Button
           look="primary"

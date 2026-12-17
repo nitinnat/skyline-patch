@@ -21,6 +21,7 @@ import {
 } from '../world'
 import type { CatHome } from '../world/cat'
 import { addCat } from '../world/catBody'
+import { addShedWatch, type Mice, shedSpots } from '../world/shedWatch'
 import type { Habitat } from '../world/flock'
 import { frostFor, type Ground, lies, setFrost } from '../world/frost'
 import { createBroodLayer } from '../world/broodLayer'
@@ -148,6 +149,7 @@ import {
 
 const LIFT = 0.35
 const COTTAGE = BUILDINGS.indexOf('cottage')
+const SHED = BUILDINGS.indexOf('shed')
 const BLOOMS = new Set(['daisy', 'buttercup', 'bluebell'])
 const SETTLE_HOLD_MS = 300
 const TOUR_SECONDS = 9
@@ -311,6 +313,8 @@ export class FarmScene3D implements Surface {
   private bees: ReturnType<typeof addHiveBees> | null = null
   private hens: ReturnType<typeof addHens> | null = null
   private cats: ReturnType<typeof addCat>[] = []
+  private shedWatch: ReturnType<typeof addShedWatch> | null = null
+  private mice: Mice | null = null
   private readonly errands: ReturnType<typeof animalErrands>
   // The cats keep this object and reads its porch afresh each time, so building the porch moves it there.
   private readonly catPlace: CatHome = { sunny: [], porch: { x: 0, y: 0, z: 0 }, route: () => null }
@@ -1290,6 +1294,10 @@ export class FarmScene3D implements Surface {
     this.life?.know(keys)
     this.bats.know(keys)
     this.fireflies.know(keys)
+  }
+
+  setMice(mice: Mice) {
+    this.mice = mice
   }
 
   setBroods(broods: Brood[]) {
@@ -2365,6 +2373,12 @@ export class FarmScene3D implements Surface {
     scene.add(this.homestead.group)
     this.settleHome()
     this.placeCats()
+    this.shedWatch?.dispose()
+    this.shedWatch = addShedWatch(scene, shedSpots(this.plan.buildings[SHED]), {
+      cat: () => this.cats[0] ?? null,
+      mice: () => this.mice,
+      hero: this.walker.body.position,
+    })
     this.weather?.dispose()
     this.weather = createWeather(this.stage, boundsOf(this.farm, 0, 14), { scale: 1 })
     if (this.weatherNow) this.weather.set(this.weatherNow)
@@ -2493,6 +2507,7 @@ export class FarmScene3D implements Surface {
     this.hens?.dispose()
     this.broodLayer?.dispose()
     for (const cat of this.cats) cat.dispose()
+    this.shedWatch?.dispose()
     this.homestead?.dispose()
     this.smoke?.dispose()
     this.drift?.dispose()
@@ -2625,6 +2640,7 @@ export function startFarm(theatre: Theatre, farm: FarmOut, where: Where, { editi
     bridge.on('watch-visitor', (slot) => scene.watchVisitor(slot)),
     bridge.on('set-meadows', (meadows) => scene.setMeadows(meadows)),
     bridge.on('set-broods', (broods) => scene.setBroods(broods)),
+    bridge.on('set-mice', (mice) => scene.setMice(mice)),
     bridge.on('count-began', () => scene.recount()),
     bridge.on('show-visitor', (slot) => scene.showVisitor(slot)),
     bridge.on('hold-home', () => scene.holdHome()),

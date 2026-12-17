@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { BLINK, type Cat, type CatHome, type CatSky, createCat, POUNCE, RUB, STRETCH, SWAT, type Wild } from './cat'
+import { BLINK, type Cat, type CatHome, type CatSky, createCat, POUNCE, type Post, RUB, STRETCH, SWAT, type Wild } from './cat'
 import type { Spot } from './flock'
 import { modelFiles } from './modelFiles'
 import { play, reducedMotion, type Sight } from './motion'
@@ -826,6 +826,7 @@ export function addCat(scene: THREE.Object3D, home: CatHome, { hero, sound, wild
     },
     // Calls it over, if it is awake by day within `reach` of him; it greets him as it arrives.
     call: (reach: number) => farm.call(hero, reach),
+    keep: (at: Post | null, already?: boolean) => farm.keep(at, already),
     dispose() {
       stop()
       scene.remove(body.object)

@@ -41,7 +41,13 @@ def night_out(garden_id: int, night: date, cats: int) -> dict[str, Any]:
 
 def mouse_watch(garden_id: int, today: date, cats: int) -> dict[str, Any]:
     nights = [night_out(garden_id, today - timedelta(days=back), cats) for back in range(1, WEEK + 1)]
-    return {"cats": cats, "catch": catch_chance(cats), "nights": nights, "caught": sum(n["caught"] for n in nights)}
+    return {
+        "cats": cats,
+        "catch": catch_chance(cats),
+        "nights": nights,
+        "caught": sum(n["caught"] for n in nights),
+        "tonight": night_out(garden_id, today, cats)["mouse"],
+    }
 
 
 async def animals_view(session: AsyncSession, garden: Garden, now: datetime) -> dict[str, Any]:
