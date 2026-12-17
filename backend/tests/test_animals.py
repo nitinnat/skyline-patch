@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 
 from app.animals.catalogue import ANIMAL
 from app.animals.models import AdoptedAnimal
-from app.animals.service import MOUSE_NIGHTS, WEEK, catch_chance, night_out
+from app.animals.service import MOUSE_NIGHTS, WEEK, catch_chance, mouse_watch, night_out
 from app.models import Garden
 from tests.test_home import give
 
@@ -118,3 +118,12 @@ async def test_the_mouse_watch_reads_the_last_week_the_same_every_time(client, g
     assert len(first["nights"]) == WEEK
     assert first["caught"] == sum(night["caught"] for night in first["nights"])
     assert all(night["mouse"] or not night["caught"] for night in first["nights"])
+
+
+def test_tonight_says_whether_a_mouse_comes_and_the_morning_after_agrees():
+    days = [date(2026, 3, 1).fromordinal(date(2026, 3, 1).toordinal() + day) for day in range(60)]
+    for today in days:
+        tomorrow = date.fromordinal(today.toordinal() + 1)
+        assert mouse_watch(1, today, 1)["tonight"] == mouse_watch(1, tomorrow, 1)["nights"][0]["mouse"]
+    assert any(mouse_watch(1, today, 1)["tonight"] for today in days)
+    assert not all(mouse_watch(1, today, 1)["tonight"] for today in days)

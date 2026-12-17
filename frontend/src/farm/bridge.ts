@@ -1,4 +1,4 @@
-import type { Brood, CareAction, Celebrated, DueFirst, FarmOut, LogAction, PantryJar, PressedFrame, PropagationLog, QuestKind, Stage, WeatherNow } from '../api/types'
+import type { Animals, Brood, CareAction, Celebrated, DueFirst, FarmOut, LogAction, PantryJar, PressedFrame, PropagationLog, QuestKind, Stage, WeatherNow } from '../api/types'
 import type { Place } from '../interior/scenes'
 import type { Ground } from '../world/frost'
 import type { Spot as FurnishSpot } from '../interior/furniture'
@@ -115,6 +115,7 @@ type Events = {
   'count-began': null
   'visitor-laid': { key: string; plant: string; plantId: number }
   'set-broods': Brood[]
+  'set-mice': Animals['mice']
   'brood-emerged': { key: string; plant: string }
   'show-visitor': number
   'hold-home': null
@@ -229,6 +230,7 @@ const listeners: Listeners = {
   'count-began': new Set(),
   'visitor-laid': new Set(),
   'set-broods': new Set(),
+  'set-mice': new Set(),
   'brood-emerged': new Set(),
   'show-visitor': new Set(),
   'hold-home': new Set(),
