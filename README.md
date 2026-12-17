@@ -1,42 +1,106 @@
-# Skyline Patch
+<p align="center">
+  <img src="frontend/public/icons/icon-192.png" width="112" alt="Skyline Patch icon"/>
+</p>
 
-**A cozy 3D garden game where the quests are your real plants.**
+<h1 align="center">Skyline Patch</h1>
 
-Skyline Patch turns looking after real potted plants into a daily game. You lay out your balconies and pots once. From then on the game reads the real forecast for your garden and hands you the day's jobs: water what is due, bring pots in before a frost, move them out of a gale. You do the job outside, tap it done, and earn coins to grow a small world around your garden: a cottage, a greenhouse, vegetable beds, hens, and the visitors that come with each season.
+<p align="center"><b>A cozy 3D garden game where the quests are your real plants.</b></p>
+
+<p align="center">
+  <a href="https://github.com/nitinnat/skyline-patch/actions/workflows/checks.yml"><img src="https://github.com/nitinnat/skyline-patch/actions/workflows/checks.yml/badge.svg" alt="checks"/></a>
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white" alt="React 19"/>
+  <img src="https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white" alt="TypeScript"/>
+  <img src="https://img.shields.io/badge/three.js-0.187-000000?logo=threedotjs&logoColor=white" alt="three.js"/>
+  <img src="https://img.shields.io/badge/FastAPI-0.165-009688?logo=fastapi&logoColor=white" alt="FastAPI"/>
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 16"/>
+  <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker Compose"/>
+  <img src="https://img.shields.io/badge/self--hosted-single%20player-5B8C51" alt="Self-hosted, single player"/>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/hero.gif" width="720" alt="The demo garden at midday: the gardener walks the farm and opens the day's jobs"/>
+</p>
+
+<!-- LAUNCH VIDEO: the launch video goes here, centred, in place of this comment. -->
+
+<p align="center">
+  <a href="#what-it-is">What it is</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#built-with">Built with</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#owners-guide">Owner's guide</a>
+</p>
+
+## What it is
+
+Skyline Patch turns looking after real potted plants into a daily game. You lay out your balconies and pots once; from then on the game reads the real forecast for your garden and hands you the day's jobs: water what is due, bring pots in before a frost, move them out of a gale. You do the job outside, tap it done, and earn coins to grow a small world around your garden.
 
 It is self-hosted. It runs on a laptop in Docker and is played in the laptop's browser or on phones on the same Wi-Fi. Nothing about your garden leaves the house.
 
-![The garden on a frosty evening, with the day's jobs](docs/screenshots/hero.jpg)
+## Features
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/weather.jpg" alt="Weather and moon panel"/><br/><b>Real weather.</b> The forecast, the moon and the season come from the garden's real location and decide which plants need you today.</td>
-<td width="50%"><img src="docs/screenshots/shop.jpg" alt="Seasonal shop"/><br/><b>Grow the world.</b> Coins from real care buy seasonal decorations, cottage upgrades, beds and new areas to explore.</td>
+<td width="33%" valign="top"><img src="docs/screenshots/features/round.jpg" alt="Today's jobs beside the farm"/><br/><b>The daily round.</b> Real care quests from each plant's profile, pot, sun, watering history and the forecast. "Start my round" walks you through them.</td>
+<td width="33%" valign="top"><img src="docs/screenshots/features/weather.jpg" alt="Weather and moon panel"/><br/><b>Real weather and seasons.</b> Frost and gale warnings become shelter quests for exactly the plants that cannot take them. The real moon and seasons light the farm.</td>
+<td width="33%" valign="top"><img src="docs/screenshots/features/wildlife.jpg" alt="Field guide of visitors"/><br/><b>Wildlife.</b> Butterflies come to their real host plants, broods grow on real degree-days, and birds, fireflies, bats and small visitors keep their sourced months.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/screenshots/features/projects.jpg" alt="Garden projects"/><br/><b>Projects and landmarks.</b> Seasonal goals completed by what really happens in the garden, each leaving an authored landmark on the farm. Nothing fails; it waits for next season.</td>
+<td valign="top"><img src="docs/screenshots/features/larder.jpg" alt="Cottage larder and recipe book"/><br/><b>Larder and kitchen.</b> Every real pick lands counted in the cottage larder, and sourced preserving methods fill the pantry shelves with jars and drying bunches.</td>
+<td valign="top"><img src="docs/screenshots/features/almanac.jpg" alt="Sky calendar"/><br/><b>Almanac and Year book.</b> Measured frost dates and climate, a sky calendar of solstices, moons and meteor showers, "On this day" memories and pot time-lapses.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/screenshots/features/meadow.jpg" alt="A bought plot waiting to be sown as meadow"/><br/><b>Restored land.</b> Each bought plot can stay grass or become a native meadow or woodland edge, sown in its real window and growing through the real seasons.</td>
+<td valign="top"><img src="docs/screenshots/features/workshop.jpg" alt="The shed's potting workshop"/><br/><b>Workshop.</b> The shed is a potting workshop whose shelves keep every stored decoration, ready to move or put back out.</td>
+<td valign="top"><img src="docs/screenshots/features/propagation.jpg" alt="Greenhouse seed tray"/><br/><b>Propagation.</b> Seed trays in the greenhouse, cuttings, divisions and a seed tin of saved seed, with sourced facts per species and a family tree for each pot.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/screenshots/features/trial.jpg" alt="Trial bed"/><br/><b>Trial bed.</b> Grow any plant from the catalogue on your real weather first, to see how it would do before you buy it.</td>
+<td valign="top"><img src="docs/screenshots/features/shop.jpg" alt="Inside the shop"/><br/><b>Grow the world.</b> Coins from real care buy seasonal decorations, beds, a greenhouse, hens, a hive and new land to explore.</td>
+<td valign="top"><img src="docs/screenshots/features/phone.jpg" alt="The game on a phone"/><br/><b>Phone play and notifications.</b> Installable on a phone's home screen over the home Wi-Fi, with opt-in frost and gale alerts.</td>
 </tr>
 </table>
 
-<p align="center"><img src="docs/screenshots/phone.jpg" width="300" alt="The game on a phone"/><br/><i>Installable on a phone's home screen, with optional frost and gale alerts.</i></p>
-
-## How it plays
-
-- **Today.** A short list of real jobs built from each plant's care profile, its pot and sun, its watering history and the forecast. "Start my round" walks you through them.
-- **Weather that matters.** Frost and wind warnings become shelter quests for exactly the plants that cannot take them, and "bring back out" quests once it is safe.
-- **A world that grows with you.** Levels unlock a greenhouse with seed trays, vegetable beds planted square by square, hens, a hive, a kitchen, a cottage to furnish, and visitors to sketch in a field journal.
-- **Photos and notes.** Log how a plant looks with a photo. Location and camera data are stripped before anything is stored.
-
-## Under the hood
+## Built with
 
 | | |
 |---|---|
 | Frontend | React 19, TypeScript, three.js, Vite, installable PWA |
+| Art | Authored Blender models built by scripted, byte-identical pipelines under `assets/` |
 | Backend | FastAPI, async SQLAlchemy, Alembic, PostgreSQL 16 |
-| Weather | Open-Meteo forecast and history |
+| Weather | Open-Meteo forecast and history; the moon and sky computed locally |
 | Security | Local certificate authority for phone HTTPS, one-time laptop links, QR pairing, hardened containers verified by `bin/check-stack` |
 | Operations | Built-image Docker Compose stack, verified backups, CI with lint, type checks, dependency audits, tests and bundle budgets |
 
+## Quick start
+
+```sh
+cp .env.example .env          # then set LAN_HOSTS, see Run it below
+docker compose up -d --build
+bin/check-stack
+bin/open-game                 # opens http://localhost:5180 with the laptop's rights
+```
+
+The full steps, phone pairing, backups and development are in the [owner's guide](#owners-guide) below, starting at [Run it](#run-it).
+
 ---
 
-The rest of this file is the owner's guide: running the game, pairing phones, backups and development.
+## Owner's guide
+
+<details>
+<summary>Contents</summary>
+
+- [Run it](#run-it)
+- [The laptop's browser](#the-laptops-browser)
+- [Phones](#phones)
+- [Back up and restore](#back-up-and-restore)
+- [Photo locations](#photo-locations)
+- [If the upgrade says two gardens exist](#if-the-upgrade-says-two-gardens-exist)
+- [Development](#development)
+- [Tests](#tests)
+
+</details>
 
 ## Run it
 
