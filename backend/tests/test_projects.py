@@ -7,8 +7,10 @@ from sqlalchemy import select
 
 from app.beds.rules import Start
 from app.catalogue import get
+from app.farm.broods import Brood
 from app.farm.sketches import Act
 from app.farm.visitors import Body
+from app.hive.models import Hive
 from app.interior.models import OwnedFurniture
 from app.models import (
     Category, Garden, LandPlot, Limit, LogAction, OwnedDecoration, Plant, Quest, QuestKind, QuestStatus, Sighting,
@@ -84,6 +86,16 @@ def test_plants_logged_counts_each_plant_once_by_its_actions_and_category():
         Step(StepKind.plants_logged, 3, "", category=Category.fruiting, actions=(LogAction.picked, LogAction.sown)),
         facts(logs=logs), None,
     ) == 3
+
+
+def test_butterflies_raised_and_nest_box_fledglings_count_within_the_window_and_honey_jars_count_whole():
+    window = (date(2026, 6, 1), date(2026, 9, 1))
+    days = (date(2026, 5, 31), date(2026, 6, 1), date(2026, 8, 31), date(2026, 9, 1))
+
+    assert have(Step(StepKind.butterflies_raised, 2, ""), facts(raised=days), window) == 2
+    assert have(Step(StepKind.butterflies_raised, 2, ""), facts(raised=days), None) == 4
+    assert have(Step(StepKind.nest_box_fledglings, 2, ""), facts(fledged=days[:3]), window) == 2
+    assert have(Step(StepKind.honey_jars, 6, ""), facts(honey_jars=4), window) == 4
 
 
 def test_meadows_sown_and_trials_finished_count_within_the_window():
@@ -219,7 +231,7 @@ def test_projects_without_a_season_run_once_and_cap_their_count_at_the_target():
 def test_the_starter_seasonal_and_kitchen_projects_each_have_a_purse_of_60_to_400():
     seasons = Counter(project.season for project in PROJECTS.values())
 
-    assert seasons == {None: 13, Season.spring: 3, Season.summer: 4, Season.autumn: 3, Season.winter: 3}
+    assert seasons == {None: 16, Season.spring: 3, Season.summer: 4, Season.autumn: 3, Season.winter: 3}
     assert all(60 <= project.purse <= 400 and len(key) <= 40 for key, project in PROJECTS.items())
 
 
@@ -276,6 +288,7 @@ async def test_progress_reads_picks_sightings_pieces_and_frost_nights(client, se
         "windowsill_herbs": [2], "early_starts": [0], "shelf_of_summer": [0], "well_stocked": [0], "wild_acre": [0],
         "seed_keeper": [0], "tested_first": [0], "wall_of_flowers": [0], "four_doors": [0], "morning_person": [0],
         "wet_weather": [0],
+        "raised_here": [0], "full_nest": [0], "honey_shelf": [0],
     }
 
 
@@ -403,6 +416,23 @@ async def test_batches_made_in_the_kitchen_count_for_the_kitchen_projects(client
 
     assert listed["well_stocked"]["steps"] == [{"label": "Batches made", "have": 3, "need": 12}]
     assert (listed["shelf_of_summer"]["steps"][0]["have"], listed["shelf_of_summer"]["in_season"]) == (0, False)
+
+
+async def test_progress_reads_butterflies_raised_fledglings_and_honey_jars(client, session, garden, plant):
+    session.add_all([
+        Brood(garden_id=garden.id, kind="monarch", plant_id=plant.id, laid_on=TODAY - timedelta(days=40),
+              laid_at=at(TODAY - timedelta(days=40)), emerged_on=TODAY - timedelta(days=5)),
+        Brood(garden_id=garden.id, kind="cabbage_white", plant_id=plant.id, laid_on=TODAY - timedelta(days=3),
+              laid_at=at(TODAY - timedelta(days=3))),
+        Sighting(garden_id=garden.id, kind="house_wren_fledgling", first_seen_at=DEFAULT_NOW),
+        Sighting(garden_id=garden.id, kind="house_wren", first_seen_at=DEFAULT_NOW),
+        Hive(garden_id=garden.id, since=TODAY, honey=0.5, jars=4),
+    ])
+    await session.commit()
+
+    listed = await projects(client)
+
+    assert [listed[key]["steps"][0]["have"] for key in ("raised_here", "full_nest", "honey_shelf")] == [1, 1, 4]
 
 
 async def test_claiming_pays_the_purse_once_through_a_project_quest(client, session, garden, pot, plant, caplog):
