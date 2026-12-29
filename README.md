@@ -296,3 +296,7 @@ These run in the development stack, which has the source and the test tools.
 - Bundle budget: `npm run budget` fails when the built JavaScript, gzipped, passes a limit in `frontend/bundle-budget.json`. To raise the limits on purpose, run `npm run budget -- --update` after `npx vite build` and commit the file.
 
 More: `docs/superpowers/specs/2026-11-18-garden-game-design.md` (design) and `IMPLEMENTATION_LOG.md` (what was built, in order).
+
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE). The bundled plant checklist and town list come from other sources and keep their own licences: [WCVP](backend/app/catalogue/WCVP-LICENCE.txt) (CC BY 3.0) and [GeoNames](backend/app/towns/GEONAMES-LICENCE.txt) (CC BY 4.0).
